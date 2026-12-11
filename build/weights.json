@@ -1,0 +1,154 @@
+{
+  "schema_version": 1,
+  "tools": {
+    "ace": {
+      "label": "ACE-Step",
+      "kind": "snapshots",
+      "snapshots": [
+        {
+          "repo": "ACE-Step/Ace-Step1.5",
+          "target": "src/tools/ace-step-1.5/checkpoints",
+          "size_gb": 10.09
+        },
+        {
+          "repo": "ACE-Step/acestep-v15-base",
+          "target": "src/tools/ace-step-1.5/checkpoints/acestep-v15-base",
+          "size_gb": 4.79
+        },
+        {
+          "repo": "ACE-Step/acestep-5Hz-lm-0.6B",
+          "target": "src/tools/ace-step-1.5/checkpoints/acestep-5Hz-lm-0.6B",
+          "size_gb": 1.37
+        }
+      ],
+      "required": [
+        "src/tools/ace-step-1.5/checkpoints/acestep-v15-turbo/model.safetensors",
+        "src/tools/ace-step-1.5/checkpoints/acestep-v15-base/model.safetensors",
+        "src/tools/ace-step-1.5/checkpoints/vae/diffusion_pytorch_model.safetensors",
+        "src/tools/ace-step-1.5/checkpoints/Qwen3-Embedding-0.6B",
+        "src/tools/ace-step-1.5/checkpoints/acestep-5Hz-lm-0.6B/model.safetensors",
+        "src/tools/ace-step-1.5/checkpoints/acestep-5Hz-lm-1.7B/model.safetensors"
+      ]
+    },
+    "moss": {
+      "label": "MOSS SoundEffect",
+      "kind": "hf_cache",
+      "repo": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+      "hf_home": "src/tools/moss-soundeffect/data/huggingface",
+      "size_gb": 11.23,
+      "required": [
+        "model_index.json",
+        "transformer/config.json",
+        "transformer/diffusion_pytorch_model.safetensors",
+        "text_encoder/config.json",
+        "tokenizer/tokenizer.json",
+        "vae/config.json",
+        "vae/vae_128d_48k.pth",
+        "scheduler/scheduler_config.json"
+      ]
+    },
+    "skin": {
+      "label": "SkinTokens",
+      "kind": "files",
+      "files": [
+        {
+          "repo": "VAST-AI/SkinTokens",
+          "filename": "experiments/skin_vae_2_10_32768/last.ckpt",
+          "target_dir": "src/tools/skin-tokens/data"
+        },
+        {
+          "repo": "VAST-AI/SkinTokens",
+          "filename": "experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+          "target_dir": "src/tools/skin-tokens/data"
+        }
+      ],
+      "snapshot": {
+        "repo": "Qwen/Qwen3-0.6B",
+        "target": "src/tools/skin-tokens/data/models/Qwen3-0.6B",
+        "ignore_patterns": [
+          "*.bin",
+          "*.safetensors"
+        ]
+      },
+      "size_gb": 1.64,
+      "required": [
+        "src/tools/skin-tokens/data/experiments/skin_vae_2_10_32768/last.ckpt",
+        "src/tools/skin-tokens/data/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+        "src/tools/skin-tokens/data/models/Qwen3-0.6B/config.json"
+      ]
+    },
+    "trellis": {
+      "label": "TRELLIS.2",
+      "kind": "hf_cache",
+      "hf_home": "src/tools/trellis2/data/huggingface",
+      "size_gb": 21.19,
+      "repos": [
+        {
+          "repo": "microsoft/TRELLIS.2-4B",
+          "revision": "af44b45f2e35a493886929c6d786e563ec68364d"
+        },
+        {
+          "repo": "microsoft/TRELLIS-image-large",
+          "revision": "25e0d31ffbebe4b5a97464dd851910efc3002d96"
+        },
+        {
+          "repo": "facebook/dinov3-vitl16-pretrain-lvd1689m",
+          "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
+          "gated": true,
+          "mirror": "camenduru/dinov3-vitl16-pretrain-lvd1689m",
+          "mirror_note": "Espelho público com model.safetensors SHA-256 dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179, idêntico ao oficial."
+        },
+        {
+          "repo": "ZhengPeng7/BiRefNet",
+          "revision": "e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4"
+        }
+      ],
+      "required": [
+        "src/tools/trellis2/data/huggingface/hub/models--microsoft--TRELLIS.2-4B",
+        "src/tools/trellis2/data/huggingface/hub/models--microsoft--TRELLIS-image-large",
+        "src/tools/trellis2/data/huggingface/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m",
+        "src/tools/trellis2/data/huggingface/hub/models--ZhengPeng7--BiRefNet"
+      ]
+    },
+    "flux": {
+      "label": "FLUX.2 Klein",
+      "kind": "local",
+      "models_dir": "src/tools/flux2-klein-4b/.build-appimage/models",
+      "app_models_dir": "src/tools/flux2-klein-4b/AppDir/usr/share/fluximage/models",
+      "remove_dir": "src/tools/flux2-klein-4b/models",
+      "files": [
+        {
+          "file": "flux-2-klein-4b-Q8_0.gguf",
+          "size": 4300629440,
+          "sha256": "0bba6951258ec8f92d51114a8fa13e66828297bfff58a738f52729b3ef66fa28"
+        },
+        {
+          "file": "flux-2-klein-base-4b-Q8_0.gguf",
+          "size": 4300629440,
+          "sha256": "197fbc64147d4f0a0ddf4c9e667b05a3790a73ed12f92d391f0f4d286ee30fe8"
+        },
+        {
+          "file": "Qwen3-4B-Q8_0.gguf",
+          "size": 4280405792,
+          "sha256": "eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d"
+        },
+        {
+          "file": "flux2-vae.safetensors",
+          "size": 336213556,
+          "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5"
+        }
+      ]
+    },
+    "piper": {
+      "label": "Piper TTS",
+      "kind": "local",
+      "voices_dir": "src/tools/piper-tts/.build-appimage/voices",
+      "voices": [
+        "pt_BR-cadu-medium.onnx",
+        "pt_BR-cadu-medium.onnx.json",
+        "en_US-hfc_female-medium.onnx",
+        "en_US-hfc_female-medium.onnx.json"
+      ]
+    }
+  }
+}

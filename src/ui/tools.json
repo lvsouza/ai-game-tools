@@ -1,0 +1,1126 @@
+{
+  "version": "1.0.0",
+  "default_port": 7860,
+  "categories": [
+    {
+      "id": "audio",
+      "label": "Áudio",
+      "tools": [
+        "audio.speak",
+        "audio.music",
+        "audio.effect"
+      ]
+    },
+    {
+      "id": "image",
+      "label": "Imagem",
+      "tools": [
+        "image.create",
+        "image.edit"
+      ]
+    },
+    {
+      "id": "model3d",
+      "label": "3D",
+      "tools": [
+        "model3d.create"
+      ]
+    },
+    {
+      "id": "rig",
+      "label": "Rigging",
+      "tools": [
+        "rig.create"
+      ]
+    }
+  ],
+  "tools": {
+    "audio.speak": {
+      "label": "Falar (TTS)",
+      "category": "audio",
+      "description": "Texto em áudio WAV usando Piper. Funciona em CPU.",
+      "command": [
+        "audio",
+        "speak"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "wav"
+      },
+      "artifacts": [
+        {
+          "type": "audio",
+          "glob": "*.wav"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "text",
+          "label": "Texto",
+          "type": "textarea",
+          "arg": "--text",
+          "required": true,
+          "placeholder": "Olá, tudo bem?",
+          "group": "primary"
+        },
+        {
+          "name": "language",
+          "label": "Idioma",
+          "type": "text",
+          "arg": "--language",
+          "default": "pt",
+          "placeholder": "pt, pt_BR, en",
+          "group": "primary"
+        },
+        {
+          "name": "voice",
+          "label": "Voz (opcional)",
+          "type": "text",
+          "arg": "--voice",
+          "placeholder": "pt_BR-cadu-medium",
+          "group": "primary"
+        },
+        {
+          "name": "length_scale",
+          "label": "Velocidade",
+          "type": "number",
+          "arg": "--length-scale",
+          "default": 1.0,
+          "min": 0.25,
+          "max": 4.0,
+          "step": 0.05,
+          "help": "1.0 = normal; valores maiores deixam mais lento.",
+          "group": "primary"
+        },
+        {
+          "name": "noise_scale",
+          "label": "Noise scale",
+          "type": "number",
+          "arg": "--noise-scale",
+          "min": 0,
+          "max": 2,
+          "step": 0.05,
+          "group": "advanced"
+        },
+        {
+          "name": "noise_w",
+          "label": "Noise W",
+          "type": "number",
+          "arg": "--noise-w",
+          "min": 0,
+          "max": 2,
+          "step": 0.05,
+          "group": "advanced"
+        },
+        {
+          "name": "sentence_silence",
+          "label": "Silêncio entre frases",
+          "type": "number",
+          "arg": "--sentence-silence",
+          "min": 0,
+          "max": 5,
+          "step": 0.05,
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "speak",
+        "tagline": "Transforme texto em fala com Piper — pequeno estúdio de voz."
+      }
+    },
+    "audio.music": {
+      "label": "Música",
+      "category": "audio",
+      "description": "Texto/letra para música com ACE-Step. CPU; faixas longas podem demorar.",
+      "command": [
+        "audio",
+        "music"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "wav",
+        "ext_field": "format"
+      },
+      "artifacts": [
+        {
+          "type": "audio",
+          "glob": "*.wav"
+        },
+        {
+          "type": "audio",
+          "glob": "*.wav32"
+        },
+        {
+          "type": "audio",
+          "glob": "*.flac"
+        },
+        {
+          "type": "audio",
+          "glob": "*.mp3"
+        },
+        {
+          "type": "audio",
+          "glob": "*.opus"
+        },
+        {
+          "type": "audio",
+          "glob": "*.aac"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "prompt",
+          "label": "Prompt / descrição",
+          "type": "textarea",
+          "arg": "--prompt",
+          "required": true,
+          "placeholder": "rock instrumental, guitarra limpa, bateria forte",
+          "group": "primary"
+        },
+        {
+          "name": "lyrics",
+          "label": "Letra (opcional)",
+          "type": "textarea",
+          "arg": "--lyrics",
+          "placeholder": "[verse]\n...",
+          "group": "primary"
+        },
+        {
+          "name": "duration",
+          "label": "Duração (s)",
+          "type": "number",
+          "arg": "--duration",
+          "default": 120,
+          "min": 10,
+          "max": 600,
+          "step": 5,
+          "group": "primary"
+        },
+        {
+          "name": "instrumental",
+          "label": "Instrumental",
+          "type": "checkbox",
+          "arg": "--instrumental",
+          "group": "primary"
+        },
+        {
+          "name": "bpm",
+          "label": "BPM",
+          "type": "integer",
+          "arg": "--bpm",
+          "min": 30,
+          "max": 300,
+          "group": "advanced"
+        },
+        {
+          "name": "keyscale",
+          "label": "Tonalidade",
+          "type": "text",
+          "arg": "--keyscale",
+          "placeholder": "C major",
+          "group": "advanced"
+        },
+        {
+          "name": "timesignature",
+          "label": "Compasso",
+          "type": "text",
+          "arg": "--timesignature",
+          "placeholder": "4/4",
+          "group": "advanced"
+        },
+        {
+          "name": "format",
+          "label": "Formato",
+          "type": "select",
+          "arg": "--format",
+          "options": [
+            "wav",
+            "wav32",
+            "flac",
+            "mp3",
+            "opus",
+            "aac"
+          ],
+          "default": "wav",
+          "group": "primary"
+        },
+        {
+          "name": "count",
+          "label": "Quantidade",
+          "type": "integer",
+          "arg": "--count",
+          "default": 1,
+          "min": 1,
+          "max": 16,
+          "group": "primary"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": -1,
+          "group": "advanced"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "min": 1,
+          "max": 200,
+          "help": "Vazio usa o padrão do modelo.",
+          "group": "advanced"
+        },
+        {
+          "name": "model",
+          "label": "Modelo",
+          "type": "select",
+          "arg": "--model",
+          "options": [
+            "acestep-v15-turbo",
+            "acestep-v15-base"
+          ],
+          "group": "advanced"
+        },
+        {
+          "name": "lm",
+          "label": "LM",
+          "type": "select",
+          "arg": "--lm",
+          "options": [
+            "acestep-5Hz-lm-0.6B",
+            "acestep-5Hz-lm-1.7B"
+          ],
+          "group": "advanced"
+        },
+        {
+          "name": "no_lm",
+          "label": "Sem LM",
+          "type": "checkbox",
+          "arg": "--no-lm",
+          "group": "advanced"
+        },
+        {
+          "name": "sample_query",
+          "label": "Sample query",
+          "type": "text",
+          "arg": "--sample-query",
+          "help": "Modo simples: o LM escreve caption/letra/metadados.",
+          "group": "advanced"
+        },
+        {
+          "name": "format_input",
+          "label": "LM melhora prompt/letra",
+          "type": "checkbox",
+          "arg": "--format-input",
+          "group": "advanced"
+        },
+        {
+          "name": "reference_audio",
+          "label": "Áudio de referência",
+          "type": "file",
+          "arg": "--reference-audio",
+          "accept": "audio/*",
+          "group": "advanced"
+        },
+        {
+          "name": "lora",
+          "label": "LoRA/LoKr",
+          "type": "file",
+          "arg": "--lora",
+          "accept": ".safetensors,.pt,.bin",
+          "group": "advanced"
+        },
+        {
+          "name": "lora_scale",
+          "label": "LoRA scale",
+          "type": "number",
+          "arg": "--lora-scale",
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "music",
+        "tagline": "Componha músicas a partir de uma descrição com ACE-Step."
+      }
+    },
+    "audio.effect": {
+      "label": "Sound Effect",
+      "category": "audio",
+      "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. ROCm/gfx1102.",
+      "command": [
+        "audio",
+        "effect"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "wav"
+      },
+      "artifacts": [
+        {
+          "type": "audio",
+          "glob": "*.wav"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "prompt",
+          "label": "Prompt (inglês/chinês)",
+          "type": "textarea",
+          "positional": true,
+          "required": true,
+          "placeholder": "A dog barking loudly in a park.",
+          "group": "primary"
+        },
+        {
+          "name": "seconds",
+          "label": "Duração (s)",
+          "type": "number",
+          "arg": "--seconds",
+          "default": 10,
+          "min": 0.1,
+          "max": 30,
+          "step": 0.5,
+          "group": "primary"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "default": 100,
+          "min": 10,
+          "max": 150,
+          "group": "advanced"
+        },
+        {
+          "name": "cfg_scale",
+          "label": "CFG",
+          "type": "number",
+          "arg": "--cfg-scale",
+          "default": 4.0,
+          "min": 1,
+          "max": 8,
+          "step": 0.1,
+          "group": "advanced"
+        },
+        {
+          "name": "sigma_shift",
+          "label": "Sigma shift",
+          "type": "number",
+          "arg": "--sigma-shift",
+          "default": 5.0,
+          "min": 0,
+          "max": 10,
+          "step": 0.1,
+          "group": "advanced"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": -1,
+          "group": "advanced"
+        },
+        {
+          "name": "negative_prompt",
+          "label": "Negative prompt",
+          "type": "text",
+          "arg": "--negative-prompt",
+          "placeholder": "music, speech, hiss",
+          "group": "advanced"
+        },
+        {
+          "name": "max_inference_seconds",
+          "label": "Janela de inferência",
+          "type": "integer",
+          "arg": "--max-inference-seconds",
+          "default": 30,
+          "min": 1,
+          "max": 30,
+          "group": "advanced"
+        },
+        {
+          "name": "device",
+          "label": "Device",
+          "type": "select",
+          "arg": "--device",
+          "options": [
+            "cuda",
+            "cpu"
+          ],
+          "default": "cuda",
+          "group": "advanced"
+        },
+        {
+          "name": "dtype",
+          "label": "Dtype",
+          "type": "select",
+          "arg": "--dtype",
+          "options": [
+            "bfloat16",
+            "float16",
+            "float32"
+          ],
+          "default": "bfloat16",
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "sfx",
+        "tagline": "Descreva um efeito e gere o som com MOSS SoundEffect."
+      }
+    },
+    "image.create": {
+      "label": "Criar imagem",
+      "category": "image",
+      "description": "Texto para imagem com FLUX.2 Klein 4B (Vulkan).",
+      "command": [
+        "image",
+        "create"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "png"
+      },
+      "artifacts": [
+        {
+          "type": "image",
+          "glob": "*.png"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "prompt",
+          "label": "Prompt",
+          "type": "textarea",
+          "arg": "--prompt",
+          "required": true,
+          "placeholder": "a red fox reading a book, watercolor",
+          "group": "primary"
+        },
+        {
+          "name": "negative",
+          "label": "Negative prompt",
+          "type": "textarea",
+          "arg": "--negative",
+          "group": "primary"
+        },
+        {
+          "name": "preset",
+          "label": "Preset",
+          "type": "select",
+          "arg": "--preset",
+          "options": [
+            "standard",
+            "fast",
+            "quality",
+            "print",
+            "portrait",
+            "landscape",
+            "edit"
+          ],
+          "group": "primary"
+        },
+        {
+          "name": "profile",
+          "label": "Perfil",
+          "type": "select",
+          "arg": "--profile",
+          "options": [
+            "distilled",
+            "base"
+          ],
+          "group": "advanced"
+        },
+        {
+          "name": "aspect",
+          "label": "Aspect",
+          "type": "select",
+          "arg": "--aspect",
+          "options": [
+            "1:1",
+            "3:4",
+            "4:3",
+            "9:16",
+            "16:9"
+          ],
+          "group": "primary"
+        },
+        {
+          "name": "width",
+          "label": "Largura",
+          "type": "integer",
+          "arg": "--width",
+          "min": 256,
+          "max": 2048,
+          "step": 16,
+          "default": 1024,
+          "group": "advanced"
+        },
+        {
+          "name": "height",
+          "label": "Altura",
+          "type": "integer",
+          "arg": "--height",
+          "min": 256,
+          "max": 2048,
+          "step": 16,
+          "default": 1024,
+          "group": "advanced"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "min": 1,
+          "max": 100,
+          "group": "advanced"
+        },
+        {
+          "name": "cfg",
+          "label": "CFG",
+          "type": "number",
+          "arg": "--cfg",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "group": "advanced"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": 42,
+          "group": "advanced"
+        },
+        {
+          "name": "batch",
+          "label": "Batch",
+          "type": "integer",
+          "arg": "--batch",
+          "default": 1,
+          "min": 1,
+          "max": 16,
+          "group": "primary"
+        }
+      ],
+      "ui": {
+        "icon": "image",
+        "tagline": "Texto em imagem com FLUX.2 Klein 4B."
+      }
+    },
+    "image.edit": {
+      "label": "Editar imagem",
+      "category": "image",
+      "description": "Edição/inpainting com FLUX.2 Klein 4B.",
+      "command": [
+        "image",
+        "edit"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "png"
+      },
+      "artifacts": [
+        {
+          "type": "image",
+          "glob": "*.png"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "ref_image",
+          "label": "Imagem de referência",
+          "type": "file",
+          "arg": "--ref-image",
+          "accept": "image/*",
+          "required": true,
+          "group": "primary"
+        },
+        {
+          "name": "init_image",
+          "label": "Imagem inicial (opcional)",
+          "type": "file",
+          "arg": "--init-image",
+          "accept": "image/*",
+          "group": "advanced"
+        },
+        {
+          "name": "mask",
+          "label": "Máscara (opcional)",
+          "type": "file",
+          "arg": "--mask",
+          "accept": "image/*",
+          "group": "advanced"
+        },
+        {
+          "name": "prompt",
+          "label": "Prompt",
+          "type": "textarea",
+          "arg": "--prompt",
+          "required": true,
+          "placeholder": "turn it into a watercolor painting",
+          "group": "primary"
+        },
+        {
+          "name": "negative",
+          "label": "Negative prompt",
+          "type": "textarea",
+          "arg": "--negative",
+          "group": "advanced"
+        },
+        {
+          "name": "strength",
+          "label": "Força",
+          "type": "number",
+          "arg": "--strength",
+          "default": 0.75,
+          "min": 0,
+          "max": 1,
+          "step": 0.05,
+          "group": "primary"
+        },
+        {
+          "name": "preset",
+          "label": "Preset",
+          "type": "select",
+          "arg": "--preset",
+          "options": [
+            "standard",
+            "fast",
+            "quality",
+            "print",
+            "portrait",
+            "landscape",
+            "edit"
+          ],
+          "group": "advanced"
+        },
+        {
+          "name": "profile",
+          "label": "Perfil",
+          "type": "select",
+          "arg": "--profile",
+          "options": [
+            "distilled",
+            "base"
+          ],
+          "group": "advanced"
+        },
+        {
+          "name": "width",
+          "label": "Largura",
+          "type": "integer",
+          "arg": "--width",
+          "min": 256,
+          "max": 2048,
+          "step": 16,
+          "default": 1024,
+          "group": "advanced"
+        },
+        {
+          "name": "height",
+          "label": "Altura",
+          "type": "integer",
+          "arg": "--height",
+          "min": 256,
+          "max": 2048,
+          "step": 16,
+          "default": 1024,
+          "group": "advanced"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "min": 1,
+          "max": 100,
+          "group": "advanced"
+        },
+        {
+          "name": "cfg",
+          "label": "CFG",
+          "type": "number",
+          "arg": "--cfg",
+          "min": 0,
+          "max": 20,
+          "step": 0.1,
+          "group": "advanced"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": 42,
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "imageEdit",
+        "tagline": "Edite e compare imagens com FLUX.2 Klein 4B."
+      }
+    },
+    "model3d.create": {
+      "label": "Imagem para 3D",
+      "category": "model3d",
+      "description": "Imagem para GLB texturizado com TRELLIS.2. ROCm/gfx1102.",
+      "command": [
+        "model3d",
+        "create"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "glb"
+      },
+      "artifacts": [
+        {
+          "type": "model",
+          "glob": "*.glb"
+        },
+        {
+          "type": "image",
+          "glob": "*.png"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "image",
+          "label": "Imagem de entrada",
+          "type": "file",
+          "positional": true,
+          "accept": "image/*",
+          "required": true,
+          "group": "primary"
+        },
+        {
+          "name": "pipeline",
+          "label": "Pipeline",
+          "type": "select",
+          "arg": "--pipeline",
+          "options": [
+            "512",
+            "1024",
+            "1024_cascade"
+          ],
+          "default": "512",
+          "group": "primary"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": 42,
+          "group": "advanced"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "default": 12,
+          "min": 4,
+          "max": 50,
+          "group": "primary"
+        },
+        {
+          "name": "texture_size",
+          "label": "Textura",
+          "type": "select",
+          "arg": "--texture-size",
+          "options": [
+            "1024",
+            "2048",
+            "4096"
+          ],
+          "default": "1024",
+          "group": "primary"
+        },
+        {
+          "name": "decimation",
+          "label": "Faces alvo",
+          "type": "integer",
+          "arg": "--decimation",
+          "default": 200000,
+          "min": 5000,
+          "max": 1000000,
+          "group": "primary"
+        },
+        {
+          "name": "normal_map",
+          "label": "Normal map",
+          "type": "checkbox",
+          "arg": "--normal-map",
+          "false_arg": "--no-normal-map",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "remove_hidden",
+          "label": "Remover faces internas",
+          "type": "checkbox",
+          "arg": "--remove-hidden",
+          "false_arg": "--no-remove-hidden",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "one_sided_remesh",
+          "label": "Remesh one-sided",
+          "type": "checkbox",
+          "arg": "--one-sided-remesh",
+          "group": "advanced"
+        },
+        {
+          "name": "simplifier",
+          "label": "Simplifier",
+          "type": "select",
+          "arg": "--simplifier",
+          "options": [
+            "auto",
+            "cumesh",
+            "meshopt"
+          ],
+          "default": "auto",
+          "group": "advanced"
+        },
+        {
+          "name": "profile",
+          "label": "Perfil",
+          "type": "select",
+          "arg": "--profile",
+          "options": [
+            "low-vram",
+            "all-gpu"
+          ],
+          "default": "low-vram",
+          "group": "advanced"
+        },
+        {
+          "name": "stream",
+          "label": "Weight streaming",
+          "type": "checkbox",
+          "arg": "--stream",
+          "false_arg": "--no-stream",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "attn",
+          "label": "Atenção",
+          "type": "select",
+          "arg": "--attn",
+          "options": [
+            "auto",
+            "flash_attn",
+            "sdpa"
+          ],
+          "default": "sdpa",
+          "group": "advanced"
+        },
+        {
+          "name": "decode_tiles",
+          "label": "Decode tiles",
+          "type": "select",
+          "arg": "--decode-tiles",
+          "options": [
+            "auto",
+            "off",
+            "force"
+          ],
+          "default": "auto",
+          "group": "advanced"
+        },
+        {
+          "name": "bvh",
+          "label": "BVH",
+          "type": "select",
+          "arg": "--bvh",
+          "options": [
+            "gpu",
+            "cpu"
+          ],
+          "default": "gpu",
+          "group": "advanced"
+        },
+        {
+          "name": "texture_fill",
+          "label": "Texture fill",
+          "type": "select",
+          "arg": "--texture-fill",
+          "options": [
+            "gpu",
+            "telea"
+          ],
+          "default": "gpu",
+          "group": "advanced"
+        },
+        {
+          "name": "alpha_mask",
+          "label": "Alpha mask",
+          "type": "checkbox",
+          "arg": "--alpha-mask",
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "model3d",
+        "tagline": "Imagem em modelo 3D texturizado com TRELLIS.2."
+      }
+    },
+    "rig.create": {
+      "label": "Rig de malha",
+      "category": "rig",
+      "description": "Malha 3D para esqueleto + skin com SkinTokens. ROCm/gfx1102.",
+      "command": [
+        "rig",
+        "create"
+      ],
+      "output": {
+        "arg": "-o",
+        "ext": "glb"
+      },
+      "artifacts": [
+        {
+          "type": "model",
+          "glob": "*.glb"
+        }
+      ],
+      "advanced": true,
+      "fields": [
+        {
+          "name": "input",
+          "label": "Malha (.glb/.obj/.fbx)",
+          "type": "file",
+          "positional": true,
+          "accept": ".glb,.gltf,.obj,.fbx",
+          "required": true,
+          "group": "primary"
+        },
+        {
+          "name": "use_transfer",
+          "label": "Preservar textura/escala",
+          "type": "checkbox",
+          "arg": "--use-transfer",
+          "false_arg": "--no-transfer",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "use_skeleton",
+          "label": "Skin-only (usar esqueleto existente)",
+          "type": "checkbox",
+          "arg": "--use-skeleton",
+          "group": "primary"
+        },
+        {
+          "name": "use_postprocess",
+          "label": "Pós-processar pesos (voxel)",
+          "type": "checkbox",
+          "arg": "--use-postprocess",
+          "group": "advanced"
+        },
+        {
+          "name": "top_k",
+          "label": "Top K",
+          "type": "integer",
+          "arg": "--top-k",
+          "default": 5,
+          "min": 1,
+          "max": 200,
+          "group": "advanced"
+        },
+        {
+          "name": "top_p",
+          "label": "Top P",
+          "type": "number",
+          "arg": "--top-p",
+          "default": 0.95,
+          "min": 0.1,
+          "max": 1,
+          "step": 0.01,
+          "group": "advanced"
+        },
+        {
+          "name": "temperature",
+          "label": "Temperatura",
+          "type": "number",
+          "arg": "--temperature",
+          "default": 1.0,
+          "min": 0.1,
+          "max": 2,
+          "step": 0.05,
+          "group": "advanced"
+        },
+        {
+          "name": "repetition_penalty",
+          "label": "Repetition penalty",
+          "type": "number",
+          "arg": "--repetition-penalty",
+          "default": 2.0,
+          "min": 0.5,
+          "max": 3,
+          "step": 0.1,
+          "group": "advanced"
+        },
+        {
+          "name": "num_beams",
+          "label": "Beams",
+          "type": "integer",
+          "arg": "--num-beams",
+          "default": 10,
+          "min": 1,
+          "max": 20,
+          "group": "advanced"
+        },
+        {
+          "name": "device",
+          "label": "Device",
+          "type": "select",
+          "arg": "--device",
+          "options": [
+            "auto",
+            "cuda",
+            "cpu"
+          ],
+          "default": "auto",
+          "group": "advanced"
+        },
+        {
+          "name": "auto_cpu_fallback",
+          "label": "Fallback automático para CPU",
+          "type": "checkbox",
+          "arg": "--auto-cpu-fallback",
+          "false_arg": "--no-auto-cpu-fallback",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "rig",
+        "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens."
+      }
+    }
+  }
+}

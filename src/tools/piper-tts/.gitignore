@@ -1,0 +1,8 @@
+
+
+output
+
+# AppImage build artifacts
+.build-appimage/
+AppDir/
+*.AppImage

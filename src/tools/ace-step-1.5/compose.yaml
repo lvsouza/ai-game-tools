@@ -1,0 +1,60 @@
+# ACE-Step 1.5 — CPU-only Docker alternative (the AppImage/CLI is primary).
+#
+# UI + API : http://localhost:7860   (Gradio; REST API on same port)
+# Pure API : ACESTEP_MODE=api docker compose up   -> http://localhost:8001
+# Headless : ACESTEP_MODE=generate docker compose run --rm acestep --example example_01
+
+name: ace-step
+
+services:
+  acestep:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: ace-step-1.5-cpu:latest
+    container_name: acestep
+
+    ipc: host
+    shm_size: "4gb"
+
+    ports:
+      - "7860:7860"
+      - "8001:8001"
+
+    volumes:
+      - ./checkpoints:/app/checkpoints:Z
+      - ./output:/app/output:Z
+      - ./gradio_outputs:/app/gradio_outputs:Z
+      - ./hf_cache:/app/hf_cache:Z
+
+    environment:
+      ACESTEP_MODE: ${ACESTEP_MODE:-gradio}
+      GRADIO_PORT: "7860"
+      ACESTEP_API_PORT: "8001"
+      ACESTEP_DEVICE: cpu
+      ACESTEP_LM_DEVICE: cpu
+      ACESTEP_LM_BACKEND: pt
+      ACESTEP_CONSTRAINED_DECODING: "false"
+      ACESTEP_CONFIG_PATH: ${ACESTEP_CONFIG_PATH:-acestep-v15-turbo}
+      ACESTEP_LM_MODEL_PATH: ${ACESTEP_LM_MODEL_PATH:-acestep-5Hz-lm-0.6B}
+      ACESTEP_CHECKPOINTS_DIR: /app/checkpoints
+      HF_HOME: /app/hf_cache
+      LANGUAGE: ${LANGUAGE:-en}
+      ACESTEP_API_KEY: ${ACESTEP_API_KEY:-}
+      MALLOC_ARENA_MAX: "2"
+      MALLOC_TRIM_THRESHOLD_: "131072"
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://localhost:7860/health >/dev/null 2>&1 ||
+          curl -fsS http://localhost:8001/health >/dev/null 2>&1 ||
+          curl -fsS http://localhost:7860/ >/dev/null 2>&1 ||
+          exit 1
+      interval: 30s
+      timeout: 10s
+      start_period: 600s
+      retries: 3

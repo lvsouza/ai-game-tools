@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.2",
+  "name": "acestepmusic",
+  "version": "1.5.0",
+  "commit": "ca1e85fe9430179831e6bc6be790c332190a3866",
+  "description": "ACE-Step 1.5 music generation and editing CLI, CPU-only. Text/lyrics in, audio out; cover/repaint/reference; lego/extract/complete/stems; analyze/annotate; LoRA/LoKr training. Self-contained AppImage; models embedded.",
+  "stdout": "With --json, every command prints one JSON document on stdout. Logs/progress go to stderr.",
+  "requirements": {
+    "platform": "Linux x86_64",
+    "gpu": "none (CPU-only)",
+    "disk_gib": 20,
+    "network": "not required for embedded models; optional models can be downloaded",
+    "concurrency": "one track at a time; --count and stems run sequentially"
+  },
+  "commands": {
+    "generate": {
+      "summary": "Text/lyrics -> music (text2music).",
+      "usage": "acestepmusic generate --prompt TEXT [options] -o OUT.wav",
+      "options": {
+        "prompt": {"type": "string", "aliases": ["-p"]},
+        "lyrics": {"type": "string"},
+        "lyrics-file": {"type": "string"},
+        "example": {"type": "string"},
+        "instrumental": {"type": "boolean", "default": false},
+        "duration": {"type": "number", "default": 120, "minimum": 10, "maximum": 600},
+        "bpm": {"type": "integer", "minimum": 30, "maximum": 300},
+        "keyscale": {"type": "string"},
+        "timesignature": {"type": "string"},
+        "vocal-language": {"type": "string"},
+        "format": {"type": "enum", "enum": ["wav", "wav32", "flac", "mp3", "opus", "aac"], "default": "wav"},
+        "output": {"type": "string", "aliases": ["-o"]},
+        "count": {"type": "integer", "default": 1, "minimum": 1, "aliases": ["--batch"]},
+        "seed": {"type": "integer", "default": -1},
+        "steps": {"type": "integer", "description": "auto: turbo 8, base 32"},
+        "shift": {"type": "number", "description": "auto: turbo 3.0, base 1.0"},
+        "guidance-scale": {"type": "number", "description": "auto: turbo 1.0, base 7.0"},
+        "infer-method": {"type": "enum", "enum": ["ode", "sde"], "default": "ode"},
+        "sampler-mode": {"type": "enum", "enum": ["euler", "heun"], "default": "euler"},
+        "velocity-norm-threshold": {"type": "number", "default": 0.0},
+        "velocity-ema-factor": {"type": "number", "default": 0.0},
+        "cfg-interval-start": {"type": "number", "default": 0.0},
+        "cfg-interval-end": {"type": "number", "default": 1.0},
+        "use-adg": {"type": "boolean", "default": false},
+        "timesteps": {"type": "string", "description": "comma-separated timesteps; overrides steps/shift"},
+        "model": {"type": "string"},
+        "lm": {"type": "string", "default": "acestep-5Hz-lm-0.6B"},
+        "no-lm": {"type": "boolean", "default": false},
+        "constrained-decoding": {"type": "boolean", "default": false},
+        "dcw": {"type": "boolean", "description": "force DCW on/off; turbo default on"},
+        "reference-audio": {"type": "string", "description": "style reference (text2music only)"},
+        "sample-query": {"type": "string", "description": "Simple Mode: LM writes caption/lyrics/metas"},
+        "format-input": {"type": "boolean", "description": "LM enhances caption/lyrics"},
+        "lora": {"type": "string"},
+        "lora-scale": {"type": "number", "default": 1.0, "minimum": 0.0, "maximum": 1.0},
+        "json": {"type": "boolean"},
+        "quiet": {"type": "boolean"},
+        "dry-run": {"type": "boolean"},
+        "timeout": {"type": "integer"}
+      },
+      "outputs": {"stdout_json": ["command", "task_type", "output", "outputs", "count", "format", "model", "lm", "device", "elapsed_seconds", "caption", "instrumental", "thinking", "source", "reference", "start", "end", "cover_strength", "track", "tracks", "instruction", "lora", "lora_scale"]}
+    },
+    "cover": {
+      "summary": "Keep structure/melody, change style/lyrics/timbre.",
+      "usage": "acestepmusic cover SRC.wav --prompt TEXT [--lyrics ...] [--cover-strength 0.8] [-o OUT.wav] [--count N] [--lora PATH] --json",
+      "required": ["src-audio", "prompt"],
+      "model": "acestep-v15-turbo"
+    },
+    "repaint": {
+      "summary": "Regenerate a 3-90s region using the surrounding context.",
+      "usage": "acestepmusic repaint SRC.wav --start 10 --end 20 --prompt TEXT [--repaint-mode balanced] [--repaint-strength 0.5] --json",
+      "required": ["src-audio", "prompt", "start", "end"],
+      "model": "acestep-v15-turbo"
+    },
+    "lego": {
+      "summary": "Add one instrument track in context.",
+      "usage": "acestepmusic lego SRC.wav --track guitar --prompt TEXT --json",
+      "required": ["src-audio", "prompt", "track-name"],
+      "model": "acestep-v15-base"
+    },
+    "extract": {
+      "summary": "Isolate one track from a mix.",
+      "usage": "acestepmusic extract SRC.wav --track vocals [-o OUT.wav] --json",
+      "required": ["src-audio", "track-name"],
+      "model": "acestep-v15-base"
+    },
+    "complete": {
+      "summary": "Add accompaniment to a track (vocal2bgm with a vocal source).",
+      "usage": "acestepmusic complete SRC.wav --tracks drums,bass,guitar --prompt TEXT --json",
+      "required": ["src-audio", "prompt", "tracks"],
+      "model": "acestep-v15-base"
+    },
+    "stems": {
+      "summary": "Extract all requested tracks sequentially.",
+      "usage": "acestepmusic stems SRC.wav [--tracks vocals,drums,bass] --json",
+      "required": ["src-audio"],
+      "model": "acestep-v15-base"
+    },
+    "analyze": {
+      "summary": "Audio -> caption, lyrics, BPM, key, time signature, language, genre.",
+      "usage": "acestepmusic analyze SRC.wav [--codes-only] --json",
+      "options": {"src-audio": {"type": "string"}, "codes-only": {"type": "boolean"}, "instrumental": {"type": "boolean"}, "model": {"type": "string"}, "lm": {"type": "string"}, "json": {"type": "boolean"}, "quiet": {"type": "boolean"}}
+    },
+    "annotate": {
+      "summary": "Auto-label a directory; writes sidecars and dataset.json.",
+      "usage": "acestepmusic annotate --audio-dir DIR [--output dataset.json] [--no-sidecars] --json",
+      "options": {"audio-dir": {"type": "string"}, "output": {"type": "string"}, "sidecars": {"type": "boolean", "default": true}, "instrumental": {"type": "boolean"}, "no-transcribe-lyrics": {"type": "boolean"}, "model": {"type": "string"}, "lm": {"type": "string"}, "json": {"type": "boolean"}, "quiet": {"type": "boolean"}}
+    },
+    "train": {
+      "summary": "LoRA/LoKr training from preprocessed tensors (CPU; very slow).",
+      "usage": "acestepmusic train preprocess|lora|lokr|vanilla|estimate [options]",
+      "subcommands": {
+        "preprocess": {"usage": "acestepmusic train preprocess --audio-dir DIR --tensor-output DIR [--dataset-json FILE] [--model-variant turbo|base]"},
+        "lora": {"usage": "acestepmusic train lora --dataset-dir DIR --output-dir DIR [--model-variant ...] [--epochs N] [--lr F] [--rank N]"},
+        "lokr": {"usage": "acestepmusic train lokr --dataset-dir DIR --output-dir DIR [--lokr-linear-dim N] [--lokr-factor N]"},
+        "vanilla": {"usage": "acestepmusic train vanilla --dataset-dir DIR --output-dir DIR"},
+        "estimate": {"usage": "acestepmusic train estimate --dataset-dir DIR"}
+      },
+      "notes": "Use `acestepmusic train <sub> --help` for every flag. Load the adapter with generate --lora PATH --lora-scale F."
+    },
+    "models": {"summary": "Model inventory/download.", "usage": "acestepmusic models list|verify|path|download [--json]"},
+    "info": {"summary": "Paths, torch, device.", "usage": "acestepmusic info [--json]"},
+    "devices": {"summary": "Device list (always CPU).", "usage": "acestepmusic devices"},
+    "examples": {"summary": "Bundled text2music examples.", "usage": "acestepmusic examples list [--json]"},
+    "schema": {"summary": "This schema (optionally one command).", "usage": "acestepmusic schema [command]"},
+    "help": {"summary": "Embedded manual.", "usage": "acestepmusic help [topic] | help --list | help --json | help all"},
+    "install": {"summary": "Install runtime + weights.", "usage": "acestepmusic --install [--force]"},
+    "uninstall": {"summary": "Remove command, PATH entry and data dir.", "usage": "acestepmusic --uninstall"},
+    "serve": {"summary": "Optional local UI/API for manual testing (not required for CLI).", "usage": "acestepmusic serve [--host 127.0.0.1] [--port 7860]"}
+  },
+  "exit_codes": {"0": "ok", "2": "usage", "3": "not found", "4": "runtime/OOM/invalid audio/timeout", "6": "install error"}
+}

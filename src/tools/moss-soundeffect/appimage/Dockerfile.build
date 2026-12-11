@@ -1,0 +1,59 @@
+# Runtime reproduzivel do AppImage mosssfx (Python standalone + PyTorch ROCm gfx1102).
+# Saida: /opt/prefix (CPython relocavel + torch/torchaudio + deps + pacote moss)
+#         /work/src   (CLI/backend/UI do mosssfx)
+FROM ubuntu:24.04
+
+ARG GPU_ARCH=gfx1102
+ARG MOSS_COMMIT=6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0
+ARG TORCH_PIN=2.13.0+rocm10.2.0
+ARG TORCHAUDIO_PIN=2.11.0.2+rocm10.2.0
+ARG ROCM_PIN=10.2.0
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    GPU_ARCH=${GPU_ARCH} \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    HF_HOME=/tmp/hf
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      git curl ca-certificates build-essential pkg-config tar gzip \
+      python3 python3-venv python3-dev \
+      libjpeg-dev zlib1g-dev \
+      libgl1 libglib2.0-0 libnuma1 libdrm2 libelf1 libpciaccess0 libgomp1 \
+      libsndfile1 ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
+    && ln -sf /root/.local/bin/uv /usr/local/bin/uv
+
+# CPython relocavel (python-build-standalone) em um prefixo curto.
+ENV UV_PYTHON_INSTALL_DIR=/opt/uvpy
+RUN uv python install 3.12 \
+    && mv /opt/uvpy/cpython-3.12.*-linux-x86_64-gnu /opt/prefix \
+    && /opt/prefix/bin/python3.12 -m pip --version
+
+# PyTorch ROCm com kernels gfx1102.
+RUN /opt/prefix/bin/python3.12 -m pip install --break-system-packages --no-cache-dir \
+      --index-url https://stable.repo.amd.com/rocm/whl-next/ \
+      --extra-index-url https://pypi.org/simple \
+      "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
+      "torchaudio==${TORCHAUDIO_PIN}" \
+    && /opt/prefix/bin/python3.12 -c "import torch; print('torch', torch.__version__, '| hip', torch.version.hip); assert torch.version.hip"
+
+# Codigo upstream pinado + pacote moss_soundeffect_v2.
+COPY constraints.txt /work/constraints.txt
+RUN git clone https://github.com/OpenMOSS/MOSS-TTS.git /work/MOSS-TTS \
+    && git -C /work/MOSS-TTS checkout -q "${MOSS_COMMIT}" \
+    && git -C /work/MOSS-TTS rev-parse HEAD > /work/MOSS-TTS/.image-revision \
+    && sed -i '/"gradio==/d' /work/MOSS-TTS/moss_soundeffect_v2/pyproject.toml \
+    && /opt/prefix/bin/python3.12 -m pip install --break-system-packages --no-cache-dir \
+       -c /work/constraints.txt /work/MOSS-TTS/moss_soundeffect_v2
+
+# App CLI/backend (a UI web Gradio foi substituída por `aigametools ui`).
+COPY backend.py generate.py /work/src/
+
+COPY appimage/build-env.sh /work/build-env.sh
+RUN PREFIX=/opt/prefix WORK=/work GPU_ARCH="${GPU_ARCH}" bash /work/build-env.sh
+
+RUN rm -rf /work/MOSS-TTS/.git /work/MOSS-TTS/finetuning /work/MOSS-TTS/clis

@@ -1,0 +1,683 @@
+#!/usr/bin/env bash
+#
+# aigametools - unified dispatcher for the local AI generation suite.
+#
+# Runs tools directly from the AppImage bundle (no payload copy). One web UI is
+# available through `aigametools ui`; per-tool --serve was removed.
+#
+set -euo pipefail
+
+AIGAMETOOLS_VERSION="1.0.0"
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+SELF_DIR="$(dirname "$SELF")"
+
+if [ -n "${AIGAMETOOLS_BUNDLE:-}" ]; then
+  BUNDLE="$AIGAMETOOLS_BUNDLE"
+elif [ "$(basename "$SELF_DIR")" = "bin" ]; then
+  BUNDLE="$(cd "$SELF_DIR/../.." && pwd)"
+else
+  BUNDLE="$(cd "$SELF_DIR/.." && pwd)"
+fi
+BUNDLE="$(cd "$BUNDLE" && pwd)"
+
+# AIGAMETOOLS_HOME holds our project files (ui/, schema.json, fetch helpers).
+if [ -n "${AIGAMETOOLS_HOME:-}" ]; then
+  HOME_DIR="$AIGAMETOOLS_HOME"
+elif [ -f "$BUNDLE/usr/share/aigametools/ui/server.py" ]; then
+  HOME_DIR="$BUNDLE/usr/share/aigametools"
+elif [ -f "$SELF_DIR/../ui/server.py" ]; then
+  HOME_DIR="$(cd "$SELF_DIR/.." && pwd)"
+else
+  HOME_DIR="$BUNDLE/usr/share/aigametools"
+fi
+
+# AIGAMETOOLS_TOOLS_DIR holds the per-tool runtimes.
+if [ -n "${AIGAMETOOLS_TOOLS_DIR:-}" ]; then
+  TOOLS_DIR="$AIGAMETOOLS_TOOLS_DIR"
+elif [ -d "$BUNDLE/usr/share/aigametools/tools" ]; then
+  TOOLS_DIR="$BUNDLE/usr/share/aigametools/tools"
+elif [ -d "$HOME_DIR/tools" ]; then
+  TOOLS_DIR="$HOME_DIR/tools"
+else
+  TOOLS_DIR="$BUNDLE/usr/share/aigametools/tools"
+fi
+
+UI_DIR="${AIGAMETOOLS_UI_DIR:-$HOME_DIR/ui}"
+if [ ! -f "$UI_DIR/server.py" ] && [ -f "$SELF_DIR/../ui/server.py" ]; then
+  UI_DIR="$SELF_DIR/../ui"
+fi
+DATA_DIR="${AIGAMETOOLS_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/aigametools}"
+
+if [ -n "${AIGAMETOOLS_MODE:-}" ]; then
+  MODE="$AIGAMETOOLS_MODE"
+elif [ -n "${AIGAMETOOLS_BUNDLE:-}" ] || [ -d "$BUNDLE/usr/share/aigametools/tools" ]; then
+  MODE="appimage"
+else
+  MODE="container"
+fi
+
+EXIT_USAGE=2
+EXIT_NOT_FOUND=3
+EXIT_RUNTIME=4
+EXIT_INSTALL=6
+
+die() {
+  printf 'error: %s\n' "$1" >&2
+  exit "${2:-$EXIT_USAGE}"
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+tool_file() {
+  case "$1" in
+    acestepmusic) printf '%s\n' "$TOOLS_DIR/acestepmusic/usr/bin/acestepmusic" ;;
+    fluximage) printf '%s\n' "$TOOLS_DIR/fluximage/usr/bin/fluximage" ;;
+    mosssfx) printf '%s\n' "$TOOLS_DIR/mosssfx/usr/bin/mosssfx" ;;
+    pipertts) printf '%s\n' "$TOOLS_DIR/pipertts/usr/bin/pipertts" ;;
+    skintokensrig) printf '%s\n' "$TOOLS_DIR/skintokensrig/usr/bin/skintokensrig" ;;
+    trellis2model) printf '%s\n' "$TOOLS_DIR/trellis2model/usr/bin/trellis2model" ;;
+    *) return 1 ;;
+  esac
+}
+
+tool_root() {
+  case "$1" in
+    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+      printf '%s\n' "$TOOLS_DIR/$1" ;;
+    *) return 1 ;;
+  esac
+}
+
+tool_label() {
+  case "$1" in
+    acestepmusic) printf '%s\n' "Música (ACE-Step)" ;;
+    fluximage) printf '%s\n' "Imagem (FLUX.2 Klein)" ;;
+    mosssfx) printf '%s\n' "Sound Effect (MOSS)" ;;
+    pipertts) printf '%s\n' "Fala (Piper TTS)" ;;
+    skintokensrig) printf '%s\n' "Rig (SkinTokens)" ;;
+    trellis2model) printf '%s\n' "3D (TRELLIS.2)" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+read_version() {
+  local file="$1"
+  [ -f "$file" ] || return 0
+  sed -n 's/^[A-Z0-9_]*_VERSION="\([^"]*\)".*/\1/p' "$file" | head -n1
+}
+
+setup_env() {
+  local tool="$1"
+  local root data app
+  root="$(tool_root "$tool")" || return 1
+  data="$DATA_DIR/tools/$tool"
+  export AIGAMETOOLS_ROOT="$BUNDLE"
+  export AIGAMETOOLS_HOME="$HOME_DIR"
+  export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
+  export PYTHONDONTWRITEBYTECODE=1
+
+  # Container mode: build a lightweight installed-layout overlay in /data so the
+  # tool CLIs resolve their runtime from the image and their weights from /data.
+  if [ "$MODE" = "container" ] && [ "$tool" != "pipertts" ]; then
+    app="$data/app"
+    mkdir -p "$app/usr/bin" "$app/usr/share" "$data/models"
+    ln -sfn "$root/usr/bin/$tool" "$app/usr/bin/$tool"
+    if [ -d "$root/usr/share/$tool" ]; then
+      ln -sfn "$root/usr/share/$tool" "$app/usr/share/$tool"
+    fi
+    root="$app"
+  fi
+
+  case "$tool" in
+    acestepmusic) export ACESTEPMUSIC_ROOT="$root" ACESTEPMUSIC_DATA_DIR="$data" ;;
+    fluximage) export FLUXIMAGE_ROOT="$root" FLUXIMAGE_DATA_DIR="$data" ;;
+    mosssfx) export MOSSSFX_ROOT="$root" MOSSSFX_DATA_DIR="$data" ;;
+    pipertts) export PIPERTTS_ROOT="$root" PIPERTTS_DATA_DIR="$data" ;;
+    skintokensrig) export SKINTOKENS_ROOT="$root" SKINTOKENS_DATA_DIR="$data" ;;
+    trellis2model) export TRELLIS2MODEL_ROOT="$root" TRELLIS2MODEL_DATA_DIR="$data" ;;
+    *) return 1 ;;
+  esac
+  if [ "$MODE" = "container" ]; then
+    mkdir -p "$data/models" "$data/voices"
+    case "$tool" in
+      acestepmusic) export ACESTEPMUSIC_MODELS_DIR="$data/models" ;;
+      fluximage)
+        export FLUXIMAGE_MODELS_DIR="$data/models"
+        export FLUXIMAGE_BUNDLED_MODELS="$data/models"
+        ;;
+      mosssfx) export MOSSSFX_MODELS_DIR="$data/models" ;;
+      trellis2model) export TRELLIS2MODEL_MODELS_DIR="$data/models" ;;
+      pipertts) export PIPERTTS_VOICES_DIR="$data/voices" ;;
+      skintokensrig) : ;;
+    esac
+  fi
+  mkdir -p "$data"
+}
+
+print_dry_run() {
+  local bin="$1"
+  shift
+  printf 'AIGAMETOOLS_ROOT=%q %q' "$BUNDLE" "$bin"
+  printf ' %q' "$@"
+  printf '\n'
+}
+
+run_tool() {
+  local tool="$1"
+  shift || true
+  local bin
+  bin="$(tool_file "$tool")" || die "ferramenta desconhecida: $tool"
+  [ -x "$bin" ] || die "payload ausente para '$tool': $bin (bundle: $BUNDLE)" "$EXIT_NOT_FOUND"
+  setup_env "$tool"
+  if [ "${AIGAMETOOLS_DRY_RUN:-0}" = "1" ]; then
+    print_dry_run "$bin" "$@"
+    return 0
+  fi
+  exec "$bin" "$@"
+}
+
+serve_guard() {
+  die "o servidor web por ferramenta foi removido; use: aigametools ui" "$EXIT_USAGE"
+}
+
+# ---------------------------------------------------------------------------
+# audio
+# ---------------------------------------------------------------------------
+audio_speak() {
+  local sub="${1:-}"
+  case "$sub" in
+    speak|say|tts) shift; run_tool pipertts speak "$@" ;;
+    voices|voice) shift; run_tool pipertts voices "$@" ;;
+    info|help|version|schema) run_tool pipertts "$@" ;;
+    list|ls|search|find|download|install|add|remove|rm|uninstall|delete|clean|clear|refresh|update|path-install|path-uninstall)
+      run_tool pipertts "$@" ;;
+    "") run_tool pipertts help ;;
+    -*) run_tool pipertts speak "$@" ;;
+    *) run_tool pipertts speak "$@" ;;
+  esac
+}
+
+audio_music() {
+  local sub="${1:-}"
+  case "$sub" in
+    create|generate|gen|ttm) shift; run_tool acestepmusic generate "$@" ;;
+    serve|server|--serve|--server) serve_guard ;;
+    "") run_tool acestepmusic help ;;
+    -*) run_tool acestepmusic generate "$@" ;;
+    cover|remix|repaint|edit|lego|extract|stem|complete|stems|analyze|analysis|annotate|annotation|train|training|models|model|devices|list-devices|examples|example|schema|info|help|docs|version)
+      run_tool acestepmusic "$@" ;;
+    *) run_tool acestepmusic generate "$@" ;;
+  esac
+}
+
+audio_effect() {
+  local sub="${1:-}"
+  case "$sub" in
+    create|generate|gen) shift; run_tool mosssfx generate "$@" ;;
+    serve|server|--serve|--server) serve_guard ;;
+    "") run_tool mosssfx help ;;
+    -*) run_tool mosssfx generate "$@" ;;
+    models|model|devices|list-devices|info|schema|docs|help|version) run_tool mosssfx "$@" ;;
+    *) run_tool mosssfx generate "$@" ;;
+  esac
+}
+
+cmd_audio() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    speak|say|tts) audio_speak "$@" ;;
+    music|ttm|text-to-music) audio_music "$@" ;;
+    effect|sfx|sound-effect) audio_effect "$@" ;;
+    ""|help|-h|--help) help_audio ;;
+    *) die "comando de áudio desconhecido: $sub (use: speak, music, effect)" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# image / model3d / rig
+# ---------------------------------------------------------------------------
+cmd_image() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    create|generate|gen|t2i) run_tool fluximage generate "$@" ;;
+    edit|i2i|inpaint) run_tool fluximage edit "$@" ;;
+    serve|server|--serve|--server) serve_guard ;;
+    ""|help|-h|--help) help_image ;;
+    -*) run_tool fluximage generate "$@" ;;
+    inspect|metadata|models|model|devices|list-devices|info|schema|engine-help|--engine-help|version)
+      run_tool fluximage "$sub" "$@" ;;
+    *) run_tool fluximage "$sub" "$@" ;;
+  esac
+}
+
+cmd_model3d() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    create|generate|gen) run_tool trellis2model generate "$@" ;;
+    serve|server|--serve|--server) serve_guard ;;
+    ""|help|-h|--help) help_model3d ;;
+    -*) run_tool trellis2model generate "$@" ;;
+    shape|texture|texture-mesh|texture_mesh|background|post|preview|artifacts|jobs|models|model|devices|list-devices|info|inspect|metadata|schema|docs|version)
+      run_tool trellis2model "$sub" "$@" ;;
+    *) run_tool trellis2model generate "$sub" "$@" ;;
+  esac
+}
+
+cmd_rig() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    create|generate|gen|run|rig) run_tool skintokensrig rig "$@" ;;
+    serve|server|--serve|--server) serve_guard ;;
+    ""|help|-h|--help) help_rig ;;
+    -*) run_tool skintokensrig rig "$@" ;;
+    inspect|metadata|info-file|models|model|devices|list-devices|info|schema|docs|version)
+      run_tool skintokensrig "$sub" "$@" ;;
+    *) run_tool skintokensrig rig "$sub" "$@" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# ui
+# ---------------------------------------------------------------------------
+ui_main() {
+  [ -f "$UI_DIR/server.py" ] || die "UI não encontrada: $UI_DIR/server.py" "$EXIT_NOT_FOUND"
+  local py="${AIGAMETOOLS_UI_PYTHON:-}"
+  if [ -z "$py" ]; then
+    local bundled="$TOOLS_DIR/pipertts/usr/python/bin/python3"
+    if [ "$MODE" = "container" ] && command -v python3 >/dev/null 2>&1; then
+      py="python3"
+    elif [ -x "$bundled" ]; then
+      py="$bundled"
+    elif command -v python3 >/dev/null 2>&1; then
+      py="python3"
+    else
+      die "python3 não encontrado para iniciar a UI" "$EXIT_NOT_FOUND"
+    fi
+  fi
+  export AIGAMETOOLS_CLI="$SELF"
+  export AIGAMETOOLS_BUNDLE="$BUNDLE"
+  export AIGAMETOOLS_HOME="$HOME_DIR"
+  export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
+  exec "$py" "$UI_DIR/server.py" "$@"
+}
+
+# ---------------------------------------------------------------------------
+# fetch (container mode)
+# ---------------------------------------------------------------------------
+fetch_main() {
+  if [ "$MODE" = "appimage" ]; then
+    printf 'fetch indisponível no AppImage (100%% offline).\n' >&2
+    return "$EXIT_USAGE"
+  fi
+  local py="${AIGAMETOOLS_FETCH_PYTHON:-}"
+  if [ -z "$py" ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      py="python3"
+    else
+      die "python3 não encontrado para baixar pesos" "$EXIT_NOT_FOUND"
+    fi
+  fi
+  local -a args=("$@")
+  if [ ${#args[@]} -gt 0 ] && [ "${args[0]}" = "all" ]; then
+    args=(--all "${args[@]:1}")
+  fi
+  export AIGAMETOOLS_HOME="$HOME_DIR" AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_DATA_DIR="$DATA_DIR" AIGAMETOOLS_MODE="$MODE"
+  exec "$py" "$HOME_DIR/cli/fetch.py" --data-dir "$DATA_DIR" --tools-dir "$TOOLS_DIR" "${args[@]}"
+}
+
+# ---------------------------------------------------------------------------
+# help / info
+# ---------------------------------------------------------------------------
+help_main() {
+  cat <<'EOF'
+aigametools - suíte local de geração com IA em um único AppImage
+
+USO
+  aigametools <grupo> <ação> [opções]
+  aigametools ui [--host 127.0.0.1] [--port 7860] [--open]
+
+GRUPOS
+  audio speak     texto -> fala WAV (Piper, CPU)
+  audio music     texto/letra -> música (ACE-Step, CPU)
+  audio effect    texto -> efeito sonoro (MOSS, ROCm)
+  image create    texto -> imagem (FLUX.2, Vulkan)
+  image edit      imagem + prompt -> imagem editada
+  model3d create  imagem -> GLB texturizado (TRELLIS.2, ROCm)
+  rig create      malha -> esqueleto + skin (SkinTokens, ROCm)
+
+OUTROS
+  aigametools tools          lista as ferramentas
+  aigametools info [--json]  versões, bundle e diretório de dados
+  aigametools devices        disponibilidade de GPU/ROCm no host
+  aigametools schema [grupo] schema JSON (quando disponível)
+  aigametools run <tool> ... executa um binário interno diretamente
+  aigametools fetch [tool|all] baixa pesos sob demanda (modo container)
+  aigametools setup          cria o wrapper no PATH (sem copiar payloads)
+  aigametools unsetup        remove o wrapper do PATH
+  aigametools version        versão do dispatcher
+
+EXEMPLOS
+  aigametools audio speak --text "Olá, tudo bem?" --language pt -o fala.wav
+  aigametools audio music --prompt "rock instrumental" --duration 60 -o musica.wav
+  aigametools audio effect "A dog barking in a park." -o dog.wav
+  aigametools image create --prompt "a red fox reading a book" -o fox.png
+  aigametools model3d create foto.png -o modelo.glb
+  aigametools rig modelo.glb -o modelo_rigged.glb
+  aigametools ui --open
+
+O AppImage roda tudo diretamente do bundle. Saídas/caches vão para:
+  ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+Nenhum payload é copiado no primeiro uso.
+EOF
+}
+
+help_audio() {
+  cat <<'EOF'
+aigametools audio - áudio local
+
+  aigametools audio speak   Piper TTS (CPU)
+    --text TEXTO | --language ID | --voice ID | -o OUT.wav
+    --length-scale N | --noise-scale N | --noise-w N | --sentence-silence N
+
+  aigametools audio music   ACE-Step (CPU)
+    --prompt TEXTO | --lyrics TEXTO | --duration S | --instrumental
+    --format wav|flac|mp3 | --seed N | --steps N | -o OUT
+
+  aigametools audio effect  MOSS SoundEffect (ROCm/gfx1102)
+    "PROMPT EM INGLÊS/CHINÊS" | --seconds S | --steps N | --cfg-scale F
+    --seed N | --negative-prompt TEXTO | -o OUT.wav
+
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
+help_image() {
+  cat <<'EOF'
+aigametools image - imagens com FLUX.2 Klein 4B (Vulkan)
+
+  create (padrão): --prompt TEXTO | --negative TEXTO | --preset NOME
+                    --profile distilled|base | --aspect 1:1 | -o OUT.png
+  edit:            --ref-image ARQUIVO | --init-image ARQUIVO | --mask ARQUIVO
+                    --prompt TEXTO | --strength 0..1 | -o OUT.png
+
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
+help_model3d() {
+  cat <<'EOF'
+aigametools model3d - imagem para GLB com TRELLIS.2 (ROCm/gfx1102)
+
+  create (padrão): IMAGEM -o OUT.glb
+    --pipeline 512|1024|1024_cascade | --seed N | --steps N
+    --texture-size 1024|2048|4096 | --decimation N | --normal-map
+    --simplifier auto|cumesh|meshopt | --profile low-vram|all-gpu
+
+  estágios: shape, texture, texture-mesh, preview, artifacts
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
+help_rig() {
+  cat <<'EOF'
+aigametools rig - malha para esqueleto + skin com SkinTokens (ROCm/gfx1102)
+
+  create (padrão): MALHA -o OUT.glb
+    --no-transfer | --use-skeleton | --use-postprocess
+    --top-k N | --top-p F | --temperature F | --num-beams N
+    --device auto|cuda|cpu | --json
+
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
+tool_models_dir() {
+  local tool="$1" root
+  root="$(tool_root "$tool")" || return 1
+  if [ "$MODE" = "container" ]; then
+    printf '%s\n' "$DATA_DIR/tools/$tool/models"
+  else
+    case "$tool" in
+      acestepmusic) printf '%s\n' "$root/usr/share/acestepmusic/models" ;;
+      fluximage) printf '%s\n' "$root/usr/share/fluximage/models" ;;
+      mosssfx) printf '%s\n' "$root/usr/share/mosssfx/models" ;;
+      pipertts) printf '%s\n' "$root/usr/share/pipertts" ;;
+      skintokensrig) printf '%s\n' "$root/usr/share/skintokensrig/src" ;;
+      trellis2model) printf '%s\n' "$root/usr/share/trellis2model/models/hf" ;;
+      *) return 1 ;;
+    esac
+  fi
+}
+
+tool_models_present() {
+  local tool="$1" base root data
+  root="$(tool_root "$tool")" || return 1
+  data="$DATA_DIR/tools/$tool"
+  case "$tool" in
+    acestepmusic)
+      base="$(tool_models_dir "$tool")"
+      [ -f "$base/acestep-v15-turbo/model.safetensors" ] || [ -f "$base/acestep-v15-turbo/diffusion_pytorch_model.safetensors" ] || return 1
+      [ -f "$base/acestep-v15-base/model.safetensors" ] || [ -f "$base/acestep-v15-base/diffusion_pytorch_model.safetensors" ] || return 1
+      [ -f "$base/vae/diffusion_pytorch_model.safetensors" ] || return 1
+      [ -d "$base/Qwen3-Embedding-0.6B" ] || return 1
+      [ -d "$base/acestep-5Hz-lm-0.6B" ] || return 1
+      ;;
+    fluximage)
+      base="$(tool_models_dir "$tool")"
+      [ -f "$base/flux-2-klein-4b-Q8_0.gguf" ] || return 1
+      [ -f "$base/flux-2-klein-base-4b-Q8_0.gguf" ] || return 1
+      [ -f "$base/Qwen3-4B-Q8_0.gguf" ] || return 1
+      [ -f "$base/flux2-vae.safetensors" ] || return 1
+      ;;
+    mosssfx)
+      base="$(tool_models_dir "$tool")"
+      [ -f "$base/MOSS-SoundEffect-v2.0/model_index.json" ] || return 1
+      ;;
+    pipertts)
+      if [ -n "$(find "$data/voices" -maxdepth 1 -name '*.onnx' -print -quit 2>/dev/null)" ]; then
+        return 0
+      fi
+      [ -f "$root/usr/share/pipertts/catalog.tsv" ] && [ -n "$(find "$root/usr/share/pipertts/voices" -maxdepth 1 -name '*.onnx' -print -quit 2>/dev/null)" ]
+      ;;
+    skintokensrig)
+      base="$(tool_models_dir "$tool")"
+      [ -s "$base/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt" ] || return 1
+      [ -s "$base/experiments/skin_vae_2_10_32768/last.ckpt" ] || return 1
+      ;;
+    trellis2model)
+      base="$(tool_models_dir "$tool")"
+      [ -d "$base/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
+      ;;
+    *) return 1 ;;
+  esac
+  return 0
+}
+
+info_main() {
+  local json=0
+  [ "${1:-}" = "--json" ] && json=1
+  local tools=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model)
+  if [ $json -eq 1 ]; then
+    printf '{"version":"%s","mode":"%s","bundle":"%s","home":"%s","tools_dir":"%s","data_dir":"%s","tools":[' \
+      "$(json_escape "$AIGAMETOOLS_VERSION")" "$(json_escape "$MODE")" "$(json_escape "$BUNDLE")" \
+      "$(json_escape "$HOME_DIR")" "$(json_escape "$TOOLS_DIR")" "$(json_escape "$DATA_DIR")"
+    local first=1 tool bin version present models_present
+    for tool in "${tools[@]}"; do
+      bin="$(tool_file "$tool")"
+      version="$(read_version "$bin")"
+      present=false
+      [ -x "$bin" ] && present=true
+      models_present=false
+      tool_models_present "$tool" && models_present=true
+      [ $first -eq 0 ] && printf ','
+      first=0
+      printf '{"id":"%s","label":"%s","version":"%s","bin":"%s","present":%s,"models_present":%s}' \
+        "$(json_escape "$tool")" "$(json_escape "$(tool_label "$tool")")" \
+        "$(json_escape "$version")" "$(json_escape "$bin")" "$present" "$models_present"
+    done
+    printf ']}\n'
+    return 0
+  fi
+  printf 'aigametools %s\n' "$AIGAMETOOLS_VERSION"
+  printf 'mode:     %s\n' "$MODE"
+  printf 'bundle:   %s\n' "$BUNDLE"
+  printf 'home:     %s\n' "$HOME_DIR"
+  printf 'tools:    %s\n' "$TOOLS_DIR"
+  printf 'data dir: %s\n' "$DATA_DIR"
+  printf 'ui:       %s\n' "$UI_DIR"
+  printf 'ferramentas:\n'
+  local tool bin version state models
+  for tool in "${tools[@]}"; do
+    bin="$(tool_file "$tool")"
+    version="$(read_version "$bin")"
+    if [ -x "$bin" ]; then state="runtime"; else state="MISSING"; fi
+    if tool_models_present "$tool"; then models="pesos"; else models="sem-pesos"; fi
+    printf '  %-16s %-10s %-9s %-9s %s\n' "$tool" "${version:-unknown}" "$state" "$models" "$(tool_label "$tool")"
+  done
+}
+
+tools_main() {
+  cat <<'EOF'
+Ferramentas:
+  acestepmusic    música (ACE-Step)
+  fluximage       imagem (FLUX.2 Klein)
+  mosssfx         efeitos sonoros (MOSS)
+  pipertts        fala (Piper)
+  skintokensrig   rigging (SkinTokens)
+  trellis2model   3D (TRELLIS.2)
+
+Comandos:
+  audio speak|music|effect
+  image create|edit
+  model3d create|shape|texture|texture-mesh|preview|artifacts
+  rig create
+  ui
+  fetch [tool|all]   (somente no container)
+EOF
+}
+
+devices_main() {
+  local gpu="no"
+  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then gpu="yes"; fi
+  if [ "${1:-}" = "--json" ]; then
+    printf '{"gpu":{"available":%s,"kfd":%s,"dri":%s},"cpu":true}\n' \
+      "$([ "$gpu" = yes ] && printf true || printf false)" \
+      "$([ -r /dev/kfd ] && printf true || printf false)" \
+      "$([ -d /dev/dri ] && printf true || printf false)"
+    return 0
+  fi
+  printf 'CPU: sempre disponível\n'
+  printf 'GPU/ROCm: %s (/dev/kfd: %s, /dev/dri: %s)\n' \
+    "$gpu" "$([ -r /dev/kfd ] && printf ok || printf ausente)" \
+    "$([ -d /dev/dri ] && printf ok || printf ausente)"
+  printf 'Detalhes por ferramenta:\n'
+  printf '  aigametools audio effect devices\n'
+  printf '  aigametools model3d devices\n'
+  printf '  aigametools rig devices\n'
+}
+
+schema_main() {
+  local group="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$group" in
+    "") if [ -f "$BUNDLE/usr/share/aigametools/schema.json" ]; then
+          cat "$BUNDLE/usr/share/aigametools/schema.json"
+        else
+          printf 'schema agregado indisponível; use: aigametools schema <grupo>\n'
+        fi ;;
+    audio)
+      local sub="${1:-}"
+      [ $# -gt 0 ] && shift || true
+      case "$sub" in
+        music) run_tool acestepmusic schema "$@" ;;
+        effect) run_tool mosssfx schema "$@" ;;
+        speak) printf 'pipertts não expõe schema JSON; use: aigametools audio speak --help\n' ;;
+        *) die "use: aigametools schema audio music|effect|speak" ;;
+      esac ;;
+    image) run_tool fluximage schema "$@" ;;
+    model3d|3d) run_tool trellis2model schema "$@" ;;
+    rig) run_tool skintokensrig schema "$@" ;;
+    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+      run_tool "$group" schema "$@" ;;
+    *) die "grupo desconhecido: $group" ;;
+  esac
+}
+
+# ---------------------------------------------------------------------------
+# setup / unsetup (PATH wrapper only; never copies payloads)
+# ---------------------------------------------------------------------------
+setup_main() {
+  local appimage="${AIGAMETOOLS_APPIMAGE:-${APPIMAGE:-}}"
+  [ -n "$appimage" ] || die "execute 'aigametools setup' a partir do AppImage" "$EXIT_INSTALL"
+  local bin_dir="${AIGAMETOOLS_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
+  mkdir -p "$bin_dir"
+  local link="$bin_dir/aigametools"
+  if [ -L "$link" ]; then
+    ln -sfn "$appimage" "$link"
+  elif [ -e "$link" ]; then
+    die "'$link' existe e não é um symlink" "$EXIT_INSTALL"
+  else
+    ln -s "$appimage" "$link"
+  fi
+  printf 'wrapper criado: %s -> %s\n' "$link" "$appimage"
+  case ":$PATH:" in *":$bin_dir:"*) ;; *)
+    printf 'aviso: %s não está no PATH. Adicione ao seu shell.\n' "$bin_dir"
+    ;;
+  esac
+}
+
+unsetup_main() {
+  local bin_dir="${AIGAMETOOLS_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
+  local link="$bin_dir/aigametools"
+  [ -L "$link" ] && rm -f "$link" && printf 'wrapper removido: %s\n' "$link"
+  printf 'nenhum payload foi removido.\n'
+}
+
+# ---------------------------------------------------------------------------
+# dispatch
+# ---------------------------------------------------------------------------
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift || true
+
+case "$cmd" in
+  audio) cmd_audio "$@" ;;
+  image) cmd_image "$@" ;;
+  model3d|3d|mesh) cmd_model3d "$@" ;;
+  rig|rigging) cmd_rig "$@" ;;
+  ui|web) ui_main "$@" ;;
+  fetch) fetch_main "$@" ;;
+  serve|server|--serve|--server) serve_guard ;;
+  info) info_main "$@" ;;
+  tools|list) tools_main "$@" ;;
+  devices) devices_main "$@" ;;
+  schema) schema_main "$@" ;;
+  setup|install) setup_main "$@" ;;
+  unsetup|uninstall) unsetup_main "$@" ;;
+  help|-h|--help|"") help_main "$@" ;;
+  version|--version|-V) printf '%s\n' "$AIGAMETOOLS_VERSION" ;;
+  run)
+    [ $# -gt 0 ] || die "uso: aigametools run <tool> ..."
+    tool="$1"; shift
+    run_tool "$tool" "$@" ;;
+  acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+    run_tool "$cmd" "$@" ;;
+  *) die "comando desconhecido: $cmd (use: aigametools help)" ;;
+esac

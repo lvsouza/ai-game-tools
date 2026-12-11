@@ -1,0 +1,60 @@
+# Créditos, proveniência e licenças
+
+AIGameTools é uma camada de integração/empacotamento. Todo o crédito pelas
+ferramentas, modelos e bibliotecas é dos respectivos autores. Os componentes
+abaixo são obtidos de repositórios públicos, com versões fixadas por commit
+quando aplicável. Consulte o `LICENSE`/`LICENSES` de cada projeto para os termos
+exatos; os arquivos de licença dos componentes vendorizados são mantidos junto
+ao código.
+
+Este projeto não é afiliado aos autores dos componentes listados. Marcas e nomes
+pertencem aos seus respectivos donos.
+
+## Ferramentas e runtimes
+
+| Componente | Autores | Fonte | Versão/commit | Uso |
+|---|---|---|---|---|
+| ACE-Step 1.5 | ACE Music | https://github.com/ACE-Music/ACE-Step-1.5 | `ca1e85fe9430179831e6bc6be790c332190a3866` | geração de música |
+| MOSS-TTS / MOSS SoundEffect v2 | OpenMOSS | https://github.com/OpenMOSS/MOSS-TTS | `6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0` | efeitos sonoros |
+| SkinTokens | VAST-AI-Research | https://github.com/VAST-AI-Research/SkinTokens | `273b691d35989d71cd17ff2895fdc735097b92d1` | rigging de malhas |
+| TRELLIS.2 (consumer fork) | Microsoft / 4lbi3 | https://github.com/4lbi3/trellis2-consumer | `577fb7c8f57be2202d149188059ed5f76610f1a9` | imagem → 3D |
+| stable-diffusion.cpp | leejet | https://github.com/leejet/stable-diffusion.cpp | `da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723` | inferência FLUX |
+| Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | síntese de fala |
+| piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | — | vozes ONNX |
+
+## Pesos e modelos
+
+Os pesos são baixados dos repositórios abaixo e não são versionados. Cada
+modelo é distribuído sob a licença indicada em seu próprio repositório.
+
+- ACE-Step: `ACE-Step/Ace-Step1.5`, `ACE-Step/acestep-v15-base`,
+  `ACE-Step/acestep-5Hz-lm-0.6B`
+- MOSS: `OpenMOSS-Team/MOSS-SoundEffect-v2.0`
+- SkinTokens: `VAST-AI/SkinTokens`, `Qwen/Qwen3-0.6B`
+- TRELLIS.2: `microsoft/TRELLIS.2-4B`, `microsoft/TRELLIS-image-large`,
+  `ZhengPeng7/BiRefNet`, `facebook/dinov3-vitl16-pretrain-lvd1689m`
+  (espelho público `camenduru/dinov3-vitl16-pretrain-lvd1689m`)
+- FLUX.2 Klein: `leejet/FLUX.2-klein-4B-GGUF`,
+  `leejet/FLUX.2-klein-base-4B-GGUF`, `unsloth/Qwen3-4B-GGUF`,
+  `Comfy-Org/flux2-dev`
+
+## Ferramentas de build e empacotamento
+
+- AppImage / appimagetool — https://github.com/AppImage/appimage.github.io
+- uv — Astral — https://github.com/astral-sh/uv
+- python-build-standalone — https://github.com/astral-sh/python-build-standalone
+- AMD ROCm (`rocm[libraries,devel,device]`, wheels `rocm/whl-next`)
+- Imagens base Ubuntu 24.04 e Python 3.10/3.12 oficiais
+- PyTorch, torchvision, transformers, diffusers, Hugging Face Hub e demais
+  dependências Python instaladas a partir dos requisitos fixados de cada projeto
+
+## Código vendorizado
+
+Dois diretórios foram originalmente clonados com histórico git próprio. Para
+manter o repositório autocontido e evitar gitlinks quebrados em clones novos, os
+`.git` aninhados foram removidos e as árvores foram vendorizadas. A proveniência
+está em [`build/vendor-commits.txt`](build/vendor-commits.txt):
+
+- `src/tools/piper-tts` — histórico local de desenvolvimento (sem remote).
+- `src/tools/skin-tokens/app` — upstream `VAST-AI-Research/SkinTokens`
+  (mantém `app/LICENSE`).

@@ -1,0 +1,216 @@
+{
+  "schema_version": "1.1",
+  "name": "trellis2model",
+  "version": "1.0.0",
+  "commit": "577fb7c8f57be2202d149188059ed5f76610f1a9",
+  "description": "TRELLIS.2 image-to-3D CLI. One image in, a textured GLB with PBR materials out. Runs offline on AMD ROCm (gfx1102) from an AppImage; all weights are embedded.",
+  "stdout": "With --json, every command prints one JSON document on stdout. Logs/progress go to stderr.",
+  "requirements": {
+    "platform": "Linux x86_64",
+    "gpu": "AMD GPU supported by the embedded ROCm (default gfx1102), amdgpu kernel driver",
+    "devices": ["/dev/kfd", "/dev/dri/renderD128"],
+    "disk_gib": 25,
+    "network": "not required at runtime",
+    "concurrency": "one GPU job at a time on an 8 GB card; do not run serve and generate together"
+  },
+  "commands": {
+    "generate": {
+      "summary": "Run the whole pipeline: background removal, shape, mesh, texture, GLB export.",
+      "usage": "trellis2model generate IMAGE -o OUT.glb [options]",
+      "inputs": {"image": "path to the input image (required)", "output": "output GLB path (-o/--output, or second positional)"},
+      "options": {
+        "pipeline": {"type": "enum", "enum": ["512", "1024", "1024_cascade"], "default": "512", "description": "Model resolution cascade. 512 is fastest and fits 8 GB. 1024 is direct 1024. 1024_cascade refines a 512 shape to 1024; best detail, slowest, may exceed 8 GB."},
+        "seed": {"type": "integer", "default": 42, "description": "Sampling seed. Same input/options/seed reproduce the same result on the same stack. Change it for variations."},
+        "steps": {"type": "integer", "default": 12, "minimum": 4, "maximum": 50, "description": "Flow sampling steps. 8-12 recommended; more is slower with diminishing returns."},
+        "texture-size": {"type": "enum", "enum": [1024, 2048, 4096], "default": 1024, "description": "Texture map resolution. 1024 for web/game, 2048 for close-ups/print, 4096 heavy."},
+        "decimation": {"type": "integer", "default": 200000, "minimum": 5000, "maximum": 1000000, "description": "Target face count of the exported GLB. At or below 50000 faces the auto simplifier uses meshoptimizer (CPU)."},
+        "normal-map": {"type": "boolean", "default": true, "description": "Bake the full-resolution surface into a tangent-space normal map so low-poly meshes keep detail."},
+        "remove-hidden": {"type": "boolean", "default": true, "description": "Drop the inner surface created by remeshing before simplification; gives the face budget to the visible surface."},
+        "one-sided-remesh": {"type": "boolean", "default": false, "description": "Remesh only the outer side of the band (no inner shell inside thick parts). Can help or hurt depending on the object."},
+        "remesh-project": {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 1.0, "description": "Move the remeshed surface back toward the extracted surface. Try 0.5-1.0 if the result looks inflated/offset."},
+        "simplifier": {"type": "enum", "enum": ["auto", "cumesh", "meshopt"], "default": "auto", "description": "Final simplification. auto = meshoptimizer (CPU) at or below 50000 faces, CuMesh above. meshopt closes gaps better at low budgets."},
+        "alpha-mask": {"type": "boolean", "default": false, "description": "Convert transparent texels to a glTF alpha mask (cutoff 0.1) instead of black planes. For foliage, hair, cloth, cut-outs; may cut real glass."},
+        "rembg": {"type": "enum", "enum": ["birefnet", "rmbg2"], "default": "birefnet", "description": "Background removal model. birefnet (MIT) is bundled/offline. rmbg2 is non-commercial and not bundled."},
+        "rembg-dtype": {"type": "enum", "enum": ["fp16", "fp32"], "default": "fp16", "description": "BiRefNet precision. fp32 is slower but more accurate on difficult masks."},
+        "profile": {"type": "enum", "enum": ["low-vram", "all-gpu"], "default": "low-vram", "description": "low-vram loads models one at a time (required for 8 GB). all-gpu keeps everything resident."},
+        "stream": {"type": "boolean", "default": true, "description": "Weight streaming reads weights from disk into VRAM while a model runs. --no-stream requires --profile all-gpu."},
+        "attn": {"type": "enum", "enum": ["auto", "flash_attn", "sdpa"], "default": "sdpa", "description": "Attention backend. On ROCm keep sdpa/auto; flash_attn is not used."},
+        "decode-tiles": {"type": "enum", "enum": ["auto", "off", "force"], "default": "auto", "description": "Tiled decoding of the last VAE levels: same output, lower VRAM peak. auto tiles large objects; force always; off decodes whole."},
+        "decode-tile-voxels": {"type": "number", "description": "Estimated last-level voxels per decoder tile (default from usable VRAM, 250k-2M). Lower if OOM; raise for speed."},
+        "max-chart-faces": {"type": "integer", "default": 10000, "description": "Split UV clusters larger than this before xatlas. Smaller = more charts, faster/robust unwrap; 0 = never split."},
+        "bvh": {"type": "enum", "enum": ["gpu", "cpu"], "default": "gpu", "description": "Closest-point queries for export. gpu uses MIT cubvh (fast); cpu uses libigl (same result, slower)."},
+        "texture-fill": {"type": "enum", "enum": ["gpu", "telea"], "default": "gpu", "description": "Fill texels outside UV charts. gpu is fast; telea is OpenCV CPU inpainting."},
+        "no-chunk-norm": {"type": "boolean", "default": false, "description": "Disable chunked LayerNorm (a memory optimization). Debug only."},
+        "output": {"type": "string", "aliases": ["-o"], "description": "Output GLB path."},
+        "report": {"type": "string", "description": "Write the JSON report here (default runs/<timestamp>/report.json)."},
+        "json": {"type": "boolean", "description": "Clean JSON report on stdout; logs on stderr."},
+        "dry-run": {"type": "boolean", "description": "Print the underlying Python command without executing."},
+        "quiet": {"type": "boolean", "description": "Suppress the wrapper informational lines."},
+        "timeout": {"type": "integer", "description": "Abort after N seconds; timeout exits with code 4."}
+      },
+      "outputs": {
+        "stdout_json": ["image", "args", "stages", "total_seconds", "glb_bytes", "bvh_calls", "decode_tiles"],
+        "report_stage_fields": ["name", "seconds", "peak_alloc_gib", "peak_reserved_gib", "device_peak_gib", "max_rss_gib"]
+      },
+      "examples": [
+        "trellis2model generate photo.png -o model.glb --pipeline 512 --json",
+        "trellis2model generate photo.png -o detail.glb --pipeline 1024_cascade --steps 16 --texture-size 2048 --decimation 500000 --json",
+        "trellis2model generate photo.png -o lowpoly.glb --pipeline 512 --decimation 20000 --simplifier meshopt --json"
+      ]
+    },
+    "shape": {
+      "summary": "Stage 1: background removal + shape. Saves mesh.glb, state.pt and preview.glb; does not texture.",
+      "usage": "trellis2model shape IMAGE --job DIR [--pipeline ...] [--seed N] [--steps N] [--json]",
+      "inputs": {"image": "input image (positional or --image)", "job": "job directory (required)"},
+      "options": {
+        "pipeline": {"type": "enum", "enum": ["512", "1024", "1024_cascade"], "default": "512"},
+        "seed": {"type": "integer", "default": 42, "description": "Different seeds create different shape artifacts in the same job."},
+        "steps": {"type": "integer", "description": "Override the model's default steps."},
+        "json": {"type": "boolean"}
+      },
+      "outputs": {"artifact": "shape folder", "files": ["mesh.glb", "state.pt", "preview.glb", "meta.json", "thumbnail.png"]},
+      "examples": [
+        "trellis2model shape photo.png --job myjob --pipeline 512 --seed 42 --json",
+        "trellis2model shape photo.png --job myjob --pipeline 512 --seed 7 --json"
+      ]
+    },
+    "texture": {
+      "summary": "Stage 2: generate or regenerate a texture on a saved shape. Reuses state.pt; repeatable with different seeds.",
+      "usage": "trellis2model texture --job DIR [--shape DIR] [--seed N] [--texture-size N] [--faces N] [--json]",
+      "inputs": {"job": "job directory (required)", "shape": "shape artifact dir (default: newest in the job)"},
+      "options": {
+        "seed": {"type": "integer", "default": 42, "description": "Change per run for texture variations."},
+        "steps": {"type": "integer", "description": "Texture sampling steps (default from the shape state/model)."},
+        "texture-size": {"type": "enum", "enum": [1024, 2048, 4096], "default": 2048, "description": "Texture map resolution. For native TRELLIS.2 texturing the latent resolution comes from the saved shape."},
+        "faces": {"type": "integer", "default": 200000, "description": "Target face count of the exported GLB."},
+        "simplifier": {"type": "enum", "enum": ["auto", "cumesh", "meshopt"], "default": "auto"},
+        "normal-map": {"type": "boolean", "default": true},
+        "remove-hidden": {"type": "boolean", "default": true},
+        "alpha-mask": {"type": "boolean", "description": "Default: the shape model's export default."},
+        "opt": {"type": "string", "repeatable": true, "description": "Model option NAME=VALUE. For native trellis2 texturing there are no resolution options; they come from the shape."},
+        "background": {"type": "string", "description": "Background artifact folder to use as texture conditioning (default: newest)."},
+        "json": {"type": "boolean"}
+      },
+      "outputs": {"artifact": "texture folder", "files": ["model.glb", "meta.json", "thumbnail.png"]},
+      "examples": [
+        "trellis2model texture --job myjob --seed 1 --texture-size 2048 --json",
+        "trellis2model texture --job myjob --shape myjob/shape/trellis2_512-s7 --seed 2 --json"
+      ]
+    },
+    "texture-mesh": {
+      "summary": "Texture an arbitrary GLB/OBJ mesh via the TRELLIS.2 shape encoder and texture branch.",
+      "usage": "trellis2model texture-mesh --job DIR --mesh FILE.glb [--opt resolution=512|1024] [--opt remesh=true|false] [options]",
+      "inputs": {"job": "job directory (required)", "mesh": "GLB/OBJ mesh to texture (required)"},
+      "options": {
+        "resolution": {"type": "enum", "enum": [512, 1024], "default": 1024, "via": "--opt resolution=..."},
+        "remesh": {"type": "boolean", "default": true, "via": "--opt remesh=...", "description": "Remesh before simplifying. false keeps the given topology."},
+        "shared": "seed, steps, texture-size, faces, simplifier, normal-map, remove-hidden, alpha-mask, json"
+      },
+      "examples": [
+        "trellis2model texture-mesh --job myjob --mesh authored.glb --opt resolution=1024 --opt remesh=false --seed 42 --texture-size 2048 --json"
+      ]
+    },
+    "background": {
+      "summary": "Only background removal.",
+      "usage": "trellis2model background IMAGE --job DIR [--json]",
+      "outputs": {"files": ["background/birefnet/rgba.png", "background/birefnet/meta.json"]}
+    },
+    "post": {
+      "summary": "Optional photo reprojection onto the texture.",
+      "usage": "trellis2model post reproject --job DIR [--texture DIR] [--opt ...]",
+      "options": {
+        "landmarks": {"type": "boolean", "default": false, "note": "Needs the optional MediaPipe landmark environment; not bundled in the AppImage."},
+        "min_iou": {"type": "number", "default": 0.88},
+        "min_ncc": {"type": "number", "default": 0.12},
+        "flow": {"type": "boolean", "default": true}
+      }
+    },
+    "preview": {
+      "summary": "Render a PNG contact sheet (four views) from a GLB/OBJ or from a saved job artifact. No OpenGL; CPU by default.",
+      "usage": "trellis2model preview INPUT [-o OUT.png] [--size N] [--cpu|--gpu] [--json]  |  trellis2model preview --job DIR [--stage shape|texture] [--shape DIR] [--texture DIR]",
+      "options": {
+        "output": {"type": "string", "aliases": ["-o"], "default": "<input>-preview.png"},
+        "size": {"type": "integer", "default": 512, "description": "Tile size; the sheet is 2x2."},
+        "cpu": {"type": "boolean", "default": true},
+        "gpu": {"type": "boolean", "description": "Render on the GPU instead of the CPU."},
+        "job": {"type": "string"},
+        "stage": {"type": "enum", "enum": ["shape", "texture"]},
+        "shape": {"type": "string", "description": "Shape artifact dir; uses preview.glb, else mesh.glb."},
+        "texture": {"type": "string", "description": "Texture artifact dir; uses model.glb."},
+        "state": {"type": "string", "description": "state.pt path; renders the sibling preview.glb/mesh.glb (state.pt is a latent, not an image)."},
+        "json": {"type": "boolean"}
+      },
+      "outputs": {"stdout_json": ["input", "output", "size", "views", "device"]}
+    },
+    "artifacts": {
+      "summary": "List every artifact of a job (background, shapes, textures, posts) newest-first, with paths and metadata.",
+      "usage": "trellis2model artifacts --job DIR [--json]",
+      "outputs": {"stdout_json": ["job", "stages"]}
+    },
+    "serve": {
+      "summary": "Start the Gradio web UI (Generate / Staged / History / Models).",
+      "usage": "trellis2model serve [--host HOST] [--port PORT] [--auth user:pass]  (alias --server)",
+      "options": {"host": {"default": "127.0.0.1"}, "port": {"default": 7860}, "auth": {"type": "string"}}
+    },
+    "models": {
+      "summary": "Weight inventory.",
+      "usage": "trellis2model models list|verify|path [--json]",
+      "outputs": {"stdout_json": ["ok", "models"]}
+    },
+    "devices": {"summary": "Show torch/ROCm and GPU devices.", "outputs": {"stdout_json": ["torch", "hip", "devices"]}},
+    "info": {"summary": "Version, paths, GPU.", "options": {"json": {"type": "boolean"}}},
+    "inspect": {"summary": "Load a GLB/OBJ and print vertices, faces, bounds, watertightness.", "outputs": {"stdout_json": ["file", "vertices", "faces", "bounds", "watertight"]}},
+    "schema": {"summary": "Print this JSON schema, or the subset for one command.", "usage": "trellis2model schema [command]"},
+    "help": {"summary": "Print documentation topics.", "usage": "trellis2model help [topic] | help --list | help --json"},
+    "install": {"summary": "Copy engine + weights to ~/.local/share/trellis2model and create the command.", "usage": "trellis2model --install [--force]"},
+    "uninstall": {"summary": "Remove the command, PATH block and the installed data directory.", "usage": "trellis2model --uninstall"}
+  },
+  "artifacts": {
+    "job": ["input.png"],
+    "background": ["background/<model>/rgba.png", "meta.json", "thumbnail.png"],
+    "shape": ["shape/<model>-s<seed>[-n]/mesh.glb", "state.pt", "preview.glb", "meta.json", "thumbnail.png"],
+    "upload": ["shape/upload-<n>/mesh.glb", "preview.glb", "meta.json"],
+    "texture": ["texture/<model>[-n]/model.glb", "meta.json", "thumbnail.png"],
+    "post": ["texture/<model>-<n>/post/<model>/model.glb", "meta.json"],
+    "notes": "state.pt is the shape latent used for re-texturing; preview.glb is the renderable shape preview; meta.json records model, params, seconds and memory peaks."
+  },
+  "image_guidance": [
+    "PNG (lossless) with optional alpha is best; high-quality JPEG/WebP acceptable.",
+    "At least 1024 px on the short side; 1536-2048 better for detail. Do not upscale blurry images.",
+    "One subject, centered, fully visible, occupying 70-90% of the frame with a margin.",
+    "Simple/clean background; BiRefNet removes it. Avoid clutter, shadows and multiple objects.",
+    "Even, diffuse lighting; avoid harsh specular, deep shadows, blur and watermarks.",
+    "Prefer a three-quarter front or a clear side view with an informative silhouette.",
+    "Multiple views are not fused; choose the single most informative image.",
+    "For thin/transparent/foliage objects use alpha and --alpha-mask; try --rembg-dtype fp32."
+  ],
+  "recipes": [
+    {"name": "fast-draft", "command": "trellis2model generate photo.png -o draft.glb --pipeline 512 --steps 8 --texture-size 1024 --decimation 100000 --json"},
+    {"name": "balanced", "command": "trellis2model generate photo.png -o model.glb --pipeline 512 --steps 12 --texture-size 2048 --decimation 300000 --json"},
+    {"name": "high-detail", "command": "trellis2model generate photo.png -o detail.glb --pipeline 1024_cascade --steps 16 --texture-size 2048 --decimation 500000 --json"},
+    {"name": "game-ready", "command": "trellis2model generate photo.png -o gameasset.glb --pipeline 512 --decimation 20000 --simplifier meshopt --json"},
+    {"name": "texture-iteration", "command": "trellis2model shape photo.png --job myjob --pipeline 512 --seed 42 && trellis2model texture --job myjob --seed 1 --texture-size 2048 && trellis2model texture --job myjob --seed 2 --texture-size 2048"},
+    {"name": "external-mesh", "command": "trellis2model texture-mesh --job myjob --mesh authored.glb --opt resolution=1024 --opt remesh=false --seed 42 --texture-size 2048 --json"}
+  ],
+  "exit_codes": {"0": "ok", "2": "invalid usage", "3": "not found", "4": "runtime/OOM/timeout", "5": "not allowed (GPU/devices)", "6": "install/uninstall failure"},
+  "environment": {
+    "TRELLIS2MODEL_DATA_DIR": "install/data dir (default ~/.local/share/trellis2model)",
+    "TRELLIS2MODEL_MODELS_DIR": "models dir (default $DATA_DIR/models)",
+    "TRELLIS2MODEL_BIN_DIR": "command dir (default ~/.local/bin)",
+    "GPU_ARCH": "default gfx1102",
+    "ATTN_BACKEND": "default sdpa"
+  },
+  "research": {
+    "note": "No URLs are embedded. Search for these by name.",
+    "search_terms": [
+      "TRELLIS.2 image to 3D",
+      "TRELLIS.2-4B Hugging Face model card",
+      "TRELLIS.2 arxiv 2512.14692",
+      "4lbi3 trellis2-consumer staged",
+      "TRELLIS.2 ROCm gfx1102",
+      "single image to 3D input image best practices",
+      "background removal for 3D asset generation"
+    ],
+    "read_first": ["official Microsoft TRELLIS.2 GitHub README", "TRELLIS.2-4B model card", "the TRELLIS.2 paper (2512.14692)", "the 4lbi3/trellis2-consumer fork README and docs", "GitHub issues about ROCm, gfx1102, gated DINOv3 and boundary holes"]
+  }
+}

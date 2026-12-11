@@ -1,0 +1,19 @@
+{
+  "topics": [
+    {"name": "overview", "file": "00-overview.md", "title": "Install, quick start, command index, exit codes", "commands": ["info", "models", "generate", "analyze"]},
+    {"name": "caption", "file": "10-caption.md", "title": "How to write captions (the most important input)", "commands": ["generate", "cover", "repaint"]},
+    {"name": "lyrics", "file": "15-lyrics.md", "title": "Structure/vocal tags, syllable counts, examples", "commands": ["generate", "cover", "repaint"]},
+    {"name": "metadata", "file": "20-metadata.md", "title": "BPM, key, time signature, language, duration", "commands": ["generate"]},
+    {"name": "parameters", "file": "25-parameters.md", "title": "Every flag for generate/edit/analyze/train/models", "commands": ["generate", "cover", "repaint", "lego", "extract", "complete", "stems"]},
+    {"name": "types", "file": "30-music-types.md", "title": "Genre catalog with captions, settings and tips", "commands": ["generate"]},
+    {"name": "durations", "file": "35-durations-performance.md", "title": "Length, CPU timing, --count, memory", "commands": ["generate"]},
+    {"name": "editing", "file": "40-editing.md", "title": "Cover/remix, repaint, reference, lego/extract/complete/stems", "commands": ["cover", "repaint", "lego", "extract", "complete", "stems"]},
+    {"name": "recipes", "file": "45-recipes.md", "title": "Concrete recipes by use case", "commands": ["generate", "cover", "repaint"]},
+    {"name": "agents", "file": "50-agents.md", "title": "JSON contract, exit codes, automation flow", "commands": ["generate", "analyze", "annotate"]},
+    {"name": "models", "file": "55-models.md", "title": "Turbo/base/LM/VAE and which to use", "commands": ["models"]},
+    {"name": "analysis", "file": "60-analysis.md", "title": "Analyze/annotate audio (caption, BPM, key, lyrics)", "commands": ["analyze", "annotate"]},
+    {"name": "training", "file": "65-training.md", "title": "Annotate -> preprocess -> LoRA/LoKr -> --lora", "commands": ["train", "annotate", "generate"]},
+    {"name": "troubleshooting", "file": "70-troubleshooting.md", "title": "Common errors and fixes", "commands": ["info", "models", "devices"]},
+    {"name": "external", "file": "80-external-docs.md", "title": "Where to find more docs (links)", "commands": ["help"]}
+  ]
+}

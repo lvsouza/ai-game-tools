@@ -1,0 +1,1755 @@
+#!/usr/bin/env bash
+#
+# fluximage - FLUX.2 Klein 4B image generation/editing CLI (AppImage)
+#
+# Executed by the AppImage through ./AppRun. Can also be called directly from an
+# extracted AppDir for development. Mirrors the pipertts CLI conventions.
+#
+set -euo pipefail
+shopt -s nullglob nocaseglob
+
+FLUXIMAGE_VERSION="1.0.0"
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+BIN_DIR="$(dirname "$SELF")"
+if [[ -n "${FLUXIMAGE_ROOT:-}" ]]; then
+    ROOT="$FLUXIMAGE_ROOT"
+elif [[ "$(basename "$BIN_DIR")" == "bin" ]]; then
+    ROOT="$(cd "$BIN_DIR/../.." && pwd)"
+else
+    ROOT="$(cd "$BIN_DIR/.." && pwd)"
+fi
+
+SDCLI="${FLUXIMAGE_SDCLI:-$ROOT/usr/bin/sd-cli}"
+BUNDLED_MODELS="${FLUXIMAGE_BUNDLED_MODELS:-$ROOT/usr/share/fluximage/models}"
+SCHEMA_FILE="${FLUXIMAGE_SCHEMA:-$ROOT/usr/share/fluximage/schema.json}"
+if [[ ! -f "$SCHEMA_FILE" && -f "$BIN_DIR/../schema.json" ]]; then
+    SCHEMA_FILE="$BIN_DIR/../schema.json"
+fi
+
+DATA_DIR="${FLUXIMAGE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fluximage}"
+MODELS_DIR="${FLUXIMAGE_MODELS_DIR:-$DATA_DIR/models}"
+BIN_INSTALL_DIR="${FLUXIMAGE_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
+APP_DIR="$DATA_DIR/app"
+INSTALL_MARKER="$DATA_DIR/.installed"
+
+# Embedded model files.
+DISTILLED_FILE="flux-2-klein-4b-Q8_0.gguf"
+BASE_FILE="flux-2-klein-base-4b-Q8_0.gguf"
+ENCODER_FILE="Qwen3-4B-Q8_0.gguf"
+VAE_FILE="flux2-vae.safetensors"
+
+DISTILLED_SHA="0bba6951258ec8f92d51114a8fa13e66828297bfff58a738f52729b3ef66fa28"
+BASE_SHA="197fbc64147d4f0a0ddf4c9e667b05a3790a73ed12f92d391f0f4d286ee30fe8"
+ENCODER_SHA="eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d"
+VAE_SHA="d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5"
+
+# label|filename|sha256|size
+MODEL_SPECS=(
+    "distilled|$DISTILLED_FILE|$DISTILLED_SHA|4300629440"
+    "base|$BASE_FILE|$BASE_SHA|4300629440"
+    "encoder|$ENCODER_FILE|$ENCODER_SHA|4280405792"
+    "vae|$VAE_FILE|$VAE_SHA|336213556"
+)
+
+# Exit codes (same scheme as pipertts).
+EXIT_OK=0
+EXIT_USAGE=2
+EXIT_NOT_FOUND=3
+EXIT_RUNTIME=4
+EXIT_NOT_ALLOWED=5
+EXIT_INSTALL=6
+
+die() {
+    local msg="$1"
+    local code="${2:-$EXIT_USAGE}"
+    printf 'error: %s\n' "$msg" >&2
+    exit "$code"
+}
+
+info() {
+    [[ "${FLUXIMAGE_QUIET:-0}" == "1" ]] && return 0
+    printf '%s\n' "$*" >&2
+}
+
+json_escape() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//\"/\\\"}"
+    s="${s//$'\n'/\\n}"
+    s="${s//$'\r'/\\r}"
+    s="${s//$'\t'/\\t}"
+    printf '%s' "$s"
+}
+
+human_size() {
+    local bytes="${1:-0}"
+    awk -v b="$bytes" 'BEGIN {
+        if (b >= 1073741824) printf "%.1f GB", b / 1073741824;
+        else if (b >= 1048576) printf "%.1f MB", b / 1048576;
+        else if (b >= 1024) printf "%.1f KB", b / 1024;
+        else printf "%d B", b;
+    }'
+}
+
+file_size() {
+    [[ -f "$1" ]] || { printf '0'; return 0; }
+    stat -c %s "$1" 2>/dev/null || wc -c < "$1" | tr -d '[:space:]'
+}
+
+TEMP_DIR=""
+ensure_temp_dir() {
+    [[ -n "$TEMP_DIR" ]] && return 0
+    local base="${XDG_RUNTIME_DIR:-}"
+    if [[ -z "$base" || ! -d "$base" ]]; then
+        base="$DATA_DIR/tmp"
+    fi
+    TEMP_DIR="$base/fluximage"
+    mkdir -p "$TEMP_DIR" 2>/dev/null || TEMP_DIR="${TMPDIR:-/tmp}"
+}
+
+usage() {
+    cat <<'EOF'
+fluximage - FLUX.2 Klein 4B image generation and editing (AppImage)
+
+Generate or edit images offline from a text prompt using FLUX.2 [klein] 4B.
+
+USAGE
+  fluximage <command> [options]
+  fluximage --prompt "a lovely cat" -o cat.png      (generation is the default)
+
+COMMANDS
+  generate (default)      Text-to-image generation (aliases: gen, t2i)
+  edit                    Image editing (requires --ref-image or --init-image)
+  inspect <image>         Print embedded metadata (alias: metadata)
+  models list             List embedded/user model profiles
+  models info <profile>   Show model paths, sizes and checksums
+  models path <profile>   Print the diffusion model path
+  models verify           Verify model checksums
+  devices                 List GPU/backend devices (alias: list-devices)
+  info                    Show version, paths and model status
+  schema                  Print the machine-readable option schema
+  engine-help             Show all low-level sd-cli options
+  --install               Install engine+models to ~/.local/share/fluximage and the command in PATH
+  --uninstall             Remove the command, PATH block and ~/.local/share/fluximage entirely
+  help                    Show this help
+
+FIRST RUN
+  Running the AppImage installs the engine and Q8 models to
+  ~/.local/share/fluximage and creates ~/.local/bin/fluximage. After that,
+  use 'fluximage' directly: no AppImage mount and no extraction. Subsequent
+  runs print only model-loading and generation progress.
+
+PROFILES
+  distilled (default)     Fast: 4 steps, cfg 1.0   (flux-2-klein-4b Q8)
+  base                    Best quality: 20 steps, cfg 4.0 (base 4B Q8)
+
+PRESETS
+  standard   distilled, 1024x1024, 4 steps
+  fast       distilled, 768x768, 4 steps, offload
+  quality    base, 1024x1024, 20 steps, cfg 4.0
+  print      base, 1024x1024 + 2x hires refinement
+  portrait   distilled, 880x1184
+  landscape  distilled, 1184x880
+  edit       distilled, optimized for reference editing
+
+KEY OPTIONS (generate/edit)
+  -p, --prompt TEXT            Prompt text (default: read from stdin)
+      --prompt-file FILE       Read the prompt from a file
+      --stdin-prompt           Read the prompt from stdin
+  -n, --negative TEXT          Negative prompt (effective only when cfg > 1)
+      --negative-file FILE     Read the negative prompt from a file
+  -o, --output FILE            Output PNG (default: fluximage-<timestamp>.png; use '-' for stdout)
+      --no-overwrite           Refuse to overwrite an existing output file
+  -r, --ref-image IMG          Reference image for editing (repeatable, multi-reference)
+  -i, --init-image IMG         Initial image for img2img
+      --mask IMG               Inpaint mask image
+      --strength N             img2img strength (default 0.75)
+      --img-cfg N              Image guidance for editing (default: same as --cfg)
+      --edit-instruction       Treat the prompt as an editing instruction (requires a reference)
+  -W, --width N                Output width (default: 1024)
+  -H, --height N               Output height (default: 1024)
+      --size WxH               Output size (e.g. 1024x1024)
+      --aspect RATIO           Aspect preset: 1:1, 3:4, 4:3, 9:16, 16:9
+      --resolution WxH         Trained resolution (e.g. 832x1248)
+      --steps N                Sampling steps
+      --cfg N                  Text CFG scale (1.0 for distilled)
+      --guidance N             Distilled guidance scale
+      --sampler NAME           Sampling method (default: euler)
+      --scheduler NAME         Scheduler (default: flux2)
+      --sigmas LIST            Custom sigma schedule (comma-separated)
+      --seed N                 Seed (default: 42; -1 = random, reported)
+      --batch N                Number of images
+      --profile NAME           distilled | base
+      --preset NAME            standard | fast | quality | print | portrait | landscape | edit
+
+PERFORMANCE / VRAM
+      --offload-to-cpu         Keep weights in RAM and stream to VRAM (default: on)
+      --no-offload             Disable weight offload (needs more VRAM)
+      --flash-attn MODE        on | off | auto (default: auto)
+      --backend ASSIGN         e.g. diffusion=vulkan0,te=cpu,vae=vulkan0
+      --params-backend ASSIGN  e.g. disk, cpu, diffusion=disk
+      --vae-tiling             Enable VAE tiling
+      --vae-tile-size N        VAE tile size
+      --vae-tile-overlap N     VAE tile overlap
+      --vae-on-cpu             Keep the VAE on CPU
+      --clip-on-cpu            Keep the text encoder on CPU
+      --threads N              CPU threads
+      --max-vram SIZE          VRAM budget (e.g. 7G)
+      --max-ram SIZE           RAM budget (e.g. 24G)
+
+HIRES / ADVANCED
+      --hires                  Enable hires refinement pass
+      --hires-scale N          Upscale factor (default: 2)
+      --hires-width N          Target width
+      --hires-height N         Target height
+      --hires-steps N          Refinement steps (0 = inherit)
+      --hires-denoising-strength N   Refinement strength (default: 0.7)
+      --hires-upscaler NAME    latent | lanczos | nearest | ...
+      --hires-sigmas LIST      Custom refinement schedule
+      --control-image IMG      ControlNet image
+      --control-net FILE       ControlNet model
+      --control-type TYPE      canny | depth | openpose | ...
+      --control-strength N     ControlNet strength (default: 0.9)
+      --cache-mode MODE        easycache | ucache | dbcache | taylorseer | ...
+      --cache-option ARG       Extra cache option
+      --no-metadata            Do not embed generation metadata in the PNG
+
+AGENT / OUTPUT
+      --json                   Machine-readable result on stdout (logs go to stderr)
+      --dry-run                Print the sd-cli command without executing
+      --timeout SECONDS        Abort after N seconds
+      --quiet                  Suppress informational messages
+      --log-level LEVEL        debug | verbose | info | warn | error
+      --sd-arg ARG             Pass one extra argument to sd-cli (repeatable)
+      --                       Everything after this is passed to sd-cli verbatim
+
+EXAMPLES
+  fluximage --prompt "a red fox reading a book under a tree, watercolour" -o fox.png
+  fluximage generate -p "portrait of an astronaut" --aspect 3:4 --seed 123
+  fluximage --prompt "a cat" --profile base --preset quality -o cat-hq.png
+  fluximage edit -p "make it sunset" -r photo.png -o edited.png
+  fluximage edit -p "person wearing the jacket from image 2" -r person.png -r jacket.png -o out.png
+  fluximage --prompt "a cat" --init-image photo.png --strength 0.6 -o img2img.png
+  fluximage --prompt "a dog" --mask mask.png -r scene.png -o inpaint.png
+  fluximage inspect out.png --json
+  fluximage models list --json
+  fluximage devices
+  fluximage --prompt "a cat" --dry-run
+  /path/to/FluxImage-x86_64.AppImage --install
+  /path/to/FluxImage-x86_64.AppImage --uninstall
+
+FOR AI AGENTS
+  * Pass --json for machine-readable output on stdout; logs/progress go to stderr.
+  * No command ever asks for interactive confirmation.
+  * Without -o, the output is fluximage-<timestamp>.png in the current directory.
+  * Use --dry-run to inspect the exact sd-cli invocation.
+  * Use --prompt-file or --stdin-prompt to avoid shell quoting issues.
+  * Use --seed -1 for a random seed; the chosen seed is reported in the JSON result.
+  * Use 'fluximage schema' to discover options and 'fluximage engine-help' for all sd-cli flags.
+  * Exit codes: 0 ok, 2 invalid usage, 3 not found, 4 runtime/OOM/timeout,
+    5 operation not allowed, 6 PATH install/uninstall failure.
+
+ENVIRONMENT
+  FLUXIMAGE_DATA_DIR       Install/data directory (default: ~/.local/share/fluximage)
+  FLUXIMAGE_MODELS_DIR     Model directory (default: $FLUXIMAGE_DATA_DIR/models)
+  FLUXIMAGE_BUNDLED_MODELS Embedded models directory (AppImage only)
+  FLUXIMAGE_SDCLI          Path to the sd-cli engine
+  FLUXIMAGE_BIN_DIR        Destination for the 'fluximage' command (default: ~/.local/bin)
+  FLUXIMAGE_PROFILE        Default profile (distilled | base)
+  FLUXIMAGE_OFFLOAD        Default offload setting (1 | 0)
+EOF
+}
+
+generate_usage() {
+    cat <<'EOF'
+USAGE
+  fluximage generate [options]
+  fluximage [options]
+
+Generate an image from a text prompt. This is the default command, so
+'fluximage --prompt "..."' works directly. Run 'fluximage help' for the
+full option reference and 'fluximage engine-help' for all sd-cli flags.
+EOF
+}
+
+edit_usage() {
+    cat <<'EOF'
+USAGE
+  fluximage edit [options]
+
+Edit one or more reference images. Requires at least one --ref-image
+(multi-reference is supported) or an --init-image for img2img.
+
+  --ref-image / -r   Reference image(s); repeat to combine several references.
+  --init-image / -i  Source image for img2img.
+  --strength N       How strongly to modify the init image (default 0.75).
+  --mask IMG         Inpaint mask for masked editing.
+  --img-cfg N        Image guidance scale (default: same as --cfg).
+EOF
+}
+
+models_usage() {
+    cat <<'EOF'
+USAGE
+  fluximage models list [--json]
+  fluximage models info <profile> [--json]
+  fluximage models path <profile>
+  fluximage models verify [--json]
+
+Profiles: distilled (default) and base. Shared files: text encoder and VAE.
+EOF
+}
+
+# ---------------------------------------------------------------------------
+# Model resolution
+# ---------------------------------------------------------------------------
+
+profile_file() {
+    case "$1" in
+        distilled) printf '%s' "$DISTILLED_FILE" ;;
+        base)      printf '%s' "$BASE_FILE" ;;
+        *) return 1 ;;
+    esac
+}
+
+profile_sha() {
+    case "$1" in
+        distilled) printf '%s' "$DISTILLED_SHA" ;;
+        base)      printf '%s' "$BASE_SHA" ;;
+        *) return 1 ;;
+    esac
+}
+
+profile_steps() {
+    case "$1" in
+        base) printf '20' ;;
+        *)    printf '4' ;;
+    esac
+}
+
+profile_cfg() {
+    case "$1" in
+        base) printf '4.0' ;;
+        *)    printf '1.0' ;;
+    esac
+}
+
+resolve_file() {
+    local name="$1"
+    local candidate
+    for candidate in "$MODELS_DIR/$name" "$BUNDLED_MODELS/$name"; do
+        if [[ -f "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+model_status() {
+    local name="$1"
+    if [[ -f "$MODELS_DIR/$name" ]]; then
+        printf 'installed'
+    elif [[ -f "$BUNDLED_MODELS/$name" ]]; then
+        printf 'bundled'
+    else
+        printf 'missing'
+    fi
+}
+
+require_engine() {
+    [[ -x "$SDCLI" ]] || die "engine not found at '$SDCLI' (set FLUXIMAGE_SDCLI)" "$EXIT_NOT_FOUND"
+}
+
+# ---------------------------------------------------------------------------
+# Install / uninstall / bootstrap
+# ---------------------------------------------------------------------------
+
+RC_BLOCK_START="# >>> fluximage >>>"
+RC_BLOCK_END="# <<< fluximage <<<"
+
+resolve_bin_dir() {
+    printf '%s\n' "$BIN_INSTALL_DIR"
+}
+
+shell_rc_file() {
+    local shell_name
+    shell_name="$(basename "${SHELL:-}")"
+    case "$shell_name" in
+        zsh) printf '%s\n' "${ZDOTDIR:-$HOME}/.zshrc" ;;
+        bash) printf '%s\n' "$HOME/.bashrc" ;;
+        *) printf '%s\n' "$HOME/.profile" ;;
+    esac
+}
+
+rc_remove_block() {
+    local rc="$1"
+    [[ -f "$rc" ]] || return 0
+    if grep -qF "$RC_BLOCK_START" "$rc" 2>/dev/null; then
+        sed -i "\|$RC_BLOCK_START|,\|$RC_BLOCK_END|d" "$rc"
+    fi
+}
+
+rc_add_path() {
+    local bin_dir="$1"
+    local rc
+    rc="$(shell_rc_file)"
+    mkdir -p "$(dirname "$rc")"
+    rc_remove_block "$rc"
+    {
+        printf '\n%s\n' "$RC_BLOCK_START"
+        printf '_FLUXIMAGE_BIN_DIR=%q\n' "$bin_dir"
+        printf 'if [[ ":$PATH:" != *":$_FLUXIMAGE_BIN_DIR:"* ]]; then\n'
+        printf '    export PATH="$_FLUXIMAGE_BIN_DIR:$PATH"\n'
+        printf 'fi\n'
+        printf '%s\n' "$RC_BLOCK_END"
+    } >> "$rc"
+}
+
+runtime_mode() {
+    case "$ROOT" in
+        /tmp/.mount_*|/tmp/appimage_extracted_*) printf 'appimage' ;;
+        "$APP_DIR") printf 'installed' ;;
+        *) printf 'dev' ;;
+    esac
+}
+
+installed_version() {
+    [[ -f "$INSTALL_MARKER" ]] || return 1
+    sed -n 's/^version=//p' "$INSTALL_MARKER" | head -n1
+}
+
+models_present_fast() {
+    local spec label name sha size
+    for spec in "${MODEL_SPECS[@]}"; do
+        IFS='|' read -r label name sha size <<< "$spec"
+        [[ -f "$MODELS_DIR/$name" ]] || return 1
+        [[ "$(file_size "$MODELS_DIR/$name")" == "$size" ]] || return 1
+    done
+    return 0
+}
+
+installed_ok() {
+    [[ -x "$APP_DIR/usr/bin/fluximage" ]] || return 1
+    [[ -x "$APP_DIR/usr/bin/sd-cli" ]] || return 1
+    [[ "$(installed_version || true)" == "$FLUXIMAGE_VERSION" ]] || return 1
+    models_present_fast
+}
+
+write_marker() {
+    local engine="$1"
+    mkdir -p "$DATA_DIR" || die "cannot create '$DATA_DIR'" "$EXIT_INSTALL"
+    {
+        printf 'version=%s\n' "$FLUXIMAGE_VERSION"
+        printf 'engine=%s\n' "$engine"
+        printf 'installed_at=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    } > "$INSTALL_MARKER.tmp-$$"
+    mv "$INSTALL_MARKER.tmp-$$" "$INSTALL_MARKER"
+}
+
+check_space_for_install() {
+    local spec label name sha size dest need=0
+    for spec in "${MODEL_SPECS[@]}"; do
+        IFS='|' read -r label name sha size <<< "$spec"
+        dest="$MODELS_DIR/$name"
+        if [[ -f "$dest" && "$(file_size "$dest")" == "$size" ]]; then
+            continue
+        fi
+        need=$((need + size))
+    done
+    need=$((need + 200 * 1024 * 1024))
+
+    local probe="$DATA_DIR"
+    [[ -d "$probe" ]] || probe="$(dirname "$probe")"
+    while [[ ! -d "$probe" && "$probe" != "/" ]]; do
+        probe="$(dirname "$probe")"
+    done
+    local avail_kb
+    avail_kb="$(df -Pk "$probe" 2>/dev/null | awk 'NR==2 {print $4}')"
+    [[ "$avail_kb" =~ ^[0-9]+$ ]] || return 0
+    local avail=$((avail_kb * 1024))
+    if (( need > avail )); then
+        die "not enough disk space: need $(human_size "$need"), available $(human_size "$avail")" "$EXIT_INSTALL"
+    fi
+}
+
+copy_file_progress() {
+    local src="$1" dst="$2" label="$3"
+    local tmp="$dst.part-$$"
+    mkdir -p "$(dirname "$dst")"
+    info "  $label ($(human_size "$(file_size "$src")"))"
+    if dd --version 2>/dev/null | grep -qi 'coreutils'; then
+        if ! dd if="$src" of="$tmp" bs=8M status=progress; then
+            rm -f "$tmp"
+            die "failed to copy '$src'" "$EXIT_INSTALL"
+        fi
+    else
+        if ! cp -f "$src" "$tmp"; then
+            rm -f "$tmp"
+            die "failed to copy '$src'" "$EXIT_INSTALL"
+        fi
+    fi
+    mv -f "$tmp" "$dst"
+}
+
+install_from_source() {
+    local source="$1"
+    [[ -x "$source/usr/bin/sd-cli" ]] || die "invalid install source: '$source'" "$EXIT_INSTALL"
+    [[ -f "$source/usr/bin/fluximage" ]] || die "invalid install source: '$source'" "$EXIT_INSTALL"
+
+    check_space_for_install
+
+    info "installing application to $APP_DIR"
+    local app_tmp="$DATA_DIR/.app.tmp-$$"
+    rm -rf "$app_tmp"
+    mkdir -p "$app_tmp/usr/bin" "$app_tmp/usr/share/fluximage"
+    cp -f "$source/usr/bin/sd-cli" "$app_tmp/usr/bin/sd-cli" || die "failed to copy sd-cli" "$EXIT_INSTALL"
+    cp -f "$source/usr/bin/fluximage" "$app_tmp/usr/bin/fluximage" || die "failed to copy fluximage" "$EXIT_INSTALL"
+    if [[ -f "$source/usr/share/fluximage/schema.json" ]]; then
+        cp -f "$source/usr/share/fluximage/schema.json" "$app_tmp/usr/share/fluximage/schema.json" || true
+    fi
+    chmod +x "$app_tmp/usr/bin/sd-cli" "$app_tmp/usr/bin/fluximage"
+    rm -rf "$APP_DIR"
+    mv "$app_tmp" "$APP_DIR" || die "failed to install application" "$EXIT_INSTALL"
+
+    local i=0 total="${#MODEL_SPECS[@]}" spec label name sha size dest src actual
+    for spec in "${MODEL_SPECS[@]}"; do
+        i=$((i + 1))
+        IFS='|' read -r label name sha size <<< "$spec"
+        dest="$MODELS_DIR/$name"
+        if [[ -f "$dest" && "$(file_size "$dest")" == "$size" ]]; then
+            actual="$(sha256sum "$dest" 2>/dev/null | awk '{print $1}')"
+            if [[ "$actual" == "$sha" ]]; then
+                info "  [$i/$total] $name already installed"
+                continue
+            fi
+        fi
+        src="$source/usr/share/fluximage/models/$name"
+        [[ -f "$src" ]] || die "model file missing from installer: '$name'" "$EXIT_INSTALL"
+        info "installing model $i/$total: $name"
+        copy_file_progress "$src" "$dest" "copying $name"
+        actual="$(sha256sum "$dest" 2>/dev/null | awk '{print $1}')"
+        if [[ "$actual" != "$sha" ]]; then
+            rm -f "$dest"
+            die "checksum mismatch for '$name'" "$EXIT_INSTALL"
+        fi
+    done
+
+    local engine="unknown"
+    if [[ -x "$APP_DIR/usr/bin/sd-cli" ]]; then
+        engine="$("$APP_DIR/usr/bin/sd-cli" --version 2>/dev/null | head -n1 || printf 'unknown')"
+    fi
+    write_marker "$engine"
+    info "installation complete: $DATA_DIR"
+}
+
+ensure_link_and_path() {
+    LINK_STATUS="installed"
+    LINK_PATH_UPDATED=false
+    LINK_PATH_IN=0
+    LINK_DIR="$(resolve_bin_dir)"
+    mkdir -p "$LINK_DIR" 2>/dev/null || die "cannot create '$LINK_DIR'" "$EXIT_INSTALL"
+    LINK_DIR="$(cd "$LINK_DIR" && pwd -P)" || die "cannot access '$LINK_DIR'" "$EXIT_INSTALL"
+    LINK_PATH="$LINK_DIR/fluximage"
+    LINK_TARGET="$APP_DIR/usr/bin/fluximage"
+
+    if [[ -L "$LINK_PATH" ]]; then
+        local current
+        current="$(readlink -f "$LINK_PATH" 2>/dev/null || true)"
+        if [[ "$current" == "$LINK_TARGET" ]]; then
+            LINK_STATUS="already-installed"
+        else
+            ln -sfn "$LINK_TARGET" "$LINK_PATH" || die "cannot update '$LINK_PATH'" "$EXIT_INSTALL"
+            LINK_STATUS="updated"
+        fi
+    elif [[ -e "$LINK_PATH" ]]; then
+        die "'$LINK_PATH' exists and is not a symlink; remove it manually or use FLUXIMAGE_BIN_DIR" "$EXIT_INSTALL"
+    else
+        ln -sfn "$LINK_TARGET" "$LINK_PATH" || die "cannot create '$LINK_PATH'" "$EXIT_INSTALL"
+    fi
+
+    case ":$PATH:" in *":$LINK_DIR:"*) LINK_PATH_IN=1 ;; esac
+    if [[ $LINK_PATH_IN -eq 0 ]]; then
+        if [[ -n "${FLUXIMAGE_BIN_DIR:-}" ]]; then
+            info "warning: '$LINK_DIR' is not in PATH. Add with: export PATH=\"$LINK_DIR:\$PATH\""
+        else
+            local rc
+            rc="$(shell_rc_file)"
+            rc_add_path "$LINK_DIR"
+            LINK_PATH_UPDATED=true
+            info "PATH updated in '$rc'. Open a new terminal or run: source \"$rc\""
+        fi
+    fi
+}
+
+emit_install_result() {
+    local status="$1" json="$2"
+    if [[ $json -eq 1 ]]; then
+        printf '{"status":"%s","install_dir":"%s","app_dir":"%s","models_dir":"%s","link":"%s","target":"%s","path_updated":%s}\n' \
+            "$status" \
+            "$(json_escape "$DATA_DIR")" \
+            "$(json_escape "$APP_DIR")" \
+            "$(json_escape "$MODELS_DIR")" \
+            "$(json_escape "$LINK_PATH")" \
+            "$(json_escape "$LINK_TARGET")" \
+            "$LINK_PATH_UPDATED"
+    else
+        case "$status" in
+            already-installed) info "fluximage is already installed: $LINK_PATH -> $LINK_TARGET" ;;
+            updated) info "fluximage command updated: $LINK_PATH -> $LINK_TARGET" ;;
+            *) info "fluximage installed: $LINK_PATH -> $LINK_TARGET" ;;
+        esac
+        [[ $LINK_PATH_IN -eq 1 ]] && info "'$LINK_DIR' is already in PATH"
+    fi
+}
+
+cmd_install() {
+    local json=0 force=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            --force|-f) force=1; shift ;;
+            -h|--help)
+                cat <<'EOF'
+USAGE
+  fluximage --install [--json] [--force]
+
+Install/reinstall the engine and the Q8 models under
+~/.local/share/fluximage, and create the 'fluximage' command in PATH.
+The AppImage is only the offline installer; after installation, use the
+'fluximage' command directly. --force reinstalls even if already present.
+EOF
+                return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+
+    local source="${FLUXIMAGE_SOURCE:-}"
+    if [[ -z "$source" && -x "$ROOT/usr/bin/sd-cli" ]]; then
+        source="$ROOT"
+    fi
+
+    if [[ "$ROOT" == "$APP_DIR" ]]; then
+        if installed_ok && [[ $force -eq 0 ]]; then
+            ensure_link_and_path
+            emit_install_result "already-installed" "$json"
+            return 0
+        fi
+        die "run the AppImage to (re)install fluximage" "$EXIT_INSTALL"
+    fi
+
+    if [[ -z "$source" || ! -x "$source/usr/bin/sd-cli" ]]; then
+        die "cannot find installer payload; run --install from the AppImage" "$EXIT_INSTALL"
+    fi
+
+    if installed_ok && [[ $force -eq 0 ]]; then
+        ensure_link_and_path
+        emit_install_result "already-installed" "$json"
+        return 0
+    fi
+
+    install_from_source "$source"
+    ensure_link_and_path
+    emit_install_result "installed" "$json"
+}
+
+cmd_bootstrap() {
+    local source="${1:-}"
+    [[ $# -gt 0 ]] && shift
+    [[ -n "$source" ]] || source="${FLUXIMAGE_SOURCE:-$ROOT}"
+
+    if ! installed_ok; then
+        install_from_source "$source"
+        ensure_link_and_path
+    fi
+
+    export FLUXIMAGE_ROOT="$APP_DIR"
+    export FLUXIMAGE_SDCLI="$APP_DIR/usr/bin/sd-cli"
+    export FLUXIMAGE_BUNDLED_MODELS="$APP_DIR/usr/share/fluximage/models"
+    export FLUXIMAGE_SCHEMA="$APP_DIR/usr/share/fluximage/schema.json"
+    exec "$APP_DIR/usr/bin/fluximage" "$@"
+}
+
+cmd_uninstall() {
+    local json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help)
+                cat <<'EOF'
+USAGE
+  fluximage --uninstall [--json]
+
+Remove the 'fluximage' command from PATH, the PATH block from the shell rc
+file, and the entire ~/.local/share/fluximage directory (app + models).
+EOF
+                return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+
+    local link_dir
+    link_dir="$(resolve_bin_dir)"
+    if [[ -d "$link_dir" ]]; then
+        link_dir="$(cd "$link_dir" && pwd -P)"
+    fi
+    local link="$link_dir/fluximage"
+    local status="not-installed"
+
+    if [[ -L "$link" ]]; then
+        rm -f "$link" || die "cannot remove '$link'" "$EXIT_INSTALL"
+        status="removed"
+    elif [[ -e "$link" ]]; then
+        die "'$link' exists and is not a symlink; it will not be removed" "$EXIT_INSTALL"
+    fi
+
+    local rc
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile" "${ZDOTDIR:-$HOME}/.zshrc"; do
+        rc_remove_block "$rc"
+    done
+
+    case "$DATA_DIR" in
+        "/"|"$HOME"|"") die "refusing to remove '$DATA_DIR'" "$EXIT_INSTALL" ;;
+    esac
+    if [[ -d "$DATA_DIR" ]]; then
+        rm -rf "$DATA_DIR" || die "cannot remove '$DATA_DIR'" "$EXIT_INSTALL"
+        status="removed"
+    fi
+
+    if [[ $json -eq 1 ]]; then
+        printf '{"status":"%s","install_dir":"%s","link":"%s"}\n' \
+            "$status" "$(json_escape "$DATA_DIR")" "$(json_escape "$link")"
+    else
+        case "$status" in
+            removed) info "fluximage removed: $DATA_DIR" ;;
+            *) info "fluximage is not installed in '$DATA_DIR'" ;;
+        esac
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# Generation / editing
+# ---------------------------------------------------------------------------
+
+random_seed() {
+    printf '%s' "$(( (RANDOM * 32768 + RANDOM) % 2147483647 ))"
+}
+
+apply_preset() {
+    case "$1" in
+        standard)  P_PROFILE=distilled; P_STEPS=4;  P_CFG=1.0; P_W=1024; P_H=1024; P_HIRES=0; P_OFFLOAD=1 ;;
+        fast)      P_PROFILE=distilled; P_STEPS=4;  P_CFG=1.0; P_W=768;  P_H=768;  P_HIRES=0; P_OFFLOAD=1 ;;
+        quality)   P_PROFILE=base;      P_STEPS=20; P_CFG=4.0; P_W=1024; P_H=1024; P_HIRES=0; P_OFFLOAD=1 ;;
+        print)     P_PROFILE=base;      P_STEPS=20; P_CFG=4.0; P_W=1024; P_H=1024; P_HIRES=1; P_OFFLOAD=1; P_HIRES_SCALE=2; P_HIRES_DENOISE=0.5 ;;
+        portrait)  P_PROFILE=distilled; P_STEPS=4;  P_CFG=1.0; P_W=880;  P_H=1184; P_HIRES=0; P_OFFLOAD=1 ;;
+        landscape) P_PROFILE=distilled; P_STEPS=4;  P_CFG=1.0; P_W=1184; P_H=880;  P_HIRES=0; P_OFFLOAD=1 ;;
+        edit)      P_PROFILE=distilled; P_STEPS=4;  P_CFG=1.0; P_W=1024; P_H=1024; P_HIRES=0; P_OFFLOAD=1 ;;
+        *) die "unknown preset: $1 (use standard, fast, quality, print, portrait, landscape or edit)" ;;
+    esac
+}
+
+aspect_size() {
+    case "$1" in
+        1:1)  printf '1024 1024' ;;
+        3:4)  printf '880 1184' ;;
+        4:3)  printf '1184 880' ;;
+        9:16) printf '752 1392' ;;
+        16:9) printf '1392 752' ;;
+        *) die "unknown aspect '$1' (use 1:1, 3:4, 4:3, 9:16 or 16:9)" ;;
+    esac
+}
+
+snap16() {
+    local n="$1"
+    printf '%s' "$(( ((n + 8) / 16) * 16 ))"
+}
+
+json_array() {
+    local first=1 item
+    printf '['
+    for item in "$@"; do
+        [[ $first -eq 0 ]] && printf ','
+        first=0
+        printf '"%s"' "$(json_escape "$item")"
+    done
+    printf ']'
+}
+
+run_generation() {
+    local mode="$1"
+    shift
+
+    local prompt="" prompt_set=0 prompt_file="" stdin_prompt=0
+    local negative="" negative_set=0 negative_file=""
+    local output="" output_set=0 stdout_image=0 no_overwrite=0
+    local json=0 dry_run=0 quiet=0 log_level="" timeout=""
+    local profile_arg="" preset_arg=""
+    local model_override="" encoder_override="" vae_override=""
+    local refs=() init_image="" mask="" strength="" img_cfg="" edit_hint=0
+    local width_arg="" height_arg="" size="" aspect="" resolution=""
+    local steps_arg="" cfg_arg="" guidance="" sampler="" scheduler="" sigmas=""
+    local seed="" batch="" clip_skip="" eta="" flow_shift=""
+    local offload_arg="" flash="" backend="" params_backend=""
+    local vae_tiling=0 vae_tile_size="" vae_tile_overlap="" vae_on_cpu=0 clip_on_cpu=0
+    local threads="" max_vram="" max_ram=""
+    local hires_arg="" hires_scale="" hires_width="" hires_height="" hires_steps=""
+    local hires_denoise="" hires_upscaler="" hires_sigmas=""
+    local control_image="" control_net="" control_type="" control_strength=""
+    local cache_mode="" cache_option="" no_metadata=0
+    local extra=()
+
+    while [[ $# -gt 0 ]]; do
+        local arg="$1"
+        case "$arg" in
+            -p|--prompt)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                prompt="$2"; prompt_set=1; shift 2 ;;
+            --prompt=*)
+                prompt="${arg#*=}"; prompt_set=1; shift ;;
+            --prompt-file)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                prompt_file="$2"; shift 2 ;;
+            --prompt-file=*)
+                prompt_file="${arg#*=}"; shift ;;
+            --stdin-prompt)
+                stdin_prompt=1; shift ;;
+            -n|--negative|--negative-prompt)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                negative="$2"; negative_set=1; shift 2 ;;
+            --negative=*|--negative-prompt=*)
+                negative="${arg#*=}"; negative_set=1; shift ;;
+            --negative-file|--negative-prompt-file)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                negative_file="$2"; shift 2 ;;
+            --negative-file=*|--negative-prompt-file=*)
+                negative_file="${arg#*=}"; shift ;;
+            -o|--output|--output-file)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                output="$2"; output_set=1; shift 2 ;;
+            --output=*|--output-file=*)
+                output="${arg#*=}"; output_set=1; shift ;;
+            --stdout-image)
+                stdout_image=1; shift ;;
+            --no-overwrite)
+                no_overwrite=1; shift ;;
+            -r|--ref-image|--reference)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                refs+=("$2"); shift 2 ;;
+            --ref-image=*|--reference=*)
+                refs+=("${arg#*=}"); shift ;;
+            -i|--init-image|--init-img)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                init_image="$2"; shift 2 ;;
+            --init-image=*|--init-img=*)
+                init_image="${arg#*=}"; shift ;;
+            --mask)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                mask="$2"; shift 2 ;;
+            --mask=*)
+                mask="${arg#*=}"; shift ;;
+            --strength)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                strength="$2"; shift 2 ;;
+            --strength=*)
+                strength="${arg#*=}"; shift ;;
+            --img-cfg|--img-cfg-scale)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                img_cfg="$2"; shift 2 ;;
+            --img-cfg=*|--img-cfg-scale=*)
+                img_cfg="${arg#*=}"; shift ;;
+            --edit-instruction)
+                edit_hint=1; shift ;;
+            -W|--width)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                width_arg="$2"; shift 2 ;;
+            --width=*)
+                width_arg="${arg#*=}"; shift ;;
+            -H|--height)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                height_arg="$2"; shift 2 ;;
+            --height=*)
+                height_arg="${arg#*=}"; shift ;;
+            --size)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                size="$2"; shift 2 ;;
+            --size=*)
+                size="${arg#*=}"; shift ;;
+            --aspect)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                aspect="$2"; shift 2 ;;
+            --aspect=*)
+                aspect="${arg#*=}"; shift ;;
+            --resolution)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                resolution="$2"; shift 2 ;;
+            --resolution=*)
+                resolution="${arg#*=}"; shift ;;
+            --steps)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                steps_arg="$2"; shift 2 ;;
+            --steps=*)
+                steps_arg="${arg#*=}"; shift ;;
+            --cfg|--cfg-scale)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                cfg_arg="$2"; shift 2 ;;
+            --cfg=*|--cfg-scale=*)
+                cfg_arg="${arg#*=}"; shift ;;
+            --guidance)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                guidance="$2"; shift 2 ;;
+            --guidance=*)
+                guidance="${arg#*=}"; shift ;;
+            --sampler|--sampling-method)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                sampler="$2"; shift 2 ;;
+            --sampler=*|--sampling-method=*)
+                sampler="${arg#*=}"; shift ;;
+            --scheduler)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                scheduler="$2"; shift 2 ;;
+            --scheduler=*)
+                scheduler="${arg#*=}"; shift ;;
+            --sigmas)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                sigmas="$2"; shift 2 ;;
+            --sigmas=*)
+                sigmas="${arg#*=}"; shift ;;
+            --seed)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                seed="$2"; shift 2 ;;
+            --seed=*)
+                seed="${arg#*=}"; shift ;;
+            --batch|--batch-count)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                batch="$2"; shift 2 ;;
+            --batch=*|--batch-count=*)
+                batch="${arg#*=}"; shift ;;
+            --clip-skip)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                clip_skip="$2"; shift 2 ;;
+            --clip-skip=*)
+                clip_skip="${arg#*=}"; shift ;;
+            --eta)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                eta="$2"; shift 2 ;;
+            --eta=*)
+                eta="${arg#*=}"; shift ;;
+            --flow-shift)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                flow_shift="$2"; shift 2 ;;
+            --flow-shift=*)
+                flow_shift="${arg#*=}"; shift ;;
+            --profile)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                profile_arg="$2"; shift 2 ;;
+            --profile=*)
+                profile_arg="${arg#*=}"; shift ;;
+            --preset)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                preset_arg="$2"; shift 2 ;;
+            --preset=*)
+                preset_arg="${arg#*=}"; shift ;;
+            --model)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                model_override="$2"; shift 2 ;;
+            --model=*)
+                model_override="${arg#*=}"; shift ;;
+            --encoder|--llm)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                encoder_override="$2"; shift 2 ;;
+            --encoder=*|--llm=*)
+                encoder_override="${arg#*=}"; shift ;;
+            --vae)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                vae_override="$2"; shift 2 ;;
+            --vae=*)
+                vae_override="${arg#*=}"; shift ;;
+            --offload-to-cpu)
+                offload_arg=1; shift ;;
+            --no-offload)
+                offload_arg=0; shift ;;
+            --flash-attn)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                flash="$2"; shift 2 ;;
+            --flash-attn=*)
+                flash="${arg#*=}"; shift ;;
+            --backend)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                backend="$2"; shift 2 ;;
+            --backend=*)
+                backend="${arg#*=}"; shift ;;
+            --params-backend)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                params_backend="$2"; shift 2 ;;
+            --params-backend=*)
+                params_backend="${arg#*=}"; shift ;;
+            --vae-tiling)
+                vae_tiling=1; shift ;;
+            --vae-tile-size)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                vae_tile_size="$2"; shift 2 ;;
+            --vae-tile-size=*)
+                vae_tile_size="${arg#*=}"; shift ;;
+            --vae-tile-overlap)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                vae_tile_overlap="$2"; shift 2 ;;
+            --vae-tile-overlap=*)
+                vae_tile_overlap="${arg#*=}"; shift ;;
+            --vae-on-cpu)
+                vae_on_cpu=1; shift ;;
+            --clip-on-cpu)
+                clip_on_cpu=1; shift ;;
+            --threads|-t)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                threads="$2"; shift 2 ;;
+            --threads=*)
+                threads="${arg#*=}"; shift ;;
+            --max-vram)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                max_vram="$2"; shift 2 ;;
+            --max-vram=*)
+                max_vram="${arg#*=}"; shift ;;
+            --max-ram)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                max_ram="$2"; shift 2 ;;
+            --max-ram=*)
+                max_ram="${arg#*=}"; shift ;;
+            --hires)
+                hires_arg=1; shift ;;
+            --no-hires)
+                hires_arg=0; shift ;;
+            --hires-scale)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_scale="$2"; shift 2 ;;
+            --hires-scale=*)
+                hires_scale="${arg#*=}"; shift ;;
+            --hires-width)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_width="$2"; shift 2 ;;
+            --hires-width=*)
+                hires_width="${arg#*=}"; shift ;;
+            --hires-height)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_height="$2"; shift 2 ;;
+            --hires-height=*)
+                hires_height="${arg#*=}"; shift ;;
+            --hires-steps)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_steps="$2"; shift 2 ;;
+            --hires-steps=*)
+                hires_steps="${arg#*=}"; shift ;;
+            --hires-denoising-strength|--hires-denoise)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_denoise="$2"; shift 2 ;;
+            --hires-denoising-strength=*|--hires-denoise=*)
+                hires_denoise="${arg#*=}"; shift ;;
+            --hires-upscaler)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_upscaler="$2"; shift 2 ;;
+            --hires-upscaler=*)
+                hires_upscaler="${arg#*=}"; shift ;;
+            --hires-sigmas)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                hires_sigmas="$2"; shift 2 ;;
+            --hires-sigmas=*)
+                hires_sigmas="${arg#*=}"; shift ;;
+            --control-image)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                control_image="$2"; shift 2 ;;
+            --control-image=*)
+                control_image="${arg#*=}"; shift ;;
+            --control-net)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                control_net="$2"; shift 2 ;;
+            --control-net=*)
+                control_net="${arg#*=}"; shift ;;
+            --control-type)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                control_type="$2"; shift 2 ;;
+            --control-type=*)
+                control_type="${arg#*=}"; shift ;;
+            --control-strength)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                control_strength="$2"; shift 2 ;;
+            --control-strength=*)
+                control_strength="${arg#*=}"; shift ;;
+            --cache-mode)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                cache_mode="$2"; shift 2 ;;
+            --cache-mode=*)
+                cache_mode="${arg#*=}"; shift ;;
+            --cache-option)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                cache_option="$2"; shift 2 ;;
+            --cache-option=*)
+                cache_option="${arg#*=}"; shift ;;
+            --no-metadata|--disable-image-metadata)
+                no_metadata=1; shift ;;
+            --json)
+                json=1; shift ;;
+            --dry-run)
+                dry_run=1; shift ;;
+            --timeout)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                timeout="$2"; shift 2 ;;
+            --timeout=*)
+                timeout="${arg#*=}"; shift ;;
+            --quiet)
+                quiet=1; shift ;;
+            --log-level)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                log_level="$2"; shift 2 ;;
+            --log-level=*)
+                log_level="${arg#*=}"; shift ;;
+            -v|--verbose)
+                log_level="verbose"; shift ;;
+            --sd-arg)
+                [[ $# -ge 2 ]] || die "missing value for $arg"
+                extra+=("$2"); shift 2 ;;
+            --sd-arg=*)
+                extra+=("${arg#*=}"); shift ;;
+            --)
+                shift
+                while [[ $# -gt 0 ]]; do extra+=("$1"); shift; done
+                break ;;
+            -h|--help)
+                if [[ "$mode" == "edit" ]]; then edit_usage; else generate_usage; fi
+                return 0 ;;
+            -*)
+                info "note: forwarding unknown option '$1' to sd-cli (use -- for raw arguments)"
+                extra+=("$1")
+                shift
+                if [[ $# -gt 0 && "$1" != -* ]]; then
+                    extra+=("$1"); shift
+                fi ;;
+            *)
+                die "unexpected argument: '$arg' (use --prompt \"...\")" ;;
+        esac
+    done
+
+    FLUXIMAGE_QUIET=$quiet
+
+    # Presets / profile resolution.
+    local P_PROFILE="" P_STEPS="" P_CFG="" P_W="" P_H="" P_HIRES=0 P_OFFLOAD="" P_HIRES_SCALE="" P_HIRES_DENOISE=""
+    if [[ -n "$preset_arg" ]]; then
+        apply_preset "$preset_arg"
+    fi
+
+    local profile
+    if [[ -n "$profile_arg" ]]; then
+        case "$profile_arg" in
+            distilled|base) profile="$profile_arg" ;;
+            *) die "unknown profile '$profile_arg' (use distilled or base)" ;;
+        esac
+    elif [[ -n "$P_PROFILE" ]]; then
+        profile="$P_PROFILE"
+    else
+        profile="${FLUXIMAGE_PROFILE:-distilled}"
+        case "$profile" in distilled|base) ;; *) die "invalid FLUXIMAGE_PROFILE '$profile'" ;; esac
+    fi
+
+    local steps cfg
+    steps="${steps_arg:-${P_STEPS:-$(profile_steps "$profile")}}"
+    cfg="${cfg_arg:-${P_CFG:-$(profile_cfg "$profile")}}"
+
+    # Size resolution: explicit width/height > resolution > size > aspect > preset > 1024.
+    local width height
+    if [[ -n "$resolution" ]]; then
+        [[ "$resolution" == *x* ]] || die "invalid --resolution '$resolution' (use WxH)"
+        width="${resolution%x*}"; height="${resolution#*x}"
+    elif [[ -n "$size" ]]; then
+        [[ "$size" == *x* ]] || die "invalid --size '$size' (use WxH)"
+        width="${size%x*}"; height="${size#*x}"
+    elif [[ -n "$aspect" ]]; then
+        read -r width height <<< "$(aspect_size "$aspect")"
+    else
+        width="${P_W:-1024}"
+        height="${P_H:-1024}"
+    fi
+    [[ -n "$width_arg" ]] && width="$width_arg"
+    [[ -n "$height_arg" ]] && height="$height_arg"
+
+    [[ "$width" =~ ^[0-9]+$ && "$height" =~ ^[0-9]+$ ]] || die "width/height must be integers"
+    width="$(snap16 "$width")"
+    height="$(snap16 "$height")"
+    (( width >= 16 && height >= 16 )) || die "width/height must be >= 16"
+
+    [[ "$steps" =~ ^[0-9]+$ ]] || die "--steps must be an integer"
+    (( steps >= 1 )) || die "--steps must be >= 1"
+
+    sampler="${sampler:-euler}"
+    scheduler="${scheduler:-flux2}"
+    flash="${flash:-auto}"
+    local offload
+    if [[ -n "$offload_arg" ]]; then
+        offload="$offload_arg"
+    elif [[ -n "$P_OFFLOAD" ]]; then
+        offload="$P_OFFLOAD"
+    else
+        offload="${FLUXIMAGE_OFFLOAD:-1}"
+    fi
+
+    local hires
+    hires="${hires_arg:-${P_HIRES:-0}}"
+    [[ -z "$hires_scale" && -n "$P_HIRES_SCALE" ]] && hires_scale="$P_HIRES_SCALE"
+    [[ -z "$hires_denoise" && -n "$P_HIRES_DENOISE" ]] && hires_denoise="$P_HIRES_DENOISE"
+
+    # Prompt input.
+    if [[ $prompt_set -eq 0 && -n "$prompt_file" ]]; then
+        [[ -f "$prompt_file" ]] || die "prompt file not found: $prompt_file" "$EXIT_NOT_FOUND"
+    elif [[ $prompt_set -eq 0 ]]; then
+        stdin_prompt=1
+    fi
+    if [[ $stdin_prompt -eq 1 && $prompt_set -eq 0 && -z "$prompt_file" ]]; then
+        prompt="$(cat)"
+    fi
+    if [[ -z "$prompt_file" && -z "${prompt//[[:space:]]/}" ]]; then
+        die "empty prompt (use --prompt, --prompt-file or --stdin-prompt)"
+    fi
+
+    # Edit mode requires a reference or init image.
+    if [[ "$mode" == "edit" ]]; then
+        if (( ${#refs[@]} == 0 )) && [[ -z "$init_image" ]]; then
+            die "edit mode requires at least one --ref-image or an --init-image" "$EXIT_USAGE"
+        fi
+    fi
+    if [[ $edit_hint -eq 1 ]] && (( ${#refs[@]} == 0 )) && [[ -z "$init_image" ]]; then
+        die "--edit-instruction requires a reference (--ref-image) or --init-image"
+    fi
+
+    # Resolve models.
+    local diffusion encoder vae
+    if [[ -n "$model_override" ]]; then
+        diffusion="$model_override"
+    else
+        diffusion="$(resolve_file "$(profile_file "$profile")")" || die "diffusion model for profile '$profile' not found (run 'fluximage models verify')" "$EXIT_NOT_FOUND"
+    fi
+    if [[ -n "$encoder_override" ]]; then
+        encoder="$encoder_override"
+    else
+        encoder="$(resolve_file "$ENCODER_FILE")" || die "text encoder '$ENCODER_FILE' not found" "$EXIT_NOT_FOUND"
+    fi
+    if [[ -n "$vae_override" ]]; then
+        vae="$vae_override"
+    else
+        vae="$(resolve_file "$VAE_FILE")" || die "VAE '$VAE_FILE' not found" "$EXIT_NOT_FOUND"
+    fi
+    [[ -f "$diffusion" ]] || die "diffusion model not found: $diffusion" "$EXIT_NOT_FOUND"
+    [[ -f "$encoder" ]] || die "text encoder not found: $encoder" "$EXIT_NOT_FOUND"
+    [[ -f "$vae" ]] || die "VAE not found: $vae" "$EXIT_NOT_FOUND"
+
+    # Seed.
+    local seed_random=0
+    if [[ -z "$seed" ]]; then
+        seed=42
+    elif [[ "$seed" == "-1" ]]; then
+        seed="$(random_seed)"
+        seed_random=1
+    fi
+
+    # Output.
+    if [[ $stdout_image -eq 1 ]]; then
+        [[ $json -eq 1 ]] && die "--stdout-image cannot be combined with --json"
+        output_set=1
+        output="-"
+    fi
+    if [[ $output_set -eq 0 ]]; then
+        local base_out="fluximage-$(date +%Y%m%d-%H%M%S)"
+        output="${base_out}.png"
+        local suffix=1
+        while [[ -e "$output" ]]; do
+            output="${base_out}-${suffix}.png"
+            suffix=$((suffix + 1))
+        done
+    fi
+
+    local real_output="$output"
+    local tmp_image=""
+    if [[ "$output" == "-" ]]; then
+        ensure_temp_dir
+        tmp_image="$(mktemp "$TEMP_DIR/fluximage-XXXXXX.png")"
+        real_output="$tmp_image"
+    else
+        local out_dir
+        out_dir="$(dirname "$output")"
+        [[ "$out_dir" != "." ]] && mkdir -p "$out_dir"
+        if [[ $no_overwrite -eq 1 && -e "$output" ]]; then
+            die "output already exists: $output (omit --no-overwrite to overwrite)" "$EXIT_USAGE"
+        fi
+    fi
+
+    # Warnings for distilled defaults.
+    if [[ "$profile" == "distilled" ]]; then
+        if awk -v c="$cfg" 'BEGIN{exit !(c+0 != 1.0)}'; then
+            info "warning: profile distilled is tuned for --cfg 1.0 (got $cfg)"
+        fi
+        if [[ $negative_set -eq 1 || -n "$negative_file" ]]; then
+            if awk -v c="$cfg" 'BEGIN{exit !(c+0 == 1.0)}'; then
+                info "note: negative prompt has no effect at cfg 1.0"
+            fi
+        fi
+    fi
+
+    # Build engine arguments.
+    local -a engine_args=()
+    engine_args+=(--diffusion-model "$diffusion" --llm "$encoder" --vae "$vae")
+
+    if [[ -n "$prompt_file" ]]; then
+        engine_args+=(--prompt-file "$prompt_file")
+    else
+        engine_args+=(-p "$prompt")
+    fi
+    if [[ -n "$negative_file" ]]; then
+        engine_args+=(--negative-prompt-file "$negative_file")
+    elif [[ $negative_set -eq 1 ]]; then
+        engine_args+=(--negative-prompt "$negative")
+    fi
+
+    engine_args+=(--width "$width" --height "$height")
+    engine_args+=(--steps "$steps" --cfg-scale "$cfg")
+    engine_args+=(--sampling-method "$sampler" --scheduler "$scheduler")
+    engine_args+=(--seed "$seed")
+
+    [[ -n "$guidance" ]] && engine_args+=(--guidance "$guidance")
+    [[ -n "$sigmas" ]] && engine_args+=(--sigmas "$sigmas")
+    [[ -n "$batch" ]] && engine_args+=(--batch-count "$batch")
+    [[ -n "$clip_skip" ]] && engine_args+=(--clip-skip "$clip_skip")
+    [[ -n "$eta" ]] && engine_args+=(--eta "$eta")
+    [[ -n "$flow_shift" ]] && engine_args+=(--flow-shift "$flow_shift")
+
+    local ref
+    for ref in "${refs[@]}"; do
+        [[ -n "$ref" ]] && engine_args+=(-r "$ref")
+    done
+    [[ -n "$init_image" ]] && engine_args+=(--init-img "$init_image")
+    [[ -n "$mask" ]] && engine_args+=(--mask "$mask")
+    [[ -n "$strength" ]] && engine_args+=(--strength "$strength")
+    [[ -n "$img_cfg" ]] && engine_args+=(--img-cfg-scale "$img_cfg")
+
+    if [[ "$offload" == "1" ]]; then
+        engine_args+=(--offload-to-cpu)
+    fi
+    engine_args+=(--flash-attn "$flash")
+    [[ -n "$backend" ]] && engine_args+=(--backend "$backend")
+    [[ -n "$params_backend" ]] && engine_args+=(--params-backend "$params_backend")
+    [[ $vae_tiling -eq 1 ]] && engine_args+=(--vae-tiling)
+    [[ -n "$vae_tile_size" ]] && engine_args+=(--vae-tile-size "$vae_tile_size")
+    [[ -n "$vae_tile_overlap" ]] && engine_args+=(--vae-tile-overlap "$vae_tile_overlap")
+    [[ $vae_on_cpu -eq 1 ]] && engine_args+=(--vae-on-cpu)
+    [[ $clip_on_cpu -eq 1 ]] && engine_args+=(--clip-on-cpu)
+    [[ -n "$threads" ]] && engine_args+=(--threads "$threads")
+    [[ -n "$max_vram" ]] && engine_args+=(--max-vram "$max_vram")
+    [[ -n "$max_ram" ]] && engine_args+=(--max-ram "$max_ram")
+
+    if [[ "$hires" == "1" ]]; then
+        engine_args+=(--hires)
+        [[ -n "$hires_scale" ]] && engine_args+=(--hires-scale "$hires_scale")
+        [[ -n "$hires_width" ]] && engine_args+=(--hires-width "$hires_width")
+        [[ -n "$hires_height" ]] && engine_args+=(--hires-height "$hires_height")
+        [[ -n "$hires_steps" ]] && engine_args+=(--hires-steps "$hires_steps")
+        [[ -n "$hires_denoise" ]] && engine_args+=(--hires-denoising-strength "$hires_denoise")
+        [[ -n "$hires_upscaler" ]] && engine_args+=(--hires-upscaler "$hires_upscaler")
+        [[ -n "$hires_sigmas" ]] && engine_args+=(--hires-sigmas "$hires_sigmas")
+    fi
+
+    [[ -n "$control_image" ]] && engine_args+=(--control-image "$control_image")
+    [[ -n "$control_net" ]] && engine_args+=(--control-net "$control_net")
+    [[ -n "$control_type" ]] && engine_args+=(--control-type "$control_type")
+    [[ -n "$control_strength" ]] && engine_args+=(--control-strength "$control_strength")
+    [[ -n "$cache_mode" ]] && engine_args+=(--cache-mode "$cache_mode")
+    [[ -n "$cache_option" ]] && engine_args+=(--cache-option "$cache_option")
+    [[ $no_metadata -eq 1 ]] && engine_args+=(--disable-image-metadata)
+    [[ -n "$log_level" ]] && engine_args+=(--log-level "$log_level")
+
+    local item
+    for item in "${extra[@]}"; do
+        [[ -n "$item" ]] && engine_args+=("$item")
+    done
+
+    engine_args+=(-o "$real_output")
+
+    # Dry run.
+    if [[ $dry_run -eq 1 ]]; then
+        if [[ $json -eq 1 ]]; then
+            printf '{"ok":true,"dry_run":true,"command":"%s","args":%s}\n' \
+                "$(json_escape "$SDCLI")" "$(json_array "${engine_args[@]}")"
+        else
+            printf '%q ' "$SDCLI" "${engine_args[@]}"
+            printf '\n'
+        fi
+        return 0
+    fi
+
+    require_engine
+
+    local start_ts
+    start_ts="$(date +%s)"
+    local log
+    ensure_temp_dir
+    log="$(mktemp "$TEMP_DIR/fluximage-log-XXXXXX")"
+    local rc=0
+
+    set +e
+    if [[ -n "$timeout" ]] && command -v timeout >/dev/null 2>&1; then
+        timeout "$timeout" "$SDCLI" "${engine_args[@]}" 2>&1 | tee "$log" >&2
+        rc=${PIPESTATUS[0]}
+    else
+        "$SDCLI" "${engine_args[@]}" 2>&1 | tee "$log" >&2
+        rc=${PIPESTATUS[0]}
+    fi
+    set -e
+
+    local elapsed=$(( $(date +%s) - start_ts ))
+
+    if [[ $rc -ne 0 ]]; then
+        local hint=""
+        if [[ $rc -eq 124 ]]; then
+            hint=" (timeout after ${timeout}s)"
+        elif grep -qiE "out of memory|oom|failed to allocate|not enough memory|alloc.*failed" "$log" 2>/dev/null; then
+            hint=" (out of memory: try --offload-to-cpu, --vae-tiling, lower --width/--height, or --preset fast)"
+        fi
+        if [[ $json -eq 1 ]]; then
+            printf '{"ok":false,"exit_code":%d,"error":"%s","hint":"%s","args":%s}\n' \
+                "$rc" "$(json_escape "sd-cli exited with status $rc")" "$(json_escape "$hint")" \
+                "$(json_array "${engine_args[@]}")"
+        else
+            printf 'error: sd-cli exited with status %d%s\n' "$rc" "$hint" >&2
+        fi
+        rm -f "$log" "$tmp_image"
+        exit "$EXIT_RUNTIME"
+    fi
+
+    rm -f "$log"
+
+    if [[ "$output" == "-" ]]; then
+        cat "$tmp_image"
+        rm -f "$tmp_image"
+        return 0
+    fi
+
+    if [[ $json -eq 1 ]]; then
+        local refs_json
+        refs_json="$(json_array "${refs[@]}")"
+        printf '{"ok":true,"command":"%s","output":"%s","profile":"%s","model":"%s","encoder":"%s","vae":"%s","seed":%s,"seed_random":%s,"width":%s,"height":%s,"steps":%s,"cfg":%s,"sampler":"%s","scheduler":"%s","refs":%s,"init_image":"%s","elapsed_seconds":%s,"args":%s}\n' \
+            "$mode" \
+            "$(json_escape "$output")" \
+            "$(json_escape "$profile")" \
+            "$(json_escape "$diffusion")" \
+            "$(json_escape "$encoder")" \
+            "$(json_escape "$vae")" \
+            "$seed" "$([[ $seed_random -eq 1 ]] && printf true || printf false)" \
+            "$width" "$height" "$steps" "$cfg" \
+            "$(json_escape "$sampler")" "$(json_escape "$scheduler")" \
+            "$refs_json" "$(json_escape "$init_image")" \
+            "$elapsed" "$(json_array "${engine_args[@]}")"
+    else
+        printf '%s\n' "$output"
+    fi
+}
+
+cmd_generate() { run_generation generate "$@"; }
+cmd_edit()     { run_generation edit "$@"; }
+
+# ---------------------------------------------------------------------------
+# Inspect / models / info / devices / schema
+# ---------------------------------------------------------------------------
+
+cmd_inspect() {
+    local image="" format="text" json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; format="json"; shift ;;
+            --format)
+                [[ $# -ge 2 ]] || die "missing value for $1"
+                format="$2"; shift 2 ;;
+            --format=*) format="${1#*=}"; shift ;;
+            -h|--help)
+                printf 'USAGE\n  fluximage inspect <image> [--json] [--format text|json]\n'
+                return 0 ;;
+            -*) die "unknown option: $1" ;;
+            *) [[ -z "$image" ]] && image="$1" || die "provide only one image"; shift ;;
+        esac
+    done
+    [[ -n "$image" ]] || die "provide an image path (fluximage inspect <image>)"
+    [[ -f "$image" ]] || die "image not found: $image" "$EXIT_NOT_FOUND"
+    require_engine
+    "$SDCLI" -M metadata --image "$image" --metadata-format "$format"
+}
+
+cmd_models_list() {
+    local json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help) models_usage; return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+
+    if [[ $json -eq 1 ]]; then
+        printf '['
+    else
+        printf '%-11s %-10s %-9s %-9s %s\n' "PROFILE" "DIFFUSION" "ENCODER" "VAE" "SIZE"
+    fi
+    local first=1 profile
+    for profile in distilled base; do
+        local file diffusion_status encoder_status vae_status size=0 resolved
+        file="$(profile_file "$profile")"
+        diffusion_status="$(model_status "$file")"
+        encoder_status="$(model_status "$ENCODER_FILE")"
+        vae_status="$(model_status "$VAE_FILE")"
+        resolved="$(resolve_file "$file" || true)"
+        size="$(file_size "${resolved:-/nonexistent}")"
+        if [[ $json -eq 1 ]]; then
+            [[ $first -eq 0 ]] && printf ','
+            first=0
+            printf '{"profile":"%s","diffusion":"%s","diffusion_status":"%s","encoder":"%s","encoder_status":"%s","vae":"%s","vae_status":"%s","diffusion_size":%s}' \
+                "$(json_escape "$profile")" "$(json_escape "$file")" "$diffusion_status" \
+                "$(json_escape "$ENCODER_FILE")" "$encoder_status" \
+                "$(json_escape "$VAE_FILE")" "$vae_status" "$size"
+        else
+            printf '%-11s %-10s %-9s %-9s %s\n' "$profile" "$diffusion_status" "$encoder_status" "$vae_status" "$(human_size "$size")"
+        fi
+    done
+    [[ $json -eq 1 ]] && printf ']\n'
+    return 0
+}
+
+cmd_models_info() {
+    local profile="" json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help) models_usage; return 0 ;;
+            -*) die "unknown option: $1" ;;
+            *) [[ -z "$profile" ]] && profile="$1" || die "provide only one profile"; shift ;;
+        esac
+    done
+    [[ -n "$profile" ]] || die "provide a profile (distilled or base)"
+    [[ "$profile" == "distilled" || "$profile" == "base" ]] || die "unknown profile '$profile'"
+
+    local file diffusion encoder vae d_sha
+    file="$(profile_file "$profile")"
+    diffusion="$(resolve_file "$file" || true)"
+    encoder="$(resolve_file "$ENCODER_FILE" || true)"
+    vae="$(resolve_file "$VAE_FILE" || true)"
+    d_sha="$(profile_sha "$profile")"
+
+    if [[ $json -eq 1 ]]; then
+        printf '{"profile":"%s","diffusion":{"file":"%s","path":"%s","status":"%s","size":%s,"sha256":"%s"},"encoder":{"file":"%s","path":"%s","status":"%s","size":%s,"sha256":"%s"},"vae":{"file":"%s","path":"%s","status":"%s","size":%s,"sha256":"%s"}}\n' \
+            "$(json_escape "$profile")" \
+            "$(json_escape "$file")" "$(json_escape "$diffusion")" "$(model_status "$file")" "$(file_size "${diffusion:-/nonexistent}")" "$d_sha" \
+            "$(json_escape "$ENCODER_FILE")" "$(json_escape "$encoder")" "$(model_status "$ENCODER_FILE")" "$(file_size "${encoder:-/nonexistent}")" "$ENCODER_SHA" \
+            "$(json_escape "$VAE_FILE")" "$(json_escape "$vae")" "$(model_status "$VAE_FILE")" "$(file_size "${vae:-/nonexistent}")" "$VAE_SHA"
+    else
+        printf 'profile:   %s\n' "$profile"
+        printf 'diffusion: %s (%s, %s)\n' "${diffusion:-missing}" "$(model_status "$file")" "$(human_size "$(file_size "${diffusion:-/nonexistent}")")"
+        printf 'encoder:   %s (%s, %s)\n' "${encoder:-missing}" "$(model_status "$ENCODER_FILE")" "$(human_size "$(file_size "${encoder:-/nonexistent}")")"
+        printf 'vae:       %s (%s, %s)\n' "${vae:-missing}" "$(model_status "$VAE_FILE")" "$(human_size "$(file_size "${vae:-/nonexistent}")")"
+    fi
+}
+
+cmd_models_path() {
+    local profile="${1:-}"
+    [[ -n "$profile" ]] || die "provide a profile (distilled or base)"
+    local file
+    file="$(profile_file "$profile")" || die "unknown profile '$profile'"
+    resolve_file "$file" || die "model for profile '$profile' not found" "$EXIT_NOT_FOUND"
+}
+
+cmd_models_verify() {
+    local json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help) models_usage; return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+
+    local specs=(
+        "distilled|$(profile_file distilled)|$DISTILLED_SHA"
+        "base|$(profile_file base)|$BASE_SHA"
+        "encoder|$ENCODER_FILE|$ENCODER_SHA"
+        "vae|$VAE_FILE|$VAE_SHA"
+    )
+    local ok=0 total=0 first=1
+    if [[ $json -eq 1 ]]; then
+        printf '{"ok":false,"verified":0,"total":0,"files":['
+    fi
+    local spec label name expected path actual status
+    for spec in "${specs[@]}"; do
+        IFS='|' read -r label name expected <<< "$spec"
+        total=$((total + 1))
+        path="$(resolve_file "$name" || true)"
+        if [[ -z "$path" ]]; then
+            status="missing"; actual=""
+        else
+            actual="$(sha256sum "$path" 2>/dev/null | awk '{print $1}')"
+            if [[ "$actual" == "$expected" ]]; then status="ok"; ok=$((ok + 1)); else status="mismatch"; fi
+        fi
+        if [[ $json -eq 1 ]]; then
+            [[ $first -eq 0 ]] && printf ','
+            first=0
+            printf '{"name":"%s","file":"%s","path":"%s","status":"%s","expected_sha256":"%s","actual_sha256":"%s"}' \
+                "$(json_escape "$label")" "$(json_escape "$name")" "$(json_escape "$path")" \
+                "$status" "$expected" "$actual"
+        else
+            printf '%-10s %-34s %s\n' "$label" "$status" "${path:-not found}"
+        fi
+    done
+    if [[ $json -eq 1 ]]; then
+        local all_ok=false
+        [[ $ok -eq $total ]] && all_ok=true
+        printf '],"ok":%s,"verified":%d,"total":%d}\n' "$all_ok" "$ok" "$total"
+    else
+        printf '%d/%d files verified\n' "$ok" "$total"
+    fi
+    [[ $ok -eq $total ]] || exit "$EXIT_RUNTIME"
+}
+
+cmd_models() {
+    local sub="${1:-list}"
+    [[ $# -gt 0 ]] && shift
+    case "$sub" in
+        list|ls) cmd_models_list "$@" ;;
+        info|show) cmd_models_info "$@" ;;
+        path) cmd_models_path "$@" ;;
+        verify|check) cmd_models_verify "$@" ;;
+        -h|--help|help) models_usage ;;
+        *) die "unknown models subcommand: $sub (use list, info, path or verify)" ;;
+    esac
+}
+
+cmd_devices() {
+    local json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help) printf 'USAGE\n  fluximage devices [--json]\n'; return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+    require_engine
+    if [[ $json -eq 0 ]]; then
+        "$SDCLI" --list-devices
+        return 0
+    fi
+    local lines
+    if ! lines="$("$SDCLI" --list-devices 2>/dev/null)"; then
+        die "failed to list devices" "$EXIT_RUNTIME"
+    fi
+    printf '['
+    local first=1 line name desc
+    while IFS= read -r line; do
+        [[ -z "$line" ]] && continue
+        name="${line%%$'\t'*}"
+        desc="${line#*$'\t'}"
+        [[ "$desc" == "$line" ]] && desc=""
+        [[ $first -eq 0 ]] && printf ','
+        first=0
+        printf '{"name":"%s","description":"%s"}' "$(json_escape "$name")" "$(json_escape "$desc")"
+    done <<< "$lines"
+    printf ']\n'
+}
+
+cmd_info() {
+    local json=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --json) json=1; shift ;;
+            -h|--help) printf 'USAGE\n  fluximage info [--json]\n'; return 0 ;;
+            *) die "unknown option: $1" ;;
+        esac
+    done
+
+    local engine_version="unknown"
+    if [[ -x "$SDCLI" ]]; then
+        engine_version="$("$SDCLI" --version 2>/dev/null | head -n1 || printf 'unknown')"
+    fi
+    local engine_commit
+    engine_commit="$(printf '%s' "$engine_version" | sed -n 's/.*commit \([0-9a-fA-F]\{7,\}\).*/\1/p')"
+
+    local distilled_path base_path encoder_path vae_path
+    distilled_path="$(resolve_file "$DISTILLED_FILE" || true)"
+    base_path="$(resolve_file "$BASE_FILE" || true)"
+    encoder_path="$(resolve_file "$ENCODER_FILE" || true)"
+    vae_path="$(resolve_file "$VAE_FILE" || true)"
+
+    local mode install_ver installed_flag=false
+    mode="$(runtime_mode)"
+    install_ver="$(installed_version || true)"
+    if installed_ok; then installed_flag=true; fi
+
+    if [[ $json -eq 1 ]]; then
+        printf '{"version":"%s","engine_version":"%s","engine_commit":"%s","runtime_mode":"%s","installed":%s,"installed_version":"%s","root":"%s","sdcli":"%s","install_dir":"%s","app_dir":"%s","models_dir":"%s","bundled_models":"%s","profiles":{"distilled":"%s","base":"%s"},"encoder":"%s","vae":"%s"}\n' \
+            "$(json_escape "$FLUXIMAGE_VERSION")" "$(json_escape "$engine_version")" "$(json_escape "$engine_commit")" \
+            "$mode" "$installed_flag" "$(json_escape "$install_ver")" \
+            "$(json_escape "$ROOT")" "$(json_escape "$SDCLI")" \
+            "$(json_escape "$DATA_DIR")" "$(json_escape "$APP_DIR")" "$(json_escape "$MODELS_DIR")" \
+            "$(json_escape "$BUNDLED_MODELS")" \
+            "$(json_escape "$distilled_path")" "$(json_escape "$base_path")" \
+            "$(json_escape "$encoder_path")" "$(json_escape "$vae_path")"
+    else
+        printf 'fluximage %s\n' "$FLUXIMAGE_VERSION"
+        printf 'engine:          %s\n' "$engine_version"
+        printf 'engine commit:   %s\n' "${engine_commit:-unknown}"
+        printf 'runtime mode:    %s\n' "$mode"
+        printf 'installed:       %s\n' "$installed_flag"
+        printf 'installed ver:   %s\n' "${install_ver:-none}"
+        printf 'root:            %s\n' "$ROOT"
+        printf 'sdcli:           %s\n' "$SDCLI"
+        printf 'install dir:     %s\n' "$DATA_DIR"
+        printf 'app dir:         %s\n' "$APP_DIR"
+        printf 'models dir:      %s\n' "$MODELS_DIR"
+        printf 'bundled models:  %s\n' "$BUNDLED_MODELS"
+        printf 'distilled:       %s\n' "${distilled_path:-missing}"
+        printf 'base:            %s\n' "${base_path:-missing}"
+        printf 'encoder:         %s\n' "${encoder_path:-missing}"
+        printf 'vae:             %s\n' "${vae_path:-missing}"
+    fi
+}
+
+cmd_schema() {
+    if [[ -f "$SCHEMA_FILE" ]]; then
+        cat "$SCHEMA_FILE"
+        return 0
+    fi
+    printf '{"name":"fluximage","version":"%s","profiles":["distilled","base"],"presets":["standard","fast","quality","print","portrait","landscape","edit"]}\n' \
+        "$(json_escape "$FLUXIMAGE_VERSION")"
+}
+
+cmd_engine_help() {
+    require_engine
+    exec "$SDCLI" --help
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+main() {
+    local cmd="${1:-help}"
+    [[ $# -gt 0 ]] && shift
+
+    case "$cmd" in
+        generate|gen|t2i) cmd_generate "$@" ;;
+        edit|i2i|inpaint) cmd_edit "$@" ;;
+        inspect|metadata) cmd_inspect "$@" ;;
+        models|model) cmd_models "$@" ;;
+        devices|list-devices) cmd_devices "$@" ;;
+        info|version) cmd_info "$@" ;;
+        --version|-V) cmd_info "$@" ;;
+        schema) cmd_schema "$@" ;;
+        engine-help|--engine-help) cmd_engine_help "$@" ;;
+        install|--install|path-install|--path-install) cmd_install "$@" ;;
+        uninstall|--uninstall|path-uninstall|--path-uninstall) cmd_uninstall "$@" ;;
+        __bootstrap) cmd_bootstrap "$@" ;;
+        help|-h|--help) usage ;;
+        -*) cmd_generate "$cmd" "$@" ;;
+        *) die "unknown command: $cmd (use 'fluximage help')" ;;
+    esac
+}
+
+main "$@"

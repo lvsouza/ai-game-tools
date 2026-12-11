@@ -1,0 +1,72 @@
+name: moss-soundeffect
+
+services:
+  moss-soundeffect:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: moss-soundeffect-rocm:local
+    container_name: moss-soundeffect
+    restart: unless-stopped
+
+    # AMD GPU: o driver amdgpu fica no host; a runtime ROCm vem no container.
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${VIDEO_GID:-39}"
+      - "${RENDER_GID:-105}"
+
+    # Bazzite/SELinux: ROCm precisa de syscalls irrestritos e shared memory.
+    security_opt:
+      - seccomp=unconfined
+      - label=disable
+    ipc: host
+    shm_size: "4gb"
+
+    # Roda com o mesmo UID/GID do host para os WAVs em ./outputs ficarem seus.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+
+    ports:
+      # Localhost apenas. Para expor na LAN troque por "0.0.0.0:${PORT:-17861}:7861".
+      - "127.0.0.1:${PORT:-17861}:7861"
+
+    environment:
+      HOME: /tmp
+      HF_HOME: /data/huggingface
+      OUTPUT_DIR: /data/outputs
+      MODEL_ID: ${MODEL_ID:-OpenMOSS-Team/MOSS-SoundEffect-v2.0}
+      HF_TOKEN: ${HF_TOKEN:-}
+      PRELOAD: ${PRELOAD:-1}
+      DEVICE: ${DEVICE:-cuda}
+      DTYPE: ${DTYPE:-bfloat16}
+      MAX_INFERENCE_SECONDS: ${MAX_INFERENCE_SECONDS:-30}
+      PORT: "7861"
+      # Deixe vazio nas wheels device-gfx1102. Use 11.0.0 como fallback se
+      # aparecer "no kernel image is available for execution on the device".
+      HSA_OVERRIDE_GFX_VERSION: ${HSA_OVERRIDE_GFX_VERSION:-}
+      HIP_VISIBLE_DEVICES: ${HIP_VISIBLE_DEVICES:-0}
+      PYTORCH_ROCM_ARCH: gfx1102
+      PYTORCH_HIP_ALLOC_CONF: expandable_segments:True
+      TORCHDYNAMO_DISABLE: "1"
+      # Atencao hardware no ROCm (evita o fallback math e acelera ~2x).
+      TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL: ${TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL:-1}
+      # VAE na CPU/float32: no ROCm o decode na GPU gera artefatos/NaN.
+      CPU_VAE: ${CPU_VAE:-1}
+      NORMALIZE: ${NORMALIZE:-1}
+      NORMALIZE_DBFS: ${NORMALIZE_DBFS:--1.0}
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+      GRADIO_ANALYTICS_ENABLED: "False"
+
+    volumes:
+      - ./data/huggingface:/data/huggingface
+      - ./outputs:/data/outputs
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:7861/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 1800s
+
+    stop_grace_period: 1m

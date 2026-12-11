@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Piper TTS
+GenericName=Text to Speech
+Comment=Offline text-to-speech CLI with downloadable voices
+Exec=pipertts
+Icon=pipertts
+Terminal=true
+Categories=AudioVideo;Audio;
+Keywords=tts;speech;audio;piper;

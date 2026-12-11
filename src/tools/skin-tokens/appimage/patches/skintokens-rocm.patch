@@ -1,0 +1,221 @@
+diff --git a/demo.py b/demo.py
+index a2cb3a2..b878a30 100755
+--- a/demo.py
++++ b/demo.py
+@@ -11,12 +11,24 @@ from typing import List, Iterable, Optional, Tuple
+ 
+ import gradio as gr
+ import requests
++import torch
+ from torch import Tensor
+ from tqdm import tqdm
+ 
+ os.environ["XFORMERS_IGNORE_FLASH_VERSION_CHECK"] = "1"
+ gr.TEMP_DIR = "tmp_gradio"
+ 
++
++def _resolve_device() -> str:
++    d = os.environ.get("RIG_DEVICE", "auto").strip().lower()
++    if d in ("", "auto"):
++        return "cuda" if torch.cuda.is_available() else "cpu"
++    return d
++
++
++DEVICE = _resolve_device()
++AUTO_CPU_FALLBACK = os.environ.get("RIG_AUTO_CPU_FALLBACK", "1") not in ("0", "false", "False", "")
++
+ from src.data.dataset import DatasetConfig, RigDatasetModule
+ from src.data.transform import Transform
+ from src.model.tokenrig import TokenRigResult
+@@ -85,8 +97,8 @@ def load_model(model_ckpt: str, hf_path: Optional[str]) -> Tuple[str, str]:
+     if not model_ckpt:
+         raise RuntimeError("model_ckpt is empty. Please select a checkpoint.")
+ 
+-    print(f"Loading model: {model_ckpt}, hf_path={hf_path}")
+-    model = get_model(model_ckpt, hf_path=hf_path)
++    print(f"Loading model: {model_ckpt}, hf_path={hf_path}, device={DEVICE}")
++    model = get_model(model_ckpt, hf_path=hf_path, device=DEVICE)
+     assert model.tokenizer_config is not None
+     tokenizer = get_tokenizer(**model.tokenizer_config)
+     transform = Transform.parse(**model.transform_config["predict_transform"])
+@@ -156,6 +168,7 @@ def run_rig(
+     model_ckpt: str,
+     hf_path: Optional[str],
+ ):
++    global model, DEVICE
+     assert len(filepaths) == len(output_paths)
+ 
+     load_model(model_ckpt, hf_path)
+@@ -188,7 +201,7 @@ def run_rig(
+ 
+     for i, batch in tqdm(enumerate(dataloader), total=len(dataloader)):
+         batch = {
+-            k: v.to("cuda") if isinstance(v, Tensor) else v
++            k: v.to(DEVICE) if isinstance(v, Tensor) else v
+             for k, v in batch.items()
+         }
+ 
+@@ -213,11 +226,30 @@ def run_rig(
+         else:
+             skeleton_tokens = None
+ 
+-        preds: List[TokenRigResult] = model.predict_step(
+-            batch,
+-            skeleton_tokens=[skeleton_tokens] if skeleton_tokens is not None else None,
+-            make_asset=True,
+-        )["results"]
++        def _predict():
++            return model.predict_step(
++                batch,
++                skeleton_tokens=[skeleton_tokens] if skeleton_tokens is not None else None,
++                make_asset=True,
++            )["results"]
++
++        try:
++            preds: List[TokenRigResult] = _predict()
++        except torch.cuda.OutOfMemoryError:
++            if not (AUTO_CPU_FALLBACK and DEVICE == "cuda"):
++                raise
++            print(
++                "[fallback] CUDA OOM detectado: movendo modelo e entradas para CPU "
++                "e repetindo. Vai ficar bem mais lento."
++            )
++            torch.cuda.empty_cache()
++            DEVICE = "cpu"
++            model = model.to("cpu")
++            batch = {
++                k: (v.to("cpu") if isinstance(v, Tensor) else v)
++                for k, v in batch.items()
++            }
++            preds = _predict()
+ 
+         asset = preds[0].asset
+         assert asset is not None
+@@ -406,7 +438,9 @@ def launch_gradio():
+             outputs=[log, output],
+         )
+ 
+-    demo.launch(server_port=1024)
++    server_name = os.environ.get("GRADIO_SERVER_NAME", "127.0.0.1")
++    server_port = int(os.environ.get("GRADIO_SERVER_PORT", "7860"))
++    demo.launch(server_name=server_name, server_port=server_port)
+ 
+ def wait_for_bpy_server(timeout=30):
+     t0 = time.time()
+diff --git a/flash_attn_interface.py b/flash_attn_interface.py
+new file mode 100644
+index 0000000..e564f6a
+--- /dev/null
++++ b/flash_attn_interface.py
+@@ -0,0 +1,28 @@
++"""ROCm/CPU fallback for the `flash_attn_interface` module.
++
++SkinTokens imports `flash_attn_func` from either `flash_attn_interface`
++(FlashAttention 3) or `flash_attn` (FlashAttention 2). Both are NVIDIA CUDA
++only. This shim implements the same call signature using PyTorch's
++scaled_dot_product_attention, which is supported on ROCm and CPU.
++
++Input/output layout matches the flash-attn varlen-free API:
++    q, k, v: (batch, seqlen, nheads, headdim)
++    returns: (out, None)  -- `None` is the softmax lse placeholder
++"""
++
++import torch
++import torch.nn.functional as F
++
++
++def flash_attn_func(q, k, v, *args, **kwargs):
++    q = q.permute(0, 2, 1, 3)
++    k = k.permute(0, 2, 1, 3)
++    v = v.permute(0, 2, 1, 3)
++
++    if q.shape[1] != k.shape[1]:
++        repeat_factor = q.shape[1] // k.shape[1]
++        k = k.repeat_interleave(repeat_factor, dim=1)
++        v = v.repeat_interleave(repeat_factor, dim=1)
++
++    out = F.scaled_dot_product_attention(q, k, v)
++    return out.permute(0, 2, 1, 3), None
+diff --git a/requirements.txt b/requirements.txt
+index 46fde13..3476bc3 100755
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -1,16 +1,17 @@
+-transformers>=4.57.0
+-diffusers>=0.35.0
++transformers==4.57.3
++diffusers==0.34.0
++scipy==1.13.1
+ python-box
+ einops
+ omegaconf
+ lightning
+ addict
+ fast-simplification
+-bpy>=4.2
++bpy==4.2.0
+ trimesh
+ open3d
+ huggingface_hub
+-numpy>=1.26.0
++numpy==1.26.4
+ gradio
+ bottle
+ tornado
+diff --git a/src/model/michelangelo/utils/misc.py b/src/model/michelangelo/utils/misc.py
+index 2174de3..fe7020c 100755
+--- a/src/model/michelangelo/utils/misc.py
++++ b/src/model/michelangelo/utils/misc.py
+@@ -120,7 +120,12 @@ def get_free_space(path):
+     return free_space
+ 
+ def get_device_type():
+-    return torch.cuda.get_device_name(0)
++    if torch.cuda.is_available():
++        try:
++            return torch.cuda.get_device_name(0)
++        except Exception:
++            return ""
++    return ""
+ 
+ def get_hostname():
+     import socket
+diff --git a/src/model/tokenrig.py b/src/model/tokenrig.py
+index ab35e3f..fafd276 100755
+--- a/src/model/tokenrig.py
++++ b/src/model/tokenrig.py
+@@ -106,7 +106,7 @@ class TokenRig(ModelSpec):
+         llm_config.torch_dtype = torch.bfloat16
+         llm_config.pre_norm = True
+         self.llm_config = llm_config
+-        self.transformer = AutoModelForCausalLM.from_config(config=llm_config, attn_implementation="flash_attention_2").to(torch.bfloat16)
++        self.transformer = AutoModelForCausalLM.from_config(config=llm_config, attn_implementation="sdpa").to(torch.bfloat16)
+         
+         self.output_proj = nn.Sequential(
+             nn.Linear(self.mesh_encoder.width, self.hidden_size),
+diff --git a/src/server/spec.py b/src/server/spec.py
+index f2ca6d7..538bd27 100755
+--- a/src/server/spec.py
++++ b/src/server/spec.py
+@@ -68,15 +68,19 @@ def bytes_to_object(b, map_location=None):
+ def get_model(
+     ckpt_path: str,
+     hf_path: Optional[str]=None,
+-    device='cuda',
++    device: Optional[str]=None,
+ ) -> TokenRig:
++    if device is None:
++        device = os.environ.get("RIG_DEVICE", "cuda")
++        if device == "auto":
++            device = "cuda" if torch.cuda.is_available() else "cpu"
+     model = TokenRig.load_from_system_checkpoint(checkpoint_path=ckpt_path)
+     if hf_path is not None:
+         from transformers import AutoModel
+         a = AutoModel.from_pretrained(
+             hf_path,
+             local_files_only=True,
+-            _attn_implementation="flash_attention_2",
++            _attn_implementation="sdpa",
+             torch_dtype=torch.bfloat16,
+         )
+         model.transformer.model.load_state_dict(a.state_dict())

@@ -1,0 +1,9 @@
+.git
+.build-aigametools
+dist
+AIGameTools-*.AppImage
+**/__pycache__
+**/*.pyc
+src/tools
+appimage
+build

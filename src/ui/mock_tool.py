@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Deterministic mock tool used by aigametools UI tests.
+
+It reads MOCK_SPEC (JSON) and writes a small but valid artifact for the requested
+tool into the job directory. It never touches the network or user files.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import struct
+import sys
+import time
+import wave
+import zlib
+
+
+def log(text: str) -> None:
+    print(text, flush=True)
+
+
+def warn(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def write_wav(path: str, seconds: float = 1.0, freq: float = 440.0) -> None:
+    rate = 24000
+    frames = max(1, int(rate * seconds))
+    with wave.open(path, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        data = bytearray()
+        for i in range(frames):
+            value = int(12000 * math.sin(2.0 * math.pi * freq * i / rate))
+            data += struct.pack("<h", value)
+        handle.writeframes(bytes(data))
+
+
+def png_chunk(kind: bytes, data: bytes) -> bytes:
+    return (
+        struct.pack(">I", len(data))
+        + kind
+        + data
+        + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    )
+
+
+def write_png(path: str, width: int = 96, height: int = 96) -> None:
+    raw = bytearray()
+    for y in range(height):
+        raw.append(0)
+        for x in range(width):
+            r = 40 + int(180 * x / max(1, width - 1))
+            g = 60 + int(120 * y / max(1, height - 1))
+            b = 190
+            raw.extend((r, g, b))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    payload = b"\x89PNG\r\n\x1a\n"
+    payload += png_chunk(b"IHDR", header)
+    payload += png_chunk(b"IDAT", zlib.compress(bytes(raw), 6))
+    payload += png_chunk(b"IEND", b"")
+    with open(path, "wb") as handle:
+        handle.write(payload)
+
+
+def write_glb(path: str) -> None:
+    doc = {
+        "asset": {"version": "2.0", "generator": "aigametools mock"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"name": "mock"}],
+    }
+    json_bytes = json.dumps(doc, separators=(",", ":")).encode("utf-8")
+    json_bytes += b" " * ((4 - len(json_bytes) % 4) % 4)
+    bin_bytes = b""
+    total = 12 + 8 + len(json_bytes) + 8 + len(bin_bytes)
+    with open(path, "wb") as handle:
+        handle.write(b"glTF")
+        handle.write(struct.pack("<II", 2, total))
+        handle.write(struct.pack("<I", len(json_bytes)))
+        handle.write(b"JSON")
+        handle.write(json_bytes)
+        handle.write(struct.pack("<I", len(bin_bytes)))
+        handle.write(b"BIN\x00")
+        handle.write(bin_bytes)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 3:
+        warn("uso: mock_tool.py TOOL JOB_DIR")
+        return 2
+    tool = argv[1]
+    job_dir = argv[2]
+    os.makedirs(job_dir, exist_ok=True)
+    try:
+        spec = json.loads(os.environ.get("MOCK_SPEC") or "{}")
+    except Exception:
+        spec = {}
+    values = spec.get("values") or {}
+
+    delay = float(values.get("mock_sleep") or os.environ.get("MOCK_SLEEP") or "0.8")
+    prompt = str(values.get("prompt") or values.get("text") or "")
+    log(f"mock: {tool}")
+    log(f"mock: job_dir={job_dir}")
+    if prompt:
+        log(f"mock: input={prompt[:120]}")
+    time.sleep(max(0.0, delay))
+
+    if "fail" in prompt.lower() or values.get("mock_fail"):
+        warn("mock: falha solicitada pelo teste")
+        return 3
+
+    if tool.startswith("audio."):
+        target = os.path.join(job_dir, "output.wav")
+        write_wav(target)
+        log(f"mock: wrote {target}")
+        return 0
+
+    if tool.startswith("image."):
+        target = os.path.join(job_dir, "output.png")
+        write_png(target)
+        log(f"mock: wrote {target}")
+        return 0
+
+    if tool.startswith("model3d.") or tool.startswith("rig."):
+        target = os.path.join(job_dir, "output.glb")
+        write_glb(target)
+        preview = os.path.join(job_dir, "preview.png")
+        write_png(preview, width=128, height=128)
+        log(f"mock: wrote {target}")
+        log(f"mock: wrote {preview}")
+        return 0
+
+    warn(f"mock: ferramenta desconhecida: {tool}")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

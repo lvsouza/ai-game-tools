@@ -1,0 +1,6 @@
+models/
+output/
+input/
+user/
+*.part
+.env.local

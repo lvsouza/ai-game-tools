@@ -1,0 +1,20 @@
+{
+  "topics": [
+    {"name": "overview", "file": "00-overview.md", "title": "Overview, pipeline, quick start", "commands": ["info", "generate", "shape", "texture", "serve"]},
+    {"name": "image", "file": "10-image.md", "title": "Choosing the best input image", "commands": ["generate", "shape"]},
+    {"name": "server", "file": "15-server.md", "title": "Web UI (serve / --server)", "commands": ["serve"]},
+    {"name": "generate", "file": "20-generate.md", "title": "generate options and report", "commands": ["generate"]},
+    {"name": "stages", "file": "30-stages.md", "title": "Staged workflow, shapes and textures", "commands": ["shape", "texture", "texture-mesh", "background", "post", "artifacts"]},
+    {"name": "shape", "file": "30-stages.md", "title": "Shape stage", "commands": ["shape"]},
+    {"name": "texture", "file": "30-stages.md", "title": "Texture stage (repeatable)", "commands": ["texture"]},
+    {"name": "texture-mesh", "file": "30-stages.md", "title": "Texture an external mesh", "commands": ["texture-mesh"]},
+    {"name": "artifacts", "file": "30-stages.md", "title": "List job artifacts", "commands": ["artifacts"]},
+    {"name": "preview", "file": "40-preview.md", "title": "Previews from GLB and saved state", "commands": ["preview", "inspect"]},
+    {"name": "recipes", "file": "50-recipes.md", "title": "Concrete recipes and presets", "commands": ["generate", "shape", "texture"]},
+    {"name": "agents", "file": "60-agents.md", "title": "Contract for AI agents (JSON, exit codes)", "commands": ["generate", "shape", "texture", "artifacts", "schema"]},
+    {"name": "research", "file": "70-research.md", "title": "How and where to research further (no links)", "commands": ["help"]},
+    {"name": "troubleshooting", "file": "80-troubleshooting.md", "title": "Common errors and fixes", "commands": ["info", "devices", "models"]},
+    {"name": "models", "file": "00-overview.md", "title": "Weight inventory", "commands": ["models"]},
+    {"name": "install", "file": "00-overview.md", "title": "Install and first run", "commands": ["--install", "--uninstall"]}
+  ]
+}

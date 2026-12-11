@@ -1,0 +1,16 @@
+# AppImage build artefacts
+.build-appimage/
+*.AppImage
+appimage/appimagetool-*.AppImage
+
+# Python / runtime caches
+__pycache__/
+*.pyc
+app/tmp_gradio/
+app/tmp_ckpt/
+app/runs/
+
+# Local data (weights are copied into the build, not committed)
+data/
+cache/
+results/

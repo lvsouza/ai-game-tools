@@ -1,0 +1,94 @@
+import type { JobSnapshot, ToolsConfig, UploadResult } from "../types";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
+  const text = await response.text();
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text };
+  }
+  if (!response.ok) {
+    const message =
+      (data as { error?: string })?.error || `HTTP ${response.status}`;
+    throw new Error(message);
+  }
+  return data as T;
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+export const api = {
+  getTools: () => request<ToolsConfig>("/api/tools"),
+
+  getHealth: () => request<{ ok: boolean; time: string }>("/api/health"),
+
+  listJobs: () =>
+    request<{ jobs: JobSnapshot[] }>("/api/jobs").then((data) => data.jobs),
+
+  getJob: (id: string, since = 0) =>
+    request<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}?since=${since}`),
+
+  createJob: (payload: { tool: string; values: Record<string, unknown>; advanced: string }) =>
+    post<JobSnapshot>("/api/jobs", payload),
+
+  cancelJob: (id: string) =>
+    post<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
+
+  upload: async (file: File | Blob, filename: string): Promise<UploadResult> => {
+    const response = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "X-Filename": encodeURIComponent(filename) },
+      body: file,
+    });
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { error: text };
+    }
+    if (!response.ok) {
+      throw new Error((data as { error?: string })?.error || `HTTP ${response.status}`);
+    }
+    return data as UploadResult;
+  },
+};
+
+export function formatSize(bytes: number): string {
+  const value = Number(bytes) || 0;
+  if (value >= 1024 ** 3) return `${(value / 1024 ** 3).toFixed(2)} GB`;
+  if (value >= 1024 ** 2) return `${(value / 1024 ** 2).toFixed(1)} MB`;
+  if (value >= 1024) return `${(value / 1024).toFixed(0)} KB`;
+  return `${value} B`;
+}
+
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "--:--";
+  const total = Math.floor(seconds);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+export function formatDateTime(iso: string | null): string {
+  if (!iso) return "--";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+export function elapsedSeconds(started: string | null, finished: string | null): number | null {
+  if (!started) return null;
+  const start = new Date(started).getTime();
+  if (Number.isNaN(start)) return null;
+  const end = finished ? new Date(finished).getTime() : Date.now();
+  return Math.max(0, Math.round((end - start) / 1000));
+}

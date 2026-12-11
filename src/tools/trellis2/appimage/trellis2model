@@ -1,0 +1,790 @@
+#!/usr/bin/env bash
+#
+# trellis2model - TRELLIS.2 image -> textured 3D GLB CLI (self-contained AppImage).
+#
+# Normal use is the CLI directly: generate, shape, texture, texture-mesh.
+# The per-tool Gradio UI was removed; use `aigametools ui` instead.
+#
+set -euo pipefail
+
+TRELLIS2MODEL_VERSION="1.0.0"
+TRELLIS2_MODELS_COMMIT="577fb7c8f57be2202d149188059ed5f76610f1a9"
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+BIN_DIR="$(dirname "$SELF")"
+ROOT="${TRELLIS2MODEL_ROOT:-$(cd "$BIN_DIR/../.." && pwd)}"
+
+DATA_DIR="${TRELLIS2MODEL_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/trellis2model}"
+DATA_DIR="$(realpath -m "$DATA_DIR")"
+MODELS_DIR="${TRELLIS2MODEL_MODELS_DIR:-$DATA_DIR/models}"
+MODELS_DIR="$(realpath -m "$MODELS_DIR")"
+BIN_INSTALL_DIR="${TRELLIS2MODEL_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
+APP_DIR="$DATA_DIR/app"
+INSTALL_MARKER="$DATA_DIR/.installed"
+GPU_ARCH="${GPU_ARCH:-gfx1102}"
+
+EXIT_OK=0
+EXIT_USAGE=2
+EXIT_NOT_FOUND=3
+EXIT_RUNTIME=4
+EXIT_NOT_ALLOWED=5
+EXIT_INSTALL=6
+
+die() { printf 'error: %s\n' "$1" >&2; exit "${2:-$EXIT_USAGE}"; }
+info() { [ "${TRELLIS2MODEL_QUIET:-0}" = "1" ] && return 0; printf '%s\n' "$*" >&2; }
+
+human_size() {
+  awk -v b="${1:-0}" 'BEGIN{if(b>=1073741824)printf "%.1f GB",b/1073741824;else if(b>=1048576)printf "%.1f MB",b/1048576;else printf "%d B",b}'
+}
+
+# ---------------------------------------------------------------------------
+# Layout / environment
+# ---------------------------------------------------------------------------
+is_installed_layout() { [ "$ROOT" = "$APP_DIR" ]; }
+path_present() { [ -x "$1/bin/python3.12" ] && [ -d "$1/lib/python3.12/site-packages" ]; }
+
+resolve_layout() {
+  if is_installed_layout && path_present "$ROOT/usr/share/trellis2model/python"; then
+    PAYLOAD="$ROOT/usr/share/trellis2model"; MODE="installed"
+  elif path_present "$ROOT/usr/share/trellis2model/python"; then
+    PAYLOAD="$ROOT/usr/share/trellis2model"; MODE="bundle"
+  elif path_present "$APP_DIR/usr/share/trellis2model/python"; then
+    PAYLOAD="$APP_DIR/usr/share/trellis2model"; MODE="installed"
+  else
+    die "runtime payload not found (run --install from the AppImage)" "$EXIT_NOT_FOUND"
+  fi
+  PREFIX="$PAYLOAD/python"
+  SRC="$PAYLOAD/src"
+  TP="$SRC/third_party"
+  PY="$PREFIX/bin/python3.12"
+  DOCS_DIR="$PAYLOAD/docs"
+  SCHEMA_FILE="$PAYLOAD/schema.json"
+  if is_installed_layout || [ "$MODE" = "installed" ]; then
+    MODELS_HOME="$MODELS_DIR/hf"
+  else
+    MODELS_HOME="$PAYLOAD/models/hf"
+  fi
+  MODELS_HOME="$(realpath -m "$MODELS_HOME")"
+}
+
+doc_root() {
+  local d
+  for d in "${TRELLIS2MODEL_ROOT:-}" "$ROOT" "$APP_DIR"; do
+    [ -n "$d" ] || continue
+    if [ -d "$d/usr/share/trellis2model/docs" ]; then printf '%s\n' "$d/usr/share/trellis2model/docs"; return 0; fi
+  done
+  return 1
+}
+schema_file() {
+  local f
+  for f in "${TRELLIS2MODEL_ROOT:-}/usr/share/trellis2model/schema.json" "$ROOT/usr/share/trellis2model/schema.json" "$APP_DIR/usr/share/trellis2model/schema.json"; do
+    [ -n "$f" ] && [ -f "$f" ] && { printf '%s\n' "$f"; return 0; }
+  done
+  return 1
+}
+
+activate_env() {
+  resolve_layout
+  export TRELLIS2MODEL_ROOT="$ROOT"
+  export PYTHONPATH="$SRC:$SRC/third_party/TRELLIS.2:$SRC/shims"
+  export HF_HOME="$DATA_DIR/hf-home"
+  export HF_HUB_CACHE="$MODELS_HOME/hub"
+  export HF_MODULES_CACHE="$HF_HOME/modules"
+  export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+  export TRITON_CACHE_DIR="$DATA_DIR/cache/triton"
+  export TRELLIS2MODEL_RUNS_DIR="${TRELLIS2MODEL_RUNS_DIR:-$DATA_DIR/runs}"
+  export GPU_ARCH
+  export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
+  export FORCE_CUDA=1 TORCH_BLAS_PREFER_HIPBLASLT=0 TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+  export ATTN_BACKEND="${ATTN_BACKEND:-sdpa}" SPARSE_CONV_BACKEND=flex_gemm
+  export MALLOC_ARENA_MAX=2
+  export PATH="$PREFIX/bin:$PATH"
+  mkdir -p "$TRITON_CACHE_DIR" "$TRELLIS2MODEL_RUNS_DIR" "$HF_MODULES_CACHE" "$DATA_DIR/outputs"
+}
+
+require_gpu() {
+  [ -r /dev/kfd ] && [ -d /dev/dri ] || die "GPU not accessible: need /dev/kfd and /dev/dri (amdgpu driver, render group)" "$EXIT_NOT_ALLOWED"
+}
+
+run_py() {
+  if [ -n "${TRELLIS2MODEL_TIMEOUT:-}" ]; then
+    local st=0
+    timeout "${TRELLIS2MODEL_TIMEOUT}s" "$@" || st=$?
+    [ "$st" -eq 124 ] && return "$EXIT_RUNTIME"
+    return "$st"
+  fi
+  "$@"
+}
+
+# ---------------------------------------------------------------------------
+# Help / docs
+# ---------------------------------------------------------------------------
+has_help() { local a; for a in "$@"; do case "$a" in -h|--help) return 0 ;; esac; done; return 1; }
+
+doc_topic_file() {
+  case "${1:-overview}" in
+    overview|start|quick) echo "00-overview.md" ;;
+    image|input|photo|images) echo "10-image.md" ;;
+    server|serve|ui|web|--server) echo "15-server.md" ;;
+    generate|gen) echo "20-generate.md" ;;
+    stages|stage|shape|texture|texture-mesh|texture_mesh|background|post|artifacts|jobs) echo "30-stages.md" ;;
+    preview|thumbnail|inspect) echo "40-preview.md" ;;
+    recipes|recipe|presets) echo "50-recipes.md" ;;
+    agents|agent|json|api) echo "60-agents.md" ;;
+    research|web|links) echo "70-research.md" ;;
+    troubleshooting|errors|trouble|debug) echo "80-troubleshooting.md" ;;
+    models|install|uninstall|info|devices) echo "00-overview.md" ;;
+    all) echo "ALL" ;;
+    *) return 1 ;;
+  esac
+}
+
+list_topics() {
+  cat <<'EOF'
+Documentation topics (trellis2model help <topic>):
+  overview          pipeline, modes, requirements, quick start
+  image             choosing the best input image
+  server            web UI (serve / --server)
+  generate          every generate option, report, best practices
+  stages            job/artifact layout, several shapes, several textures
+  preview           previews from GLB and saved state
+  recipes           concrete recipes and presets
+  agents            JSON contract, exit codes, automation flow
+  research          how and where to research further (no links)
+  troubleshooting   common errors and fixes
+  all               the full manual
+EOF
+}
+
+show_doc() {
+  local topic="$1" dir file f
+  dir="$(doc_root || true)"
+  file="$(doc_topic_file "$topic")" || { printf 'unknown topic: %s\n' "$topic" >&2; list_topics; return "$EXIT_USAGE"; }
+  if [ -z "$dir" ]; then usage; return 0; fi
+  if [ "$file" = "ALL" ]; then
+    for f in "$dir"/*.md; do [ -f "$f" ] && { printf '\n\n'; cat "$f"; }; done
+    return 0
+  fi
+  if [ -f "$dir/$file" ]; then cat "$dir/$file"; else usage; fi
+}
+
+cmd_help() {
+  local topic="" json=0 a dir
+  for a in "$@"; do case "$a" in
+    --json) json=1 ;;
+    --list|-l) list_topics; return 0 ;;
+    *) [ -z "$topic" ] && topic="$a" ;;
+  esac; done
+  if [ "$json" -eq 1 ]; then
+    dir="$(doc_root || true)"
+    if [ -n "$dir" ] && [ -f "$dir/90-topics.json" ]; then cat "$dir/90-topics.json"; else printf '{"topics":[]}\n'; fi
+    return 0
+  fi
+  if [ -z "$topic" ]; then show_doc overview; else show_doc "$topic"; fi
+}
+
+# ---------------------------------------------------------------------------
+# Install / uninstall
+# ---------------------------------------------------------------------------
+RC_START="# >>> trellis2model >>>"
+RC_END="# <<< trellis2model <<<"
+
+shell_rc_file() {
+  case "$(basename "${SHELL:-}")" in
+    zsh) printf '%s\n' "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash) printf '%s\n' "$HOME/.bashrc" ;;
+    *) printf '%s\n' "$HOME/.profile" ;;
+  esac
+}
+rc_remove() { local rc="$1"; [ -f "$rc" ] || return 0; grep -qF "$RC_START" "$rc" 2>/dev/null && sed -i "\|$RC_START|,\|$RC_END|d" "$rc" || true; }
+rc_add_path() {
+  local dir="$1" rc; rc="$(shell_rc_file)"; mkdir -p "$(dirname "$rc")"; rc_remove "$rc"
+  { printf '\n%s\n' "$RC_START"; printf '_T2M_BIN_DIR=%q\n' "$dir"
+    printf 'if [[ ":$PATH:" != *":$_T2M_BIN_DIR:"* ]]; then export PATH="$_T2M_BIN_DIR:$PATH"; fi\n'
+    printf '%s\n' "$RC_END"; } >> "$rc"
+}
+
+installed_ok() {
+  [ -f "$INSTALL_MARKER" ] || return 1
+  [ "$(sed -n 's/^version=//p' "$INSTALL_MARKER" | head -1)" = "$TRELLIS2MODEL_VERSION" ] || return 1
+  path_present "$APP_DIR/usr/share/trellis2model/python" || return 1
+  [ -f "$APP_DIR/usr/share/trellis2model/src/engine.py" ] || return 1
+  [ -d "$MODELS_DIR/hf/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
+}
+
+check_space() {
+  local src="$1" need avail probe
+  mkdir -p "$DATA_DIR" 2>/dev/null || true
+  need="$(du -sb "$src/usr/share/trellis2model" 2>/dev/null | awk '{print $1}')" || need=0
+  need=$(( ${need:-0} + 300*1024*1024 ))
+  probe="$DATA_DIR"; while [ ! -d "$probe" ] && [ "$probe" != "/" ]; do probe="$(dirname "$probe")"; done
+  avail="$(df -Pk "$probe" 2>/dev/null | awk 'NR==2{print $4*1024}')" || avail=""
+  if [ -n "$avail" ] && [ "$need" -gt "$avail" ]; then
+    die "not enough disk space: need $(human_size "$need"), available $(human_size "$avail")" "$EXIT_INSTALL"
+  fi
+}
+
+install_from_source() {
+  local src="$1"
+  path_present "$src/usr/share/trellis2model/python" || die "invalid installer payload: $src" "$EXIT_INSTALL"
+  check_space "$src"
+  info "installing application to $APP_DIR"
+  local tmp="$DATA_DIR/.app.tmp-$$"
+  rm -rf "$tmp"; mkdir -p "$tmp/usr/bin" "$tmp/usr/share/trellis2model"
+  cp -a "$src/usr/bin/trellis2model" "$tmp/usr/bin/"
+  cp -a "$src/usr/share/trellis2model/python" "$tmp/usr/share/trellis2model/"
+  cp -a "$src/usr/share/trellis2model/src" "$tmp/usr/share/trellis2model/"
+  [ -f "$src/usr/share/trellis2model/schema.json" ] && cp -a "$src/usr/share/trellis2model/schema.json" "$tmp/usr/share/trellis2model/"
+  [ -d "$src/usr/share/trellis2model/docs" ] && cp -a "$src/usr/share/trellis2model/docs" "$tmp/usr/share/trellis2model/"
+  chmod +x "$tmp/usr/bin/trellis2model"
+  rm -rf "$APP_DIR"; mv "$tmp" "$APP_DIR"
+
+  local newpy="$APP_DIR/usr/share/trellis2model/python/bin/python3.12" f
+  for f in "$APP_DIR"/usr/share/trellis2model/python/bin/*; do
+    [ -f "$f" ] && [ ! -L "$f" ] || continue
+    if head -n1 "$f" 2>/dev/null | grep -q python; then sed -i "1s|.*|#!$newpy|" "$f" 2>/dev/null || true; fi
+  done
+
+  info "installing model weights to $MODELS_DIR (this copies ~17 GB)"
+  mkdir -p "$MODELS_DIR"
+  rm -rf "$MODELS_DIR/hf"
+  cp -a "$src/usr/share/trellis2model/models/hf" "$MODELS_DIR/"
+
+  mkdir -p "$DATA_DIR"
+  { echo "version=$TRELLIS2MODEL_VERSION"; echo "commit=$TRELLIS2_MODELS_COMMIT"
+    echo "installed_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$INSTALL_MARKER.tmp-$$"
+  mv "$INSTALL_MARKER.tmp-$$" "$INSTALL_MARKER"
+  info "installation complete"
+}
+
+ensure_link() {
+  mkdir -p "$BIN_INSTALL_DIR"
+  local link="$BIN_INSTALL_DIR/trellis2model" target="$APP_DIR/usr/bin/trellis2model"
+  if [ -L "$link" ]; then ln -sfn "$target" "$link"
+  elif [ -e "$link" ]; then die "'$link' exists and is not a symlink" "$EXIT_INSTALL"
+  else ln -s "$target" "$link"; fi
+  case ":$PATH:" in *":$BIN_INSTALL_DIR:"*) : ;; *)
+    [ -n "${TRELLIS2MODEL_BIN_DIR:-}" ] || rc_add_path "$BIN_INSTALL_DIR" ;; esac
+}
+
+cmd_install() {
+  local force=0
+  while [ $# -gt 0 ]; do case "$1" in
+    --force|-f) force=1; shift ;;
+    -h|--help) show_doc overview; return 0 ;;
+    *) die "unknown option: $1" ;;
+  esac; done
+  local source="${TRELLIS2MODEL_SOURCE:-$ROOT}"
+  if is_installed_layout; then
+    if installed_ok && [ $force -eq 0 ]; then ensure_link; info "already installed"; return 0; fi
+    die "run the AppImage to (re)install" "$EXIT_INSTALL"
+  fi
+  if installed_ok && [ $force -eq 0 ]; then ensure_link; info "already installed: $APP_DIR"; return 0; fi
+  install_from_source "$source"
+  ensure_link
+}
+
+cmd_uninstall() {
+  local link="$BIN_INSTALL_DIR/trellis2model"
+  [ -L "$link" ] && rm -f "$link"
+  local rc; for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile" "${ZDOTDIR:-$HOME}/.zshrc"; do rc_remove "$rc"; done
+  case "$DATA_DIR" in "/"|"$HOME"|"") die "refusing to remove '$DATA_DIR'" "$EXIT_INSTALL" ;; esac
+  [ -d "$DATA_DIR" ] && rm -rf "$DATA_DIR"
+  info "trellis2model removed: $DATA_DIR"
+}
+
+cmd_bootstrap() {
+  local source="$1"; shift
+  if ! installed_ok; then install_from_source "$source"; ensure_link; fi
+  export TRELLIS2MODEL_ROOT="$APP_DIR"
+  exec "$APP_DIR/usr/bin/trellis2model" "$@"
+}
+
+# ---------------------------------------------------------------------------
+# Commands
+# ---------------------------------------------------------------------------
+usage() {
+  cat <<'EOF'
+trellis2model - TRELLIS.2 image -> textured 3D GLB (AMD ROCm / gfx1102)
+
+USAGE
+  trellis2model generate IMAGE.png -o out.glb [options]
+  trellis2model shape IMAGE.png --job DIR       # stage 1: background + shape (saves state)
+  trellis2model texture --job DIR [--shape DIR] # stage 2: (re)generate the texture, repeatable
+  trellis2model texture-mesh --job DIR --mesh M.glb
+  trellis2model preview INPUT.glb -o out.png    # 4-view PNG (or --job DIR)
+  trellis2model artifacts --job DIR [--json]    # list shapes/textures/previews
+  (UI web removida; use: aigametools ui)
+  trellis2model models list|verify|path
+  trellis2model devices | info | schema | inspect out.glb
+  trellis2model help [topic] | docs [topic] | help --list
+  trellis2model --install [--force] | --uninstall
+
+Every command accepts -h/--help. Full topics: trellis2model help
+FIRST RUN: copies engine + ~17 GB weights to ~/.local/share/trellis2model.
+
+GENERATE OPTIONS
+  --pipeline 512|1024|1024_cascade   --seed N   --steps N
+  --texture-size 1024|2048|4096      --decimation N
+  --normal-map/--no-normal-map       --remove-hidden/--no-remove-hidden
+  --one-sided-remesh                 --remesh-project F
+  --simplifier auto|cumesh|meshopt   --alpha-mask
+  --rembg birefnet|rmbg2             --rembg-dtype fp16|fp32
+  --profile low-vram|all-gpu         --no-stream
+  --attn auto|flash_attn|sdpa        --decode-tiles auto|off|force
+  --max-chart-faces N  --bvh gpu|cpu  --texture-fill gpu|telea
+  --json  --dry-run  --quiet  --timeout SECONDS
+
+ENVIRONMENT
+  TRELLIS2MODEL_DATA_DIR   install/data dir (default ~/.local/share/trellis2model)
+  TRELLIS2MODEL_MODELS_DIR models dir (default $DATA_DIR/models)
+  TRELLIS2MODEL_BIN_DIR    command dir (default ~/.local/bin)
+  GPU_ARCH                 default gfx1102
+EOF
+}
+
+cmd_generate() {
+  local json=0 dry=0 quiet=0 timeout_s="" image="" output="" has_report=0 report="" args=() positional=()
+  local value_flags=" --pipeline --seed --steps --texture-size --decimation --profile --rembg --rembg-dtype --report --attn --max-chart-faces --remesh-project --simplifier --decode-tiles --decode-tile-voxels --bvh --texture-fill "
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) show_doc generate; return 0 ;;
+      --json) json=1; shift ;;
+      --dry-run) dry=1; shift ;;
+      --quiet) quiet=1; shift ;;
+      --timeout) [ $# -ge 2 ] || die "missing value for --timeout"; timeout_s="$2"; shift 2 ;;
+      --timeout=*) timeout_s="${1#*=}"; shift ;;
+      -o|--output) [ $# -ge 2 ] || die "missing value for $1"; output="$2"; shift 2 ;;
+      --output=*) output="${1#*=}"; shift ;;
+      --report) has_report=1; report="$2"; args+=("--report" "$2"); shift 2 ;;
+      --report=*) has_report=1; report="${1#*=}"; args+=("$1"); shift ;;
+      --*=*) args+=("$1"); shift ;;
+      --) shift; while [ $# -gt 0 ]; do args+=("$1"); shift; done ;;
+      --*) args+=("$1")
+        if [[ "$value_flags" == *" $1 "* ]]; then
+          [ $# -ge 2 ] || die "missing value for $1"; args+=("$2"); shift 2
+        else shift; fi ;;
+      -*) args+=("$1"); shift ;;
+      *) positional+=("$1"); shift ;;
+    esac
+  done
+  [ $quiet -eq 1 ] && export TRELLIS2MODEL_QUIET=1
+  [ ${#positional[@]} -ge 1 ] && image="${positional[0]}"
+  [ -z "$output" ] && [ ${#positional[@]} -ge 2 ] && output="${positional[1]}"
+  [ -n "$image" ] || die "generate needs an image (and -o OUT.glb)"
+  [ -n "$output" ] || die "generate needs an output: use -o OUT.glb"
+
+  activate_env; require_gpu
+  export TRELLIS2MODEL_TIMEOUT="$timeout_s"
+  local full=("$image" "$output" "${args[@]}")
+  if [ $dry -eq 1 ]; then
+    printf '%q %q' "$PY" "$SRC/generate.py"; printf ' %q' "${full[@]}"; printf '\n'; return 0
+  fi
+  if [ $json -eq 1 ]; then
+    local tmp="" status=0
+    if [ $has_report -eq 0 ]; then tmp="$(mktemp)"; report="$tmp"; full+=(--report "$tmp"); fi
+    run_py "$PY" "$SRC/generate.py" "${full[@]}" >&2 || status=$?
+    [ -f "$report" ] && cat "$report"
+    [ -n "$tmp" ] && rm -f "$tmp"
+    return $status
+  fi
+  if [ -n "$timeout_s" ]; then run_py "$PY" "$SRC/generate.py" "${full[@]}"; else exec "$PY" "$SRC/generate.py" "${full[@]}"; fi
+}
+
+stage_cli() {
+  local json=0 dry=0 quiet=0 timeout_s="" args=()
+  while [ $# -gt 0 ]; do case "$1" in
+    --json) json=1; shift ;;
+    --dry-run) dry=1; shift ;;
+    --quiet) quiet=1; shift ;;
+    --timeout) [ $# -ge 2 ] || die "missing value for --timeout"; timeout_s="$2"; shift 2 ;;
+    --timeout=*) timeout_s="${1#*=}"; shift ;;
+    *) args+=("$1"); shift ;;
+  esac; done
+  [ $quiet -eq 1 ] && export TRELLIS2MODEL_QUIET=1
+  if [ $dry -eq 1 ]; then printf '%q -m stages.cli' "$PY"; printf ' %q' "${args[@]}"; printf '\n'; return 0; fi
+  activate_env; require_gpu
+  export TRELLIS2MODEL_TIMEOUT="$timeout_s"
+  if [ $json -eq 1 ]; then
+    local out folder="" line st=0
+    out="$(run_py "$PY" -m stages.cli "${args[@]}" 2>"$DATA_DIR/.stage.err")" || st=$?
+    if [ "$st" -ne 0 ]; then cat "$DATA_DIR/.stage.err" >&2; return "$st"; fi
+    while IFS= read -r line; do
+      [ -n "$line" ] && [ -f "$line/meta.json" ] && folder="$line"
+    done <<< "$out"
+    if [ -n "$folder" ]; then
+      "$PY" - "$folder" "$folder/meta.json" <<'PY'
+import json,sys
+folder=sys.argv[1]
+try:
+    meta=json.load(open(sys.argv[2]))
+except Exception:
+    meta={}
+print(json.dumps({"artifact": folder, "meta": meta}, indent=1))
+PY
+    else
+      printf '%s\n' "$out"
+    fi
+  else
+    run_py "$PY" -m stages.cli "${args[@]}"
+  fi
+}
+
+cmd_shape() {
+  local a pipeline="trellis2_512" job="" image="" rest=() json=() shared=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc shape; return 0 ;;
+    --pipeline) pipeline="trellis2_${2}"; shift 2 ;;
+    --pipeline=*) pipeline="trellis2_${1#*=}"; shift ;;
+    --json) json+=(--json); shift ;;
+    --quiet) shared+=(--quiet); shift ;;
+    --timeout) shared+=(--timeout "$2"); shift 2 ;;
+    --timeout=*) shared+=("$1"); shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    --image) image="$2"; shift 2 ;;
+    --image=*) image="${1#*=}"; shift ;;
+    *) if [ -z "$image" ]; then image="$1"; else rest+=("$1"); fi; shift ;;
+  esac; done
+  [ -n "$job" ] || die "shape needs --job DIR"
+  [ -n "$image" ] || die "shape needs --image IMAGE"
+  if [ ${#json[@]} -gt 0 ]; then
+    stage_cli "${shared[@]}" background birefnet "$job" --image "$image" >/dev/null 2>>"$DATA_DIR/.shape.log" || true
+  else
+    stage_cli "${shared[@]}" background birefnet "$job" --image "$image"
+  fi
+  stage_cli "${json[@]}" "${shared[@]}" shape "$pipeline" "$job" "${rest[@]}"
+}
+
+cmd_texture() {
+  local args=() job="" json=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc texture; return 0 ;;
+    --json) json+=(--json); shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    *) args+=("$1"); shift ;;
+  esac; done
+  [ -n "$job" ] || die "texture needs --job DIR"
+  stage_cli "${json[@]}" texture trellis2 "$job" "${args[@]}"
+}
+
+cmd_texture_mesh() {
+  local args=() job="" json=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc texture-mesh; return 0 ;;
+    --json) json+=(--json); shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    *) args+=("$1"); shift ;;
+  esac; done
+  [ -n "$job" ] || die "texture-mesh needs --job DIR"
+  stage_cli "${json[@]}" texture trellis2_mesh "$job" "${args[@]}"
+}
+
+cmd_background() {
+  local job="" image="" json=() rest=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc stages; return 0 ;;
+    --json) json+=(--json); shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    --image) image="$2"; shift 2 ;;
+    --image=*) image="${1#*=}"; shift ;;
+    *) if [ -z "$image" ]; then image="$1"; else rest+=("$1"); fi; shift ;;
+  esac; done
+  [ -n "$job" ] || die "background needs --job DIR"
+  [ -n "$image" ] || die "background needs an image"
+  stage_cli "${json[@]}" background birefnet "$job" --image "$image" "${rest[@]}"
+}
+
+cmd_post() {
+  local sub="${1:-reproject}"; [ $# -gt 0 ] && shift
+  local job="" json=() rest=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc stages; return 0 ;;
+    --json) json+=(--json); shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    *) rest+=("$1"); shift ;;
+  esac; done
+  [ -n "$job" ] || die "post needs --job DIR"
+  stage_cli "${json[@]}" post "$sub" "$job" "${rest[@]}"
+}
+
+newest_dir() {
+  local pat="$1" d
+  for d in $pat; do [ -d "$d" ] && [ -f "$d/meta.json" ] && printf '%s\n' "$d"; done | xargs -r ls -dt 2>/dev/null | head -n1
+}
+
+cmd_preview() {
+  local input="" output="" size="512" cpu=1 job="" stage="" shape_dir="" texture_dir="" state="" json=0
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc preview; return 0 ;;
+    -o|--output) output="$2"; shift 2 ;;
+    --output=*) output="${1#*=}"; shift ;;
+    --size) size="$2"; shift 2 ;;
+    --size=*) size="${1#*=}"; shift ;;
+    --cpu) cpu=1; shift ;;
+    --gpu) cpu=0; shift ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    --stage) stage="$2"; shift 2 ;;
+    --stage=*) stage="${1#*=}"; shift ;;
+    --shape) shape_dir="$2"; shift 2 ;;
+    --shape=*) shape_dir="${1#*=}"; shift ;;
+    --texture) texture_dir="$2"; shift 2 ;;
+    --texture=*) texture_dir="${1#*=}"; shift ;;
+    --state) state="$2"; shift 2 ;;
+    --state=*) state="${1#*=}"; shift ;;
+    --json) json=1; shift ;;
+    -*) die "unknown option: $1" ;;
+    *) [ -z "$input" ] && input="$1" || die "unexpected argument: $1"; shift ;;
+  esac; done
+
+  if [ -n "$state" ]; then
+    local d; d="$(dirname "$state")"
+    if [ -f "$d/preview.glb" ]; then input="$d/preview.glb"
+    elif [ -f "$d/mesh.glb" ]; then input="$d/mesh.glb"
+    else die "no preview.glb or mesh.glb next to $state" "$EXIT_NOT_FOUND"; fi
+  fi
+  if [ -z "$input" ]; then
+    [ -n "$job" ] || die "preview needs an input file, --job DIR, or --state FILE"
+    if [ -n "$shape_dir" ]; then
+      if [ -f "$shape_dir/preview.glb" ]; then input="$shape_dir/preview.glb"; else input="$shape_dir/mesh.glb"; fi
+    elif [ -n "$texture_dir" ]; then
+      input="$texture_dir/model.glb"
+    elif [ "$stage" = "shape" ]; then
+      local d; d="$(newest_dir "$job/shape/*")"; [ -n "$d" ] || die "no shape artifact in $job" "$EXIT_NOT_FOUND"
+      if [ -f "$d/preview.glb" ]; then input="$d/preview.glb"; else input="$d/mesh.glb"; fi
+    elif [ "$stage" = "texture" ]; then
+      local d; d="$(newest_dir "$job/texture/*")"; [ -n "$d" ] || die "no texture artifact in $job" "$EXIT_NOT_FOUND"
+      input="$d/model.glb"
+    else
+      local d; d="$(newest_dir "$job/texture/*")"
+      if [ -z "$d" ]; then d="$(newest_dir "$job/shape/*")"; [ -n "$d" ] && { if [ -f "$d/preview.glb" ]; then input="$d/preview.glb"; else input="$d/mesh.glb"; fi; }; else input="$d/model.glb"; fi
+    fi
+  fi
+  [ -n "$input" ] || die "no artifact to preview" "$EXIT_NOT_FOUND"
+  [ -f "$input" ] || die "input not found: $input" "$EXIT_NOT_FOUND"
+  if [ -z "$output" ]; then
+    local base; base="$(basename "$input")"; base="${base%.*}"; output="$(dirname "$input")/${base}-preview.png"
+  fi
+
+  activate_env
+  local -a pargs=("$PY" "$SRC/preview_glb.py" "$input" "$output" --size "$size")
+  [ "$cpu" -eq 1 ] && pargs+=(--cpu)
+  "${pargs[@]}" >&2
+  if [ "$json" -eq 1 ]; then
+    "$PY" - "$input" "$output" "$size" "$cpu" <<'PY'
+import json,sys
+print(json.dumps({"input":sys.argv[1],"output":sys.argv[2],"size":int(sys.argv[3]),"views":4,"device":"cpu" if sys.argv[4]=="1" else "gpu"}, indent=1))
+PY
+  fi
+}
+
+cmd_artifacts() {
+  local job="" json=0
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc stages; return 0 ;;
+    --job) job="$2"; shift 2 ;;
+    --job=*) job="${1#*=}"; shift ;;
+    --json) json=1; shift ;;
+    -*) die "unknown option: $1" ;;
+    *) die "unexpected argument: $1" ;;
+  esac; done
+  [ -n "$job" ] || die "artifacts needs --job DIR"
+  [ -d "$job" ] || die "job not found: $job" "$EXIT_NOT_FOUND"
+  activate_env
+  "$PY" - "$job" "$json" <<'PY'
+import json,sys,glob,os
+job=sys.argv[1]; as_json=sys.argv[2]=="1"
+patterns={"background":"background/*","shape":"shape/*","texture":"texture/*","post":"texture/*/post/*"}
+files=("rgba.png","mesh.glb","state.pt","preview.glb","model.glb","thumbnail.png")
+out={"job":job,"stages":{}}
+for stage,pat in patterns.items():
+    rows=[]
+    for d in sorted(glob.glob(os.path.join(job,pat)), key=lambda p: os.path.getmtime(p), reverse=True):
+        meta_p=os.path.join(d,"meta.json")
+        if not os.path.isfile(meta_p): continue
+        try: meta=json.load(open(meta_p))
+        except Exception: meta={}
+        row={"folder":d,"meta":meta}
+        for name in files:
+            p=os.path.join(d,name)
+            if os.path.exists(p): row[name]=p
+        rows.append(row)
+    out["stages"][stage]=rows
+if as_json:
+    print(json.dumps(out,indent=1))
+else:
+    for stage,rows in out["stages"].items():
+        if not rows: continue
+        print(stage+":")
+        for r in rows:
+            m=r.get("meta") or {}
+            info=m.get("info") or {}
+            print("  %s  model=%s  seconds=%s  faces=%s  texture=%s" % (
+                r["folder"], m.get("model","?"), m.get("seconds","?"),
+                info.get("faces") or m.get("faces") or "?",
+                info.get("texture_size") or "?"))
+PY
+}
+
+cmd_serve() {
+  local host="127.0.0.1" port="7860" extra=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc server; return 0 ;;
+    --host) host="$2"; shift 2 ;; --host=*) host="${1#*=}"; shift ;;
+    --port) port="$2"; shift 2 ;; --port=*) port="${1#*=}"; shift ;;
+    *) extra+=("$1"); shift ;; esac; done
+  activate_env; require_gpu
+  mkdir -p "$DATA_DIR/outputs/app" "$DATA_DIR/outputs/staged"
+  info "web UI: http://${host}:${port}"
+  exec "$PY" "$SRC/app.py" --host "$host" --port "$port" \
+    --outputs "$DATA_DIR/outputs/app" --staged-outputs "$DATA_DIR/outputs/staged" \
+    --gallery "$DATA_DIR/outputs" "${extra[@]}"
+}
+
+cmd_models() {
+  local sub="${1:-list}"; [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    -h|--help) show_doc models; return 0 ;;
+  esac
+  activate_env
+  case "$sub" in
+    path) printf '%s\n' "$MODELS_HOME" ;;
+    list|verify)
+      "$PY" - "$sub" "$MODELS_HOME" "$@" <<'PY'
+import json,sys
+sub=sys.argv[1]; extra=sys.argv[3:]
+import model_weights as mw
+keys=[]
+for p in ("512","1024","1024_cascade"):
+    for k in mw.pipeline_keys(p):
+        if k not in keys: keys.append(k)
+if "trellis2_shape_enc" not in keys: keys.append("trellis2_shape_enc")
+rows=[]
+for k in keys:
+    it=mw.ITEMS[k]
+    rows.append({"key":k,"name":it.name,"repo":it.repo,"present":bool(it.present()),"bytes":it.total_bytes})
+ok=all(r["present"] for r in rows)
+if sub=="verify" or "--json" in extra:
+    print(json.dumps({"ok":ok,"models":rows}, indent=1))
+else:
+    for r in rows: print(f'{r["key"]:28s} {"ok" if r["present"] else "MISSING":7s} {r["name"]}')
+    print("all present" if ok else "some weights are missing")
+PY
+      ;;
+    *) die "models: use list|verify|path" ;;
+  esac
+}
+
+cmd_devices() {
+  activate_env
+  "$PY" - <<'PY'
+import json, torch
+out={"torch":torch.__version__,"hip":torch.version.hip,"devices":[]}
+if torch.cuda.is_available():
+    for i in range(torch.cuda.device_count()):
+        p=torch.cuda.get_device_properties(i)
+        out["devices"].append({"index":i,"name":p.name,"arch":getattr(p,"gcnArchName",str(p.major)+"."+str(p.minor)),"vram_gib":round(p.total_memory/2**30,1)})
+print(json.dumps(out, indent=1))
+PY
+}
+
+cmd_info() {
+  local json=0; [ "${1:-}" = "--json" ] && json=1
+  activate_env
+  if [ "$json" -eq 1 ]; then
+    "$PY" - "$TRELLIS2MODEL_VERSION" "$ROOT" "$MODE" "$DATA_DIR" "$MODELS_HOME" "$PY" "$GPU_ARCH" <<'PY'
+import json,sys
+out={"version":sys.argv[1],"root":sys.argv[2],"mode":sys.argv[3],"data":sys.argv[4],
+     "models":sys.argv[5],"python":sys.argv[6],"gpu_arch":sys.argv[7]}
+try:
+    import torch
+    out["torch"]=torch.__version__; out["hip"]=torch.version.hip
+    if torch.cuda.is_available():
+        p=torch.cuda.get_device_properties(0)
+        out["gpu"]={"name":p.name,"arch":getattr(p,"gcnArchName",""),"vram_gib":round(p.total_memory/2**30,1)}
+except Exception as e:
+    out["torch_error"]=str(e)
+print(json.dumps(out, indent=1))
+PY
+    return 0
+  fi
+  printf 'trellis2model %s\n' "$TRELLIS2MODEL_VERSION"
+  printf 'root:        %s\n' "$ROOT"
+  printf 'mode:        %s\n' "$MODE"
+  printf 'data:        %s\n' "$DATA_DIR"
+  printf 'models:      %s\n' "$MODELS_HOME"
+  printf 'python:      %s\n' "$PY"
+  printf 'gpu_arch:    %s\n' "$GPU_ARCH"
+  "$PY" - <<'PY' 2>/dev/null || true
+import torch
+print("torch:       %s (hip %s)" % (torch.__version__, torch.version.hip))
+if torch.cuda.is_available():
+    p=torch.cuda.get_device_properties(0)
+    print("gpu:         %s %s (%.1f GiB)" % (p.name, getattr(p,"gcnArchName",""), p.total_memory/2**30))
+PY
+}
+
+cmd_inspect() {
+  [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ] && { show_doc preview; return 0; }
+  activate_env
+  local f="${1:?inspect needs a GLB/OBJ path}"
+  "$PY" - "$f" <<'PY'
+import sys, json, trimesh
+m=trimesh.load(sys.argv[1], force="mesh")
+b=m.bounds.tolist() if len(m.vertices) else None
+print(json.dumps({"file":sys.argv[1],"vertices":len(m.vertices),"faces":len(m.faces),"bounds":b,
+                  "watertight":bool(m.is_watertight)}, indent=1))
+PY
+}
+
+cmd_schema() {
+  local cmd="" a
+  for a in "$@"; do case "$a" in
+    -h|--help) show_doc agents; return 0 ;;
+    --json) ;;
+    *) [ -z "$cmd" ] && cmd="$a" ;;
+  esac; done
+  local f; f="$(schema_file || true)"; [ -n "$f" ] || die "schema.json not found in the payload" "$EXIT_NOT_FOUND"
+  if [ -z "$cmd" ]; then cat "$f"; return 0; fi
+  local py="$ROOT/usr/share/trellis2model/python/bin/python3.12"
+  [ -x "$py" ] || py="python3"
+  "$py" - "$f" "$cmd" <<'PY'
+import json,sys
+d=json.load(open(sys.argv[1]))
+c=d.get("commands",{}).get(sys.argv[2])
+print(json.dumps(c if c is not None else d, indent=1))
+PY
+}
+
+# ---------------------------------------------------------------------------
+# Dispatch
+# ---------------------------------------------------------------------------
+cmd="${1:-help}"; [ $# -gt 0 ] && shift || true
+case "$cmd" in
+  generate|gen)        if has_help "$@"; then show_doc generate; else cmd_generate "$@"; fi ;;
+  shape)               if has_help "$@"; then show_doc shape; else cmd_shape "$@"; fi ;;
+  texture)             if has_help "$@"; then show_doc texture; else cmd_texture "$@"; fi ;;
+  texture-mesh|texture_mesh) if has_help "$@"; then show_doc texture-mesh; else cmd_texture_mesh "$@"; fi ;;
+  background)          if has_help "$@"; then show_doc stages; else cmd_background "$@"; fi ;;
+  post)                if has_help "$@"; then show_doc stages; else cmd_post "$@"; fi ;;
+  preview)             if has_help "$@"; then show_doc preview; else cmd_preview "$@"; fi ;;
+  artifacts|jobs)      if has_help "$@"; then show_doc stages; else cmd_artifacts "$@"; fi ;;
+  serve|server|--server|--serve) die "web UI removida; use: aigametools ui" ;;
+  models)              if has_help "$@"; then show_doc models; else cmd_models "$@"; fi ;;
+  devices|list-devices) if has_help "$@"; then show_doc devices; else cmd_devices; fi ;;
+  info)                if has_help "$@"; then show_doc overview; else cmd_info "$@"; fi ;;
+  inspect|metadata)    if has_help "$@"; then show_doc preview; else cmd_inspect "$@"; fi ;;
+  schema)              if has_help "$@"; then show_doc agents; else cmd_schema "$@"; fi ;;
+  help|docs)           cmd_help "$@" ;;
+  --help|-h)           cmd_help "$@" ;;
+  --install|install)   cmd_install "$@" ;;
+  --uninstall|uninstall) cmd_uninstall "$@" ;;
+  __bootstrap)         cmd_bootstrap "$@" ;;
+  --version|-V)        printf '%s\n' "$TRELLIS2MODEL_VERSION" ;;
+  *) usage; exit "$EXIT_USAGE" ;;
+esac

@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+
+HERE="$(dirname "$(readlink -f "$0")")"
+
+export PIPERTTS_ROOT="$HERE"
+export PIPERTTS_APPIMAGE="${APPIMAGE:-}"
+export PIPERTTS_PYTHON="$HERE/usr/python/bin/python3"
+export PIPERTTS_PYLIB="$HERE/usr/pylib"
+export PIPERTTS_BUNDLED_VOICES_DIR="$HERE/usr/share/pipertts/voices"
+export PIPERTTS_BUNDLED_CATALOG="$HERE/usr/share/pipertts/catalog.tsv"
+export PYTHONDONTWRITEBYTECODE=1
+export LD_LIBRARY_PATH="$HERE/usr/python/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+exec "$HERE/usr/bin/pipertts" "$@"

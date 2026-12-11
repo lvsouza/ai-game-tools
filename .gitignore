@@ -1,0 +1,32 @@
+# Build outputs and local state
+.build-aigametools/
+dist/
+*.AppImage
+.cache/
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Frontend
+node_modules/
+
+# Local environment overrides (keep .env.example)
+.env
+
+# Per-tool build stages, caches, weights and generated artifacts
+src/tools/*/.build-appimage/
+src/tools/*/AppDir/
+src/tools/*/checkpoints/
+src/tools/*/data/
+src/tools/*/voices/
+src/tools/*/hf_cache/
+src/tools/*/output/
+src/tools/*/outputs/
+src/tools/*/gradio_outputs/
+src/tools/*/results/
+src/tools/*/input/
+src/tools/*/user/
+src/tools/*/models/

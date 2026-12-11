@@ -1,0 +1,25 @@
+FROM ubuntu:24.04
+
+ARG SDCPP_REF=da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential cmake git ca-certificates pkg-config \
+        libvulkan-dev glslc spirv-headers \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone https://github.com/leejet/stable-diffusion.cpp.git /src \
+    && cd /src \
+    && git checkout "${SDCPP_REF}" \
+    && git submodule update --init --recursive
+
+RUN cmake -S /src -B /src/build \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DSD_VULKAN=ON \
+        -DSD_WEBP=OFF \
+        -DSD_WEBM=OFF \
+        -DSD_OPENSSL=OFF \
+    && cmake --build /src/build --config Release --parallel 8
+
+RUN test -x /src/build/bin/sd-cli && /src/build/bin/sd-cli --version

@@ -1,0 +1,50 @@
+services:
+  trellis2:
+    build:
+      context: .
+      args:
+        GPU_ARCH: ${GPU_ARCH:-gfx1102}
+    image: trellis2-rocm:${GPU_ARCH:-gfx1102}
+    container_name: trellis2
+
+    # AMD GPU passthrough (kernel driver amdgpu stays on the host; ROCm lives in the container)
+    devices:
+      - /dev/kfd
+      - /dev/dri
+
+    # Bazzite: SELinux is enforcing, and ROCm needs unconfined syscalls / shared memory
+    security_opt:
+      - seccomp=unconfined
+      - label=disable
+    ipc: host
+
+    ports:
+      - "${PORT:-7860}:7860"
+
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      GPU_ARCH: ${GPU_ARCH:-gfx1102}
+      BACKEND: rocm
+      HF_HOME: /data/huggingface
+      HF_HUB_ENABLE_HF_TRANSFER: "0"
+      PORT: "7860"
+      # 1 = download the weights on startup; 0 = use the "Models" tab in the web UI
+      AUTO_DOWNLOAD: ${AUTO_DOWNLOAD:-0}
+      PIPELINES: ${PIPELINES:-512}
+      # extra app.py flags, e.g. "--auth user:pass" or "--no-stream" or "--attn sdpa"
+      APP_ARGS: ${APP_ARGS:-}
+      TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL: "1"
+      TORCH_BLAS_PREFER_HIPBLASLT: "0"
+
+    volumes:
+      # Persisted environment: first start compiles here, later starts reuse it.
+      - ./data/venv:/opt/trellis2/.venv
+      - ./data/third_party:/opt/trellis2/third_party
+      - ./data/cache:/opt/trellis2/cache
+      # Outputs (generated GLB/report/jobs)
+      - ./data/outputs:/opt/trellis2/outputs
+      # Hugging Face cache (model weights, ~12 GB for 512)
+      - ./data/huggingface:/data/huggingface
+
+    restart: unless-stopped
+    stop_grace_period: 1m

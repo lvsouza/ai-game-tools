@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=aigametools
+Comment=Local AI generation suite: audio, image, 3D and rigging
+Exec=aigametools ui
+Icon=aigametools
+Terminal=false
+Categories=AudioVideo;Graphics;Utility;
+StartupNotify=true

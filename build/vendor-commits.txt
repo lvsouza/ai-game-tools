@@ -1,0 +1,12 @@
+# Vendored source snapshots
+#
+# Some tool directories were originally cloned with their own .git. To keep the
+# unified repository self-contained (and avoid embedded gitlinks that break a
+# fresh clone), the nested .git directories were removed and the working trees
+# are vendored here. This file records where each snapshot came from so the
+# provenance is preserved.
+#
+# Format: path | upstream URL | commit | date | notes
+
+src/tools/piper-tts | (no remote configured; local development history) | b49005100467caabb33444964df9283acefe6b2a | 2026-12-07T10:52:01-03:00 | Piper TTS wrapper: main.py, voice_manager.py, dockerfile, appimage/.
+src/tools/skin-tokens/app | https://github.com/VAST-AI-Research/SkinTokens.git | 273b691d35989d71cd17ff2895fdc735097b92d1 | 2026-05-12T13:06:16Z | Upstream SkinTokens app tree (LICENSE kept in app/LICENSE).

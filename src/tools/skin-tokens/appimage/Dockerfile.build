@@ -1,0 +1,62 @@
+# Reproducible runtime build for SkinTokensRig (Python 3.11 / ROCm, relocatable prefix).
+# Output: /opt/prefix (standalone CPython + torch ROCm + bpy + deps) and
+#         /work/src (the SkinTokens source at a pinned commit, with ROCm/SDPA patches).
+FROM ubuntu:24.04
+
+ARG GPU_ARCH=gfx1102
+ARG SKINTOKENS_COMMIT=273b691d35989d71cd17ff2895fdc735097b92d1
+ARG TORCH_VERSION=2.7.0
+ARG TORCHVISION_VERSION=0.22.0
+ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/rocm6.3
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    GPU_ARCH=${GPU_ARCH} \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/tmp/hf
+
+# System libraries required by bpy (Blender), open3d and the ROCm runtime.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git curl ca-certificates build-essential pkg-config \
+        libgomp1 libstdc++6 \
+        libgl1 libglib2.0-0 libegl1 libgbm1 \
+        libx11-6 libxext6 libxrender1 libxfixes3 libxi6 libxcursor1 \
+        libxrandr2 libxinerama1 libxkbcommon0 libxxf86vm1 \
+        libsm6 libice6 libtbb12 \
+        libusb-1.0-0 libudev1 libdrm2 libelf1 libpciaccess0 libnuma1 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
+    && ln -sf /root/.local/bin/uv /usr/local/bin/uv
+
+# Relocatable CPython 3.11 (required by the bpy==4.2.0 wheel) at a short prefix.
+ENV UV_PYTHON_INSTALL_DIR=/opt/uvpy
+RUN uv python install 3.11 \
+    && mv /opt/uvpy/cpython-3.11.*-linux-x86_64-gnu /opt/prefix \
+    && /opt/prefix/bin/python3.11 -m pip --version
+
+# PyTorch ROCm (the wheel bundles the ROCm runtime; the host only needs the driver).
+RUN /opt/prefix/bin/python3.11 -m pip install --break-system-packages --no-cache-dir \
+        --index-url ${TORCH_INDEX_URL} \
+        torch==${TORCH_VERSION} torchvision==${TORCHVISION_VERSION}
+
+# Pinned upstream source + the ROCm/SDPA/device patches used by this AppImage.
+RUN git clone https://github.com/VAST-AI-Research/SkinTokens.git /work/src \
+    && git -C /work/src checkout -q "${SKINTOKENS_COMMIT}"
+COPY patches /work/patches
+RUN git -C /work/src apply /work/patches/skintokens-rocm.patch
+
+# The unified `aigametools ui` replaces the per-tool Gradio UI. Remove Gradio
+# from the source/requirements before installing dependencies.
+COPY remove-gradio.py /work/remove-gradio.py
+RUN /opt/prefix/bin/python3.11 /work/remove-gradio.py /work/src
+
+# Project dependencies (pinned in the patched requirements.txt; no flash-attn).
+RUN /opt/prefix/bin/python3.11 -m pip install --break-system-packages --no-cache-dir \
+        -r /work/src/requirements.txt
+
+# Smoke tests + bundle a few non-universal runtime libs into the prefix.
+COPY build-env.sh /work/build-env.sh
+RUN PREFIX=/opt/prefix WORK=/work GPU_ARCH="${GPU_ARCH}" bash /work/build-env.sh
+
+RUN rm -rf /work/src/.git /work/src/tmp_gradio /work/src/tmp_ckpt /work/src/runs

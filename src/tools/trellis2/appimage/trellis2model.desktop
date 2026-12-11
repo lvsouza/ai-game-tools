@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=TRELLIS.2 Model
+Comment=Image to textured 3D GLB (TRELLIS.2, AMD ROCm)
+Exec=trellis2model
+Icon=trellis2model
+Terminal=true
+Categories=Graphics;3DGraphics;

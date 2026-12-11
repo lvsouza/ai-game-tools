@@ -1,0 +1,65 @@
+import { useEffect, useRef, useState } from "react";
+import { api } from "../api/client";
+import { isTerminal, type JobSnapshot } from "../types";
+import { useWorkspace } from "../state/store";
+
+/**
+ * Polls the snapshot of one job (incremental log via ?since=) until it reaches
+ * a terminal state. Emits a toast when the job finishes.
+ */
+export function useJobDetail(jobId: string | null): JobSnapshot | null {
+  const { toast } = useWorkspace();
+  const [job, setJob] = useState<JobSnapshot | null>(null);
+  const sinceRef = useRef(0);
+  const prevStatusRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!jobId) {
+      setJob(null);
+      return;
+    }
+    sinceRef.current = 0;
+    prevStatusRef.current = null;
+    setJob(null);
+
+    let alive = true;
+    let timer: number | undefined;
+    let stopped = false;
+
+    const poll = async () => {
+      try {
+        const snapshot = await api.getJob(jobId, sinceRef.current);
+        if (!alive || stopped) return;
+        setJob((current) => {
+          const log = snapshot.log && snapshot.log.length
+            ? [...(current?.log || []), ...snapshot.log]
+            : current?.log || [];
+          return { ...snapshot, log };
+        });
+        sinceRef.current = snapshot.log_version ?? sinceRef.current;
+        const status = snapshot.status;
+        if (isTerminal(status) && prevStatusRef.current && prevStatusRef.current !== status) {
+          if (status === "done") toast("Geração concluída.", "ok");
+          else if (status === "error") toast("A geração falhou.", "error");
+          else if (status === "canceled") toast("Job cancelado.", "info");
+          stopped = true;
+          return;
+        }
+        prevStatusRef.current = status;
+        if (!isTerminal(status)) {
+          timer = window.setTimeout(poll, 1000);
+        }
+      } catch {
+        if (alive && !stopped) timer = window.setTimeout(poll, 2000);
+      }
+    };
+    poll();
+
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+    };
+  }, [jobId, toast]);
+
+  return job;
+}

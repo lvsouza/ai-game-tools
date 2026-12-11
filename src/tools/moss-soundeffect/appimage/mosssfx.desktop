@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MOSS SoundEffect
+Comment=Text-to-sound-effect (MOSS-SoundEffect v2.0, AMD ROCm)
+Exec=mosssfx --serve
+Icon=mosssfx
+Terminal=true
+Categories=AudioVideo;Audio;

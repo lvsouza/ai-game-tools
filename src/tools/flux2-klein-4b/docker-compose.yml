@@ -1,0 +1,44 @@
+name: flux2-klein
+
+services:
+  comfyui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: flux2-klein:local
+    container_name: flux2-klein
+    restart: unless-stopped
+
+    devices:
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      - "${VIDEO_GID:-39}"
+      - "${RENDER_GID:-105}"
+    ipc: host
+    security_opt:
+      - seccomp=unconfined
+      - label=disable
+
+    ports:
+      - "127.0.0.1:${COMFYUI_PORT:-8188}:8188"
+
+    volumes:
+      - ./models:/opt/ComfyUI/models
+      - ./input:/opt/ComfyUI/input
+      - ./output:/opt/ComfyUI/output
+      - ./user:/opt/ComfyUI/user
+
+    environment:
+      HSA_OVERRIDE_GFX_VERSION: ${HSA_OVERRIDE_GFX_VERSION:-11.0.0}
+      PYTORCH_HIP_ALLOC_CONF: expandable_segments:True
+      HIP_VISIBLE_DEVICES: ${HIP_VISIBLE_DEVICES:-0}
+
+    command: ["--listen", "0.0.0.0", "--lowvram", "--port", "8188"]
+
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8188/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 180s

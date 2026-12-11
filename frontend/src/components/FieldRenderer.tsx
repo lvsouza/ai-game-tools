@@ -1,0 +1,227 @@
+import { useEffect, useId, useRef } from "react";
+import type { ToolField } from "../types";
+import { IconChevronRight } from "./icons";
+import { UploadArea } from "./UploadArea";
+
+interface PromptEditorProps {
+  field?: ToolField;
+  label?: string;
+  placeholder?: string;
+  value: string;
+  onChange: (value: string) => void;
+  minRows?: number;
+  required?: boolean;
+  counter?: boolean;
+}
+
+/** Large, workspace-integrated text editor for main prompts. */
+export function PromptEditor({
+  field,
+  label,
+  placeholder,
+  value,
+  onChange,
+  minRows = 4,
+  required,
+  counter,
+}: PromptEditorProps) {
+  const id = useId();
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+  const text = typeof value === "string" ? value : "";
+  const showCounter = counter ?? ["prompt", "text", "lyrics", "negative"].includes(field?.name || "");
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(Math.max(el.scrollHeight, 24), 340)}px`;
+  }, [text]);
+
+  return (
+    <div className="field">
+      {(label || field) && (
+        <label htmlFor={id}>
+          {label || field!.label}
+          {(required ?? field?.required) && <span className="req">*</span>}
+        </label>
+      )}
+      <div className="prompt-box">
+        <textarea
+          id={id}
+          ref={ref}
+          rows={minRows}
+          placeholder={placeholder ?? field?.placeholder}
+          value={text}
+          onChange={(event) => onChange(event.target.value)}
+          spellCheck={false}
+        />
+        {showCounter && <span className="prompt-count">{text.length} caracteres</span>}
+      </div>
+      {field?.help && <p className="hint">{field.help}</p>}
+    </div>
+  );
+}
+
+interface SliderFieldProps {
+  field: ToolField;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}
+
+function SliderField({ field, value, onChange }: SliderFieldProps) {
+  const min = field.min ?? 0;
+  const max = field.max ?? 100;
+  const step = field.step ?? 1;
+  const numeric =
+    typeof value === "number" ? value : typeof value === "string" && value !== "" ? Number(value) : undefined;
+
+  return (
+    <div className="slider-field">
+      <div className="range-wrap">
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={numeric ?? min}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <span className="slider-value">
+          {numeric !== undefined && Number.isFinite(numeric) ? numeric : "—"}
+        </span>
+      </div>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={numeric ?? ""}
+        placeholder="auto"
+        onChange={(event) => {
+          const raw = event.target.value;
+          onChange(raw === "" ? "" : Number(raw));
+        }}
+      />
+    </div>
+  );
+}
+
+interface FieldRendererProps {
+  field: ToolField;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  /** Required for `file` fields (renders a compact UploadArea). */
+  toolId?: string;
+}
+
+/**
+ * Renders the right control for each parameter type:
+ * select / slider+input / number / switch / textarea / text / compact file row.
+ */
+export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
+  const id = useId();
+  const label = (
+    <label htmlFor={id}>
+      {field.label}
+      {field.required && <span className="req">*</span>}
+    </label>
+  );
+
+  if (field.type === "file") {
+    if (!toolId) {
+      console.warn(`FieldRenderer: campo file ${field.name} sem toolId`);
+      return null;
+    }
+    return <UploadArea toolId={toolId} field={field} compact label={field.label} />;
+  }
+
+  if (field.type === "checkbox") {
+    return (
+      <label className="switch">
+        <input
+          id={id}
+          type="checkbox"
+          checked={value === true}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        <span className="track" />
+        <span className="switch-text">
+          <span className="switch-title">{field.label}</span>
+          {field.help && <span className="switch-help">{field.help}</span>}
+        </span>
+      </label>
+    );
+  }
+
+  if (field.type === "number" || field.type === "integer") {
+    const asSlider =
+      field.min !== undefined && field.max !== undefined && field.max - field.min <= 620;
+    return (
+      <div className="field">
+        {label}
+        {asSlider ? (
+          <SliderField field={field} value={value} onChange={onChange} />
+        ) : (
+          <input
+            id={id}
+            type="number"
+            min={field.min}
+            max={field.max}
+            step={field.type === "integer" ? 1 : field.step ?? "any"}
+            placeholder={field.placeholder ?? "padrão"}
+            value={value === undefined || value === null ? "" : String(value)}
+            onChange={(event) => {
+              const raw = event.target.value;
+              onChange(raw === "" ? "" : Number(raw));
+            }}
+          />
+        )}
+        {field.help && <p className="hint">{field.help}</p>}
+      </div>
+    );
+  }
+
+  if (field.type === "select") {
+    return (
+      <div className="field">
+        {label}
+        <select
+          id={id}
+          value={value === undefined || value === null ? "" : String(value)}
+          onChange={(event) => onChange(event.target.value)}
+        >
+          {field.default === undefined && <option value="">padrão</option>}
+          {(field.options || []).map((option) => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+        {field.help && <p className="hint">{field.help}</p>}
+      </div>
+    );
+  }
+
+  if (field.type === "textarea") {
+    return <PromptEditor field={field} value={typeof value === "string" ? value : ""} onChange={onChange} />;
+  }
+
+  return (
+    <div className="field">
+      {label}
+      <input
+        id={id}
+        type="text"
+        placeholder={field.placeholder ?? "padrão"}
+        value={typeof value === "string" ? value : ""}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {field.help && <p className="hint">{field.help}</p>}
+    </div>
+  );
+}
+
+/** Chevron used by collapsible sections. */
+export function Chevron() {
+  return <IconChevronRight size={14} className="chevron" />;
+}

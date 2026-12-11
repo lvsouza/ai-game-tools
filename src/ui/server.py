@@ -1,0 +1,846 @@
+#!/usr/bin/env python3
+"""Unified aigametools web UI backend.
+
+Standard-library only. Jobs are serialized through a single worker so no two
+tools (and therefore no two models) run at the same time.
+"""
+
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import mimetypes
+import os
+import queue
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import uuid
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+MAX_UPLOAD = 512 * 1024 * 1024
+MAX_LOG_LINES = 6000
+MAX_JSON_BODY = 1 * 1024 * 1024
+TERMINAL_STATES = {"done", "error", "canceled", "interrupted"}
+SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
+WEB_STATIC_EXTS = {
+    ".html", ".js", ".mjs", ".css", ".map", ".json", ".txt",
+    ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico",
+    ".woff", ".woff2", ".ttf", ".otf", ".wasm",
+}
+
+FRONTEND_MISSING_HTML = """<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>AIGameTools</title>
+<style>
+body{background:#090b10;color:#e6e9f2;font-family:system-ui,sans-serif;display:grid;
+place-items:center;min-height:100vh;margin:0}
+main{max-width:520px;padding:32px;background:#121722;border:1px solid #232a38;
+border-radius:16px;line-height:1.6}
+code{background:#1b2230;padding:2px 8px;border-radius:6px;color:#a5b4fc}
+h1{margin-top:0}
+</style></head><body><main>
+<h1>Frontend não compilado</h1>
+<p>O servidor está funcionando, mas o build do frontend ainda não foi gerado.
+Compile a interface com:</p>
+<p><code>npm ci &amp;&amp; npm run build</code> (dentro de <code>frontend/</code>)</p>
+<p>Depois recarregue esta página.</p>
+</main></body></html>
+"""
+
+
+def now_iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+def safe_name(name: str) -> str:
+    name = os.path.basename(name or "file")
+    name = SAFE_NAME_RE.sub("-", name).strip("-")
+    return name or "file"
+
+
+def is_within(base: str, target: str) -> bool:
+    try:
+        base_real = os.path.realpath(base)
+        target_real = os.path.realpath(target)
+        return os.path.commonpath([base_real, target_real]) == base_real
+    except Exception:
+        return False
+
+
+def file_size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def load_tools(ui_dir: str) -> dict[str, Any]:
+    path = os.path.join(ui_dir, "tools.json")
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+class JobManager:
+    def __init__(
+        self,
+        data_dir: str,
+        ui_dir: str,
+        cli_path: str | None = None,
+        mock: bool = False,
+    ) -> None:
+        self.data_dir = os.path.abspath(data_dir)
+        self.ui_dir = os.path.abspath(ui_dir)
+        self.cli_path = cli_path or os.path.abspath(os.path.join(self.ui_dir, "..", "cli", "aigametools"))
+        self.mock = mock
+        self.mode = os.environ.get("AIGAMETOOLS_MODE", "")
+        self.fetch_on_job = (
+            os.environ.get("AIGAMETOOLS_FETCH_ON_JOB", "1" if self.mode == "container" else "0") == "1"
+        )
+        self.mock_tool = os.path.join(self.ui_dir, "mock_tool.py")
+        self.config = load_tools(self.ui_dir)
+        self.tools: dict[str, dict[str, Any]] = self.config.get("tools", {})
+
+        self.jobs_dir = os.path.join(self.data_dir, "jobs")
+        self.uploads_dir = os.path.join(self.data_dir, "uploads")
+        self.cache_dir = os.path.join(self.data_dir, "cache")
+        for directory in (self.jobs_dir, self.uploads_dir, self.cache_dir):
+            os.makedirs(directory, exist_ok=True)
+
+        self.lock = threading.RLock()
+        self.jobs: dict[str, dict[str, Any]] = {}
+        self.order: list[str] = []
+        self.work: queue.Queue[str | None] = queue.Queue()
+        self.current_id: str | None = None
+        self.current_proc: subprocess.Popen[str] | None = None
+        self._load_history()
+        self.worker = threading.Thread(target=self._worker, name="aigametools-worker", daemon=True)
+        self.worker.start()
+
+    # ------------------------------------------------------------------ jobs
+    def _load_history(self) -> None:
+        metas: list[tuple[float, dict[str, Any]]] = []
+        for meta_path in glob.glob(os.path.join(self.jobs_dir, "*", "meta.json")):
+            try:
+                with open(meta_path, encoding="utf-8") as handle:
+                    meta = json.load(handle)
+            except Exception:
+                continue
+            if not isinstance(meta, dict) or not meta.get("id"):
+                continue
+            if meta.get("status") in ("queued", "running"):
+                meta["status"] = "interrupted"
+                meta["updated"] = now_iso()
+            meta.setdefault("log", [])
+            meta.setdefault("log_version", 0)
+            meta.setdefault("log_start", 0)
+            meta.setdefault("artifacts", [])
+            meta.setdefault("cancel_requested", False)
+            meta.setdefault("command", [])
+            self.jobs[meta["id"]] = meta
+            self.order.append(meta["id"])
+            try:
+                created = time.mktime(time.strptime(meta.get("created", now_iso()), "%Y-%m-%dT%H:%M:%SZ"))
+            except Exception:
+                created = 0.0
+            metas.append((created, meta))
+        metas.sort(key=lambda item: item[0])
+        keep = {meta["id"] for _, meta in metas[-100:]}
+        self.order = [job_id for job_id in self.order if job_id in keep]
+        self.jobs = {job_id: self.jobs[job_id] for job_id in self.order}
+
+    def _save_meta(self, job: dict[str, Any]) -> None:
+        meta = {
+            key: value
+            for key, value in job.items()
+            if key not in ("log",)
+        }
+        path = os.path.join(job["job_dir"], "meta.json")
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(meta, handle, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
+
+    def _queue_position(self, job_id: str) -> int:
+        if self.jobs.get(job_id, {}).get("status") != "queued":
+            return 0
+        position = 1
+        for other_id in self.order:
+            if other_id == job_id:
+                break
+            if self.jobs.get(other_id, {}).get("status") in ("running", "queued"):
+                position += 1
+        return position
+
+    def snapshot(self, job_id: str, since: int = 0) -> dict[str, Any] | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            log = [entry for entry in job.get("log", []) if entry.get("n", 0) >= since]
+            return {
+                "id": job["id"],
+                "tool": job["tool"],
+                "label": job.get("label", job["tool"]),
+                "status": job.get("status", "queued"),
+                "created": job.get("created"),
+                "updated": job.get("updated"),
+                "started": job.get("started"),
+                "finished": job.get("finished"),
+                "queue_position": self._queue_position(job_id),
+                "returncode": job.get("returncode"),
+                "error": job.get("error"),
+                "values": job.get("values", {}),
+                "advanced": job.get("advanced", ""),
+                "command": job.get("command", []),
+                "output": job.get("output"),
+                "job_dir": job.get("job_dir"),
+                "artifacts": job.get("artifacts", []),
+                "log": log,
+                "log_version": job.get("log_version", 0),
+            }
+
+    def list_jobs(self) -> list[dict[str, Any]]:
+        with self.lock:
+            result = []
+            for job_id in reversed(self.order):
+                job = self.jobs[job_id]
+                result.append(
+                    {
+                        "id": job["id"],
+                        "tool": job["tool"],
+                        "label": job.get("label", job["tool"]),
+                        "status": job.get("status", "queued"),
+                        "created": job.get("created"),
+                        "updated": job.get("updated"),
+                        "queue_position": self._queue_position(job_id),
+                        "artifacts": job.get("artifacts", []),
+                        "error": job.get("error"),
+                    }
+                )
+            return result
+
+    def upload_path(self, name: str, data: bytes) -> dict[str, Any]:
+        name = safe_name(name)
+        stored = f"{uuid.uuid4().hex}-{name}"
+        path = os.path.join(self.uploads_dir, stored)
+        with open(path, "wb") as handle:
+            handle.write(data)
+        return {"path": path, "name": name, "size": len(data)}
+
+    def _validate_values(self, tool_cfg: dict[str, Any], values: dict[str, Any]) -> None:
+        for field in tool_cfg.get("fields", []):
+            name = field["name"]
+            value = values.get(name)
+            if field.get("required") and (value is None or str(value).strip() == ""):
+                raise ValueError(f"campo obrigatório: {field.get('label', name)}")
+            if field.get("type") == "file" and value:
+                if not is_within(self.uploads_dir, str(value)):
+                    raise ValueError(f"arquivo não enviado pela UI: {name}")
+
+    def _ext_for(self, tool_cfg: dict[str, Any], values: dict[str, Any]) -> str:
+        output = tool_cfg.get("output") or {}
+        ext = output.get("ext") or "bin"
+        field_name = output.get("ext_field")
+        if field_name:
+            value = values.get(field_name)
+            if value:
+                ext = str(value)
+        ext = ext.lstrip(".")
+        return ext or "bin"
+
+    def _build_command(
+        self,
+        tool_cfg: dict[str, Any],
+        values: dict[str, Any],
+        advanced: str,
+        job_dir: str,
+    ) -> tuple[list[str], str]:
+        cmd = [self.cli_path] + [str(part) for part in tool_cfg.get("command", [])]
+        for field in tool_cfg.get("fields", []):
+            name = field["name"]
+            value = values.get(name)
+            arg = field.get("arg")
+            if field.get("type") == "checkbox":
+                if value is True:
+                    if arg and not field.get("omit_true"):
+                        cmd.append(arg)
+                elif value is False and field.get("false_arg"):
+                    cmd.append(field["false_arg"])
+                continue
+            if value is None or value == "":
+                continue
+            if isinstance(value, list):
+                for item in value:
+                    if field.get("positional"):
+                        cmd.append(str(item))
+                    else:
+                        if arg:
+                            cmd.append(arg)
+                        cmd.append(str(item))
+                continue
+            if field.get("positional"):
+                cmd.append(str(value))
+            else:
+                if arg:
+                    cmd.append(arg)
+                cmd.append(str(value))
+
+        if advanced and advanced.strip():
+            cmd.extend(shlex.split(advanced))
+
+        ext = self._ext_for(tool_cfg, values)
+        output_path = os.path.join(job_dir, f"output.{ext}")
+        output_cfg = tool_cfg.get("output") or {}
+        if output_cfg.get("positional"):
+            cmd.append(output_path)
+        else:
+            cmd.append(output_cfg.get("arg") or "-o")
+            cmd.append(output_path)
+        return cmd, output_path
+
+    def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
+        tool_id = str(payload.get("tool") or "")
+        tool_cfg = self.tools.get(tool_id)
+        if not tool_cfg:
+            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+        values = payload.get("values") or {}
+        if not isinstance(values, dict):
+            raise ValueError("values deve ser um objeto")
+        advanced = str(payload.get("advanced") or "")
+        self._validate_values(tool_cfg, values)
+
+        job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+        job_dir = os.path.join(self.jobs_dir, job_id)
+        os.makedirs(job_dir, exist_ok=True)
+        command, output_path = self._build_command(tool_cfg, values, advanced, job_dir)
+        job: dict[str, Any] = {
+            "id": job_id,
+            "tool": tool_id,
+            "label": tool_cfg.get("label", tool_id),
+            "status": "queued",
+            "created": now_iso(),
+            "updated": now_iso(),
+            "started": None,
+            "finished": None,
+            "returncode": None,
+            "error": None,
+            "values": values,
+            "advanced": advanced,
+            "command": command,
+            "output": output_path,
+            "job_dir": job_dir,
+            "artifacts": [],
+            "log": [],
+            "log_version": 0,
+            "log_start": 0,
+            "cancel_requested": False,
+        }
+        with self.lock:
+            self.jobs[job_id] = job
+            self.order.append(job_id)
+            self._save_meta(job)
+        self.work.put(job_id)
+        return self.snapshot(job_id) or {}
+
+    def cancel(self, job_id: str) -> dict[str, Any] | None:
+        proc = None
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            if job.get("status") == "queued":
+                job["status"] = "canceled"
+                job["updated"] = now_iso()
+                job["finished"] = job["updated"]
+                self._save_meta(job)
+                return self.snapshot(job_id)
+            if job.get("status") == "running":
+                job["cancel_requested"] = True
+                job["updated"] = now_iso()
+                proc = self.current_proc if self.current_id == job_id else None
+            else:
+                return self.snapshot(job_id)
+        if proc is not None:
+            self._terminate(proc)
+        return self.snapshot(job_id)
+
+    def _terminate(self, proc: subprocess.Popen[str]) -> None:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+        except Exception:
+            try:
+                proc.terminate()
+            except Exception:
+                pass
+
+        def force() -> None:
+            time.sleep(4.0)
+            if proc.poll() is None:
+                try:
+                    os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+                except Exception:
+                    try:
+                        proc.kill()
+                    except Exception:
+                        pass
+
+        threading.Thread(target=force, daemon=True).start()
+
+    def _append_log(self, job: dict[str, Any], stream: str, text: str) -> None:
+        with self.lock:
+            n = job.get("log_version", 0)
+            job.setdefault("log", []).append({"n": n, "stream": stream, "text": text})
+            job["log_version"] = n + 1
+            if len(job["log"]) > MAX_LOG_LINES:
+                drop = len(job["log"]) - MAX_LOG_LINES
+                del job["log"][:drop]
+                job["log_start"] = job.get("log_start", 0) + drop
+
+    def _read_stream(self, job: dict[str, Any], stream, name: str, label: str = "") -> None:
+        try:
+            for line in iter(stream.readline, ""):
+                text = line.rstrip("\n")
+                if label:
+                    text = f"[{label}] {text}"
+                self._append_log(job, name, text)
+        except Exception:
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:
+                pass
+
+    def _run_process(
+        self, job: dict[str, Any], cmd: list[str], env: dict[str, str], label: str = ""
+    ) -> tuple[int, str | None]:
+        proc: subprocess.Popen[str] | None = None
+        rc = 1
+        err: str | None = None
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=job["job_dir"],
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                bufsize=1,
+                start_new_session=True,
+            )
+            with self.lock:
+                self.current_proc = proc
+                job["pid"] = proc.pid
+            out_thread = threading.Thread(
+                target=self._read_stream, args=(job, proc.stdout, "stdout", label), daemon=True
+            )
+            err_thread = threading.Thread(
+                target=self._read_stream, args=(job, proc.stderr, "stderr", label), daemon=True
+            )
+            out_thread.start()
+            err_thread.start()
+            rc = proc.wait()
+            out_thread.join(timeout=5)
+            err_thread.join(timeout=5)
+        except FileNotFoundError as exc:
+            err = f"comando não encontrado: {exc}"
+        except Exception as exc:
+            err = f"falha ao executar: {exc}"
+        finally:
+            with self.lock:
+                self.current_proc = None
+        return rc, err
+
+    def _detect_artifacts(self, job: dict[str, Any], tool_cfg: dict[str, Any]) -> list[dict[str, Any]]:
+        patterns = tool_cfg.get("artifacts") or [{"type": "file", "glob": "*"}]
+        ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
+        seen: set[str] = set()
+        artifacts: list[dict[str, Any]] = []
+        for spec in patterns:
+            pattern = os.path.join(job["job_dir"], spec.get("glob", "*"))
+            for path in glob.glob(pattern, recursive=True):
+                if not os.path.isfile(path):
+                    continue
+                rel = os.path.relpath(path, job["job_dir"])
+                if rel in ignored or rel in seen:
+                    continue
+                seen.add(rel)
+                mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
+                artifacts.append(
+                    {
+                        "name": rel,
+                        "type": spec.get("type", "file"),
+                        "size": file_size(path),
+                        "mime": mime,
+                        "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(rel)}",
+                    }
+                )
+        artifacts.sort(key=lambda item: item["name"])
+        return artifacts
+
+    def _worker(self) -> None:
+        while True:
+            job_id = self.work.get()
+            if job_id is None:
+                return
+            try:
+                self._run_job(job_id)
+            except Exception:
+                traceback.print_exc()
+            finally:
+                self.work.task_done()
+
+    def _fetch_tool_for(self, tool_id: str) -> str | None:
+        if tool_id.startswith("audio.speak"):
+            return "pipertts"
+        if tool_id.startswith("audio.music"):
+            return "acestepmusic"
+        if tool_id.startswith("audio.effect"):
+            return "mosssfx"
+        if tool_id.startswith("image."):
+            return "fluximage"
+        if tool_id.startswith("model3d."):
+            return "trellis2model"
+        if tool_id.startswith("rig."):
+            return "skintokensrig"
+        return None
+
+    def _run_job(self, job_id: str) -> None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job or job.get("status") != "queued":
+                return
+            job["status"] = "running"
+            job["started"] = now_iso()
+            job["updated"] = job["started"]
+            self.current_id = job_id
+            self._save_meta(job)
+            tool_cfg = self.tools.get(job["tool"], {})
+
+        env = os.environ.copy()
+        env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+        env.setdefault("PYTHONUNBUFFERED", "1")
+        env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
+        env["AIGAMETOOLS_CLI"] = self.cli_path
+        env["AIGAMETOOLS_JOB_ID"] = job_id
+
+        if self.mock:
+            cmd = [sys.executable, self.mock_tool, job["tool"], job["job_dir"]]
+            env["MOCK_SPEC"] = json.dumps(
+                {"tool": job["tool"], "values": job.get("values", {}), "advanced": job.get("advanced", "")},
+                ensure_ascii=False,
+            )
+        else:
+            cmd = [str(part) for part in job.get("command", [])]
+
+        stdout_path = os.path.join(job["job_dir"], "stdout.log")
+        stderr_path = os.path.join(job["job_dir"], "stderr.log")
+        rc = 0
+        err: str | None = None
+
+        # Container mode: download missing weights before running the tool.
+        if not self.mock and self.fetch_on_job:
+            fetch_tool = self._fetch_tool_for(job["tool"])
+            if fetch_tool and os.path.exists(self.cli_path):
+                self._append_log(job, "stdout", f"verificando pesos de {fetch_tool}...")
+                rc, err = self._run_process(job, [self.cli_path, "fetch", fetch_tool], env, label="fetch")
+                if job.get("cancel_requested"):
+                    err = None
+
+        if not job.get("cancel_requested") and err is None and rc == 0:
+            rc, err = self._run_process(job, cmd, env)
+
+        # Persist raw streams for debugging.
+        try:
+            with open(stdout_path, "w", encoding="utf-8") as handle:
+                for entry in job.get("log", []):
+                    if entry.get("stream") == "stdout":
+                        handle.write(entry.get("text", "") + "\n")
+            with open(stderr_path, "w", encoding="utf-8") as handle:
+                for entry in job.get("log", []):
+                    if entry.get("stream") == "stderr":
+                        handle.write(entry.get("text", "") + "\n")
+        except Exception:
+            pass
+
+        with self.lock:
+            tensor_error = None
+            job["returncode"] = rc
+            if job.get("cancel_requested"):
+                job["status"] = "canceled"
+            elif err:
+                job["status"] = "error"
+                job["error"] = err
+            elif rc == 0:
+                job["status"] = "done"
+            else:
+                job["status"] = "error"
+                job["error"] = f"processo terminou com código {rc}"
+            job["finished"] = now_iso()
+            job["updated"] = job["finished"]
+            job["artifacts"] = self._detect_artifacts(job, tool_cfg)
+            self.current_id = None
+            self._save_meta(job)
+
+    def stop(self) -> None:
+        proc = None
+        with self.lock:
+            proc = self.current_proc
+        if proc is not None:
+            self._terminate(proc)
+        self.work.put(None)
+
+
+class UIHandler(BaseHTTPRequestHandler):
+    server_version = "aigametools-ui/1.0"
+    protocol_version = "HTTP/1.1"
+
+    @property
+    def manager(self) -> JobManager:
+        return self.server.manager  # type: ignore[attr-defined]
+
+    @property
+    def ui_dir(self) -> str:
+        return self.server.ui_dir  # type: ignore[attr-defined]
+
+    @property
+    def web_dir(self) -> str:
+        return self.server.web_dir  # type: ignore[attr-defined]
+
+    def _serve_web(self, path: str) -> None:
+        """Serve files from the compiled frontend directory (dist)."""
+        rel = urllib.parse.urlparse(path).path.lstrip("/")
+        if not rel or rel.endswith("/"):
+            rel += "index.html"
+        target = os.path.join(self.web_dir, rel)
+        if not is_within(self.web_dir, target):
+            self._send_error_json("caminho não permitido", 403)
+            return
+        ext = os.path.splitext(target)[1].lower()
+        if ext not in WEB_STATIC_EXTS:
+            self._send_error_json("arquivo não permitido", 403)
+            return
+        if ext == ".html" and not os.path.isfile(target) and rel != "index.html":
+            self._send_error_json("arquivo não encontrado", 404)
+            return
+        if os.path.isfile(target):
+            self._send_file(target)
+            return
+        if rel == "index.html":
+            index = os.path.join(self.web_dir, "index.html")
+            if os.path.isfile(index):
+                self._send_file(index, "text/html; charset=utf-8")
+                return
+            body = FRONTEND_MISSING_HTML.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self._send_error_json("arquivo não encontrado", 404)
+
+    def log_message(self, format: str, *args: Any) -> None:
+        if self.path.startswith("/api/"):
+            sys.stderr.write("[ui] %s - %s\n" % (self.address_string(), format % args))
+
+    def _send_json(self, payload: Any, status: int = 200) -> None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _send_error_json(self, message: str, status: int = 400) -> None:
+        self._send_json({"ok": False, "error": message}, status)
+
+    def _send_file(self, path: str, content_type: str | None = None, download: bool = False) -> None:
+        if not os.path.isfile(path):
+            self._send_error_json("arquivo não encontrado", 404)
+            return
+        size = file_size(path)
+        ctype = content_type or mimetypes.guess_type(path)[0] or "application/octet-stream"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
+        self.end_headers()
+        with open(path, "rb") as handle:
+            while True:
+                chunk = handle.read(1024 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+
+    def _read_body(self, limit: int) -> bytes:
+        length = int(self.headers.get("Content-Length") or "0")
+        if length < 0 or length > limit:
+            raise ValueError("corpo da requisição grande demais")
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise ValueError("corpo incompleto")
+        return data
+
+    def _read_json(self) -> dict[str, Any]:
+        raw = self._read_body(MAX_JSON_BODY)
+        try:
+            payload = json.loads(raw.decode("utf-8") or "{}")
+        except Exception as exc:
+            raise ValueError(f"JSON inválido: {exc}") from exc
+        if not isinstance(payload, dict):
+            raise ValueError("JSON deve ser um objeto")
+        return payload
+
+    def do_GET(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        try:
+            if path == "/tools.json":
+                self._send_file(os.path.join(self.ui_dir, "tools.json"), "application/json; charset=utf-8")
+                return
+            if path.startswith("/api/"):
+                if path == "/api/health":
+                    self._send_json({"ok": True, "time": now_iso()})
+                    return
+                if path == "/api/tools":
+                    self._send_json(self.manager.config)
+                    return
+                if path == "/api/jobs":
+                    self._send_json({"jobs": self.manager.list_jobs()})
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)", path)
+                if match:
+                    since = int(query.get("since", ["0"])[0] or "0")
+                    snapshot = self.manager.snapshot(match.group(1), since=since)
+                    if snapshot is None:
+                        self._send_error_json("job não encontrado", 404)
+                    else:
+                        self._send_json(snapshot)
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/files/(.+)", path)
+                if match:
+                    job_id = match.group(1)
+                    rel = urllib.parse.unquote(match.group(2))
+                    snapshot = self.manager.snapshot(job_id)
+                    if snapshot is None:
+                        self._send_error_json("job não encontrado", 404)
+                        return
+                    job_dir = snapshot["job_dir"]
+                    target = os.path.join(job_dir, rel)
+                    allowed = any(item.get("name") == rel for item in snapshot.get("artifacts", []))
+                    if not allowed or not is_within(job_dir, target):
+                        self._send_error_json("arquivo não permitido", 403)
+                        return
+                    self._send_file(target, download=query.get("download", ["0"])[0] == "1")
+                    return
+                self._send_error_json("rota não encontrada", 404)
+                return
+            self._serve_web(path)
+        except Exception as exc:
+            self._send_error_json(f"erro interno: {exc}", 500)
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
+        try:
+            if path == "/api/upload":
+                name = self.headers.get("X-Filename") or query.get("name", ["upload.bin"])[0]
+                name = urllib.parse.unquote(name)
+                data = self._read_body(MAX_UPLOAD)
+                self._send_json(self.manager.upload_path(name, data))
+                return
+            if path == "/api/jobs":
+                payload = self._read_json()
+                snapshot = self.manager.new_job(payload)
+                self._send_json(snapshot, 201)
+                return
+            match = re.fullmatch(r"/api/jobs/([^/]+)/cancel", path)
+            if match:
+                snapshot = self.manager.cancel(match.group(1))
+                if snapshot is None:
+                    self._send_error_json("job não encontrado", 404)
+                else:
+                    self._send_json(snapshot)
+                return
+            self._send_error_json("rota não encontrada", 404)
+        except ValueError as exc:
+            self._send_error_json(str(exc), 400)
+        except Exception as exc:
+            self._send_error_json(f"erro interno: {exc}", 500)
+
+
+def create_server(
+    host: str, port: int, manager: JobManager, ui_dir: str, web_dir: str | None = None
+) -> ThreadingHTTPServer:
+    httpd = ThreadingHTTPServer((host, port), UIHandler)
+    httpd.daemon_threads = True
+    httpd.manager = manager  # type: ignore[attr-defined]
+    resolved_ui = os.path.abspath(ui_dir)
+    httpd.ui_dir = resolved_ui  # type: ignore[attr-defined]
+    if web_dir is None:
+        web_dir = os.path.join(resolved_ui, "dist")
+    httpd.web_dir = os.path.abspath(web_dir)  # type: ignore[attr-defined]
+    return httpd
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="aigametools ui", description="Unified aigametools web UI")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("AIGAMETOOLS_UI_PORT", "7860")))
+    parser.add_argument("--open", action="store_true", help="abrir o navegador ao iniciar")
+    parser.add_argument("--mock", action="store_true", help="usar ferramentas simuladas (desenvolvimento)")
+    parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
+    parser.add_argument("--ui-dir", default=os.path.dirname(os.path.abspath(__file__)))
+    parser.add_argument("--web-dir", default=None, help="diretório do frontend compilado (padrão: ui-dir/dist)")
+    parser.add_argument("--cli", default=os.environ.get("AIGAMETOOLS_CLI"))
+    args = parser.parse_args(argv)
+
+    ui_dir = os.path.abspath(args.ui_dir)
+    web_dir = os.path.abspath(args.web_dir) if args.web_dir else None
+    data_dir = args.data_dir or os.path.join(
+        os.environ.get("XDG_DATA_HOME", os.path.join(os.path.expanduser("~"), ".local", "share")),
+        "aigametools",
+    )
+    mock = bool(args.mock or os.environ.get("AIGAMETOOLS_UI_MOCK") == "1")
+    manager = JobManager(data_dir=data_dir, ui_dir=ui_dir, cli_path=args.cli, mock=mock)
+    httpd = create_server(args.host, args.port, manager, ui_dir, web_dir)
+    host, port = httpd.server_address[:2]
+    url = f"http://{host}:{port}"
+    print(f"aigametools ui: {url}", flush=True)
+    print(f"dados: {data_dir}", flush=True)
+    print(f"frontend: {httpd.web_dir}", flush=True)  # type: ignore[attr-defined]
+    if mock:
+        print("modo: mock (sem ferramentas reais)", flush=True)
+    if args.open:
+        threading.Thread(target=lambda: (time.sleep(0.6), webbrowser.open(url)), daemon=True).start()
+    try:
+        httpd.serve_forever(poll_interval=0.25)
+    except KeyboardInterrupt:
+        print("\nencerrando...", flush=True)
+    finally:
+        manager.stop()
+        httpd.shutdown()
+        httpd.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

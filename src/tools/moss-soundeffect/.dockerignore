@@ -1,0 +1,11 @@
+data/
+outputs/
+.build-appimage/
+__pycache__/
+*.pyc
+*.pyo
+.git/
+.gitignore
+.env
+.env.bak
+MossSFX-x86_64.AppImage

@@ -1,0 +1,12 @@
+# Dados grandes / gerados localmente
+models/
+output/
+input/
+user/
+*.part
+
+# AppImage build artifacts
+.build-appimage/
+AppDir/
+*.AppImage
+dist/

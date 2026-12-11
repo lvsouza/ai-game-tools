@@ -1,0 +1,141 @@
+{
+  "name": "mosssfx",
+  "version": "1.0.0",
+  "manual_command": "mosssfx docs",
+  "description": "Complete manual and topic index for the mosssfx CLI (MOSS-SoundEffect v2.0).",
+  "topics": [
+    {
+      "id": "overview",
+      "title": "Overview / quickstart",
+      "file": "00-quickstart.md",
+      "aliases": ["start", "quick", "quickstart"],
+      "description": "Install, verify, first sound effect, web UI, paths."
+    },
+    {
+      "id": "concepts",
+      "title": "Concepts and limits",
+      "file": "01-concepts.md",
+      "aliases": ["model", "limits", "architecture"],
+      "description": "Model architecture, capabilities, language, output, memory, determinism."
+    },
+    {
+      "id": "prompting",
+      "title": "Prompting guide",
+      "file": "10-prompting.md",
+      "aliases": ["prompt", "prompts", "prompting-guide"],
+      "description": "Prompt formula, do/don't, duration, negative prompts, seeds, layering."
+    },
+    {
+      "id": "language",
+      "title": "Prompt language (English/Chinese)",
+      "file": "11-prompt-language.md",
+      "aliases": ["languages", "idioma", "english", "chinese"],
+      "description": "Why only English/Chinese work; Portuguese-to-English glossary."
+    },
+    {
+      "id": "cookbook",
+      "title": "Prompt cookbook",
+      "file": "12-prompt-cookbook.md",
+      "aliases": ["examples", "presets", "prompts-examples"],
+      "description": "Ready-to-use prompts by category with recommended parameters."
+    },
+    {
+      "id": "parameters",
+      "title": "Parameters and presets",
+      "file": "13-parameters.md",
+      "aliases": ["params", "options", "flags"],
+      "description": "Every flag, ranges, defaults, presets, environment variables, timings."
+    },
+    {
+      "id": "recipes",
+      "title": "Recipes",
+      "file": "14-recipes.md",
+      "aliases": ["workflows", "examples-recipes"],
+      "description": "End-to-end workflows: single, impact, ambience, seeds, batch, validation."
+    },
+    {
+      "id": "generate",
+      "title": "Command: generate",
+      "file": "20-command-generate.md",
+      "aliases": ["gen", "cli", "json"],
+      "description": "Full generate reference: options, JSON fields, exit codes, examples."
+    },
+    {
+      "id": "serve",
+      "title": "Command: serve (--serve)",
+      "file": "21-command-serve.md",
+      "aliases": ["server", "ui", "web"],
+      "description": "Local Gradio UI, host/port, healthcheck, concurrency, security."
+    },
+    {
+      "id": "models",
+      "title": "Command: models",
+      "file": "22-command-models.md",
+      "aliases": ["model", "weights"],
+      "description": "list/verify/path, required files, locations."
+    },
+    {
+      "id": "info",
+      "title": "Commands: info and devices",
+      "file": "23-command-info-devices.md",
+      "aliases": ["devices", "gpu", "discovery"],
+      "description": "Environment discovery: info JSON, devices JSON, GPU/HIP."
+    },
+    {
+      "id": "schema",
+      "title": "Command: schema",
+      "file": "24-command-schema.md",
+      "aliases": ["json-schema", "contract", "function-calling"],
+      "description": "Machine contract for commands/options; function calling."
+    },
+    {
+      "id": "install",
+      "title": "Command: install/uninstall",
+      "file": "25-command-install.md",
+      "aliases": ["uninstall", "setup", "reinstall"],
+      "description": "AppImage install, force reinstall, uninstall, disk, paths."
+    },
+    {
+      "id": "help",
+      "title": "Command: help/docs",
+      "file": "26-command-help.md",
+      "aliases": ["docs", "topics", "manual"],
+      "description": "help topics, docs full manual, --list, --json."
+    },
+    {
+      "id": "agents",
+      "title": "Agent contract",
+      "file": "30-agents.md",
+      "aliases": ["agent", "automation", "contract"],
+      "description": "Discovery, invocation, JSON, exit codes, validation, retries, concurrency."
+    },
+    {
+      "id": "agent-examples",
+      "title": "Agent examples",
+      "file": "31-agent-examples.md",
+      "aliases": ["agent-examples", "automation-examples"],
+      "description": "Shell/Python examples: single, batch, retry, validation, serve healthcheck."
+    },
+    {
+      "id": "troubleshooting",
+      "title": "Troubleshooting",
+      "file": "40-troubleshooting.md",
+      "aliases": ["errors", "trouble", "debug", "gpu"],
+      "description": "Noise, GPU access, OOM, NaN, FUSE, Triton/gcc, disk, ports."
+    },
+    {
+      "id": "licenses",
+      "title": "Licenses and commercial use",
+      "file": "50-licenses.md",
+      "aliases": ["license", "commercial"],
+      "description": "Component licenses, commercial use caveats."
+    },
+    {
+      "id": "faq",
+      "title": "FAQ",
+      "file": "60-faq.md",
+      "aliases": ["questions", "help-faq"],
+      "description": "Short answers about language, duration, mono, bf16, VAE, batching, licensing."
+    }
+  ]
+}

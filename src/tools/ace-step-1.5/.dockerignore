@@ -1,0 +1,8 @@
+checkpoints/
+output/
+gradio_outputs/
+hf_cache/
+.git/
+*.wav
+*.mp3
+*.flac

@@ -1,0 +1,17 @@
+transformers==4.57.3
+diffusers==0.34.0
+scipy==1.13.1
+python-box
+einops
+omegaconf
+lightning
+addict
+fast-simplification
+bpy==4.2.0
+trimesh
+open3d
+huggingface_hub
+numpy==1.26.4
+gradio
+bottle
+tornado

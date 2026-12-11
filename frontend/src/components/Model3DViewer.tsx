@@ -1,0 +1,275 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { IconRotate, IconBone, IconCube } from "./icons";
+
+interface Model3DViewerProps {
+  url: string;
+  name: string;
+  /** Offer the skeleton overlay (rig results). */
+  skeleton?: boolean;
+}
+
+/** three.js GLB viewer: orbit/zoom, grid, auto-rotate and skeleton overlay. */
+export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const rootRef = useRef<THREE.Object3D | null>(null);
+  const helpersRef = useRef<THREE.SkeletonHelper[]>([]);
+
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [errorText, setErrorText] = useState("");
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [showSkeleton, setShowSkeleton] = useState(false);
+  const [showWire, setShowWire] = useState(false);
+  const [triangles, setTriangles] = useState<number | null>(null);
+  const [hasSkin, setHasSkin] = useState(false);
+
+  const toggleAutoRotate = useCallback(() => {
+    setAutoRotate((value) => {
+      const next = !value;
+      if (controlsRef.current) controlsRef.current.autoRotate = next;
+      return next;
+    });
+  }, []);
+
+  const toggleWire = useCallback(() => {
+    setShowWire((value) => {
+      const next = !value;
+      rootRef.current?.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        const material = mesh.material as
+          | (THREE.Material & { wireframe?: boolean })
+          | (THREE.Material & { wireframe?: boolean })[]
+          | undefined;
+        if (Array.isArray(material)) {
+          material.forEach((m) => {
+            if (m.wireframe !== undefined) m.wireframe = next;
+          });
+        } else if (material?.wireframe !== undefined) {
+          material.wireframe = next;
+        }
+      });
+      return next;
+    });
+  }, []);
+
+  const toggleSkeleton = useCallback(() => {
+    setShowSkeleton((value) => {
+      const next = !value;
+      helpersRef.current.forEach((helper) => {
+        helper.visible = next;
+      });
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const width = mount.clientWidth || 600;
+    const height = mount.clientHeight || 400;
+
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.01, 2000);
+    camera.position.set(2.2, 1.6, 2.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height);
+    mount.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.6;
+    controlsRef.current = controls;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    key.position.set(3, 5, 2);
+    scene.add(key);
+    const rim = new THREE.DirectionalLight(0x7c6cff, 0.8);
+    rim.position.set(-4, 2, -3);
+    scene.add(rim);
+
+    const grid = new THREE.GridHelper(10, 20, 0x2a3142, 0x171d2a);
+    grid.position.y = -0.001;
+    scene.add(grid);
+
+    let disposed = false;
+
+    const loader = new GLTFLoader();
+    loader.load(
+      url,
+      (gltf) => {
+        if (disposed) return;
+        const root = gltf.scene;
+        rootRef.current = root;
+        scene.add(root);
+
+        // Skeleton helpers (kept invisible until toggled).
+        const helpers: THREE.SkeletonHelper[] = [];
+        root.traverse((object) => {
+          const skinned = object as THREE.SkinnedMesh;
+          if (skinned.isSkinnedMesh && skinned.skeleton) {
+            const helper = new THREE.SkeletonHelper(skinned);
+            helper.visible = false;
+            (helper.material as THREE.LineBasicMaterial).linewidth = 2;
+            helpers.push(helper);
+            scene.add(helper);
+          }
+        });
+        helpersRef.current = helpers;
+        setHasSkin(helpers.length > 0);
+
+        // Frame the model.
+        const box = new THREE.Box3().setFromObject(root);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const dist = ((maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.6) || 2;
+        camera.position.set(center.x + dist * 0.7, center.y + dist * 0.55, center.z + dist * 0.7);
+        controls.target.copy(center);
+
+        let tri = 0;
+        root.traverse((object) => {
+          const geometry = (object as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+          if (geometry) {
+            const position = geometry.attributes.position;
+            const count = geometry.index
+              ? geometry.index.count / 3
+              : position
+                ? position.count / 3
+                : 0;
+            tri += count;
+          }
+        });
+        setTriangles(Math.round(tri));
+        setStatus("ready");
+      },
+      undefined,
+      (error) => {
+        if (disposed) return;
+        console.error("3D viewer:", error);
+        setErrorText(
+          "Não foi possível carregar o modelo no visualizador. O download continua disponível."
+        );
+        setStatus("error");
+      }
+    );
+
+    const resize = () => {
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      if (w === 0 || h === 0) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(mount);
+
+    let raf = 0;
+    const animate = () => {
+      raf = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      controls.dispose();
+      renderer.dispose();
+      rootRef.current?.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(material)) material.forEach((m) => m.dispose());
+        else material?.dispose();
+      });
+      helpersRef.current.forEach((helper) => {
+        helper.geometry.dispose();
+        (helper.material as THREE.Material).dispose();
+        helper.removeFromParent();
+      });
+      rootRef.current = null;
+      helpersRef.current = [];
+      controlsRef.current = null;
+      if (renderer.domElement.parentElement === mount) {
+        mount.removeChild(renderer.domElement);
+      }
+    };
+  }, [url]);
+
+  return (
+    <div className="viewer3d">
+      <div ref={mountRef} style={{ width: "100%", height: "100%" }} />
+      {status === "loading" && (
+        <div className="empty-state" style={{ position: "absolute", inset: 0 }}>
+          <span className="spinner large" style={{ color: "var(--accent-2)" }} />
+          <span>Carregando modelo…</span>
+        </div>
+      )}
+      {status === "error" && (
+        <div className="empty-state" style={{ position: "absolute", inset: 0 }}>
+          <IconCube size={30} />
+          <span style={{ maxWidth: 320 }}>{errorText}</span>
+        </div>
+      )}
+      {status === "ready" && (
+        <>
+          <div className="viewer3d-toolbar">
+            <button
+              type="button"
+              className={`icon-btn${autoRotate ? " active" : ""}`}
+              title="Rotação automática"
+              onClick={toggleAutoRotate}
+            >
+              <IconRotate size={15} />
+            </button>
+            <button
+              type="button"
+              className={`icon-btn${showWire ? " active" : ""}`}
+              title="Malha (wireframe)"
+              onClick={toggleWire}
+            >
+              <IconCube size={15} />
+            </button>
+            {skeleton && hasSkin && (
+              <button
+                type="button"
+                className={`icon-btn${showSkeleton ? " active" : ""}`}
+                title="Mostrar esqueleto"
+                onClick={toggleSkeleton}
+              >
+                <IconBone size={15} />
+              </button>
+            )}
+          </div>
+          <div className="viewer-status">
+            <span>{name}</span>
+            {triangles !== null && (
+              <>
+                <span style={{ opacity: 0.5 }}>·</span>
+                <span>{triangles.toLocaleString("pt-BR")} faces</span>
+              </>
+            )}
+            {skeleton && hasSkin && showSkeleton && (
+              <>
+                <span style={{ opacity: 0.5 }}>·</span>
+                <span>esqueleto visível</span>
+              </>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

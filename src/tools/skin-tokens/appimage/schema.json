@@ -1,0 +1,118 @@
+{
+  "schema_version": "1.0",
+  "name": "skintokensrig",
+  "version": "1.0.0",
+  "commit": "273b691d35989d71cd17ff2895fdc735097b92d1",
+  "description": "SkinTokens/TokenRig auto-rigging CLI. One 3D mesh in, a rigged mesh (skeleton hierarchy + per-vertex skin weights) out. Optionally preserves the original texture and scale via transfer. Runs offline on AMD ROCm (gfx1102) from an AppImage; the runtime and model weights are embedded.",
+  "stdout": "With --json, every command prints exactly one JSON document on stdout. Progress and logs go to stderr.",
+  "requirements": {
+    "platform": "Linux x86_64",
+    "gpu": "AMD GPU supported by the embedded ROCm (default gfx1102), amdgpu kernel driver",
+    "devices": ["/dev/kfd", "/dev/dri/renderD128"],
+    "disk_gib": 33,
+    "network": "not required at runtime",
+    "concurrency": "one GPU job at a time on an 8 GB card; do not run serve and rig together"
+  },
+  "commands": {
+    "rig": {
+      "summary": "Rig a single mesh or a directory of meshes into skeleton + skin weights.",
+      "usage": "skintokensrig rig INPUT.glb -o OUT.glb [options]",
+      "inputs": {
+        "input": "path to a .glb/.obj/.fbx file, or a directory to batch-process (required)",
+        "output": "output .glb path, or output directory for batch (-o/--output, or second positional)"
+      },
+      "options": {
+        "use-transfer": {"type": "boolean", "default": true, "description": "Transfer the original texture and scale onto the rigged mesh by re-importing the source asset. Recommended for textured results. Disable with --no-transfer for geometry+skin only."},
+        "use-skeleton": {"type": "boolean", "default": false, "description": "Use the skeleton already present in the input and only generate skin weights. Aliases: --skin-only. Requires an input that already contains a skin."},
+        "use-postprocess": {"type": "boolean", "default": false, "description": "Apply voxel-based skin postprocessing. Can smooth weights but uses more time/memory."},
+        "top-k": {"type": "integer", "default": 5, "minimum": 1, "maximum": 200, "description": "Top-k sampling for the autoregressive backbone."},
+        "top-p": {"type": "number", "default": 0.95, "minimum": 0.1, "maximum": 1.0, "description": "Nucleus sampling probability."},
+        "temperature": {"type": "number", "default": 1.0, "minimum": 0.1, "maximum": 2.0, "description": "Sampling temperature. Lower is more conservative, higher more varied."},
+        "repetition-penalty": {"type": "number", "default": 2.0, "minimum": 0.5, "maximum": 3.0, "description": "Penalty against repeating token patterns."},
+        "num-beams": {"type": "integer", "default": 10, "minimum": 1, "maximum": 20, "description": "Beam-search width. Higher can improve rig quality but is slower and uses more VRAM; 1 is fastest and lowest memory."},
+        "device": {"type": "enum", "enum": ["auto", "cuda", "cpu"], "default": "auto", "description": "Execution device. cuda = ROCm/HIP on the AMD GPU. cpu is a very slow fallback."},
+        "auto-cpu-fallback": {"type": "boolean", "default": true, "description": "If the GPU runs out of memory during generation, move the model to CPU and retry automatically (much slower). Disable with --no-auto-cpu-fallback."},
+        "output": {"type": "string", "aliases": ["-o"], "description": "Output GLB path (or directory for batch input)."},
+        "json": {"type": "boolean", "description": "Print one JSON report on stdout; logs go to stderr."},
+        "dry-run": {"type": "boolean", "description": "Print the underlying Python command without running it."},
+        "quiet": {"type": "boolean", "description": "Suppress informational wrapper lines."},
+        "timeout": {"type": "integer", "description": "Abort after N seconds; timeout exits with code 4."}
+      },
+      "outputs": {
+        "stdout_json": ["settings", "outputs"],
+        "output_fields": ["file", "bytes", "vertices", "faces", "bounds", "skins", "joints", "has_weights", "materials", "textures", "images", "nodes"]
+      },
+      "examples": [
+        "skintokensrig rig model.glb -o model_rigged.glb --json",
+        "skintokensrig rig model.glb -o model_geo.glb --no-transfer --json",
+        "skintokensrig rig rigged_input.glb -o skin_only.glb --use-skeleton --json",
+        "skintokensrig rig meshes/ -o rigged/ --json",
+        "skintokensrig rig model.glb -o fast.glb --num-beams 1 --json"
+      ]
+    },
+    "serve": {
+      "summary": "Start the Gradio web UI using the same engine and weights as the CLI.",
+      "usage": "skintokensrig serve [--host HOST] [--port PORT]",
+      "aliases": ["--serve", "--server", "server"],
+      "options": {
+        "host": {"type": "string", "default": "127.0.0.1", "description": "Bind address. Use 0.0.0.0 to expose on the network."},
+        "port": {"type": "integer", "default": 7860, "description": "HTTP port."}
+      },
+      "examples": [
+        "skintokensrig serve",
+        "skintokensrig --serve --host 0.0.0.0 --port 7860"
+      ]
+    },
+    "inspect": {
+      "summary": "Inspect a GLB: geometry, bounds, skins, joints, and texture/material counts.",
+      "usage": "skintokensrig inspect FILE.glb [--json]",
+      "examples": ["skintokensrig inspect model_rigged.glb --json"]
+    },
+    "models": {
+      "summary": "List, verify or print the path of the embedded model weights.",
+      "usage": "skintokensrig models list|verify|path [--json]",
+      "examples": ["skintokensrig models verify --json", "skintokensrig models path"]
+    },
+    "devices": {
+      "summary": "Print torch/ROCm version and the available GPU(s) as JSON.",
+      "usage": "skintokensrig devices"
+    },
+    "info": {
+      "summary": "Print install paths, mode, python, GPU arch, torch/ROCm and GPU details.",
+      "usage": "skintokensrig info [--json]"
+    },
+    "schema": {
+      "summary": "Print this JSON schema, or one command's subtree.",
+      "usage": "skintokensrig schema [command]"
+    },
+    "help": {
+      "summary": "Show the embedded manual.",
+      "usage": "skintokensrig help [topic] | help --list | help --json | help all",
+      "topics": ["overview", "input", "server", "rig", "texture", "recipes", "agents", "research", "troubleshooting", "all"]
+    },
+    "install": {
+      "summary": "Install the runtime and weights into the data dir and link the command into PATH.",
+      "usage": "skintokensrig --install [--force]",
+      "notes": "First run copies ~27 GB to ~/.local/share/skintokensrig. After install, use the skintokensrig command directly; the AppImage is not mounted again."
+    },
+    "uninstall": {
+      "summary": "Remove the command symlink, PATH snippet and the data directory.",
+      "usage": "skintokensrig --uninstall"
+    }
+  },
+  "exit_codes": {
+    "0": "success",
+    "2": "invalid usage / bad arguments",
+    "3": "file or artifact not found",
+    "4": "runtime error / out of memory / timeout",
+    "5": "operation not allowed (GPU not accessible)",
+    "6": "install/uninstall failure"
+  },
+  "environment": {
+    "SKINTOKENS_DATA_DIR": "install/data dir (default ~/.local/share/skintokensrig)",
+    "SKINTOKENS_BIN_DIR": "command directory (default ~/.local/bin)",
+    "RIG_DEVICE": "auto|cuda|cpu (default auto)",
+    "RIG_AUTO_CPU_FALLBACK": "1|0 (default 1)",
+    "GPU_ARCH": "default gfx1102"
+  }
+}

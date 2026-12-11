@@ -1,0 +1,140 @@
+{
+  "schema_version": "1.1",
+  "name": "mosssfx",
+  "version": "1.0.0",
+  "upstream_commit": "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0",
+  "description": "MOSS-SoundEffect v2.0 text-to-sound-effect CLI. English/Chinese prompts in, 48 kHz mono WAV out. Runs offline on AMD ROCm (gfx1102) from an AppImage; all weights are embedded.",
+  "language": {
+    "supported": ["en", "zh"],
+    "recommended": "en",
+    "unsupported_behavior": "Other languages usually produce noise/hiss."
+  },
+  "stdout": "With --json, generate prints exactly one JSON document on stdout. Logs and warnings go to stderr.",
+  "stderr": "Human-readable logs, warnings and errors.",
+  "requirements": {
+    "platform": "Linux x86_64",
+    "gpu": "AMD GPU supported by the embedded ROCm (gfx1102), amdgpu kernel driver",
+    "devices": ["/dev/kfd", "/dev/dri/renderD128"],
+    "disk_gib": 32,
+    "network": "not required at runtime",
+    "concurrency": "one GPU job at a time on an 8 GB card; do not run --serve and generate together",
+    "language": "prompts must be English or Chinese"
+  },
+  "performance": {
+    "model_load_seconds_cached": 15,
+    "clip_10s_100_steps_seconds": 75,
+    "peak_vram_gib": 3.4,
+    "host_ram_gib": 7,
+    "compute_window_seconds": 30
+  },
+  "exit_codes": {
+    "0": "success",
+    "2": "usage error (bad arguments or missing prompt)",
+    "3": "not found (model/files)",
+    "4": "runtime error (NaN, OOM, generation failure)",
+    "5": "GPU not accessible",
+    "6": "install/disk error"
+  },
+  "json_fields": {
+    "path": "absolute path of the written WAV",
+    "sample_rate": "48000",
+    "seconds": "requested output duration",
+    "compute_seconds": "denoised latent window (normally 30)",
+    "elapsed": "wall-clock generation time in seconds",
+    "seed": "resolved seed",
+    "device": "cuda or cpu",
+    "dtype": "torch dtype string",
+    "vram_peak_gb": "peak VRAM in GB or null on CPU",
+    "peak_before_norm": "peak before normalization",
+    "norm_gain_db": "normalization gain in dB"
+  },
+  "commands": {
+    "generate": {
+      "summary": "Generate one sound effect from a text prompt.",
+      "usage": "mosssfx generate \"PROMPT\" [-o OUT.wav] [options]",
+      "inputs": {
+        "prompt": "text description in English or Chinese (positional or --prompt)",
+        "output": "output WAV path (-o/--output). If omitted, saved in the current directory as <slug>-<seed>.wav"
+      },
+      "options": {
+        "output": {"type": "string", "aliases": ["-o"], "description": "Output WAV path."},
+        "seconds": {"type": "number", "default": 10.0, "minimum": 0.1, "maximum": 30, "description": "Output duration."},
+        "steps": {"type": "integer", "default": 100, "minimum": 10, "maximum": 150, "description": "Diffusion steps; more is slower and usually cleaner."},
+        "cfg-scale": {"type": "number", "default": 4.0, "minimum": 1.0, "maximum": 8.0, "description": "Classifier-free guidance."},
+        "sigma-shift": {"type": "number", "default": 5.0, "minimum": 0.0, "maximum": 10.0, "description": "Flow-match schedule shift."},
+        "seed": {"type": "integer", "default": -1, "description": "RNG seed; -1 picks a random seed."},
+        "negative-prompt": {"type": "string", "default": "", "description": "Sounds/qualities to discourage, e.g. music, speech, hiss."},
+        "max-inference-seconds": {"type": "integer", "default": 30, "minimum": 1, "maximum": 30, "description": "Denoised latent window. Keep 30 for quality."},
+        "device": {"type": "enum", "enum": ["cuda", "cpu"], "default": "cuda", "description": "cuda uses the embedded ROCm; cpu is a slow fallback."},
+        "dtype": {"type": "enum", "enum": ["bfloat16", "float16", "float32"], "default": "bfloat16", "description": "Use bfloat16 on ROCm; float16 can overflow (NaN)."},
+        "json": {"type": "boolean", "default": false, "description": "Print one JSON document on stdout."},
+        "dry-run": {"type": "boolean", "default": false, "description": "Print the plan without generating."},
+        "quiet": {"type": "boolean", "default": false, "aliases": ["-q"], "description": "Print only the output path."}
+      },
+      "outputs": {"stdout_json": ["path", "sample_rate", "seconds", "compute_seconds", "elapsed", "seed", "device", "dtype", "vram_peak_gb", "peak_before_norm", "norm_gain_db"]},
+      "examples": [
+        "mosssfx generate \"A chicken clucking and cackling loudly in a barnyard.\"",
+        "mosssfx generate \"A dog barking loudly in a park.\" -o dog.wav --seconds 10 --json",
+        "mosssfx generate \"Heavy rain on a tin roof.\" --negative-prompt \"music, speech, hiss\" -q",
+        "mosssfx generate \"Glass shattering on tile.\" --dry-run"
+      ],
+      "errors": {
+        "2": "Missing prompt or invalid range.",
+        "3": "Model files missing; run mosssfx models verify.",
+        "4": "NaN/OOM; retry with a new seed, reduce steps, close GPU apps.",
+        "5": "GPU not accessible; check /dev/kfd and /dev/dri.",
+        "6": "Install/disk error; free space or reinstall."
+      }
+    },
+    "serve": {
+      "summary": "Start the local Gradio web UI.",
+      "usage": "mosssfx --serve [--host 127.0.0.1] [--port 17862]",
+      "options": {
+        "host": {"type": "string", "default": "127.0.0.1"},
+        "port": {"type": "integer", "default": 17862}
+      },
+      "notes": "No authentication. One generation at a time. Do not run generate concurrently on an 8 GB card."
+    },
+    "models": {
+      "summary": "Inspect the embedded model weights.",
+      "usage": "mosssfx models list|verify|path [--json]",
+      "subcommands": {
+        "list": "Human-readable check.",
+        "verify": "Machine-readable check; exits 3 if incomplete.",
+        "path": "Print the weights directory."
+      }
+    },
+    "info": {
+      "summary": "Show install mode, paths, torch/HIP and GPU.",
+      "usage": "mosssfx info [--json]"
+    },
+    "devices": {
+      "summary": "Show ROCm torch devices as JSON.",
+      "usage": "mosssfx devices"
+    },
+    "schema": {
+      "summary": "Print this JSON schema, or a single command schema.",
+      "usage": "mosssfx schema [command]"
+    },
+    "help": {
+      "summary": "Print one documentation topic, a topic list, or the machine topic index.",
+      "usage": "mosssfx help [topic] | mosssfx help --list | mosssfx help --json | mosssfx help all"
+    },
+    "docs": {
+      "summary": "Print the complete manual as one Markdown document.",
+      "usage": "mosssfx docs [topic]"
+    },
+    "install": {
+      "summary": "Install runtime + weights to ~/.local/share/mosssfx.",
+      "usage": "mosssfx --install [--force]"
+    },
+    "uninstall": {
+      "summary": "Remove the installed command, PATH entry and data directory.",
+      "usage": "mosssfx --uninstall"
+    },
+    "version": {
+      "summary": "Print the CLI version.",
+      "usage": "mosssfx --version"
+    }
+  }
+}

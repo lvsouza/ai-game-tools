@@ -1,0 +1,19 @@
+import type { ComponentType } from "react";
+import { SpeakTool } from "./SpeakTool";
+import { MusicTool } from "./MusicTool";
+import { SoundEffectTool } from "./SoundEffectTool";
+import { ImageCreateTool } from "./ImageCreateTool";
+import { ImageEditTool } from "./ImageEditTool";
+import { Model3DTool } from "./Model3DTool";
+import { RigTool } from "./RigTool";
+
+/** Maps tool ids (tools.json) to their dedicated screen component. */
+export const TOOL_COMPONENTS: Record<string, ComponentType> = {
+  "audio.speak": SpeakTool,
+  "audio.music": MusicTool,
+  "audio.effect": SoundEffectTool,
+  "image.create": ImageCreateTool,
+  "image.edit": ImageEditTool,
+  "model3d.create": Model3DTool,
+  "rig.create": RigTool,
+};
