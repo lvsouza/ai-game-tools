@@ -1,5 +1,4 @@
-import type { ToolConfig, ToolField } from "../types";
-import type { FileMeta } from "../types";
+import type { ToolConfig, FileMeta } from "../types";
 
 export function statusLabel(job: { status: string; queue_position?: number }): string {
   switch (job.status) {
@@ -76,17 +75,4 @@ export function categoryAccent(categoryId: string): string {
     default:
       return "var(--accent)";
   }
-}
-
-export function groupFields(tool: ToolConfig): {
-  primary: ToolField[];
-  advanced: ToolField[];
-} {
-  const primary: ToolField[] = [];
-  const advanced: ToolField[] = [];
-  for (const field of tool.fields || []) {
-    if (field.group === "advanced") advanced.push(field);
-    else primary.push(field);
-  }
-  return { primary, advanced };
 }

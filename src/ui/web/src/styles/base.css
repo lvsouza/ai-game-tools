@@ -99,12 +99,6 @@ textarea::placeholder {
 }
 
 /* primitives -------------------------------------------------------- */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-}
-
 .section-title {
   font-size: 11px;
   font-weight: 700;
@@ -168,14 +162,6 @@ textarea::placeholder {
 }
 .btn.subtle:hover:not(:disabled) {
   color: var(--text);
-}
-.btn.danger {
-  color: var(--err);
-  border-color: rgba(248, 113, 113, 0.25);
-  background: rgba(248, 113, 113, 0.08);
-}
-.btn.danger:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.16);
 }
 .btn.primary {
   background: var(--accent-grad);

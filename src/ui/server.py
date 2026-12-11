@@ -54,7 +54,7 @@ h1{margin-top:0}
 <h1>Frontend não compilado</h1>
 <p>O servidor está funcionando, mas o build do frontend ainda não foi gerado.
 Compile a interface com:</p>
-<p><code>npm ci &amp;&amp; npm run build</code> (dentro de <code>frontend/</code>)</p>
+<p><code>npm ci &amp;&amp; npm run build</code> (dentro de <code>src/ui/web/</code>)</p>
 <p>Depois recarregue esta página.</p>
 </main></body></html>
 """

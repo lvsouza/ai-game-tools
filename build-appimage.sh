@@ -287,7 +287,7 @@ build_web() {
     die "npm é necessário para compilar o frontend (ou gere src/ui/dist antes do build)"
   fi
   (
-    cd "$ROOT_DIR/frontend"
+    cd "$SRC_DIR/ui/web"
     [ -d node_modules ] || npm ci --no-fund --no-audit
     npm run build
   )
@@ -319,9 +319,13 @@ assemble() {
   install -m 755 "$SRC_DIR/cli/aigametools" "$FINAL_APPDIR/usr/bin/aigametools"
   install -m 644 "$APPIMAGE_SRC/aigametools.desktop" "$FINAL_APPDIR/aigametools.desktop"
   install -m 644 "$APPIMAGE_SRC/aigametools.png" "$FINAL_APPDIR/aigametools.png"
-  cp -a "$SRC_DIR/ui/." "$FINAL_APPDIR/usr/share/aigametools/ui/"
-  rm -rf "$FINAL_APPDIR/usr/share/aigametools/ui/__pycache__"
-  rm -f "$FINAL_APPDIR/usr/share/aigametools/ui/test_server.py"
+
+  # UI: exactly what the server needs at runtime — backend + catalog + compiled
+  # frontend. Sources (web/), tests and mocks never enter the package.
+  local ui_dest="$FINAL_APPDIR/usr/share/aigametools/ui"
+  install -m 644 "$SRC_DIR/ui/server.py" "$SRC_DIR/ui/tools.json" "$ui_dest/"
+  cp -a "$SRC_DIR/ui/dist" "$ui_dest/dist"
+  log "ui no pacote: $(du -sh "$ui_dest" | awk '{print $1}')"
   ln -sfn aigametools.png "$FINAL_APPDIR/.DirIcon"
 
   local tool src stage dest

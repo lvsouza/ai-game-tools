@@ -5,7 +5,7 @@ import { api, elapsedSeconds, formatDateTime, formatSize } from "../api/client";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { AudioPlayer } from "./AudioPlayer";
 import { ImageArtifact } from "./ImageViewer";
-import { Model3DViewer } from "./Model3DViewer";
+import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { Collapsible } from "./AdvancedSettings";
 import { IconFile, IconSparkles, IconAlert, IconDownload, IconRefresh } from "./icons";
 import { isTerminal, type Artifact, type JobSnapshot, type ToolConfig } from "../types";
@@ -206,7 +206,7 @@ function DefaultArtifacts({ artifacts }: { artifacts: Artifact[] }) {
         if (artifact.type === "model") {
           return (
             <div key={artifact.url} className="audio-list">
-              <Model3DViewer url={artifact.url} name={artifact.name} />
+              <LazyModel3DViewer url={artifact.url} name={artifact.name} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
                 <IconDownload size={14} /> Baixar {artifact.name} ({formatSize(artifact.size)})
               </a>

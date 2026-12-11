@@ -5,12 +5,12 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-// Build output goes to src/ui/dist so the Python server (and the AppImage
-// packaging, which copies src/ui verbatim) serves the compiled SPA.
+// Build output goes to src/ui/dist so the Python server serves the compiled
+// SPA; the AppImage packages ui/ as server.py + tools.json + dist only.
 export default defineConfig({
   plugins: [react()],
   build: {
-    outDir: path.resolve(root, "../src/ui/dist"),
+    outDir: path.resolve(root, "../dist"),
     emptyOutDir: true,
     chunkSizeWarningLimit: 600,
     rollupOptions: {

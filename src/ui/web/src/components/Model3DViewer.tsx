@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { IconRotate, IconBone, IconCube } from "./icons";
 
-interface Model3DViewerProps {
+export interface Model3DViewerProps {
   url: string;
   name: string;
   /** Offer the skeleton overlay (rig results). */

@@ -7,3 +7,6 @@ AIGameTools-*.AppImage
 src/tools
 appimage
 build
+src/ui/web
+src/ui/test_server.py
+src/ui/mock_tool.py

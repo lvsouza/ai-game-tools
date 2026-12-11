@@ -54,26 +54,6 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
   );
 }
 
-/** Thumbnail used in galleries / strips. */
-export function ImageThumb({
-  artifact,
-  active,
-  label,
-  onClick,
-}: {
-  artifact: Artifact;
-  active?: boolean;
-  label?: string;
-  onClick?: () => void;
-}) {
-  return (
-    <button type="button" className={`gallery-thumb${active ? " active" : ""}`} onClick={onClick}>
-      <img src={artifact.url} alt={artifact.name} loading="lazy" />
-      {label && <span className="idx">{label}</span>}
-    </button>
-  );
-}
-
 /** Maximized view with actions (rendered via store.lightbox). */
 export function Lightbox() {
   const { lightbox, closeLightbox } = useWorkspace();

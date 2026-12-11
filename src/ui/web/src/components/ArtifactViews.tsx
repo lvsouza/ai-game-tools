@@ -1,8 +1,8 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { AudioPlayer } from "./AudioPlayer";
-import { Model3DViewer } from "./Model3DViewer";
+import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconReference } from "./icons";
 import type { Artifact } from "../types";
 
@@ -134,7 +134,7 @@ export function FallbackArtifacts({ artifacts, skeleton }: { artifacts: Artifact
         if (artifact.type === "model") {
           return (
             <div key={artifact.url} className="audio-list">
-              <Model3DViewer url={artifact.url} name={artifact.name} skeleton={skeleton} />
+              <LazyModel3DViewer url={artifact.url} name={artifact.name} skeleton={skeleton} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
                 <IconDownload size={14} /> Baixar {artifact.name} ({formatSize(artifact.size)})
               </a>
@@ -154,8 +154,4 @@ export function FallbackArtifacts({ artifacts, skeleton }: { artifacts: Artifact
       })}
     </div>
   );
-}
-
-export function Row({ children }: { children: ReactNode }) {
-  return <div style={{ display: "flex", alignItems: "center", gap: 8 }}>{children}</div>;
 }
