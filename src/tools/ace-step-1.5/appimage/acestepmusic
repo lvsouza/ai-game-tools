@@ -98,7 +98,7 @@ activate_env() {
   export MALLOC_TRIM_THRESHOLD_=131072
   export TRITON_CACHE_DIR="$DATA_DIR/cache/triton"
   export TORCHINDUCTOR_CACHE_DIR="$DATA_DIR/cache/torchinductor"
-  export ACESTEP_TMPDIR="$DATA_DIR/cache/tmp"
+  export TMPDIR="$DATA_DIR/cache/tmp"
   export PATH="$PREFIX/bin:$PATH"
   mkdir -p "$DATA_DIR/cache/hf" "$DATA_DIR/cache/triton" "$DATA_DIR/cache/torchinductor" \
            "$DATA_DIR/cache/tmp" "$DATA_DIR/outputs"

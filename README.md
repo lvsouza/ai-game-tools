@@ -88,7 +88,8 @@ necessário) e grava o AppImage na raiz. Todo o resto é gerado em
 ```bash
 ./AIGameTools-x86_64.AppImage info
 ./AIGameTools-x86_64.AppImage devices
-./AIGameTools-x86_64.AppImage ui
+./AIGameTools-x86_64.AppImage ui                # resultados em ./.aigametools/
+./AIGameTools-x86_64.AppImage ui --workspace ~/projetos/jogo
 ./AIGameTools-x86_64.AppImage model3d create foto.jpg -o modelo.glb
 ./AIGameTools-x86_64.AppImage audio speak "texto" -o fala.wav
 ```
@@ -136,6 +137,34 @@ compile o frontend antes (o `dist` não é versionado):
 ```bash
 cd frontend && npm ci && npm run build && cd ..
 ./build-container.sh
+```
+
+## Dados e limpeza
+
+O projeto separa estado interno de arquivos gerados:
+
+- **Estado de execução** (fila, metadados de jobs, logs e caches dos runtimes):
+  `~/.local/share/aigametools` (respeita `XDG_DATA_HOME`), configurável por
+  `AIGAMETOOLS_DATA_DIR`.
+- **Conteúdo da UI** (uploads, resultados e previews/artefatos):
+  `<workspace>/.aigametools/`. O workspace é a pasta onde `aigametools ui` foi
+  chamado (cwd), ou `--workspace`/`AIGAMETOOLS_WORKSPACE`. Um `.gitignore` com
+  `*` é criado automaticamente ali. O caminho de cada arquivo fica registrado no
+  estado do job, então o histórico continua exibindo/servindo os resultados
+  entre sessões.
+- **Build**: `.build-aigametools/` (staging, caches e testes), removível com
+  `./build-appimage.sh --clean`.
+- **Temporários**: `TMPDIR` é redirecionado para `.build-aigametools/tmp` durante
+  o build e para `$AIGAMETOOLS_DATA_DIR/.../cache` nos runtimes. O build limpa
+  extrações do `appimagetool` no exit; os runtimes limpam seus temporários.
+
+Apagar a pasta do projeto não deixa resíduos: sobrevive apenas o estado em
+`~/.local/share/aigametools`. Para remover tudo:
+
+```bash
+./build-appimage.sh --clean
+rm -rf ~/.local/share/aigametools
+rm -rf <pasta-do-workspace>/.aigametools
 ```
 
 ## Créditos e licenças

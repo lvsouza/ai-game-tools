@@ -12,6 +12,12 @@ SRC_DIR="$ROOT_DIR/src"
 APPIMAGE_SRC="$ROOT_DIR/appimage"
 BUILD_DIR="$ROOT_DIR/.build-aigametools"
 STAGE_DIR="$BUILD_DIR/tools"
+
+# Keep every temporary file inside the project (including the AppImage runtime
+# extraction done by appimagetool --appimage-extract-and-run).
+export TMPDIR="$BUILD_DIR/tmp"
+cleanup_tmp() { rm -rf "$TMPDIR"/appimage_extracted_* 2>/dev/null || true; }
+trap cleanup_tmp EXIT
 FINAL_APPDIR="$BUILD_DIR/AppDir"
 OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/AIGameTools-x86_64.AppImage}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage}"
