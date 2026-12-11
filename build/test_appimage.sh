@@ -254,9 +254,10 @@ run_ui() {
   [ "$WITH_UI" = "1" ] || return 0
   log "UI real (Piper, fila)"
   local data="$DATA/ui"
-  mkdir -p "$data"
+  local workspace="$OUT/ui-workspace"
+  mkdir -p "$data" "$workspace"
   local log="$LOGS/ui.log"
-  AIGAMETOOLS_DATA_DIR="$data" "$APPIMAGE" ui --host 127.0.0.1 --port "$UI_PORT" >"$log" 2>&1 &
+  ( cd "$workspace" && exec env AIGAMETOOLS_DATA_DIR="$data" "$APPIMAGE" ui --host 127.0.0.1 --port "$UI_PORT" ) >"$log" 2>&1 &
   local pid=$!
   local ok=0
   for _ in $(seq 1 40); do
@@ -267,9 +268,11 @@ run_ui() {
     kill "$pid" 2>/dev/null || true
     die "UI não respondeu (ver $log)"
   fi
-  "$PYTHON" - "$UI_PORT" "$OUT/ui" <<'PY'
+  "$PYTHON" - "$UI_PORT" "$OUT/ui" "$workspace" <<'PY'
 import json, os, sys, time, urllib.request
-port=sys.argv[1]; out=sys.argv[2]
+port=sys.argv[1]; out=sys.argv[2]; workspace=sys.argv[3]
+outputs=os.path.join(workspace,".aigametools","outputs")
+uploads=os.path.join(workspace,".aigametools","uploads")
 os.makedirs(out, exist_ok=True)
 base=f"http://127.0.0.1:{port}"
 def req(method,path,payload=None):
@@ -277,6 +280,11 @@ def req(method,path,payload=None):
     r=urllib.request.Request(base+path,data=data,method=method,headers={"Content-Type":"application/json"} if data else {})
     with urllib.request.urlopen(r,timeout=30) as resp:
         return json.loads(resp.read().decode())
+health=req("GET","/api/health")
+if health.get("outputs_dir") != outputs:
+    raise SystemExit(f"outputs_dir inesperado: {health.get('outputs_dir')} != {outputs}")
+if health.get("uploads_dir") != uploads:
+    raise SystemExit(f"uploads_dir inesperado: {health.get('uploads_dir')} != {uploads}")
 first=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"primeiro job da UI","language":"pt"},"advanced":""})
 second=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"segundo job da UI","language":"pt"},"advanced":""})
 queued=req("GET",f"/api/jobs/{second['id']}")
@@ -289,6 +297,9 @@ for job in (first, second):
             if j["status"] != "done":
                 raise SystemExit(f"job {job['id']} terminou {j['status']}: {j.get('error')}")
             for a in j["artifacts"]:
+                published=os.path.join(outputs, a["name"])
+                if not os.path.isfile(published):
+                    raise SystemExit(f"artefato não publicado no workspace: {a['name']}")
                 with urllib.request.urlopen(base+a["url"],timeout=30) as resp:
                     blob=resp.read()
                 open(os.path.join(out, a["name"]),"wb").write(blob)

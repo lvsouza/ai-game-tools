@@ -315,6 +315,7 @@ ui_main() {
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
   export AIGAMETOOLS_MODE="$MODE"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
+  export AIGAMETOOLS_WORKSPACE="${AIGAMETOOLS_WORKSPACE:-$PWD}"
   exec "$py" "$UI_DIR/server.py" "$@"
 }
 
@@ -352,7 +353,7 @@ aigametools - suíte local de geração com IA em um único AppImage
 
 USO
   aigametools <grupo> <ação> [opções]
-  aigametools ui [--host 127.0.0.1] [--port 7860] [--open]
+  aigametools ui [--host 127.0.0.1] [--port 7860] [--workspace DIR] [--open]
 
 GRUPOS
   audio speak     texto -> fala WAV (Piper, CPU)
@@ -383,8 +384,10 @@ EXEMPLOS
   aigametools rig modelo.glb -o modelo_rigged.glb
   aigametools ui --open
 
-O AppImage roda tudo diretamente do bundle. Saídas/caches vão para:
-  ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+O AppImage roda tudo diretamente do bundle.
+Estado/cache: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+Saídas da UI: <diretório invocado>/.aigametools/outputs
+Uploads da UI: <diretório invocado>/.aigametools/uploads
 Nenhum payload é copiado no primeiro uso.
 EOF
 }

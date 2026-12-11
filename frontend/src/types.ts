@@ -56,6 +56,9 @@ export interface ToolsConfig {
   default_port: number;
   categories: ToolCategory[];
   tools: Record<string, ToolConfig>;
+  workspace?: string;
+  uploads_dir?: string;
+  outputs_dir?: string;
 }
 
 export type ArtifactType = "audio" | "image" | "model" | "file";
@@ -66,6 +69,7 @@ export interface Artifact {
   size: number;
   mime: string;
   url: string;
+  primary?: boolean;
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";
@@ -80,6 +84,8 @@ export interface JobSummary {
   queue_position: number;
   artifacts: Artifact[];
   error: string | null;
+  workspace?: string | null;
+  outputs_dir?: string | null;
 }
 
 export interface LogEntry {

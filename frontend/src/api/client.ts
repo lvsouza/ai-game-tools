@@ -28,7 +28,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 export const api = {
   getTools: () => request<ToolsConfig>("/api/tools"),
 
-  getHealth: () => request<{ ok: boolean; time: string }>("/api/health"),
+  getHealth: () =>
+    request<{
+      ok: boolean;
+      time: string;
+      workspace?: string;
+      uploads_dir?: string;
+      outputs_dir?: string;
+    }>("/api/health"),
 
   listJobs: () =>
     request<{ jobs: JobSnapshot[] }>("/api/jobs").then((data) => data.jobs),

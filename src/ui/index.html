@@ -36,6 +36,7 @@
         <div>
           <h1 id="tool-title">Carregando</h1>
           <p id="tool-description" class="muted"></p>
+          <p id="storage-paths" class="hint"></p>
         </div>
         <div id="tool-category" class="pill"></div>
       </section>
@@ -45,7 +46,7 @@
         <details class="advanced">
           <summary>Argumentos avançados (CLI)</summary>
           <textarea id="advanced" rows="3" spellcheck="false" placeholder="--flag extra --outro-valor 10"></textarea>
-          <p class="hint">Texto extra enviado ao comando depois dos campos do formulário. A saída continua sendo gravada no diretório do job.</p>
+          <p class="hint">Texto extra enviado ao comando depois dos campos do formulário. As saídas são publicadas em <code>.aigametools/outputs</code> no diretório onde a UI foi aberta.</p>
         </details>
         <div class="actions">
           <button id="generate" class="button primary" type="submit">Gerar</button>

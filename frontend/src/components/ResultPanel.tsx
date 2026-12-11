@@ -109,6 +109,14 @@ export function ResultPanel({ tool, renderArtifacts }: ResultPanelProps) {
                 </span>
               )}
               {job.returncode !== null && <span>código {job.returncode}</span>}
+              {job.outputs_dir && (
+                <span
+                  style={{ width: "100%", overflowWrap: "anywhere" }}
+                  title={job.outputs_dir}
+                >
+                  saídas {job.outputs_dir}
+                </span>
+              )}
             </div>
 
             <Collapsible title="Log do processo" badge={<span className="muted">({job.log.length} linhas)</span>}>

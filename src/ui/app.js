@@ -83,6 +83,14 @@ function statusClass(status) {
     : "";
 }
 
+function renderStoragePaths() {
+  if (!els.storagePaths || !state.config) return;
+  const parts = [];
+  if (state.config.outputs_dir) parts.push(`Saídas: ${state.config.outputs_dir}`);
+  if (state.config.uploads_dir) parts.push(`Uploads: ${state.config.uploads_dir}`);
+  els.storagePaths.textContent = parts.join("  ·  ");
+}
+
 // ------------------------------------------------------------------ sidebar
 function renderNav() {
   const nav = els.nav;
@@ -515,6 +523,7 @@ async function init() {
   els.nav = $("tool-nav");
   els.title = $("tool-title");
   els.description = $("tool-description");
+  els.storagePaths = $("storage-paths");
   els.category = $("tool-category");
   els.form = $("tool-form");
   els.fields = $("fields");
@@ -544,6 +553,7 @@ async function init() {
   try {
     state.config = await api("/api/tools");
     state.tools = state.config.tools || {};
+    renderStoragePaths();
     renderNav();
     let initial = null;
     try {

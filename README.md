@@ -93,6 +93,18 @@ necessário) e grava o AppImage na raiz. Todo o resto é gerado em
 ./AIGameTools-x86_64.AppImage audio speak "texto" -o fala.wav
 ```
 
+A UI mantém estado, logs, cache e pesos em `~/.local/share/aigametools`. Já os
+uploads e as saídas ficam no diretório onde `aigametools ui` foi aberto:
+
+```
+<workspace>/.aigametools/
+  uploads/
+  outputs/
+```
+
+Apagar essa pasta remove uploads e saídas de uma vez. No container, o layout
+equivalente usa `/data/state` e `/data/workspace`.
+
 ## Pesos
 
 `build/weights.json` descreve repos Hugging Face, arquivos, tamanhos e SHA-256.

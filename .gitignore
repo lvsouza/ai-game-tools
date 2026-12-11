@@ -5,6 +5,7 @@ dist/
 .cache/
 .venv/
 venv/
+.aigametools/
 
 # Python
 __pycache__/

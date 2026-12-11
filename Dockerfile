@@ -6,13 +6,14 @@
 #   /opt/aigametools/cli       unified dispatcher + fetch helpers
 #   /opt/aigametools/ui        web UI
 #   /opt/aigametools/tools     per-tool runtimes (not included yet)
-#   /data                      downloaded weights, jobs, uploads and outputs
+#   /data/state                downloaded weights, jobs, cache and logs
+#   /data/workspace            .aigametools/{uploads,outputs} of the UI
 #
 # Next steps for the real container:
 #   - decide how runtimes are delivered (embedded layer, bundle download, OCI);
 #   - populate /opt/aigametools/tools/<tool>/usr;
 #   - keep heavy weights out of the image and let `aigametools fetch` download
-#     them from Hugging Face into /data on first use;
+#     them from Hugging Face into /data/state on first use;
 #   - set AIGAMETOOLS_FETCH_ON_JOB=1 once runtimes are present.
 FROM ubuntu:24.04
 
@@ -21,7 +22,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     AIGAMETOOLS_HOME=/opt/aigametools \
     AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
-    AIGAMETOOLS_DATA_DIR=/data \
+    AIGAMETOOLS_DATA_DIR=/data/state \
+    AIGAMETOOLS_WORKSPACE=/data/workspace \
     AIGAMETOOLS_MODE=container \
     AIGAMETOOLS_UI_PYTHON=/usr/bin/python3 \
     AIGAMETOOLS_FETCH_ON_JOB=0
@@ -45,7 +47,7 @@ COPY src/cli /opt/aigametools/cli
 COPY src/ui /opt/aigametools/ui
 
 RUN chmod +x /opt/aigametools/cli/aigametools /opt/aigametools/cli/fetch.py \
-    && mkdir -p /opt/aigametools/tools /data
+    && mkdir -p /opt/aigametools/tools /data/state /data/workspace
 
 VOLUME ["/data"]
 EXPOSE 7860

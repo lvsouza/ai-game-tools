@@ -8,6 +8,7 @@ tools (and therefore no two models) run at the same time.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import glob
 import json
 import mimetypes
@@ -15,6 +16,7 @@ import os
 import queue
 import re
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -84,6 +86,41 @@ def file_size(path: str) -> int:
         return 0
 
 
+WORKSPACE_DIR_NAME = ".aigametools"
+
+
+def flatten_rel(rel: str) -> str:
+    relative = rel.replace("\\", "/")
+    parts = [part for part in relative.split("/") if part not in ("", ".", "..")]
+    flat = "-".join(parts)
+    return SAFE_NAME_RE.sub("-", flat).strip("-") or "file"
+
+
+def prepare_workspace(path: str | None) -> tuple[str, str, str]:
+    workspace = os.path.abspath(os.path.expanduser(path or os.getcwd()))
+    if not os.path.isdir(workspace):
+        raise ValueError(f"workspace não existe ou não é um diretório: {workspace}")
+    if not os.access(workspace, os.W_OK | os.X_OK):
+        raise ValueError(f"workspace sem permissão de escrita: {workspace}")
+    base = os.path.join(workspace, WORKSPACE_DIR_NAME)
+    uploads = os.path.join(base, "uploads")
+    outputs = os.path.join(base, "outputs")
+    try:
+        os.makedirs(uploads, exist_ok=True)
+        os.makedirs(outputs, exist_ok=True)
+        gitignore = os.path.join(base, ".gitignore")
+        if not os.path.exists(gitignore):
+            with open(gitignore, "w", encoding="utf-8") as handle:
+                handle.write("*\n")
+        probe = os.path.join(base, f".write-probe-{uuid.uuid4().hex}")
+        with open(probe, "wb") as handle:
+            handle.write(b"")
+        os.unlink(probe)
+    except OSError as exc:
+        raise ValueError(f"não foi possível preparar {base}: {exc}") from exc
+    return workspace, uploads, outputs
+
+
 def load_tools(ui_dir: str) -> dict[str, Any]:
     path = os.path.join(ui_dir, "tools.json")
     with open(path, encoding="utf-8") as handle:
@@ -97,6 +134,7 @@ class JobManager:
         ui_dir: str,
         cli_path: str | None = None,
         mock: bool = False,
+        workspace_dir: str | None = None,
     ) -> None:
         self.data_dir = os.path.abspath(data_dir)
         self.ui_dir = os.path.abspath(ui_dir)
@@ -109,11 +147,13 @@ class JobManager:
         self.mock_tool = os.path.join(self.ui_dir, "mock_tool.py")
         self.config = load_tools(self.ui_dir)
         self.tools: dict[str, dict[str, Any]] = self.config.get("tools", {})
+        self.workspace_dir, self.uploads_dir, self.outputs_dir = prepare_workspace(
+            workspace_dir or os.environ.get("AIGAMETOOLS_WORKSPACE")
+        )
 
         self.jobs_dir = os.path.join(self.data_dir, "jobs")
-        self.uploads_dir = os.path.join(self.data_dir, "uploads")
         self.cache_dir = os.path.join(self.data_dir, "cache")
-        for directory in (self.jobs_dir, self.uploads_dir, self.cache_dir):
+        for directory in (self.jobs_dir, self.cache_dir):
             os.makedirs(directory, exist_ok=True)
 
         self.lock = threading.RLock()
@@ -146,6 +186,14 @@ class JobManager:
             meta.setdefault("artifacts", [])
             meta.setdefault("cancel_requested", False)
             meta.setdefault("command", [])
+            job_dir = meta.get("job_dir") or os.path.dirname(meta_path)
+            meta["job_dir"] = job_dir
+            for artifact in meta["artifacts"]:
+                if not isinstance(artifact, dict):
+                    continue
+                artifact.setdefault("primary", False)
+                if not artifact.get("path") and artifact.get("name"):
+                    artifact["path"] = os.path.abspath(os.path.join(job_dir, artifact["name"]))
             self.jobs[meta["id"]] = meta
             self.order.append(meta["id"])
             try:
@@ -169,6 +217,18 @@ class JobManager:
         with open(tmp, "w", encoding="utf-8") as handle:
             json.dump(meta, handle, indent=1, ensure_ascii=False)
         os.replace(tmp, path)
+
+    @staticmethod
+    def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
+        keys = ("name", "type", "size", "mime", "url", "primary")
+        return {key: artifact.get(key) for key in keys}
+
+    def _public_artifacts(self, job: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            self._public_artifact(artifact)
+            for artifact in job.get("artifacts", [])
+            if isinstance(artifact, dict)
+        ]
 
     def _queue_position(self, job_id: str) -> int:
         if self.jobs.get(job_id, {}).get("status") != "queued":
@@ -204,7 +264,9 @@ class JobManager:
                 "command": job.get("command", []),
                 "output": job.get("output"),
                 "job_dir": job.get("job_dir"),
-                "artifacts": job.get("artifacts", []),
+                "workspace": job.get("workspace"),
+                "outputs_dir": job.get("outputs_dir"),
+                "artifacts": self._public_artifacts(job),
                 "log": log,
                 "log_version": job.get("log_version", 0),
             }
@@ -223,7 +285,9 @@ class JobManager:
                         "created": job.get("created"),
                         "updated": job.get("updated"),
                         "queue_position": self._queue_position(job_id),
-                        "artifacts": job.get("artifacts", []),
+                        "workspace": job.get("workspace"),
+                        "outputs_dir": job.get("outputs_dir"),
+                        "artifacts": self._public_artifacts(job),
                         "error": job.get("error"),
                     }
                 )
@@ -339,6 +403,8 @@ class JobManager:
             "command": command,
             "output": output_path,
             "job_dir": job_dir,
+            "workspace": self.workspace_dir,
+            "outputs_dir": self.outputs_dir,
             "artifacts": [],
             "log": [],
             "log_version": 0,
@@ -462,32 +528,98 @@ class JobManager:
                 self.current_proc = None
         return rc, err
 
-    def _detect_artifacts(self, job: dict[str, Any], tool_cfg: dict[str, Any]) -> list[dict[str, Any]]:
-        patterns = tool_cfg.get("artifacts") or [{"type": "file", "glob": "*"}]
-        ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
-        seen: set[str] = set()
-        artifacts: list[dict[str, Any]] = []
+    @staticmethod
+    def _artifact_type_for(rel: str, patterns: list[dict[str, Any]]) -> str:
+        basename = os.path.basename(rel)
         for spec in patterns:
-            pattern = os.path.join(job["job_dir"], spec.get("glob", "*"))
-            for path in glob.glob(pattern, recursive=True):
-                if not os.path.isfile(path):
+            pattern = str(spec.get("glob") or "")
+            if not pattern:
+                continue
+            if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(basename, pattern):
+                return str(spec.get("type") or "file")
+        return "file"
+
+    def _unique_output_path(self, name: str) -> str:
+        base, ext = os.path.splitext(name)
+        candidate = os.path.join(self.outputs_dir, name)
+        n = 2
+        while os.path.exists(candidate):
+            candidate = os.path.join(self.outputs_dir, f"{base}-{n}{ext}")
+            n += 1
+        return candidate
+
+    def _publish_artifacts(
+        self, job: dict[str, Any], tool_cfg: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        patterns = tool_cfg.get("artifacts") or []
+        ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
+        job_dir = job["job_dir"]
+        sources: list[tuple[str, str]] = []
+        for root, _dirs, names in os.walk(job_dir):
+            for name in names:
+                path = os.path.join(root, name)
+                if not os.path.isfile(path) or os.path.islink(path):
                     continue
-                rel = os.path.relpath(path, job["job_dir"])
-                if rel in ignored or rel in seen:
+                rel = os.path.relpath(path, job_dir)
+                if rel in ignored:
                     continue
-                seen.add(rel)
-                mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
-                artifacts.append(
-                    {
-                        "name": rel,
-                        "type": spec.get("type", "file"),
-                        "size": file_size(path),
-                        "mime": mime,
-                        "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(rel)}",
-                    }
-                )
-        artifacts.sort(key=lambda item: item["name"])
-        return artifacts
+                sources.append((rel, path))
+        sources.sort(key=lambda item: item[0])
+
+        primary_source = os.path.abspath(job.get("output") or "")
+        primary_rel = next(
+            (rel for rel, path in sources if os.path.abspath(path) == primary_source),
+            sources[0][0] if sources else None,
+        )
+
+        slug = safe_name(str(job.get("tool") or "job").replace(".", "-"))
+        artifacts: list[dict[str, Any]] = []
+        errors: list[str] = []
+        for rel, path in sources:
+            is_primary = rel == primary_rel
+            ext = os.path.splitext(path)[1]
+            if is_primary:
+                final_name = f"{slug}-{job['id']}{ext}" if ext else f"{slug}-{job['id']}"
+            else:
+                final_name = f"{slug}-{job['id']}-{flatten_rel(rel)}"
+                if not os.path.splitext(final_name)[1] and ext:
+                    final_name += ext
+            target = self._unique_output_path(final_name)
+            moved = True
+            try:
+                if os.path.abspath(path) != os.path.abspath(target):
+                    shutil.move(path, target)
+            except Exception as exc:
+                moved = False
+                errors.append(f"falha ao publicar {rel}: {exc}")
+                target = path
+                final_name = rel
+            artifacts.append(
+                {
+                    "name": final_name,
+                    "path": os.path.abspath(target),
+                    "type": self._artifact_type_for(rel, patterns),
+                    "size": file_size(target),
+                    "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
+                    "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
+                    "primary": is_primary and moved,
+                }
+            )
+        artifacts.sort(key=lambda item: (not item.get("primary"), item["name"]))
+        return artifacts, errors
+
+    def artifact_path(self, job_id: str, name: str) -> str | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            for artifact in job.get("artifacts", []):
+                if not isinstance(artifact, dict) or artifact.get("name") != name:
+                    continue
+                path = artifact.get("path")
+                if path and os.path.isfile(path):
+                    return str(path)
+        return None
 
     def _worker(self) -> None:
         while True:
@@ -574,8 +706,14 @@ class JobManager:
         except Exception:
             pass
 
+        try:
+            artifacts, publish_errors = self._publish_artifacts(job, tool_cfg)
+        except Exception as exc:
+            traceback.print_exc()
+            artifacts = []
+            publish_errors = [f"falha ao publicar artefatos: {exc}"]
+
         with self.lock:
-            tensor_error = None
             job["returncode"] = rc
             if job.get("cancel_requested"):
                 job["status"] = "canceled"
@@ -587,9 +725,13 @@ class JobManager:
             else:
                 job["status"] = "error"
                 job["error"] = f"processo terminou com código {rc}"
+            if publish_errors:
+                job["status"] = "error"
+                detail = "; ".join(publish_errors)
+                job["error"] = f"{job['error']}; {detail}" if job.get("error") else detail
             job["finished"] = now_iso()
             job["updated"] = job["finished"]
-            job["artifacts"] = self._detect_artifacts(job, tool_cfg)
+            job["artifacts"] = artifacts
             self.current_id = None
             self._save_meta(job)
 
@@ -717,10 +859,22 @@ class UIHandler(BaseHTTPRequestHandler):
                 return
             if path.startswith("/api/"):
                 if path == "/api/health":
-                    self._send_json({"ok": True, "time": now_iso()})
+                    self._send_json(
+                        {
+                            "ok": True,
+                            "time": now_iso(),
+                            "workspace": self.manager.workspace_dir,
+                            "uploads_dir": self.manager.uploads_dir,
+                            "outputs_dir": self.manager.outputs_dir,
+                        }
+                    )
                     return
                 if path == "/api/tools":
-                    self._send_json(self.manager.config)
+                    payload = dict(self.manager.config)
+                    payload["workspace"] = self.manager.workspace_dir
+                    payload["uploads_dir"] = self.manager.uploads_dir
+                    payload["outputs_dir"] = self.manager.outputs_dir
+                    self._send_json(payload)
                     return
                 if path == "/api/jobs":
                     self._send_json({"jobs": self.manager.list_jobs()})
@@ -737,15 +891,19 @@ class UIHandler(BaseHTTPRequestHandler):
                 match = re.fullmatch(r"/api/jobs/([^/]+)/files/(.+)", path)
                 if match:
                     job_id = match.group(1)
-                    rel = urllib.parse.unquote(match.group(2))
+                    name = urllib.parse.unquote(match.group(2))
                     snapshot = self.manager.snapshot(job_id)
                     if snapshot is None:
                         self._send_error_json("job não encontrado", 404)
                         return
-                    job_dir = snapshot["job_dir"]
-                    target = os.path.join(job_dir, rel)
-                    allowed = any(item.get("name") == rel for item in snapshot.get("artifacts", []))
-                    if not allowed or not is_within(job_dir, target):
+                    target = self.manager.artifact_path(job_id, name)
+                    if target is None:
+                        self._send_error_json("arquivo não encontrado", 404)
+                        return
+                    roots = [self.manager.outputs_dir]
+                    if snapshot.get("job_dir"):
+                        roots.append(str(snapshot["job_dir"]))
+                    if not any(is_within(root, target) for root in roots):
                         self._send_error_json("arquivo não permitido", 403)
                         return
                     self._send_file(target, download=query.get("download", ["0"])[0] == "1")
@@ -808,6 +966,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--open", action="store_true", help="abrir o navegador ao iniciar")
     parser.add_argument("--mock", action="store_true", help="usar ferramentas simuladas (desenvolvimento)")
     parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
+    parser.add_argument(
+        "--workspace",
+        "--output-dir",
+        dest="workspace",
+        default=os.environ.get("AIGAMETOOLS_WORKSPACE"),
+        help="diretório onde a UI foi invocada (padrão: diretório atual)",
+    )
     parser.add_argument("--ui-dir", default=os.path.dirname(os.path.abspath(__file__)))
     parser.add_argument("--web-dir", default=None, help="diretório do frontend compilado (padrão: ui-dir/dist)")
     parser.add_argument("--cli", default=os.environ.get("AIGAMETOOLS_CLI"))
@@ -820,12 +985,25 @@ def main(argv: list[str] | None = None) -> int:
         "aigametools",
     )
     mock = bool(args.mock or os.environ.get("AIGAMETOOLS_UI_MOCK") == "1")
-    manager = JobManager(data_dir=data_dir, ui_dir=ui_dir, cli_path=args.cli, mock=mock)
+    try:
+        manager = JobManager(
+            data_dir=data_dir,
+            ui_dir=ui_dir,
+            cli_path=args.cli,
+            mock=mock,
+            workspace_dir=args.workspace,
+        )
+    except ValueError as exc:
+        print(f"aigametools ui: {exc}", file=sys.stderr, flush=True)
+        return 2
     httpd = create_server(args.host, args.port, manager, ui_dir, web_dir)
     host, port = httpd.server_address[:2]
     url = f"http://{host}:{port}"
     print(f"aigametools ui: {url}", flush=True)
     print(f"dados: {data_dir}", flush=True)
+    print(f"workspace: {manager.workspace_dir}", flush=True)
+    print(f"uploads: {manager.uploads_dir}", flush=True)
+    print(f"saídas: {manager.outputs_dir}", flush=True)
     print(f"frontend: {httpd.web_dir}", flush=True)  # type: ignore[attr-defined]
     if mock:
         print("modo: mock (sem ferramentas reais)", flush=True)

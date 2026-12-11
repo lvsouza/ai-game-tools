@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import glob
 import json
 import os
 import shutil
@@ -27,6 +28,7 @@ class UITestCase(unittest.TestCase):
     def setUpClass(cls) -> None:
         os.makedirs(BASE_TMP, exist_ok=True)
         cls.data_dir = tempfile.mkdtemp(prefix="ui-test-", dir=BASE_TMP)
+        cls.workspace_dir = tempfile.mkdtemp(prefix="ui-workspace-", dir=BASE_TMP)
         cls.web_dir = tempfile.mkdtemp(prefix="ui-web-", dir=BASE_TMP)
         # Minimal compiled frontend so static-serving tests are deterministic.
         with open(os.path.join(cls.web_dir, "index.html"), "w", encoding="utf-8") as handle:
@@ -34,8 +36,14 @@ class UITestCase(unittest.TestCase):
         os.makedirs(os.path.join(cls.web_dir, "assets"), exist_ok=True)
         with open(os.path.join(cls.web_dir, "assets", "app.js"), "w", encoding="utf-8") as handle:
             handle.write("// app")
+        cls.uploads_dir = os.path.join(cls.workspace_dir, ".aigametools", "uploads")
+        cls.outputs_dir = os.path.join(cls.workspace_dir, ".aigametools", "outputs")
         cls.manager = server.JobManager(
-            data_dir=cls.data_dir, ui_dir=UI_DIR, cli_path="/nonexistent/aigametools", mock=True
+            data_dir=cls.data_dir,
+            ui_dir=UI_DIR,
+            cli_path="/nonexistent/aigametools",
+            mock=True,
+            workspace_dir=cls.workspace_dir,
         )
         cls.httpd = server.create_server("127.0.0.1", 0, cls.manager, UI_DIR, cls.web_dir)
         cls.port = cls.httpd.server_address[1]
@@ -49,6 +57,7 @@ class UITestCase(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
         shutil.rmtree(cls.data_dir, ignore_errors=True)
+        shutil.rmtree(cls.workspace_dir, ignore_errors=True)
         shutil.rmtree(cls.web_dir, ignore_errors=True)
 
     # ------------------------------------------------------------- helpers
@@ -108,6 +117,9 @@ class UITestCase(unittest.TestCase):
         data = cast(dict[str, Any], data)
         self.assertIn("audio.speak", data["tools"])
         self.assertIn("image.create", data["tools"])
+        self.assertEqual(data["workspace"], self.workspace_dir)
+        self.assertEqual(data["uploads_dir"], self.uploads_dir)
+        self.assertEqual(data["outputs_dir"], self.outputs_dir)
 
     def test_static_assets_are_served(self) -> None:
         status, body, headers = self.request("GET", "/assets/app.js")
@@ -135,7 +147,7 @@ class UITestCase(unittest.TestCase):
         data = cast(dict[str, Any], data)
         self.assertTrue(os.path.isfile(data["path"]))
         self.assertEqual(data["size"], 11)
-        self.assertTrue(data["path"].startswith(os.path.join(self.data_dir, "uploads")))
+        self.assertTrue(data["path"].startswith(self.uploads_dir))
 
     def test_queue_is_serialized_and_artifacts_work(self) -> None:
         first = self.submit("audio.speak", {"text": "olá", "language": "pt", "mock_sleep": 1.2})
@@ -153,6 +165,10 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(any(a["name"].endswith(".png") for a in done2["artifacts"]))
 
         artifact = done1["artifacts"][0]
+        self.assertEqual(done1["outputs_dir"], self.outputs_dir)
+        self.assertTrue(os.path.isfile(os.path.join(self.outputs_dir, artifact["name"])))
+        self.assertFalse(glob.glob(os.path.join(done1["job_dir"], "*.wav")))
+        self.assertFalse(glob.glob(os.path.join(done2["job_dir"], "*.png")))
         status, body, _ = self.request("GET", artifact["url"])
         self.assertEqual(status, 200)
         self.assertGreater(len(body), 100)
@@ -216,6 +232,97 @@ class UITestCase(unittest.TestCase):
             job = self.wait_status(job, {"done", "error", "canceled"})
             self.assertEqual(job["status"], "done", f"{tool}: {job.get('error')} {job.get('log')}")
             self.assertTrue(job["artifacts"], tool)
+
+    def test_workspace_layout_and_gitignore(self) -> None:
+        self.assertTrue(os.path.isdir(self.uploads_dir))
+        self.assertTrue(os.path.isdir(self.outputs_dir))
+        gitignore = os.path.join(self.workspace_dir, ".aigametools", ".gitignore")
+        with open(gitignore, encoding="utf-8") as handle:
+            self.assertEqual(handle.read().strip(), "*")
+
+    def test_outputs_are_unique_and_stay_in_workspace(self) -> None:
+        first = self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.05})
+        first = self.wait_status(first, {"done", "error", "canceled"})
+        second = self.submit("image.create", {"prompt": "dog", "mock_sleep": 0.05})
+        second = self.wait_status(second, {"done", "error", "canceled"})
+        self.assertEqual(first["status"], "done", first.get("error"))
+        self.assertEqual(second["status"], "done", second.get("error"))
+
+        names_first = {a["name"] for a in first["artifacts"]}
+        names_second = {a["name"] for a in second["artifacts"]}
+        self.assertTrue(names_first)
+        self.assertTrue(names_second)
+        self.assertFalse(names_first & names_second)
+        for name in names_first | names_second:
+            self.assertTrue(os.path.isfile(os.path.join(self.outputs_dir, name)))
+
+    def test_auxiliary_artifacts_keep_job_prefix(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "mesh.glb"}
+        )
+        self.assertEqual(status, 200, upload)
+        upload = cast(dict[str, Any], upload)
+        job = self.submit("model3d.create", {"image": upload["path"], "mock_sleep": 0.05})
+        job = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(job["status"], "done", job.get("error"))
+
+        names = [a["name"] for a in job["artifacts"]]
+        self.assertTrue(any(name.endswith(".glb") for name in names))
+        self.assertTrue(any("preview" in name for name in names))
+        self.assertTrue(any(a.get("primary") for a in job["artifacts"]))
+        self.assertTrue(all(name.startswith("model3d-create-") for name in names))
+
+    def test_invalid_workspace_is_rejected(self) -> None:
+        data_dir = tempfile.mkdtemp(prefix="ui-invalid-", dir=BASE_TMP)
+        try:
+            with tempfile.NamedTemporaryFile(dir=BASE_TMP) as handle:
+                with self.assertRaises(ValueError):
+                    server.JobManager(
+                        data_dir=data_dir,
+                        ui_dir=UI_DIR,
+                        mock=True,
+                        workspace_dir=handle.name,
+                    )
+        finally:
+            shutil.rmtree(data_dir, ignore_errors=True)
+
+    def test_legacy_artifacts_without_path_are_loaded(self) -> None:
+        data_dir = tempfile.mkdtemp(prefix="ui-legacy-", dir=BASE_TMP)
+        job_dir = os.path.join(data_dir, "jobs", "legacy")
+        os.makedirs(job_dir)
+        artifact_path = os.path.join(job_dir, "output.wav")
+        with open(artifact_path, "wb") as handle:
+            handle.write(b"RIFF")
+        meta = {
+            "id": "legacy",
+            "tool": "audio.speak",
+            "label": "Falar (TTS)",
+            "status": "done",
+            "created": "2026-01-01T00:00:00Z",
+            "job_dir": job_dir,
+            "artifacts": [
+                {
+                    "name": "output.wav",
+                    "type": "audio",
+                    "size": 4,
+                    "mime": "audio/wav",
+                    "url": "/api/jobs/legacy/files/output.wav",
+                }
+            ],
+        }
+        with open(os.path.join(job_dir, "meta.json"), "w", encoding="utf-8") as handle:
+            json.dump(meta, handle)
+        manager = server.JobManager(
+            data_dir=data_dir,
+            ui_dir=UI_DIR,
+            mock=True,
+            workspace_dir=self.workspace_dir,
+        )
+        try:
+            self.assertEqual(manager.artifact_path("legacy", "output.wav"), artifact_path)
+        finally:
+            manager.stop()
+            shutil.rmtree(data_dir, ignore_errors=True)
 
     def test_file_field_rejects_external_path(self) -> None:
         status, data = self.request_json(

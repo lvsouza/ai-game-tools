@@ -17,7 +17,13 @@ import { isTerminal, type JobSummary } from "../types";
 export function Topbar() {
   const { jobs, setQueueOpen, queueOpen, setHistoryOpen, config } = useWorkspace();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [health, setHealth] = useState<{ ok: boolean; time: string } | null>(null);
+  const [health, setHealth] = useState<{
+    ok: boolean;
+    time: string;
+    workspace?: string;
+    uploads_dir?: string;
+    outputs_dir?: string;
+  } | null>(null);
   const settingsRef = useRef<HTMLDivElement | null>(null);
 
   const running = useMemo(() => jobs.filter((job) => job.status === "running"), [jobs]);
@@ -105,7 +111,7 @@ export function Topbar() {
           {settingsOpen && (
             <div className="popover settings-popover">
               <div className="settings-row">
-                <span>Workspace</span>
+                <span>Catálogo</span>
                 <b>{config ? `v${config.version}` : "—"}</b>
               </div>
               <div className="settings-row">
@@ -120,6 +126,18 @@ export function Topbar() {
               <div className="settings-row">
                 <span>Endpoint</span>
                 <b>{window.location.origin}</b>
+              </div>
+              <div className="settings-row">
+                <span>Workspace</span>
+                <b>{health?.workspace || config?.workspace || "—"}</b>
+              </div>
+              <div className="settings-row">
+                <span>Saídas</span>
+                <b>{health?.outputs_dir || config?.outputs_dir || "—"}</b>
+              </div>
+              <div className="settings-row">
+                <span>Uploads</span>
+                <b>{health?.uploads_dir || config?.uploads_dir || "—"}</b>
               </div>
               <div className="settings-row">
                 <span>Última verificação</span>
