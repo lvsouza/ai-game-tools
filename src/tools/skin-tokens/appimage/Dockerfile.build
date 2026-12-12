@@ -5,9 +5,9 @@ FROM ubuntu:24.04
 
 ARG GPU_ARCH=gfx1102
 ARG SKINTOKENS_COMMIT=273b691d35989d71cd17ff2895fdc735097b92d1
-ARG TORCH_VERSION=2.7.0
-ARG TORCHVISION_VERSION=0.22.0
-ARG TORCH_INDEX_URL=https://download.pytorch.org/whl/rocm6.3
+ARG TORCH_VERSION=2.14.0+rocm10.2.0
+ARG TORCHVISION_VERSION=0.29.2+rocm10.2.0
+ARG TORCH_INDEX_URL=https://stable.repo.amd.com/rocm/whl-next/
 
 ENV DEBIAN_FRONTEND=noninteractive \
     GPU_ARCH=${GPU_ARCH} \
@@ -35,10 +35,14 @@ RUN uv python install 3.11 \
     && mv /opt/uvpy/cpython-3.11.*-linux-x86_64-gnu /opt/prefix \
     && /opt/prefix/bin/python3.11 -m pip --version
 
-# PyTorch ROCm (the wheel bundles the ROCm runtime; the host only needs the driver).
+# PyTorch ROCm (the rocm10.2 wheel keeps the ROCm runtime lean and dedupe-
+# friendly with mosssfx/trellis2model; the host only needs the driver).
 RUN /opt/prefix/bin/python3.11 -m pip install --break-system-packages --no-cache-dir \
         --index-url ${TORCH_INDEX_URL} \
-        torch==${TORCH_VERSION} torchvision==${TORCHVISION_VERSION}
+        --extra-index-url https://pypi.org/simple \
+        "torch[device-${GPU_ARCH}]==${TORCH_VERSION}" \
+        torchvision==${TORCHVISION_VERSION} \
+    && /opt/prefix/bin/python3.11 -c "import torch; print('torch', torch.__version__, '| hip', torch.version.hip); assert torch.version.hip"
 
 # Pinned upstream source + the ROCm/SDPA/device patches used by this AppImage.
 RUN git clone https://github.com/VAST-AI-Research/SkinTokens.git /work/src \
