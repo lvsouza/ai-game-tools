@@ -15,12 +15,19 @@ interface CanvasSourceButtonProps {
  * aparece quando existe um resultado compatível visível no canvas.
  */
 export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonProps) {
-  const { jobs, selectedJobId } = useWorkspace();
+  const { jobs, selectedJobId, selectedAssetKey } = useWorkspace();
   const sendAsReference = useArtifactAsReference();
 
   const job = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
+  const selected =
+    job && selectedAssetKey
+      ? job.artifacts.find(
+          (item) => `${job.id}:${item.url}` === selectedAssetKey && types.includes(item.type)
+        )
+      : undefined;
   const candidates = job ? job.artifacts.filter((item) => types.includes(item.type)) : [];
-  const artifact = candidates.find((item) => item.primary) || candidates[0] || null;
+  const artifact =
+    selected || candidates.find((item) => item.primary) || candidates[0] || null;
   if (!artifact) return null;
 
   const label =

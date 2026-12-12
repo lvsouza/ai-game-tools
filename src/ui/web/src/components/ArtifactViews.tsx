@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
@@ -172,14 +172,25 @@ interface ImageResultViewProps {
   artifacts: Artifact[];
   /** Contextual "reuse" actions shown over the main image. */
   referenceActions?: ReferenceAction[];
+  selectedUrl?: string;
 }
 
 /** Large stage + gallery for multi-image jobs (batch > 1). */
-export function ImageResultView({ artifacts, referenceActions }: ImageResultViewProps) {
+export function ImageResultView({
+  artifacts,
+  referenceActions,
+  selectedUrl,
+}: ImageResultViewProps) {
   const images = useMemo(() => artifacts.filter((item) => item.type === "image"), [artifacts]);
   const others = artifacts.filter((item) => item.type !== "image");
   const [index, setIndex] = useState(0);
   const selected = Math.min(index, Math.max(images.length - 1, 0));
+
+  useEffect(() => {
+    if (!selectedUrl) return;
+    const next = images.findIndex((item) => item.url === selectedUrl);
+    if (next >= 0) setIndex(next);
+  }, [images, selectedUrl]);
 
   return (
     <div className="audio-list">

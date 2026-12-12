@@ -45,7 +45,11 @@ interface WorkspaceContextValue {
   refreshJobs: () => Promise<void>;
 
   selectedJobId: string | null;
-  selectJob: (jobId: string | null, opts?: { switchTool?: boolean }) => void;
+  selectedAssetKey: string | null;
+  selectJob: (
+    jobId: string | null,
+    opts?: { switchTool?: boolean; assetKey?: string }
+  ) => void;
 
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
@@ -98,6 +102,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [selectedAssetKey, setSelectedAssetKey] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(true);
   const [assetsOpen, setAssetsOpen] = useState(true);
@@ -220,8 +225,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const selectJob = useCallback(
-    (jobId: string | null, opts?: { switchTool?: boolean }) => {
+    (jobId: string | null, opts?: { switchTool?: boolean; assetKey?: string }) => {
       setSelectedJobId(jobId);
+      setSelectedAssetKey(jobId ? opts?.assetKey ?? null : null);
       if (jobId && opts?.switchTool) {
         const job = jobs.find((item) => item.id === jobId);
         if (job) setToolId(job.tool);
@@ -290,6 +296,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       jobs,
       refreshJobs,
       selectedJobId,
+      selectedAssetKey,
       selectJob,
       historyOpen,
       setHistoryOpen,
@@ -321,6 +328,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       jobs,
       refreshJobs,
       selectedJobId,
+      selectedAssetKey,
       selectJob,
       historyOpen,
       configOpen,

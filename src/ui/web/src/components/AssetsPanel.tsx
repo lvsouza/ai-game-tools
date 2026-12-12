@@ -102,7 +102,10 @@ function AssetsGrid() {
             if (entry.job.status === "error") {
               toast("Esse job falhou — veja os detalhes.", "error");
             }
-            selectJob(entry.job.id, { switchTool: false });
+            selectJob(entry.job.id, {
+              switchTool: false,
+              assetKey: entry.key,
+            });
           }} />
         ))}
       </div>
@@ -113,7 +116,7 @@ function AssetsGrid() {
 function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void }) {
   const { job, artifact } = entry;
   const tool = useTool(job.tool);
-  const active = useWorkspaceSelected(job.id);
+  const active = useAssetSelected(job.id, entry.key, artifact?.primary === true);
   const busy = job.status === "running" || job.status === "queued";
 
   return (
@@ -159,19 +162,26 @@ function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void
   );
 }
 
-function useWorkspaceSelected(jobId: string): boolean {
-  const { selectedJobId } = useWorkspace();
-  return selectedJobId === jobId;
+function useAssetSelected(jobId: string, key: string, primary: boolean): boolean {
+  const { selectedJobId, selectedAssetKey } = useWorkspace();
+  if (selectedJobId !== jobId) return false;
+  return selectedAssetKey ? selectedAssetKey === key : primary;
 }
 
 /** Aba Detalhes: informação contextual do job selecionado + ações. */
 function DetailsTab() {
-  const { selectedJobId, selectJob, jobs, refreshJobs, toast, setValue } = useWorkspace();
+  const { selectedJobId, selectedAssetKey, selectJob, jobs, refreshJobs, toast, setValue } =
+    useWorkspace();
   const job = useJobDetail(selectedJobId);
   const summary = jobs.find((item) => item.id === selectedJobId) || null;
   const tool = useTool(job?.tool || summary?.tool || null);
   const artifact = job
-    ? job.artifacts.find((item) => item.primary) || job.artifacts[0] || null
+    ? job.artifacts.find(
+        (item) => `${job.id}:${item.url}` === selectedAssetKey
+      ) ||
+      job.artifacts.find((item) => item.primary) ||
+      job.artifacts[0] ||
+      null
     : null;
   const actions = useArtifactActions(artifact, job?.tool ?? null, job);
 

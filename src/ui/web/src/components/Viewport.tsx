@@ -10,15 +10,20 @@ import { CompareSlider } from "./CompareSlider";
 import { ImageArtifact } from "./ImageViewer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconEye, IconFile, IconSparkles } from "./icons";
-import { isTerminal, type JobSnapshot } from "../types";
+import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 
 /**
  * O viewport central é a área principal de trabalho: fundo escuro full-bleed,
  * conteúdo específico por ferramenta e estados claros (vazio, processando, pronto).
  */
 export function Viewport() {
-  const { toolId, selectedJobId } = useWorkspace();
+  const { toolId, selectedJobId, selectedAssetKey } = useWorkspace();
   const job = useJobDetail(selectedJobId);
+  const selectedArtifact = job
+    ? job.artifacts.find(
+        (item) => `${job.id}:${item.url}` === selectedAssetKey
+      ) || null
+    : null;
   const tool = useWorkspace().config?.tools?.[toolId || ""] || null;
   const viewedTool = useWorkspace().config?.tools?.[job?.tool || ""] || tool;
 
@@ -52,7 +57,7 @@ export function Viewport() {
       )}
 
       {job && isTerminal(job.status) && (
-        <ToolViewport job={job} toolId={job.tool} />
+        <ToolViewport job={job} toolId={job.tool} selectedArtifact={selectedArtifact} />
       )}
     </section>
   );
@@ -86,10 +91,11 @@ function emptyHint(toolId: string | null): string {
 interface ToolViewportProps {
   job: JobSnapshot;
   toolId: string;
+  selectedArtifact: Artifact | null;
 }
 
 /** Renders the artifacts of a finished job with the viewer suited to the tool. */
-function ToolViewport({ job, toolId }: ToolViewportProps) {
+function ToolViewport({ job, toolId, selectedArtifact }: ToolViewportProps) {
   const { getFile } = useWorkspace();
   const artifacts = job.artifacts;
 
@@ -100,14 +106,20 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
   if (toolId === "image.create") {
     return (
       <div className="viewport-body">
-        <ImageResultView artifacts={artifacts} />
-        <FloatingActions job={job} />
+        <ImageResultView
+          artifacts={artifacts}
+          selectedUrl={
+            selectedArtifact?.type === "image" ? selectedArtifact.url : undefined
+          }
+        />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       </div>
     );
   }
 
   if (toolId === "image.edit") {
-    const result = images[0];
+    const result =
+      selectedArtifact?.type === "image" ? selectedArtifact : images[0];
     const original = getFile("image.edit", "ref_image")?.blobUrl;
     return (
       <div className="viewport-body">
@@ -125,18 +137,20 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
         ) : (
           <FallbackArtifacts artifacts={artifacts} />
         )}
-        <FloatingActions job={job} />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       </div>
     );
   }
 
   if (toolId === "model3d.create" || toolId === "model3d.shape" || toolId === "model3d.texture") {
     const previews = images;
+    const model =
+      selectedArtifact?.type === "model" ? selectedArtifact : models[0];
     return (
       <div className="viewport-body">
         <div className="viewport-stage">
-          {models.length > 0 ? (
-            <LazyModel3DViewer url={models[0].url} name={models[0].name} />
+          {model ? (
+            <LazyModel3DViewer url={model.url} name={model.name} />
           ) : (
             <FallbackArtifacts artifacts={artifacts} />
           )}
@@ -150,28 +164,31 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
             ))}
           </div>
         )}
-        <FloatingActions job={job} />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       </div>
     );
   }
 
   if (toolId === "rig.create") {
+    const model =
+      selectedArtifact?.type === "model" ? selectedArtifact : models[0];
     return (
       <div className="viewport-body">
         <div className="viewport-stage">
-          {models.length > 0 ? (
-            <LazyModel3DViewer url={models[0].url} name={models[0].name} skeleton />
+          {model ? (
+            <LazyModel3DViewer url={model.url} name={model.name} skeleton />
           ) : (
             <FallbackArtifacts artifacts={artifacts} />
           )}
         </div>
-        <FloatingActions job={job} />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       </div>
     );
   }
 
   if (toolId.startsWith("audio.")) {
-    const primary = audio[0];
+    const primary =
+      selectedArtifact?.type === "audio" ? selectedArtifact : audio[0];
     return (
       <div className="viewport-body">
         {primary ? (
@@ -188,7 +205,7 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
         ) : (
           <FallbackArtifacts artifacts={artifacts} />
         )}
-        <FloatingActions job={job} />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       </div>
     );
   }
@@ -196,15 +213,24 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
   return (
     <div className="viewport-body">
       <FallbackArtifacts artifacts={artifacts} />
-      <FloatingActions job={job} />
+      <FloatingActions job={job} selectedArtifact={selectedArtifact} />
     </div>
   );
 }
 
 /** Floating action bar over the viewport: contextual chains + download. */
-function FloatingActions({ job }: { job: JobSnapshot }) {
+function FloatingActions({
+  job,
+  selectedArtifact,
+}: {
+  job: JobSnapshot;
+  selectedArtifact: Artifact | null;
+}) {
   const { openLightbox } = useWorkspace();
-  const primary = job.artifacts.find((item) => item.primary) || job.artifacts[0];
+  const primary =
+    selectedArtifact ||
+    job.artifacts.find((item) => item.primary) ||
+    job.artifacts[0];
   const actions = useArtifactActions(primary || null, job.tool, job);
   if (!primary) return null;
   return (
