@@ -19,21 +19,11 @@ export function Model3DShapeTool() {
       <UploadArea toolId={tool.id} field={fields.image} preview label="Imagem de entrada" />
       <CanvasSourceButton toolId={tool.id} field={fields.image} types={["image"]} />
 
-      <div className="field">
-        <span className="field-label">Modo</span>
-        <div className="segmented">
-          {(fields.mode?.options || []).map((option) => (
-            <button
-              key={option}
-              type="button"
-              className={mode === option ? "active" : ""}
-              onClick={() => setValue(tool.id, "mode", option)}
-            >
-              {fields.mode?.optionLabels?.[option] ?? option}
-            </button>
-          ))}
-        </div>
-      </div>
+      <FieldRenderer
+        field={fields.mode}
+        value={getValue(tool.id, "mode")}
+        onChange={(value) => setValue(tool.id, "mode", value)}
+      />
 
       <p className="hint" style={{ marginTop: -6 }}>
         {mode === "shape"

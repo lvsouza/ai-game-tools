@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
+import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { IconUploadCloud, IconFile, IconTrash, IconRefresh } from "./icons";
-import type { ToolField } from "../types";
+import type { ToolField, UploadResult } from "../types";
 
 interface UploadAreaProps {
   toolId: string;
@@ -51,7 +52,10 @@ function useAssetDrop() {
   const { toast } = useWorkspace();
   return async (
     payload: AssetDragPayload,
-    apply: (meta: { path: string; name: string; size: number }, thumbnail?: string) => void
+    apply: (
+      meta: { path: string; name: string; size: number },
+      thumbnail?: string
+    ) => Promise<void> | void
   ) => {
     try {
       const response = await fetch(payload.url);
@@ -59,7 +63,7 @@ function useAssetDrop() {
       const blob = await response.blob();
       const file = new File([blob], payload.name, { type: blob.type || "application/octet-stream" });
       const result = await api.upload(file, file.name);
-      apply(result, payload.thumbnail);
+      await apply(result, payload.thumbnail);
       toast(`${payload.name} aplicado do painel de assets.`, "ok");
     } catch (error) {
       toast(
@@ -72,18 +76,30 @@ function useAssetDrop() {
 
 /** Drag-and-drop upload zone wired to POST /api/upload; aceita também assets arrastados do painel de Assets. */
 export function UploadArea({ toolId, field, compact, label, preview }: UploadAreaProps) {
-  const { getFile, setFile, toast } = useWorkspace();
+  const { getFile, setFile, setValue, toast } = useWorkspace();
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [phase, setPhase] = useState("Enviando…");
   const assetDrop = useAssetDrop();
+  const removeBackground = useRemoveBackground();
+
+  const applyPreprocessFlags = useCallback(
+    (processed: boolean) => {
+      for (const flag of field.preprocess_flags || []) {
+        setValue(toolId, flag, processed);
+      }
+    },
+    [field.preprocess_flags, setValue, toolId]
+  );
 
   const applyFile = useCallback(
     (
-      result: { path: string; name: string; size: number },
+      result: UploadResult,
       blobUrl?: string,
-      thumbnailUrl?: string
+      thumbnailUrl?: string,
+      preprocessed = false
     ) => {
       setFile(toolId, field.name, {
         path: result.path,
@@ -92,19 +108,44 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         blobUrl,
         thumbnailUrl,
       });
+      applyPreprocessFlags(preprocessed);
     },
-    [toolId, field.name, setFile]
+    [applyPreprocessFlags, toolId, field.name, setFile]
+  );
+
+  const finishUpload = useCallback(
+    async (result: UploadResult, blobUrl?: string, thumbnailUrl?: string) => {
+      if (!field.remove_bg) {
+        applyFile(result, blobUrl, thumbnailUrl);
+        return;
+      }
+      setPhase("Removendo fundo…");
+      try {
+        const { upload: processed, artifact } = await removeBackground(result);
+        applyFile(processed, artifact.url, artifact.url, true);
+      } catch (error) {
+        applyFile(result, blobUrl, undefined, false);
+        toast(
+          `Não foi possível remover o fundo: ${
+            error instanceof Error ? error.message : error
+          }. Usando a imagem original.`,
+          "error"
+        );
+      }
+    },
+    [applyFile, field.remove_bg, removeBackground, toast]
   );
 
   const upload = useCallback(
     async (file: File) => {
       setUploading(true);
+      setPhase("Enviando…");
       const blobUrl = IMAGE_EXT.test(file.name) || file.type.startsWith("image/")
         ? URL.createObjectURL(file)
         : undefined;
       try {
         const result = await api.upload(file, file.name);
-        applyFile(result, blobUrl);
+        await finishUpload(result, blobUrl);
       } catch (error) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
         toast(
@@ -115,7 +156,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         setUploading(false);
       }
     },
-    [applyFile, toast]
+    [finishUpload, toast]
   );
 
   const onDrop = useCallback(
@@ -125,19 +166,20 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       const asset = readAssetPayload(event.dataTransfer);
       if (asset) {
         setUploading(true);
-        void assetDrop(asset, (result, thumbnail) =>
-          applyFile(
+        setPhase("Enviando…");
+        void assetDrop(asset, async (result, thumbnail) => {
+          await finishUpload(
             result,
             asset.type === "image" ? asset.url : undefined,
             thumbnail
-          )
-        ).finally(() => setUploading(false));
+          );
+        }).finally(() => setUploading(false));
         return;
       }
       const file = event.dataTransfer.files?.[0];
       if (file) void upload(file);
     },
-    [assetDrop, applyFile, upload]
+    [assetDrop, finishUpload, upload]
   );
 
   if (meta) {
@@ -149,6 +191,13 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             {field.required && <span className="req">*</span>}
           </label>
         ) : null}
+        {uploading ? (
+          <div className="upload-filled">
+            <span className="upload-progress">
+              <span className="spinner" /> {phase}
+            </span>
+          </div>
+        ) : (
         <div className="upload-filled">
           {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
             <img
@@ -181,12 +230,16 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               type="button"
               className="icon-btn"
               title="Remover"
-              onClick={() => setFile(toolId, field.name, null)}
+              onClick={() => {
+                setFile(toolId, field.name, null);
+                applyPreprocessFlags(false);
+              }}
             >
               <IconTrash size={15} />
             </button>
           </div>
         </div>
+        )}
         {field.help && <p className="hint">{field.help}</p>}
         <HiddenInput />
       </div>
@@ -218,7 +271,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       >
         {uploading ? (
           <span className="upload-progress">
-            <span className="spinner" /> Enviando…
+            <span className="spinner" /> {phase}
           </span>
         ) : (
           <>

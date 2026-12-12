@@ -532,6 +532,9 @@ class JobManager:
             when_file = step.get("when_file")
             if when_file and not values.get(when_file):
                 continue
+            when_false = step.get("when_false")
+            if when_false and values.get(when_false) is True:
+                continue
             names = step.get("fields")
             selected = (
                 [by_name[name] for name in names if name in by_name]
@@ -1074,14 +1077,30 @@ class JobManager:
             return None
         return max(candidates, key=os.path.getmtime)
 
+    def _prepare_precut_background(self, job_dir: str, image_path: str) -> None:
+        folder = os.path.join(job_dir, "background", "precut")
+        os.makedirs(folder, exist_ok=True)
+        shutil.copy2(image_path, os.path.join(folder, "rgba.png"))
+        with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as handle:
+            json.dump({"stage": "background", "model": "birefnet", "source": "precut"}, handle)
+
     def _prepare_stage_inputs(self, job: dict[str, Any]) -> None:
-        """Prepara o job de textura com os artefatos da origem escolhida."""
+        """Prepara o job com artefatos da origem escolhida / imagens já recortadas."""
         tool_id = str(job.get("tool") or "")
+        values = job.get("values") or {}
+        job_dir = str(job["job_dir"])
+
+        if tool_id == "model3d.shape":
+            image_path = values.get("image")
+            mode = str(values.get("mode") or "staged")
+            if values.get("shape_preprocessed") is True and image_path and mode in ("shape", "staged"):
+                self._prepare_precut_background(job_dir, str(image_path))
+                shutil.copy2(str(image_path), os.path.join(job_dir, "input.png"))
+            return
+
         if tool_id != "model3d.texture":
             return
-        values = job.get("values") or {}
         mode = str(values.get("texture_mode") or "shape")
-        job_dir = str(job["job_dir"])
 
         if mode == "shape":
             source_id = str(values.get("source_job") or "")
@@ -1107,6 +1126,9 @@ class JobManager:
 
         if mode == "mesh":
             reference_image = values.get("reference_image")
+            if reference_image and values.get("reference_preprocessed") is True:
+                self._prepare_precut_background(job_dir, str(reference_image))
+                return
             reference_id = str(values.get("reference_job") or "")
             if reference_image or not reference_id:
                 return

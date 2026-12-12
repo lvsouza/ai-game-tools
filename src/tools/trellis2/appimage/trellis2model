@@ -431,7 +431,7 @@ PY
 }
 
 cmd_shape() {
-  local a pipeline="trellis2_512" job="" image="" rest=() json=() shared=()
+  local a pipeline="trellis2_512" job="" image="" skip_bg=0 rest=() json=() shared=()
   while [ $# -gt 0 ]; do case "$1" in
     -h|--help) show_doc shape; return 0 ;;
     --pipeline) pipeline="trellis2_${2}"; shift 2 ;;
@@ -444,14 +444,19 @@ cmd_shape() {
     --job=*) job="${1#*=}"; shift ;;
     --image) image="$2"; shift 2 ;;
     --image=*) image="${1#*=}"; shift ;;
+    --no-background|--skip-background) skip_bg=1; shift ;;
     *) if [ -z "$image" ]; then image="$1"; else rest+=("$1"); fi; shift ;;
   esac; done
   [ -n "$job" ] || die "shape needs --job DIR"
   [ -n "$image" ] || die "shape needs --image IMAGE"
-  if [ ${#json[@]} -gt 0 ]; then
-    stage_cli "${shared[@]}" background birefnet "$job" --image "$image" >/dev/null 2>>"$DATA_DIR/.shape.log" || true
+  if [ "$skip_bg" -eq 0 ]; then
+    if [ ${#json[@]} -gt 0 ]; then
+      stage_cli "${shared[@]}" background birefnet "$job" --image "$image" >/dev/null 2>>"$DATA_DIR/.shape.log" || true
+    else
+      stage_cli "${shared[@]}" background birefnet "$job" --image "$image"
+    fi
   else
-    stage_cli "${shared[@]}" background birefnet "$job" --image "$image"
+    [ -d "$job/background" ] || die "shape --no-background needs a background artifact in $job" 3
   fi
   stage_cli "${json[@]}" "${shared[@]}" shape "$pipeline" "$job" "${rest[@]}"
 }

@@ -2069,7 +2069,8 @@
             "seed",
             "steps",
             "texture_size",
-            "decimation"
+            "decimation",
+            "generate_preprocessed"
           ],
           "when": {
             "field": "mode",
@@ -2089,7 +2090,8 @@
             "image",
             "pipeline",
             "seed",
-            "steps"
+            "steps",
+            "shape_preprocessed"
           ],
           "when_in": {
             "field": "mode",
@@ -2128,6 +2130,11 @@
           "positional": true,
           "accept": "image/*",
           "required": true,
+          "remove_bg": true,
+          "preprocess_flags": [
+            "shape_preprocessed",
+            "generate_preprocessed"
+          ],
           "group": "primary"
         },
         {
@@ -2242,6 +2249,20 @@
           "group": "advanced"
         },
         {
+          "name": "shape_preprocessed",
+          "type": "checkbox",
+          "arg": "--no-background",
+          "default": false,
+          "group": "primary"
+        },
+        {
+          "name": "generate_preprocessed",
+          "type": "checkbox",
+          "arg": "--preprocessed",
+          "default": false,
+          "group": "primary"
+        },
+        {
           "name": "decimation",
           "label": "Faces alvo (integrada)",
           "type": "integer",
@@ -2296,7 +2317,8 @@
             "field": "texture_mode",
             "equals": "mesh"
           },
-          "when_file": "reference_image"
+          "when_file": "reference_image",
+          "when_false": "reference_preprocessed"
         },
         {
           "command": [
@@ -2380,6 +2402,10 @@
           "type": "file",
           "arg": "--image",
           "accept": "image/*",
+          "remove_bg": true,
+          "preprocess_flags": [
+            "reference_preprocessed"
+          ],
           "group": "primary"
         },
         {
@@ -2464,6 +2490,12 @@
           "group": "advanced"
         },
         {
+          "name": "reference_preprocessed",
+          "type": "checkbox",
+          "default": false,
+          "group": "primary"
+        },
+        {
           "name": "resolution",
           "label": "Resolução latente (malha)",
           "type": "select",
@@ -2493,6 +2525,43 @@
       "ui": {
         "icon": "texture",
         "tagline": "Textura 3D: use o state de um shape ou texturize uma malha externa."
+      }
+    },
+    "model3d.background": {
+      "label": "Remover fundo",
+      "category": "model3d",
+      "stage": "background",
+      "description": "Remove o fundo de uma imagem e gera um novo asset RGBA.",
+      "command": [
+        "model3d",
+        "background"
+      ],
+      "job_arg": "--job",
+      "output": {
+        "ext": "png",
+        "none": true,
+        "glob": "background/*/rgba.png"
+      },
+      "artifacts": [
+        {
+          "type": "image",
+          "glob": "background/*/rgba.png"
+        }
+      ],
+      "fields": [
+        {
+          "name": "image",
+          "label": "Imagem",
+          "type": "file",
+          "positional": true,
+          "accept": "image/*",
+          "required": true,
+          "group": "primary"
+        }
+      ],
+      "ui": {
+        "icon": "image",
+        "tagline": "Remove o fundo e cria uma imagem RGBA."
       }
     },
     "rig.create": {

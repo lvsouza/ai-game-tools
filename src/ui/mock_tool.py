@@ -150,6 +150,13 @@ def main(argv: list[str]) -> int:
         log("mock: wrote shape artifacts")
         return 0
 
+    if tool == "model3d.background":
+        background = os.path.join(job_dir, "background", "mock")
+        os.makedirs(background, exist_ok=True)
+        write_png(os.path.join(background, "rgba.png"), width=128, height=128)
+        log("mock: wrote background artifact")
+        return 0
+
     if tool == "model3d.texture":
         texture = os.path.join(job_dir, "texture", "mock")
         os.makedirs(texture, exist_ok=True)

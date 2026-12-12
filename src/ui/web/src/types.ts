@@ -27,6 +27,10 @@ export interface ToolField {
   omit_true?: boolean;
   /** Prefixo aplicado ao valor (ex.: "resolution=" para --opt). */
   value_prefix?: string;
+  /** Remove o fundo automaticamente ao receber uma imagem. */
+  remove_bg?: boolean;
+  /** Campos ocultos marcados quando a imagem já passou pela remoção de fundo. */
+  preprocess_flags?: string[];
   /** UI-only metadata: which section renders the field. */
   group?: "primary" | "advanced";
   /** Sugestões de autocomplete para inputs de texto/número. */
@@ -49,6 +53,7 @@ export interface ToolPipelineStep {
   when?: { field: string; equals?: unknown };
   when_in?: { field: string; values?: unknown[] };
   when_file?: string;
+  when_false?: string;
   output?: {
     arg?: string;
     ext?: string;

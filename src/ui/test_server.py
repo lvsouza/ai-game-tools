@@ -144,6 +144,56 @@ class UITestCase(unittest.TestCase):
         self.assertFalse(data["sidebars"]["assets"])
         self.assertFalse(data["random_seed"]["model3d.shape"])
 
+    def test_preprocessed_flags_skip_background(self) -> None:
+        shape_tool = self.manager.tools["model3d.shape"]
+        commands, _ = self.manager._build_commands(
+            shape_tool,
+            {
+                "image": "/tmp/input.png",
+                "mode": "staged",
+                "shape_preprocessed": True,
+                "seed": 42,
+                "steps": 12,
+                "texture_size": "2048",
+                "faces": 200000,
+            },
+            "",
+            "/tmp/job",
+        )
+        self.assertIn("--no-background", commands[0])
+        self.assertEqual(commands[1][1:3], ["model3d", "texture"])
+
+        commands, _ = self.manager._build_commands(
+            shape_tool,
+            {
+                "image": "/tmp/input.png",
+                "mode": "integrated",
+                "generate_preprocessed": True,
+                "seed": 42,
+                "steps": 12,
+                "texture_size": "2048",
+                "decimation": 200000,
+            },
+            "",
+            "/tmp/job",
+        )
+        self.assertIn("--preprocessed", commands[0])
+
+        texture_tool = self.manager.tools["model3d.texture"]
+        commands, _ = self.manager._build_commands(
+            texture_tool,
+            {
+                "texture_mode": "mesh",
+                "mesh": "/tmp/mesh.glb",
+                "reference_image": "/tmp/ref.png",
+                "reference_preprocessed": True,
+                "seed": 42,
+            },
+            "",
+            "/tmp/job",
+        )
+        self.assertEqual(commands[0][1:3], ["model3d", "texture-mesh"])
+
     def test_shape_integrated_builds_generate_command(self) -> None:
         tool = self.manager.tools["model3d.shape"]
         commands, output = self.manager._build_commands(
@@ -320,6 +370,7 @@ class UITestCase(unittest.TestCase):
                 "mesh": path,
                 "reference_image": path,
             },
+            "model3d.background": {"image": path},
             "rig.create": {"input": path},
         }
         for tool, values in cases.items():
