@@ -1,0 +1,48 @@
+# aigametools dev container - live UI/backend development.
+#
+# Unlike the production Dockerfile, nothing is COPYed: the source tree is
+# bind-mounted by docker-compose.dev.yml so edits on the host show up live.
+#
+#   - backend service: server.py under watchfiles (auto-restart on change)
+#   - frontend service: Vite dev server (HMR) proxying /api -> backend:7860
+#
+# Layout mirrors production:
+#   /opt/aigametools/cli       bind-mounted from src/cli
+#   /opt/aigametools/ui        bind-mounted from src/ui
+#   /data/state                named volume (jobs, cache, logs)
+#   /data/workspace            bind-mounted from ./.dev-workspace
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    AIGAMETOOLS_HOME=/opt/aigametools \
+    AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
+    AIGAMETOOLS_DATA_DIR=/data/state \
+    AIGAMETOOLS_WORKSPACE=/data/workspace \
+    AIGAMETOOLS_MODE=container \
+    AIGAMETOOLS_UI_PYTHON=/usr/bin/python3 \
+    AIGAMETOOLS_FETCH_ON_JOB=0
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 python3-pip ca-certificates curl wget tar zstd xz-utils \
+      gcc g++ \
+      ffmpeg libsndfile1 libgomp1 libstdc++6 \
+      libgl1 libglib2.0-0 libegl1 libgbm1 \
+      libx11-6 libxext6 libxrender1 libxfixes3 libxi6 libxcursor1 \
+      libxrandr2 libxinerama1 libxkbcommon0 libxxf86vm1 \
+      libsm6 libice6 libtbb12 \
+      libusb-1.0-0 libudev1 libdrm2 libelf1 libpciaccess0 libnuma1 \
+      libvulkan1 mesa-vulkan-drivers \
+    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --break-system-packages watchfiles \
+    && node --version && npm --version && python3 --version
+
+WORKDIR /opt/aigametools
+
+RUN mkdir -p /opt/aigametools/tools /data/state /data/workspace /app
+
+VOLUME ["/data"]
+EXPOSE 7860 5173

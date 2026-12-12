@@ -139,6 +139,41 @@ cd frontend && npm ci && npm run build && cd ..
 ./build-container.sh
 ```
 
+## Desenvolvimento da UI (container dev)
+
+Padrões e regras da interface (formulários, cadeias entre ferramentas,
+viewport, assets e checklist para ferramentas novas): veja
+[docs/padroes-ui.md](docs/padroes-ui.md).
+
+Ambiente dev com o código montado por bind mount, recarga em tempo real e
+**geração real** (GPU RX 7600):
+
+- **Frontend**: Vite com HMR em <http://localhost:5173>
+- **Backend**: `server.py` reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
+- **Runtimes e pesos reais**: montados do staging do AppImage
+  (`.build-aigametools/AppDir/usr/share/aigametools/tools/`) — sem mock
+  (`AIGAMETOOLS_UI_MOCK=0`); as 6 ferramentas geram de verdade no container
+- **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os
+  runtimes ROCm são compilados para **gfx1102 nativo** — não definir
+  `HSA_OVERRIDE_GFX_VERSION` (quebra o match de code objects)
+- **Workspace**: uploads/saídas em `./.dev-workspace/.aigametools/`
+- **Estado**: volume nomeado `aigametools-dev-state` (`/data/state`); caches de
+  HF/Triton das ferramentas crescem ali
+
+```bash
+./build-container.sh --dev        # build + subir
+./build-container.sh --dev-logs   # acompanhar logs
+./build-container.sh --dev-down   # derrubar
+```
+
+O navegador usa o Vite (5173); `/api` e `/tools.json` vão por proxy para o
+backend em `7860` (o alvo é configurável via `VITE_BACKEND_URL` no
+`vite.config.ts`). Edite `src/ui/web/src/**` (HMR instantâneo) e
+`src/ui/server.py` (reload automático) direto no host. `node_modules` do
+container fica em volume próprio, com `npm ci` no primeiro boot; `npm run
+build` dentro do container grava o `dist` no host (compartilhado com o
+backend e o empacotamento do AppImage).
+
 ## Dados e limpeza
 
 O projeto separa estado interno de arquivos gerados:

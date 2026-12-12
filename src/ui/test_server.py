@@ -173,6 +173,46 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreater(len(body), 100)
 
+    def test_jobs_pagination(self) -> None:
+        # cria 3 jobs concluídos (mock rápido)
+        ids = [
+            self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.1})
+            for _ in range(3)
+        ]
+        for job_id in ids:
+            self.wait_status(job_id, {"done", "error", "canceled"})
+
+        status, full = self.request_json("GET", "/api/jobs")
+        self.assertEqual(status, 200)
+        self.assertGreaterEqual(full["total"], 3)
+        self.assertGreaterEqual(len(full["jobs"]), 3)
+
+        # página de histórico (só terminais), 2 por vez
+        status, page1 = self.request_json(
+            "GET", "/api/jobs?limit=2&offset=0&terminal=1"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page1["jobs"]), 2)
+        self.assertLessEqual(page1["total"], full["total"])
+        self.assertTrue(all(
+            j["status"] in ("done", "error", "canceled", "interrupted")
+            for j in page1["jobs"]
+        ))
+        self.assertTrue(all(
+            j["id"] != page1["jobs"][0]["id"] for j in page1["jobs"][1:]
+        ))
+
+        status, page2 = self.request_json(
+            "GET", "/api/jobs?limit=2&offset=2&terminal=1"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(len(page2["jobs"]), min(2, page2["total"] - 2))
+        self.assertTrue(all(
+            j["id"] not in {j["id"] for j in page1["jobs"]} for j in page2["jobs"]
+        ))
+        # offsets diferentes nunca repetem item
+        self.assertNotEqual(page1["jobs"][0]["id"], page2["jobs"][0]["id"])
+
     def test_cancel_running_job(self) -> None:
         job = self.submit("audio.effect", {"prompt": "rain", "mock_sleep": 8.0})
         self.wait_status(job, {"running"})

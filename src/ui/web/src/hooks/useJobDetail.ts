@@ -5,8 +5,11 @@ import { useWorkspace } from "../state/store";
 
 /**
  * Polls the snapshot of one job (incremental log via ?since=) until it reaches
- * a terminal state. Emits a toast when the job finishes.
+ * a terminal state. Emits a toast when the job finishes (deduplicated —
+ * múltiplos consumers do mesmo job disparam um único aviso).
  */
+const announced = new Set<string>();
+
 export function useJobDetail(jobId: string | null): JobSnapshot | null {
   const { toast } = useWorkspace();
   const [job, setJob] = useState<JobSnapshot | null>(null);
@@ -39,9 +42,13 @@ export function useJobDetail(jobId: string | null): JobSnapshot | null {
         sinceRef.current = snapshot.log_version ?? sinceRef.current;
         const status = snapshot.status;
         if (isTerminal(status) && prevStatusRef.current && prevStatusRef.current !== status) {
-          if (status === "done") toast("Geração concluída.", "ok");
-          else if (status === "error") toast("A geração falhou.", "error");
-          else if (status === "canceled") toast("Job cancelado.", "info");
+          const key = `${jobId}:${status}`;
+          if (!announced.has(key)) {
+            announced.add(key);
+            if (status === "done") toast("Geração concluída.", "ok");
+            else if (status === "error") toast("A geração falhou.", "error");
+            else if (status === "canceled") toast("Job cancelado.", "info");
+          }
           stopped = true;
           return;
         }

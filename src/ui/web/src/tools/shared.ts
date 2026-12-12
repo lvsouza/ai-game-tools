@@ -47,7 +47,11 @@ export function collectValues(
       values[name] = raw === true;
       continue;
     }
-    if (raw === undefined || raw === null || raw === "") continue;
+    if (raw === undefined || raw === null || raw === "") {
+      // campo vazio: registra obrigatório faltante (não pular o check!)
+      if (field.required) missing.push(field.label || name);
+      continue;
+    }
     if (field.type === "number" || field.type === "integer") {
       const num = Number(raw);
       if (!Number.isNaN(num)) values[name] = num;

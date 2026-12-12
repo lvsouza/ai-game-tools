@@ -178,6 +178,13 @@ export const IconRefresh = (p: IconProps) => (
   </svg>
 );
 
+export const IconPanelRight = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <path d="M15 4v16" />
+  </svg>
+);
+
 export const IconCheck = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M20 6 9 17l-5-5" />

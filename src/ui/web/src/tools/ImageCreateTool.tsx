@@ -1,35 +1,18 @@
 import { useWorkspace, useTool } from "../state/store";
-import { ToolShell, SettingsCard } from "../components/ToolShell";
+import { SettingsCard } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
-import { GenerateBar } from "../components/GenerateBar";
-import { ImageResultView, useArtifactAsReference } from "../components/ArtifactViews";
-import type { Artifact, JobSnapshot } from "../types";
 
-/** Criar imagem — experiência visual com FLUX.2 Klein 4B. */
+/** Criar imagem — configuração da geração (FLUX.2 Klein 4B). */
 export function ImageCreateTool() {
   const tool = useTool("image.create");
   const { getValue, setValue } = useWorkspace();
-  const useAsReference = useArtifactAsReference();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const aspectValue = getValue(tool.id, "aspect");
 
-  const sendToEdit = (artifact: Artifact) => void useAsReference(artifact, "image.edit", "ref_image");
-  const sendTo3D = (artifact: Artifact) => void useAsReference(artifact, "model3d.create", "image");
-
-  const renderArtifacts = (artifacts: Artifact[], _job: JobSnapshot) => (
-    <ImageResultView
-      artifacts={artifacts}
-      referenceActions={[
-        { label: "Usar como referência em Editar imagem", run: sendToEdit },
-        { label: "Usar como entrada em Imagem para 3D", run: sendTo3D },
-      ]}
-    />
-  );
-
   return (
-    <ToolShell toolId="image.create" renderArtifacts={renderArtifacts}>
+    <>
       <PromptEditor
         field={fields.prompt}
         value={(getValue(tool.id, "prompt") as string) || ""}
@@ -77,7 +60,6 @@ export function ImageCreateTool() {
       </SettingsCard>
 
       <AdvancedSettings tool={tool} />
-      <GenerateBar toolId={tool.id} />
-    </ToolShell>
+    </>
   );
 }

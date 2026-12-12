@@ -1,29 +1,24 @@
 import { useWorkspace, useTool } from "../state/store";
-import { ToolShell, SettingsCard } from "../components/ToolShell";
+import { SettingsCard } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
-import { GenerateBar } from "../components/GenerateBar";
 import { UploadArea } from "../components/UploadArea";
-import { FallbackArtifacts } from "../components/ArtifactViews";
-import type { Artifact, JobSnapshot } from "../types";
+import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
-/** Rig de malha — esqueleto + skin com SkinTokens. */
+/** Rig de malha — configuração do rigging (SkinTokens). */
 export function RigTool() {
   const tool = useTool("rig.create");
   const { getValue, setValue } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
-  const renderArtifacts = (artifacts: Artifact[], _job: JobSnapshot) => (
-    <FallbackArtifacts artifacts={artifacts} skeleton />
-  );
-
   return (
-    <ToolShell toolId="rig.create" renderArtifacts={renderArtifacts}>
+    <>
       <UploadArea toolId={tool.id} field={fields.input} preview label="Malha de entrada" />
+      <CanvasSourceButton toolId={tool.id} field={fields.input} types={["model"]} />
       <p className="hint" style={{ marginTop: -6 }}>
-        Formatos aceitos: .glb, .gltf, .obj, .fbx. Após processar, o modelo aparece ao lado — use o
-        botão de esqueleto para inspecionar o rig.
+        Formatos aceitos: .glb, .gltf, .obj, .fbx. Após processar, o modelo e o esqueleto aparecem
+        no viewport.
       </p>
 
       <SettingsCard title="Preparação">
@@ -35,7 +30,6 @@ export function RigTool() {
       </SettingsCard>
 
       <AdvancedSettings tool={tool} />
-      <GenerateBar toolId={tool.id} />
-    </ToolShell>
+    </>
   );
 }

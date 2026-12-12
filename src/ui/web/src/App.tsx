@@ -1,21 +1,13 @@
-import { WorkspaceProvider, useWorkspace } from "./state/store";
-import { WorkspaceLayout } from "./components/WorkspaceLayout";
-import { TOOL_COMPONENTS } from "./tools";
-
-function Workspace() {
-  const { toolId } = useWorkspace();
-  const Tool = toolId ? TOOL_COMPONENTS[toolId] : null;
-  return (
-    <WorkspaceLayout>
-      {Tool ? <Tool key={toolId || undefined} /> : null}
-    </WorkspaceLayout>
-  );
-}
+import { WorkspaceProvider } from "./state/store";
+import { StudioLayout } from "./components/StudioLayout";
+import { Viewport } from "./components/Viewport";
 
 export default function App() {
   return (
     <WorkspaceProvider>
-      <Workspace />
+      <StudioLayout>
+        <Viewport />
+      </StudioLayout>
     </WorkspaceProvider>
   );
 }

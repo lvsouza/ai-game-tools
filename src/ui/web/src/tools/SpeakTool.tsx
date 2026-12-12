@@ -1,13 +1,9 @@
 import { useWorkspace, useTool } from "../state/store";
-import { ToolShell, SettingsCard } from "../components/ToolShell";
+import { SettingsCard } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
-import { GenerateBar } from "../components/GenerateBar";
-import { AudioPlayer } from "../components/AudioPlayer";
-import { FallbackArtifacts } from "../components/ArtifactViews";
-import type { Artifact, JobSnapshot } from "../types";
 
-/** Falar (TTS) — pequeno estúdio de voz com Piper. */
+/** Falar (TTS) — configuração do estúdio de voz (Piper). */
 export function SpeakTool() {
   const tool = useTool("audio.speak");
   const { getValue, setValue } = useWorkspace();
@@ -15,23 +11,7 @@ export function SpeakTool() {
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
   return (
-    <ToolShell
-      toolId="audio.speak"
-      renderArtifacts={(artifacts: Artifact[], _job: JobSnapshot) => {
-        const audio = artifacts.filter((item) => item.type === "audio");
-        const rest = artifacts.filter((item) => item.type !== "audio");
-        return (
-          <>
-            <div className="audio-list">
-              {audio.map((artifact, index) => (
-                <AudioPlayer key={artifact.url} artifact={artifact} index={audio.length > 1 ? index + 1 : undefined} />
-              ))}
-            </div>
-            <FallbackArtifacts artifacts={rest} />
-          </>
-        );
-      }}
-    >
+    <>
       <PromptEditor
         field={fields.text}
         value={(getValue(tool.id, "text") as string) || ""}
@@ -60,7 +40,6 @@ export function SpeakTool() {
       </SettingsCard>
 
       <AdvancedSettings tool={tool} />
-      <GenerateBar toolId={tool.id} />
-    </ToolShell>
+    </>
   );
 }

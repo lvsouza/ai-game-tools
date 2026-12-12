@@ -17,13 +17,70 @@ interface UploadAreaProps {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 
-/** Drag-and-drop upload zone wired to POST /api/upload. */
+/** Payload customizado de um asset arrastado do painel de Assets. */
+export const ASSET_DRAG_TYPE = "application/x-aigametools-asset";
+
+interface AssetDragPayload {
+  url: string;
+  name: string;
+  type: string;
+}
+
+function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetDragPayload | null {
+  const raw = dataTransfer.getData(ASSET_DRAG_TYPE) || dataTransfer.getData("text/plain");
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<AssetDragPayload>;
+    if (parsed.url && parsed.name && parsed.type) {
+      return { url: parsed.url, name: parsed.name, type: parsed.type };
+    }
+  } catch {
+    /* não é um asset arrastado */
+  }
+  return null;
+}
+
+/** Drag & drop de um asset do painel de Assets: baixa e envia via /api/upload. */
+function useAssetDrop() {
+  const { toast } = useWorkspace();
+  return async (payload: AssetDragPayload, apply: (meta: { path: string; name: string; size: number }) => void) => {
+    try {
+      const response = await fetch(payload.url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      const file = new File([blob], payload.name, { type: blob.type || "application/octet-stream" });
+      const result = await api.upload(file, file.name);
+      apply(result);
+      toast(`${payload.name} aplicado do painel de assets.`, "ok");
+    } catch (error) {
+      toast(
+        `Falha ao usar o asset arrastado: ${error instanceof Error ? error.message : error}`,
+        "error"
+      );
+    }
+  };
+}
+
+/** Drag-and-drop upload zone wired to POST /api/upload; aceita também assets arrastados do painel de Assets. */
 export function UploadArea({ toolId, field, compact, label, preview }: UploadAreaProps) {
   const { getFile, setFile, toast } = useWorkspace();
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const assetDrop = useAssetDrop();
+
+  const applyFile = useCallback(
+    (result: { path: string; name: string; size: number }, blobUrl?: string) => {
+      setFile(toolId, field.name, {
+        path: result.path,
+        name: result.name,
+        size: result.size,
+        blobUrl,
+      });
+    },
+    [toolId, field.name, setFile]
+  );
 
   const upload = useCallback(
     async (file: File) => {
@@ -33,12 +90,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         : undefined;
       try {
         const result = await api.upload(file, file.name);
-        setFile(toolId, field.name, {
-          path: result.path,
-          name: result.name,
-          size: result.size,
-          blobUrl,
-        });
+        applyFile(result, blobUrl);
       } catch (error) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
         toast(
@@ -49,17 +101,24 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         setUploading(false);
       }
     },
-    [toolId, field.name, setFile, toast]
+    [applyFile, toast]
   );
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
       event.preventDefault();
       setDragging(false);
+      const asset = readAssetPayload(event.dataTransfer);
+      if (asset) {
+        setUploading(true);
+        void assetDrop(asset, (result) => applyFile(result, asset.type === "image" ? asset.url : undefined))
+          .finally(() => setUploading(false));
+        return;
+      }
       const file = event.dataTransfer.files?.[0];
       if (file) void upload(file);
     },
-    [upload]
+    [assetDrop, applyFile, upload]
   );
 
   if (meta) {

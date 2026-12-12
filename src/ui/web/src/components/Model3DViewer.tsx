@@ -77,7 +77,20 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.01, 2000);
     camera.position.set(2.2, 1.6, 2.2);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+    } catch (error) {
+      // Sem WebGL (driver ausente, VM, bloqueio do navegador): mostra o erro
+      // e mantém o download acessível em vez de derrubar a aplicação.
+      setStatus("error");
+      setErrorText(
+        `WebGL indisponível neste navegador${
+          error instanceof Error ? ` (${error.message})` : ""
+        }. Baixe o arquivo para inspecionar em outro visualizador.`
+      );
+      return;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);

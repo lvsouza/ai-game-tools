@@ -132,7 +132,12 @@ setup_env() {
   if [ "$MODE" = "container" ] && [ "$tool" != "pipertts" ]; then
     app="$data/app"
     mkdir -p "$app/usr/bin" "$app/usr/share" "$data/models"
-    ln -sfn "$root/usr/bin/$tool" "$app/usr/bin/$tool"
+    # Symlink every binary of usr/bin: some tools ship companion executables
+    # beside the CLI (e.g. fluximage -> sd-cli) that they resolve from $ROOT.
+    for tool_bin in "$root"/usr/bin/*; do
+      [ -e "$tool_bin" ] || continue
+      ln -sfn "$tool_bin" "$app/usr/bin/$(basename "$tool_bin")"
+    done
     if [ -d "$root/usr/share/$tool" ]; then
       ln -sfn "$root/usr/share/$tool" "$app/usr/share/$tool"
     fi

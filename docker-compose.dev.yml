@@ -1,0 +1,93 @@
+# aigametools - desenvolvimento da UI/servers em tempo real.
+#
+#   ./build-container.sh --dev        # build + subir (HMR em :5173)
+#   ./build-container.sh --dev-logs   # acompanhar logs
+#   ./build-container.sh --dev-down   # derrubar
+#
+name: aigametools-dev
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: aigametools:dev
+    restart: unless-stopped
+    working_dir: /opt/aigametools/ui
+    environment:
+      # mesmas envs do Dockerfile de produção
+      AIGAMETOOLS_HOME: /opt/aigametools
+      AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
+      AIGAMETOOLS_DATA_DIR: /data/state
+      AIGAMETOOLS_WORKSPACE: /data/workspace
+      AIGAMETOOLS_MODE: container
+      AIGAMETOOLS_UI_PYTHON: /usr/bin/python3
+      AIGAMETOOLS_FETCH_ON_JOB: "0"
+      # geração REAL: os runtimes e pesos vêm do staging do AppImage (volumes
+      # abaixo). Não há mock: ferramenta sem runtime falha o job com erro claro.
+      AIGAMETOOLS_UI_MOCK: "0"
+      # Não definir HSA_OVERRIDE_GFX_VERSION: os runtimes ROCm do AppImage foram
+      # compilados para gfx1102 nativo (RX 7600) e cada wrapper exporta o seu
+      # próprio GPU_ARCH/PYTORCH_ROCM_ARCH. Override para gfx1100 quebra o match
+      # de code objects (hipErrorInvalidKernelFile).
+    devices:
+      # GPU: ROCm (/dev/kfd) + Vulkan (/dev/dri/renderD*)
+      - /dev/kfd:/dev/kfd
+      - /dev/dri:/dev/dri
+    group_add:
+      # GIDs de video/render do host (conferir com: getent group video render)
+      - "39"
+      - "105"
+    shm_size: 2g
+    volumes:
+      - ./src/ui:/opt/aigametools/ui
+      - ./src/cli:/opt/aigametools/cli
+      - ./.dev-workspace:/data/workspace
+      - aigametools-dev-state:/data/state
+      # runtimes por ferramenta (sd-cli, venvs, CLIs) do staging do AppImage
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools:/opt/aigametools/tools
+      # pesos: o dispatcher (modo container) procura em /data/state/tools/<tool>/
+      # models (piper: voices) — montamos o staging direto nesses caminhos,
+      # sem copiar nada
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/fluximage/usr/share/fluximage/models:/data/state/tools/fluximage/models
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/acestepmusic/usr/share/acestepmusic/models:/data/state/tools/acestepmusic/models
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/mosssfx/usr/share/mosssfx/models:/data/state/tools/mosssfx/models
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/trellis2model/usr/share/trellis2model/models:/data/state/tools/trellis2model/models
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/pipertts/usr/share/pipertts/voices:/data/state/tools/pipertts/voices
+    ports:
+      - "7860:7860"
+    command:
+      - watchfiles
+      - --ignore-paths
+      - /opt/aigametools/ui/web,/opt/aigametools/ui/.aigametools
+      - python3 /opt/aigametools/ui/server.py --host 0.0.0.0 --port 7860
+      - /opt/aigametools/ui
+
+  frontend:
+    image: aigametools:dev
+    restart: unless-stopped
+    working_dir: /opt/aigametools/ui/web
+    depends_on:
+      - backend
+    environment:
+      VITE_BACKEND_URL: http://backend:7860
+    volumes:
+      - ./src/ui/web:/opt/aigametools/ui/web
+      # dist compartilhado com o backend/AppImage (npm run build grava aqui)
+      - ./src/ui/dist:/opt/aigametools/ui/dist
+      # node_modules isolado do host: o volume ganha um npm ci no 1º boot
+      - aigametools-dev-node-modules:/opt/aigametools/ui/web/node_modules
+    ports:
+      - "5173:5173"
+    command:
+      - sh
+      - -c
+      - |
+        if [ ! -x node_modules/.bin/vite ]; then
+          npm ci --no-audit --no-fund
+        fi
+        exec npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+
+volumes:
+  aigametools-dev-state:
+  aigametools-dev-node-modules:

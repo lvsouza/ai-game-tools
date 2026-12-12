@@ -17,6 +17,8 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
   const submit = useSubmitJob(tool);
   const [sending, setSending] = useState(false);
 
+  if (!tool) return null;
+
   const selectedJob = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
   const selectedIsActive = !!selectedJob && !isTerminal(selectedJob.status);
 

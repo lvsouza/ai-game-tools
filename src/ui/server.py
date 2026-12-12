@@ -271,27 +271,46 @@ class JobManager:
                 "log_version": job.get("log_version", 0),
             }
 
-    def list_jobs(self) -> list[dict[str, Any]]:
+    def list_jobs(
+        self,
+        limit: int | None = None,
+        offset: int = 0,
+        terminal: bool = False,
+    ) -> dict[str, Any]:
+        """Lista resumos de jobs, newest-first.
+
+        Sem `limit`: devolve todos (compat: polling da UI e testes). Com
+        `limit`/`offset`: pagina no server; `terminal=1` restringe ao histórico
+        concluído. Retorna {"jobs": [...], "total": N} — `total` conta o
+        conjunto completo após filtros, para o cliente calcular "has more".
+        """
         with self.lock:
-            result = []
+            def _summary(job: dict[str, Any]) -> dict[str, Any]:
+                return {
+                    "id": job["id"],
+                    "tool": job["tool"],
+                    "label": job.get("label", job["tool"]),
+                    "status": job.get("status", "queued"),
+                    "created": job.get("created"),
+                    "updated": job.get("updated"),
+                    "queue_position": self._queue_position(job["id"]),
+                    "workspace": job.get("workspace"),
+                    "outputs_dir": job.get("outputs_dir"),
+                    "artifacts": self._public_artifacts(job),
+                    "error": job.get("error"),
+                }
+
+            summaries = []
             for job_id in reversed(self.order):
                 job = self.jobs[job_id]
-                result.append(
-                    {
-                        "id": job["id"],
-                        "tool": job["tool"],
-                        "label": job.get("label", job["tool"]),
-                        "status": job.get("status", "queued"),
-                        "created": job.get("created"),
-                        "updated": job.get("updated"),
-                        "queue_position": self._queue_position(job_id),
-                        "workspace": job.get("workspace"),
-                        "outputs_dir": job.get("outputs_dir"),
-                        "artifacts": self._public_artifacts(job),
-                        "error": job.get("error"),
-                    }
-                )
-            return result
+                if terminal and job.get("status", "queued") not in ("done", "error", "canceled", "interrupted"):
+                    continue
+                summaries.append(_summary(job))
+            total = len(summaries)
+            if limit is not None:
+                start = max(0, offset)
+                summaries = summaries[start : start + max(0, limit)]
+            return {"jobs": summaries, "total": total}
 
     def upload_path(self, name: str, data: bytes) -> dict[str, Any]:
         name = safe_name(name)
@@ -877,7 +896,14 @@ class UIHandler(BaseHTTPRequestHandler):
                     self._send_json(payload)
                     return
                 if path == "/api/jobs":
-                    self._send_json({"jobs": self.manager.list_jobs()})
+                    limit = query.get("limit", [None])[0]
+                    offset = int(query.get("offset", ["0"])[0] or "0")
+                    payload = self.manager.list_jobs(
+                        limit=int(limit) if limit else None,
+                        offset=offset,
+                        terminal=bool(query.get("terminal", ["0"])[0] not in ("0", "", "false")),
+                    )
+                    self._send_json(payload)
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)", path)
                 if match:

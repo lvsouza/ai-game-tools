@@ -1,4 +1,4 @@
-import type { JobSnapshot, ToolsConfig, UploadResult } from "../types";
+import type { JobSnapshot, JobSummary, ToolsConfig, UploadResult } from "../types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -26,7 +26,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export const api = {
-  getTools: () => request<ToolsConfig>("/api/tools"),
+  getTools: async () => {
+    const config = await request<ToolsConfig>("/api/tools");
+    // O backend serve tools.json sem o campo `id` nos objetos (a chave do
+    // dict é o id). Normaliza aqui para todo o frontend.
+    const tools: ToolsConfig["tools"] = {};
+    for (const [key, tool] of Object.entries(config.tools || {})) {
+      tools[key] = { ...tool, id: (tool as { id?: string }).id || key };
+    }
+    return { ...config, tools };
+  },
 
   getHealth: () =>
     request<{
@@ -38,7 +47,13 @@ export const api = {
     }>("/api/health"),
 
   listJobs: () =>
-    request<{ jobs: JobSnapshot[] }>("/api/jobs").then((data) => data.jobs),
+    request<{ jobs: JobSummary[] }>("/api/jobs").then((data) => data.jobs),
+
+  /** Página do histórico paginada no server (só jobs terminais). */
+  listJobsPage: (limit: number, offset: number) =>
+    request<{ jobs: JobSummary[]; total: number }>(
+      `/api/jobs?limit=${limit}&offset=${offset}&terminal=1`
+    ),
 
   getJob: (id: string, since = 0) =>
     request<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}?since=${since}`),

@@ -1,0 +1,142 @@
+# Padrões de UI e integração — AIGameTools
+
+Referência para implementações futuras (novas ferramentas, novas capacidades
+como animação, etc.). Toda evolução da interface deve seguir estes padrões.
+
+## Arquitetura do estúdio (4 regiões)
+
+`src/ui/web/src/components/StudioLayout.tsx`:
+
+1. **Topbar** — logo, workspace, Fila (popover), Histórico (drawer), Configurações
+2. **ToolRail** — barra vertical estreita; **sem grupos de categoria**, apenas as
+   ferramentas (nomes curtos em `SHORT_NAMES`), destaque no ativo
+3. **ConfigPanel** (~320px, recolhível) — configuração da ferramenta ativa com
+   scroll próprio (`.config-scroll`), botão **Gerar fixo no rodapé**
+4. **Viewport** (flex-1) + **AssetsPanel** (~300px, recolhível)
+
+Estado global em `state/store.tsx` (`WorkspaceProvider`): formulário por
+ferramenta (`values`/`files`/`advanced` persistem ao trocar de ferramenta),
+jobs (polling 2,5s), seleção de viewport (`selectedJobId`), abas de assets,
+colapso dos painéis (persistido em localStorage).
+
+## Formulários (ConfigPanel)
+
+- **Todo o conteúdo abaixo do header rola** (`.config-scroll` com
+  `overflow-y: auto; min-height: 0;` e filhos `flex: none`). Nunca criar
+  scroll interno dentro do form (ex.: body do accordion).
+- **Botão Gerar fixo no rodapé** (`.config-foot`), renderizado pelo
+  `ConfigPanel` — os tools **não** renderizam botão próprio.
+- Campos vêm de `src/ui/tools.json` (`fields`), agrupados por
+  `group: "primary" | "advanced"`. Avançados ficam no accordion
+  `AdvancedSettings` — **sem contadores/estatísticas** no summary.
+- Ação de geração: `useSubmitJob(tool)` → `collectValues()` em
+  `tools/shared.ts`. **Campos `required` vazios devem ser bloqueados no
+  frontend** (o `collectValues` registra `missing` — não confie só na
+  validação do servidor; o `continue` de campo vazio jamais deve pular o
+  check de required).
+- Uploads usam `UploadArea` (POST `/api/upload`, header `X-Filename`).
+
+## Integração entre ferramentas (cadeias)
+
+Fonte única de verdade: `useArtifactActions(artifact, sourceToolId)` em
+`components/ArtifactViews.tsx`. Mapa vigente:
+
+| Origem (saída) | Ação | Alvo (entrada) |
+|---|---|---|
+| Imagem (criar/editar/prévia do 3D) | "Editar esta imagem" / "Continuar editando…" | `image.edit` → `ref_image` |
+| Imagem (criar/editar/prévia do 3D) | "Imagem para 3D" | `model3d.create` → `image` |
+| GLB do 3D | "Rigar esta malha" | `rig.create` → `input` |
+| Fala / Sound Effect | "Usar como referência musical" | `audio.music` → `reference_audio` |
+| GLB do Rig / WAV da Música | (endpoint — só download) | — |
+
+Regras:
+
+- **As ações sempre aparecem** (mesmo com o usuário já na ferramenta alvo);
+  o label pode se adaptar ("Continuar editando a partir deste").
+- O fluxo técnico é sempre o mesmo: baixa o artifact (`fetch`) → envia via
+  `/api/upload` → `setFile` na ferramenta alvo → troca de ferramenta → toast
+  com o destino.
+- Pontos de exposição das ações:
+  1. **Barra flutuante do viewport** (`FloatingActions`) — botões `.va-chain`
+     com label, além de ampliar/download.
+  2. **Aba Detalhes** (AssetsPanel) — seção "Enviar para…" para assets fora
+     do viewport.
+- **Botão "usar do canvas"** (`CanvasSourceButton`): abaixo do upload em
+  ferramentas com entrada compatível; **condicional** — só aparece se houver
+  artifact do tipo aceito no job selecionado no viewport (imagem p/
+  Editar/3D, modelo p/ Rig).
+- **Drag & drop de assets**: cards de Assets são `draggable` com payload
+  `application/x-aigametools-asset` (JSON: `url`, `name`, `type`);
+  `UploadArea` aceita o drop (baixa → upload → setFile) **sem quebrar** o
+  drop de arquivos comuns.
+
+## Viewport
+
+- Fundo escuro full-bleed (`--viewport`), sem cards — é a área principal.
+- Viewer específico por ferramenta (`ToolViewport`): galeria+lightbox
+  (criar), compare antes/depois (editar), viewer 3D orbitável com esqueleto
+  (3D/rig), waveform real (áudio). Fallback gracioso quando WebGL
+  indisponível (nunca derrubar o app).
+- Alturas: canvas sempre com **cap** (`max-height: calc(100vh - 300px)`) e
+  `.viewport-body` com `padding-bottom: 88px` — a barra flutuante nunca
+  sobrepõe o conteúdo.
+- Empty state contextual por ferramenta, citando as cadeias possíveis.
+
+## Fila e histórico
+
+- **Popover único** aberto por **um botão só-ícone** na Topbar (relógio + badge
+  com o total de jobs ativos). Sem drawer separado e sem texto no botão —
+  padrão: **popover > drawer** para overlays transitórios.
+- Grupos dentro do popover:
+  1. **"Fila"** — visível apenas quando existem jobs em execução/aguardando
+     (linhas com cancelar).
+  2. **"Histórico"** — jobs terminais, **paginados no server**:
+     `GET /api/jobs?limit=10&offset=N&terminal=1` → `{jobs, total}`; botão
+     "Ver mais" carrega a próxima página e some em `offset >= total`.
+- Sem params, `GET /api/jobs` segue devolvendo a lista completa (compat).
+- Polling global continua a cada 2,5s (badges, tool rail, assets) — a
+  paginação é só para o histórico do popover.
+- Clique em um item carrega o resultado no viewport e fecha o popover; geração
+  nunca bloqueia a navegação.
+
+## Painel de Assets
+
+- Colapso/expansão **também pelo header** (`IconPanelRight`, estado
+  persistido); a faixa lateral `.assets-reopen` continua como reabrir.
+- Abas **Assets / Detalhes**. A aba **não muda automaticamente**: selecionar
+  um asset mantém a aba Assets; "Detalhes" é escolha explícita do usuário.
+- Grade de thumbnails com filtros por tipo; card selecionado destacado e
+  refletido no viewport.
+- Aba Detalhes: arquivo, ferramenta, datas, duração, formato, tamanho,
+  parâmetros (com "restaurar no formulário"), ações (baixar, cancelar,
+  "Enviar para…").
+
+## Checklist para nova ferramenta ou capacidade
+
+Ex.: "animação" (imagem/vídeo → animação), ou qualquer tool nova:
+
+1. **`src/ui/tools.json`**: cadastrar a tool (id, command, fields com
+   `group`, `required`, `accept`, `ui.icon`, `ui.tagline`). Não versionar
+   pesos; campos de entrada com os `accept` corretos.
+2. **`tools/<Tool>Tool.tsx`**: componente só com o **conteúdo de configuração**
+   (sem GenerateBar, sem resultado) + registro em `tools/index.ts`
+   (`TOOL_COMPONENTS`).
+3. **ToolRail**: ícone + nome curto (`ICONS`, `SHORT_NAMES`) — sem grupo.
+4. **Viewport** (`ToolViewport`): branch com o viewer próprio para o novo
+   tipo de artifact; FloatingActions funciona automaticamente.
+5. **Cadeias**: se a saída puder alimentar outra ferramenta, adicionar no
+   `useArtifactActions` (linha da tabela acima); se aceitar entradas, incluir
+   `CanvasSourceButton` no form e garantir que o `accept` do campo
+   funcione com drag & drop.
+6. **Mock**: atualizar `src/ui/mock_tool.py` para gerar artifact de teste do
+   novo tipo (mantém o dev viável sem runtimes).
+7. **Validar**: `tsc --noEmit`, geração real no dev container, cadeia
+   ida-e-volta pela UI (ver `README.md` → Desenvolvimento da UI).
+
+## Ambientes de execução
+
+- **Dev**: `./build-container.sh --dev` — backend real em :7860 (runtimes e
+  pesos montados do staging do AppImage, GPU RDNA3), frontend com HMR em
+  :5173. Sem mock (`AIGAMETOOLS_UI_MOCK=0`).
+- **Compilado/AppImage**: `dist` gerado com `npm run build` (dentro do
+  container dev ele grava no host) — servido por `server.py`.

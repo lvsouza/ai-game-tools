@@ -1,37 +1,19 @@
 import { useWorkspace, useTool } from "../state/store";
-import { ToolShell, SettingsCard } from "../components/ToolShell";
+import { SettingsCard } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
-import { GenerateBar } from "../components/GenerateBar";
-import { AudioPlayer } from "../components/AudioPlayer";
-import { FallbackArtifacts } from "../components/ArtifactViews";
-import type { Artifact, JobSnapshot } from "../types";
+import { UploadArea } from "../components/UploadArea";
 
-/** Música — estúdio musical com ACE-Step. */
+/** Música — configuração de composição (ACE-Step). */
 export function MusicTool() {
   const tool = useTool("audio.music");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, getFile } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
+  const hasReference = !!getFile(tool.id, "reference_audio");
 
   return (
-    <ToolShell
-      toolId="audio.music"
-      renderArtifacts={(artifacts: Artifact[], _job: JobSnapshot) => {
-        const audio = artifacts.filter((item) => item.type === "audio");
-        const rest = artifacts.filter((item) => item.type !== "audio");
-        return (
-          <>
-            <div className="audio-list">
-              {audio.map((artifact, index) => (
-                <AudioPlayer key={artifact.url} artifact={artifact} index={audio.length > 1 ? index + 1 : undefined} />
-              ))}
-            </div>
-            <FallbackArtifacts artifacts={rest} />
-          </>
-        );
-      }}
-    >
+    <>
       <PromptEditor
         field={fields.prompt}
         value={(getValue(tool.id, "prompt") as string) || ""}
@@ -45,6 +27,16 @@ export function MusicTool() {
         onChange={(value) => setValue(tool.id, "lyrics", value)}
         minRows={3}
       />
+
+      {hasReference && (
+        <SettingsCard title="Referência musical">
+          <UploadArea toolId={tool.id} field={fields.reference_audio} compact label="Áudio de referência" />
+          <p className="hint" style={{ marginTop: -6 }}>
+            A composição segue o estilo/ritmo do áudio de referência (enviado de Falar ou Sound
+            Effect, ou escolhido aqui).
+          </p>
+        </SettingsCard>
+      )}
 
       <SettingsCard title="Composição">
         <div className="field-row">
@@ -74,7 +66,6 @@ export function MusicTool() {
       </SettingsCard>
 
       <AdvancedSettings tool={tool} />
-      <GenerateBar toolId={tool.id} />
-    </ToolShell>
+    </>
   );
 }

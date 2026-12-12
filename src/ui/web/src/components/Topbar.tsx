@@ -10,12 +10,15 @@ import {
   IconX,
   IconFile,
   IconDownload,
+  IconPanelRight,
+  IconRefresh,
 } from "./icons";
 import { isTerminal, type JobSummary } from "../types";
 
-/** Top bar: brand, workspace, running/queue indicators, history, settings. */
+/** Top bar: brand, workspace, fila+histórico (popover único), assets, settings. */
 export function Topbar() {
-  const { jobs, setQueueOpen, queueOpen, setHistoryOpen, config } = useWorkspace();
+  const { jobs, setHistoryOpen, historyOpen, config, toggleConfig, assetsOpen, toggleAssets } =
+    useWorkspace();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [health, setHealth] = useState<{
     ok: boolean;
@@ -31,6 +34,21 @@ export function Topbar() {
     () => jobs.filter((job) => !isTerminal(job.status) && job.status !== "running"),
     [jobs]
   );
+  const activeCount = running.length + queued.length;
+
+  // Workspace real para o rótulo da barra superior.
+  useEffect(() => {
+    let alive = true;
+    api
+      .getHealth()
+      .then((data) => {
+        if (alive) setHealth(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const handler = (event: MouseEvent) => {
@@ -59,8 +77,8 @@ export function Topbar() {
       <button
         type="button"
         className="btn ghost icon hamburger"
-        title="Ferramentas"
-        onClick={() => window.dispatchEvent(new Event("aigametools:toggle-sidebar"))}
+        title="Painel de criação"
+        onClick={toggleConfig}
       >
         <IconMenu size={18} />
       </button>
@@ -69,7 +87,9 @@ export function Topbar() {
         <span className="brand-mark">AI</span>
         <div>
           <span className="brand-name">AIGameTools</span>
-          <span className="brand-ws">Creative Studio · geração local</span>
+          <span className="brand-ws" title={health?.workspace || config?.workspace || ""}>
+            {workspaceLabel(health?.workspace || config?.workspace)}
+          </span>
         </div>
       </div>
 
@@ -78,25 +98,13 @@ export function Topbar() {
       <div className="topbar-actions">
         <button
           type="button"
-          className={`topbar-btn${running.length > 0 ? " running" : ""}${queueOpen ? " open" : ""}`}
-          onClick={() => setQueueOpen(!queueOpen)}
-          title="Fila de processamento"
+          className={`topbar-btn${running.length > 0 ? " running" : ""}${historyOpen ? " open" : ""}`}
+          onClick={() => setHistoryOpen(!historyOpen)}
+          title="Fila e histórico de jobs"
         >
           {running.length > 0 && <span className="live-dot" />}
-          <span className="label-text">
-            {running.length > 0 ? `${running.length} executando` : "Fila"}
-          </span>
-          <span className={`count${queued.length > 0 ? "" : ""}`}>{queued.length}</span>
-        </button>
-
-        <button
-          type="button"
-          className="topbar-btn"
-          onClick={() => setHistoryOpen(true)}
-          title="Histórico de jobs"
-        >
           <IconHistory size={16} />
-          <span className="label-text">Histórico</span>
+          {activeCount > 0 && <span className="count">{activeCount}</span>}
         </button>
 
         <div style={{ position: "relative" }} ref={settingsRef}>
@@ -151,21 +159,61 @@ export function Topbar() {
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          className="topbar-btn"
+          onClick={toggleAssets}
+          title={assetsOpen ? "Recolher assets" : "Mostrar assets"}
+        >
+          <IconPanelRight size={16} />
+        </button>
       </div>
 
-      {queueOpen && <JobQueuePanel />}
+      {historyOpen && <HistoryPopover />}
     </header>
   );
 }
 
-/** Dropdown panel listing queued / running / recently finished jobs. */
-export function JobQueuePanel() {
-  const { jobs, selectJob, refreshJobs, toast, setQueueOpen } = useWorkspace();
+const HISTORY_PAGE = 10;
+
+/**
+ * Popover único: grupo "Fila" (só quando há jobs ativos) e grupo "Histórico"
+ * paginado no server (10 por página + "Ver mais").
+ */
+export function HistoryPopover() {
+  const { jobs, selectJob, refreshJobs, toast, setHistoryOpen } = useWorkspace();
   const running = jobs.filter((job) => job.status === "running");
   const queued = jobs.filter((job) => !isTerminal(job.status) && job.status !== "running");
-  const recent = jobs
-    .filter((job) => isTerminal(job.status))
-    .slice(0, 8);
+
+  const [history, setHistory] = useState<JobSummary[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loaded, setLoaded] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  const loadPage = async (offset: number) => {
+    setLoading(true);
+    try {
+      const page = await api.listJobsPage(HISTORY_PAGE, offset);
+      setHistory((current) => (offset === 0 ? page.jobs : [...current, ...page.jobs]));
+      setTotal(page.total);
+      setLoaded(offset === 0 ? page.jobs.length : offset + page.jobs.length);
+    } catch (error) {
+      toast(
+        `Falha ao carregar histórico: ${error instanceof Error ? error.message : error}`,
+        "error"
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Recarrega a primeira página quando o popover abre.
+  useEffect(() => {
+    void loadPage(0);
+    void refreshJobs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const cancel = async (event: React.MouseEvent, job: JobSummary) => {
     event.stopPropagation();
@@ -178,33 +226,77 @@ export function JobQueuePanel() {
     }
   };
 
+  const hasMore = loaded < total;
+
   return (
     <div className="popover queue-popover">
       <div className="queue-head">
-        <span>Fila de processamento</span>
-        <button type="button" className="icon-btn" onClick={() => setQueueOpen(false)}>
-          <IconX size={15} />
-        </button>
+        <span>Fila e histórico</span>
+        <div style={{ display: 'flex' }}>
+          <button
+            type="button"
+            className="icon-btn"
+            title="Atualizar"
+            onClick={() => {
+              void loadPage(0);
+              void refreshJobs();
+            }}
+          >
+            <IconRefresh size={15} />
+          </button>
+          <button type="button" className="icon-btn" onClick={() => setHistoryOpen(false)}>
+            <IconX size={15} />
+          </button>
+        </div>
       </div>
       <div className="queue-body">
-        {running.length === 0 && queued.length === 0 && recent.length === 0 && (
-          <div className="queue-empty">Nenhum job na fila.</div>
+        {running.length === 0 && queued.length === 0 && history.length === 0 && !loading && (
+          <div className="queue-empty">Nenhum job ainda.</div>
         )}
 
-        {running.length > 0 && <div className="queue-section">Executando</div>}
-        {running.map((job) => (
-          <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
-        ))}
+        {running.length + queued.length > 0 && (
+          <>
+            <div className="queue-section">Fila</div>
+            {running.map((job) => (
+              <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
+            ))}
+            {queued.map((job) => (
+              <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
+            ))}
+          </>
+        )}
 
-        {queued.length > 0 && <div className="queue-section">Na fila</div>}
-        {queued.map((job) => (
-          <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
+        <div className="queue-section">Histórico</div>
+        {history.map((job) => (
+          <QueueRow
+            key={job.id}
+            job={job}
+            onSelect={(jobId) => {
+              // histórico: carrega no viewport sem trocar de ferramenta
+              selectJob(jobId, { switchTool: false });
+            }}
+          />
         ))}
-
-        {recent.length > 0 && <div className="queue-section">Concluídos recentemente</div>}
-        {recent.map((job) => (
-          <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
-        ))}
+        {loading && (
+          <div className="queue-empty">
+            <span className="spinner" /> Carregando…
+          </div>
+        )}
+        {!loading && history.length === 0 && running.length + queued.length === 0 && (
+          <div className="queue-empty">Nenhum trabalho concluído ainda.</div>
+        )}
+        {!loading && history.length > 0 && (
+          <div className="queue-more">
+            <span className="muted">
+              {loaded}/{total} concluídos
+            </span>
+            {hasMore && (
+              <button type="button" className="btn subtle small" onClick={() => void loadPage(loaded)}>
+                Ver mais
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -213,7 +305,7 @@ export function JobQueuePanel() {
 interface QueueRowProps {
   job: JobSummary;
   onSelect: (jobId: string, opts?: { switchTool?: boolean }) => void;
-  onCancel: (event: React.MouseEvent, job: JobSummary) => void;
+  onCancel?: (event: React.MouseEvent, job: JobSummary) => void;
 }
 
 function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
@@ -228,10 +320,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
       role="button"
       tabIndex={0}
     >
-      <span
-        className="qi-icon"
-        style={{ color: categoryAccent(tool?.category || "") }}
-      >
+      <span className="qi-icon" style={{ color: categoryAccent(tool?.category || "") }}>
         {artifact?.type === "image" ? (
           <img
             src={artifact.url}
@@ -250,7 +339,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
         </div>
       </div>
       <JobStatusBadge status={job.status} queuePosition={job.queue_position} />
-      {cancellable && (
+      {cancellable && onCancel && (
         <button
           type="button"
           className="icon-btn"
@@ -272,4 +361,13 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
       )}
     </div>
   );
+}
+
+/** Compact workspace label for the topbar (folder name + "…"). */
+function workspaceLabel(path?: string | null): string {
+  if (!path) return "geração local";
+  const parts = path.split("/").filter(Boolean);
+  const name = parts[parts.length - 1];
+  if (!name || name === "/") return "geração local";
+  return `workspace · ${name}`;
 }

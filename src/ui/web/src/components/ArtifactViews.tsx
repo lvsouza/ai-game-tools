@@ -3,7 +3,8 @@ import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { IconDownload, IconReference } from "./icons";
+import { IconDownload, IconReference, IconCube, IconWand, IconMusic } from "./icons";
+import type { ComponentType } from "react";
 import type { Artifact } from "../types";
 
 /**
@@ -13,7 +14,7 @@ import type { Artifact } from "../types";
 export function useArtifactAsReference() {
   const { setToolId, setFile, toast } = useWorkspace();
 
-  return async (artifact: Artifact, targetToolId: string, fieldName: string) => {
+  return async (artifact: Artifact, targetToolId: string, fieldName: string, label?: string) => {
     try {
       toast("Preparando referência…", "info");
       const response = await fetch(artifact.url);
@@ -27,7 +28,7 @@ export function useArtifactAsReference() {
         blobUrl,
       });
       setToolId(targetToolId);
-      toast("Arquivo enviado como referência.", "ok");
+      toast(label || "Arquivo enviado como referência.", "ok");
     } catch (error) {
       toast(
         `Falha ao preparar referência: ${error instanceof Error ? error.message : error}`,
@@ -35,6 +36,58 @@ export function useArtifactAsReference() {
       );
     }
   };
+}
+
+export interface ArtifactAction {
+  id: string;
+  label: string;
+  icon: ComponentType<{ size?: number }>;
+  run: () => void;
+}
+
+/**
+ * Ações de integração entre ferramentas, filtradas pela origem do artifact:
+ * imagens alimentam edição/3D, GLB do 3D vai para o Rig, áudio vira
+ * referência musical. Outputs "endpoint" (rig, música) só oferecem download —
+ * feito pelo chamador. As ações sempre aparecem (o usuário pode estar na
+ * ferramenta alvo e querer encadear mesmo assim).
+ */
+export function useArtifactActions(
+  artifact: Artifact | null,
+  sourceToolId: string | null
+): ArtifactAction[] {
+  const sendAsReference = useArtifactAsReference();
+  const { toolId } = useWorkspace();
+
+  return useMemo(() => {
+    if (!artifact) return [];
+    const actions: ArtifactAction[] = [];
+    const chain = (targetToolId: string, fieldName: string, label: string, icon: ComponentType<{ size?: number }>, id: string) => {
+      actions.push({
+        id,
+        label,
+        icon,
+        run: () => void sendAsReference(artifact, targetToolId, fieldName, label),
+      });
+    };
+
+    if (artifact.type === "image") {
+      chain(
+        "image.edit",
+        "ref_image",
+        toolId === "image.edit" ? "Continuar editando a partir deste" : "Editar esta imagem",
+        IconWand,
+        "edit"
+      );
+      chain("model3d.create", "image", "Imagem para 3D", IconCube, "to3d");
+    } else if (artifact.type === "model" && sourceToolId === "model3d.create") {
+      // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
+      chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");
+    } else if (artifact.type === "audio" && (sourceToolId === "audio.speak" || sourceToolId === "audio.effect")) {
+      chain("audio.music", "reference_audio", "Usar como referência musical", IconMusic, "toMusic");
+    }
+    return actions;
+  }, [artifact, sourceToolId, toolId, sendAsReference]);
 }
 
 interface ReferenceAction {

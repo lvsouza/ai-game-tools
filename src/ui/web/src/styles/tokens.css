@@ -2,11 +2,12 @@
   color-scheme: dark;
 
   /* surfaces */
-  --bg: #090b10;
-  --bg-elev: #0d111a;
-  --surface: #10141d;
-  --surface-2: #141a26;
-  --surface-3: #1a2130;
+  --bg: #17191f;
+  --bg-elev: #1b1e26;
+  --surface: #20232b;
+  --surface-2: #242833;
+  --surface-3: #2a2f3b;
+  --viewport: #101217;
   --border: rgba(255, 255, 255, 0.07);
   --border-strong: rgba(255, 255, 255, 0.13);
 
@@ -49,9 +50,10 @@
   --mono: ui-monospace, "JetBrains Mono", "Fira Code", "SF Mono", Menlo, monospace;
 
   /* layout */
-  --topbar-h: 58px;
-  --sidebar-w: 248px;
-  --sidebar-w-collapsed: 72px;
+  --topbar-h: 50px;
+  --rail-w: 64px;
+  --config-w: 320px;
+  --assets-w: 300px;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --t-fast: 140ms;

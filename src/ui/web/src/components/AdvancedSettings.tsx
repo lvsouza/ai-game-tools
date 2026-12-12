@@ -20,9 +20,6 @@ export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
       <button type="button" className="adv-summary" onClick={() => setOpen(!open)}>
         <Chevron />
         Configurações avançadas
-        <span className="muted" style={{ fontWeight: 400 }}>
-          · {advancedFields.length} parâmetros
-        </span>
       </button>
       {open && (
         <div className="adv-body">
