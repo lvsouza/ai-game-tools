@@ -3,15 +3,15 @@ import type { ToolField } from "../types";
 import { IconChevronRight } from "./icons";
 import { UploadArea } from "./UploadArea";
 
-/** Ícone de informação com tooltip acessível (hover + teclado). */
-function InfoTip({ text }: { text: string }) {
+/** Ícone de informação; o tooltip é renderizado pela linha (CSS) para não
+ * vazar do painel nem ficar atrás das linhas seguintes. */
+function InfoTip() {
   return (
     <span
       className="info-tip"
       tabIndex={0}
       role="note"
-      aria-label={text}
-      data-tooltip={text}
+      aria-hidden={false}
     >
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="10" />
@@ -36,12 +36,16 @@ function FieldLabel({
   required?: boolean;
 }) {
   return (
-    <label htmlFor={htmlFor ?? id} className="field-label-row">
+    <label
+      htmlFor={htmlFor ?? id}
+      className="field-label-row"
+      data-tip={field.tooltip || undefined}
+    >
       <span>
         {labelOverride || field.label}
         {(required ?? field.required) && <span className="req">*</span>}
       </span>
-      {field.tooltip && <InfoTip text={field.tooltip} />}
+      {field.tooltip && <InfoTip />}
     </label>
   );
 }
@@ -185,7 +189,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
 
   if (field.type === "checkbox") {
     return (
-      <label className="switch">
+      <label className="switch" data-tip={field.tooltip || undefined}>
         <input
           id={id}
           type="checkbox"
@@ -196,7 +200,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
         <span className="switch-text">
           <span className="switch-title">
             {field.label}
-            {field.tooltip && <InfoTip text={field.tooltip} />}
+            {field.tooltip && <InfoTip />}
           </span>
           {field.help && <span className="switch-help">{field.help}</span>}
         </span>

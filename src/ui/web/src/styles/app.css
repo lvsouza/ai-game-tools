@@ -320,7 +320,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 16px 10px;
+  padding: 16px 16px 56px; /* reserva final: tooltip da última linha visível */
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -983,7 +983,7 @@
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-l);
   background: transparent;
-  overflow: hidden;
+  overflow: visible; /* tooltips da última linha não podem ser cortados */
   transition: border-color var(--t-fast) var(--ease);
 }
 .adv-settings:hover {
@@ -1041,41 +1041,21 @@
   box-shadow: 0 6px 18px rgba(124, 108, 255, 0.28);
 }
 
-/* tooltips de campos técnicos + label com ícone de info */
-.field-label-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.field-label-row > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.info-tip {
+/* tooltips de campos técnicos: renderizados pela linha inteira (::after com
+ * data-tip), alinhados à esquerda do painel — sem clipping lateral e sempre
+ * acima das linhas seguintes (z-index no hover). Teclado: :focus-within. */
+.field-label-row,
+.switch {
   position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  color: var(--text-3);
-  cursor: help;
-  flex: none;
-  transition: color var(--t-fast) var(--ease);
 }
-.info-tip:hover,
-.info-tip:focus-visible {
-  color: var(--accent-2);
-  outline: none;
-}
-.info-tip::after {
-  content: attr(data-tooltip);
+.field-label-row[data-tip]::after,
+.switch[data-tip]::after {
+  content: attr(data-tip);
   position: absolute;
-  top: calc(100% + 7px);
-  right: 0;
-  z-index: 70;
-  width: min(240px, 70vw);
+  left: 0;
+  top: calc(100% + 6px);
+  z-index: 80;
+  width: calc(100% - 4px);
   padding: 9px 11px;
   border-radius: 10px;
   background: var(--surface-3);
@@ -1092,10 +1072,38 @@
   pointer-events: none;
   transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
 }
-.info-tip:hover::after,
-.info-tip:focus-visible::after {
+.field-label-row[data-tip]:hover::after,
+.field-label-row[data-tip]:focus-within::after,
+.switch[data-tip]:hover::after,
+.switch[data-tip]:focus-within::after {
   opacity: 1;
   transform: none;
+}
+.field-label-row[data-tip]:hover,
+.field-label-row[data-tip]:focus-within,
+.switch[data-tip]:hover,
+.switch[data-tip]:focus-within {
+  z-index: 80;
+}
+.info-tip {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--text-3);
+  cursor: help;
+  flex: none;
+  outline-offset: 2px;
+  transition: color var(--t-fast) var(--ease);
+}
+.field-label-row:hover .info-tip,
+.switch:hover .info-tip,
+.info-tip:focus-visible {
+  color: var(--accent-2);
+}
+.switch[data-tip] {
+  cursor: default;
 }
 
 /* upload area -------------------------------------------------------------------- */
