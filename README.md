@@ -106,6 +106,19 @@ uploads e as saídas ficam no diretório onde `aigametools ui` foi aberto:
 Apagar essa pasta remove uploads e saídas de uma vez. No container, o layout
 equivalente usa `/data/state` e `/data/workspace`.
 
+## CLI e UI: uma única fila
+
+Na mesma máquina (AppImage), CLI e UI compartilham fila e histórico:
+
+- **Toda geração da CLI com `-o` é registrada** em `<data>/jobs/` e aparece
+  em tempo real no Histórico e nos Assets da UI — se a UI estiver aberta, o
+  job da CLI entra na fila compartilhada, é executado depois dos jobs da UI
+  e o resultado volta para o terminal
+- Sem UI aberta, a CLI executa localmente (serializada por lock de fila)
+- Desligar: `AIGAMETOOLS_RECORD_JOBS=0` ou `--no-record`
+- Ajuda completa: `aigametools help` e `aigametools help <grupo>`
+  (flags 1:1 com os campos dos formulários)
+
 ## Pesos
 
 `build/weights.json` descreve repos Hugging Face, arquivos, tamanhos e SHA-256.

@@ -8,6 +8,8 @@ tools (and therefore no two models) run at the same time.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import fnmatch
 import glob
 import json
@@ -162,11 +164,95 @@ class JobManager:
         self.work: queue.Queue[str | None] = queue.Queue()
         self.current_id: str | None = None
         self.current_proc: subprocess.Popen[str] | None = None
+        self._adopted: set[str] = set()
         self._load_history()
+        self._load_history_new()
+        self._write_heartbeat()
         self.worker = threading.Thread(target=self._worker, name="aigametools-worker", daemon=True)
         self.worker.start()
+        self.heartbeat = threading.Thread(target=self._heartbeat_loop, name="aigametools-heartbeat", daemon=True)
+        self.heartbeat.start()
+
+    def _heartbeat_loop(self) -> None:
+        # independente do polling do browser (abas em segundo plano podem ser
+        # congeladas) — a CLI usa o heartbeat para decidir submit vs local;
+        # o mesmo tick adota jobs criados pela CLI
+        while True:
+            time.sleep(2.0)
+            self._write_heartbeat()
+            try:
+                with self.lock:
+                    self._load_history_new()
+            except Exception:
+                traceback.print_exc()
+
+    # -------------------------------------------------------------- heartbeat
+    def _write_heartbeat(self) -> None:
+        """Marca que um server com fila está vivo neste data_dir.
+
+        A CLI consulta este arquivo (fresco < 15s) para decidir entre
+        *submit* na fila compartilhada e execução local.
+        """
+        try:
+            path = os.path.join(self.data_dir, "server.json")
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump({"pid": os.getpid(), "time": now_iso()}, handle)
+            os.replace(tmp, path)
+        except OSError:
+            pass
 
     # ------------------------------------------------------------------ jobs
+    def _normalize_meta(self, meta: Any, meta_path: str) -> dict[str, Any] | None:
+        if not isinstance(meta, dict) or not meta.get("id"):
+            return None
+        if meta.get("status") == "running":
+            # processo morto junto com o server; não há como retomar
+            meta["status"] = "interrupted"
+            meta["updated"] = now_iso()
+        elif meta.get("status") == "queued" and meta.get("origin") != "cli":
+            meta["status"] = "interrupted"
+            meta["updated"] = now_iso()
+        # queued de CLI continua adotável (command/env estão no meta)
+        meta.setdefault("log", [])
+        meta.setdefault("log_version", 0)
+        meta.setdefault("log_start", 0)
+        meta.setdefault("artifacts", [])
+        meta.setdefault("cancel_requested", False)
+        meta.setdefault("command", [])
+        meta.setdefault("origin", "ui")
+        job_dir = meta.get("job_dir") or os.path.dirname(meta_path)
+        meta["job_dir"] = job_dir
+        for artifact in meta["artifacts"]:
+            if not isinstance(artifact, dict):
+                continue
+            artifact.setdefault("primary", False)
+            if not artifact.get("path") and artifact.get("name"):
+                artifact["path"] = os.path.abspath(os.path.join(job_dir, artifact["name"]))
+        return meta
+
+    def _load_history_new(self) -> None:
+        """Rescan incremental: jobs criados fora deste processo (pela CLI) entram
+        na memória — e os `queued` da CLI são adotados pela fila do server."""
+        for meta_path in sorted(glob.glob(os.path.join(self.jobs_dir, "*", "meta.json"))):
+            job_id = os.path.basename(os.path.dirname(meta_path))
+            if job_id in self.jobs:
+                continue
+            try:
+                with open(meta_path, encoding="utf-8") as handle:
+                    meta = json.load(handle)
+            except Exception:
+                continue
+            meta = self._normalize_meta(meta, meta_path)
+            if meta is None:
+                continue
+            self.jobs[meta["id"]] = meta
+            self.order.append(meta["id"])
+            if meta.get("origin") == "cli" and meta.get("status") == "queued":
+                if meta["id"] not in self._adopted:
+                    self._adopted.add(meta["id"])
+                    self.work.put(meta["id"])
+
     def _load_history(self) -> None:
         metas: list[tuple[float, dict[str, Any]]] = []
         for meta_path in glob.glob(os.path.join(self.jobs_dir, "*", "meta.json")):
@@ -175,25 +261,9 @@ class JobManager:
                     meta = json.load(handle)
             except Exception:
                 continue
-            if not isinstance(meta, dict) or not meta.get("id"):
+            meta = self._normalize_meta(meta, meta_path)
+            if meta is None:
                 continue
-            if meta.get("status") in ("queued", "running"):
-                meta["status"] = "interrupted"
-                meta["updated"] = now_iso()
-            meta.setdefault("log", [])
-            meta.setdefault("log_version", 0)
-            meta.setdefault("log_start", 0)
-            meta.setdefault("artifacts", [])
-            meta.setdefault("cancel_requested", False)
-            meta.setdefault("command", [])
-            job_dir = meta.get("job_dir") or os.path.dirname(meta_path)
-            meta["job_dir"] = job_dir
-            for artifact in meta["artifacts"]:
-                if not isinstance(artifact, dict):
-                    continue
-                artifact.setdefault("primary", False)
-                if not artifact.get("path") and artifact.get("name"):
-                    artifact["path"] = os.path.abspath(os.path.join(job_dir, artifact["name"]))
             self.jobs[meta["id"]] = meta
             self.order.append(meta["id"])
             try:
@@ -285,6 +355,8 @@ class JobManager:
         conjunto completo após filtros, para o cliente calcular "has more".
         """
         with self.lock:
+            self._write_heartbeat()
+            self._load_history_new()
             def _summary(job: dict[str, Any]) -> dict[str, Any]:
                 return {
                     "id": job["id"],
@@ -307,6 +379,7 @@ class JobManager:
                     continue
                 summaries.append(_summary(job))
             total = len(summaries)
+            summaries.sort(key=lambda item: item.get("created") or "", reverse=True)
             if limit is not None:
                 start = max(0, offset)
                 summaries = summaries[start : start + max(0, limit)]
@@ -627,6 +700,66 @@ class JobManager:
         artifacts.sort(key=lambda item: (not item.get("primary"), item["name"]))
         return artifacts, errors
 
+    def _queue_lock(self) -> "contextlib.AbstractContextManager[None]":
+        """Lock exclusivo de execução (CLI e server compartilham)."""
+        path = os.path.join(self.data_dir, "queue.lock")
+        handle = open(path, "w")
+
+        @contextlib.contextmanager
+        def _ctx():
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+                try:
+                    yield
+                finally:
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            finally:
+                handle.close()
+
+        return _ctx()
+
+    def _collect_cli_output(self, job: dict[str, Any]) -> None:
+        """Job originado na CLI (adotado): o `-o` do usuário fica fora do
+        job_dir — copia o resultado (e auxiliares vizinhos que casem com os
+        globs do tools.json) para dentro do job_dir antes da publicação."""
+        output = os.path.abspath(job.get("output") or "")
+        if not output or not os.path.isfile(output):
+            return
+        job_dir = os.path.abspath(job["job_dir"])
+        if os.path.dirname(output) == job_dir:
+            return
+        try:
+            shutil.copy2(output, os.path.join(job_dir, os.path.basename(output)))
+        except OSError as exc:
+            print(f"aigametools: falha ao copiar saída CLI: {exc}", file=sys.stderr, flush=True)
+            return
+        tool_cfg = self.tools.get(str(job.get("tool") or ""), {})
+        patterns = [str(spec.get("glob") or "") for spec in (tool_cfg.get("artifacts") or []) if spec.get("glob")]
+        if not patterns:
+            return
+        # auxiliares só se criados durante o job (evita publicar arquivos antigos
+        # que por acaso estejam no diretório do -o do usuário)
+        started = job.get("started")
+        start_epoch = 0.0
+        if started:
+            try:
+                start_epoch = time.mktime(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
+            except ValueError:
+                start_epoch = 0.0
+        out_dir = os.path.dirname(output)
+        for name in os.listdir(out_dir):
+            path = os.path.join(out_dir, name)
+            if not os.path.isfile(path) or os.path.abspath(path) == output:
+                continue
+            if not any(fnmatch.fnmatch(name, pattern) for pattern in patterns):
+                continue
+            if start_epoch and os.path.getmtime(path) < start_epoch - 5:
+                continue
+            try:
+                shutil.copy2(path, os.path.join(job_dir, name))
+            except OSError:
+                pass
+
     def artifact_path(self, job_id: str, name: str) -> str | None:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -685,6 +818,8 @@ class JobManager:
         env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
         env["AIGAMETOOLS_CLI"] = self.cli_path
         env["AIGAMETOOLS_JOB_ID"] = job_id
+        # jobs da UI já são registrados pelo server: nunca deixar a CLI gravar de novo
+        env["AIGAMETOOLS_RECORD_JOBS"] = "0"
 
         if self.mock:
             cmd = [sys.executable, self.mock_tool, job["tool"], job["job_dir"]]
@@ -694,6 +829,10 @@ class JobManager:
             )
         else:
             cmd = [str(part) for part in job.get("command", [])]
+            if job.get("origin") == "cli":
+                # replay das exportações do setup_env registradas pela CLI
+                for key, value in (job.get("cli_env") or {}).items():
+                    env[key] = str(value)
 
         stdout_path = os.path.join(job["job_dir"], "stdout.log")
         stderr_path = os.path.join(job["job_dir"], "stderr.log")
@@ -710,7 +849,10 @@ class JobManager:
                     err = None
 
         if not job.get("cancel_requested") and err is None and rc == 0:
-            rc, err = self._run_process(job, cmd, env)
+            # exclusão mútua com execuções locais da CLI (flock no mesmo
+            # arquivo): nunca há duas gerações simultâneas no mesmo data dir
+            with self._queue_lock():
+                rc, err = self._run_process(job, cmd, env)
 
         # Persist raw streams for debugging.
         try:
@@ -726,6 +868,7 @@ class JobManager:
             pass
 
         try:
+            self._collect_cli_output(job)
             artifacts, publish_errors = self._publish_artifacts(job, tool_cfg)
         except Exception as exc:
             traceback.print_exc()

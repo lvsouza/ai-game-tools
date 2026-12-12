@@ -7,9 +7,9 @@ interface AdvancedSettingsProps {
   tool: ToolConfig;
 }
 
-/** Collapsible section with the advanced parameters + raw CLI args (preserved). */
+/** Collapsible section with the advanced parameters (all as plain form fields). */
 export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
-  const { getValue, setValue, getAdvanced, setAdvanced } = useWorkspace();
+  const { getValue, setValue } = useWorkspace();
   const [open, setOpen] = useState(false);
 
   const advancedFields: ToolField[] = (tool.fields || []).filter((f) => f.group === "advanced");
@@ -32,20 +32,6 @@ export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
               onChange={(value) => setValue(tool.id, field.name, value)}
             />
           ))}
-          <div className="field adv-cli">
-            <label>Argumentos extras (CLI)</label>
-            <textarea
-              rows={2}
-              spellCheck={false}
-              placeholder="--flag extra --outro-valor 10"
-              value={getAdvanced(tool.id)}
-              onChange={(event) => setAdvanced(tool.id, event.target.value)}
-            />
-            <p className="hint">
-              Texto enviado ao comando depois dos campos do formulário. A saída continua sendo
-              gravada no diretório do job.
-            </p>
-          </div>
         </div>
       )}
     </div>

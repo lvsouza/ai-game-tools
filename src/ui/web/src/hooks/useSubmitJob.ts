@@ -9,7 +9,7 @@ import type { ToolConfig } from "../types";
  * posts the job and selects it so the result panel follows it live.
  */
 export function useSubmitJob(tool: ToolConfig | null) {
-  const { getValue, getFile, getAdvanced, selectJob, refreshJobs, toast } = useWorkspace();
+  const { getValue, getFile, selectJob, refreshJobs, toast } = useWorkspace();
 
   return useCallback(async () => {
     if (!tool) return false;
@@ -24,7 +24,7 @@ export function useSubmitJob(tool: ToolConfig | null) {
       const job = await api.createJob({
         tool: tool.id,
         values,
-        advanced: getAdvanced(tool.id),
+        advanced: "",
       });
       selectJob(job.id);
       toast("Job enviado para a fila.", "ok");
@@ -34,5 +34,5 @@ export function useSubmitJob(tool: ToolConfig | null) {
       toast(error instanceof Error ? error.message : String(error), "error");
       return false;
     }
-  }, [tool, getValue, getFile, getAdvanced, selectJob, refreshJobs, toast]);
+  }, [tool, getValue, getFile, selectJob, refreshJobs, toast]);
 }

@@ -28,13 +28,29 @@ colapso dos painéis (persistido em localStorage).
   `ConfigPanel` — os tools **não** renderizam botão próprio.
 - Campos vêm de `src/ui/tools.json` (`fields`), agrupados por
   `group: "primary" | "advanced"`. Avançados ficam no accordion
-  `AdvancedSettings` — **sem contadores/estatísticas** no summary.
+  `AdvancedSettings` — **sem contadores/estatísticas** e **sem campo
+  "argumentos extras (CLI)"**: a UI é 100% form-oriented, a CLI 100%
+  CLI-oriented. Todo flag útil do engine tem um campo de form com tooltip
+  (ex.: FLUX tem sampler/scheduler/HiRes/Control/VRAM como avançados).
+- **Qualidade de campo** (padrão obrigatório para campos novos):
+  - `tooltip` — explicação técnica em PT-BR (ícone de info acessível por
+    hover + teclado) para campos com nome técnico;
+  - `datalist` — sugestões de autocomplete para texto/número livres;
+  - `optionLabels` — rótulos amigáveis para selects (o valor enviado ao CLI
+    continua sendo o original); **texto livre + datalist** em vez de select
+    quando valor custom deve continuar possível;
+  - labels simples em PT-BR, placeholders com exemplos reais;
+  - texto livre + datalist em vez de select quando valor custom deve ser
+    possível (ex.: voice do Piper).
 - Ação de geração: `useSubmitJob(tool)` → `collectValues()` em
   `tools/shared.ts`. **Campos `required` vazios devem ser bloqueados no
   frontend** (o `collectValues` registra `missing` — não confie só na
   validação do servidor; o `continue` de campo vazio jamais deve pular o
   check de required).
 - Uploads usam `UploadArea` (POST `/api/upload`, header `X-Filename`).
+- O help da CLI é **gerado do tools.json** (script
+  `.build-aigametools/gen-helps.py`): toda mudança de campo deve regenerar
+  `aigametools help <grupo>` para manter a correspondência form↔CLI 1:1.
 
 ## Integração entre ferramentas (cadeias)
 
@@ -82,7 +98,7 @@ Regras:
   sobrepõe o conteúdo.
 - Empty state contextual por ferramenta, citando as cadeias possíveis.
 
-## Fila e histórico
+## Fila e histórico (CLI ↔ UI)
 
 - **Popover único** aberto por **um botão só-ícone** na Topbar (relógio + badge
   com o total de jobs ativos). Sem drawer separado e sem texto no botão —
@@ -98,6 +114,13 @@ Regras:
   paginação é só para o histórico do popover.
 - Clique em um item carrega o resultado no viewport e fecha o popover; geração
   nunca bloqueia a navegação.
+- **CLI participando da mesma fila** (mesma máquina, via AppImage): toda
+  geração da CLI com `-o` é registrada em `<data>/jobs/` e aparece em tempo
+  real no Histórico/Assets da UI. O server é o executor quando vivo
+  (heartbeat `server.json` + adoção de metas `queued` de CLI pelo worker);
+  sem UI, a CLI executa localmente sob o lock `queue.lock` — nunca há duas
+  gerações simultâneas no mesmo data dir. Detalhes: `aigametools help` →
+  "Registro e histórico".
 
 ## Painel de Assets
 

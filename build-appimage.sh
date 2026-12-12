@@ -317,6 +317,7 @@ assemble() {
 
   install -m 755 "$APPIMAGE_SRC/AppRun" "$FINAL_APPDIR/AppRun"
   install -m 755 "$SRC_DIR/cli/aigametools" "$FINAL_APPDIR/usr/bin/aigametools"
+  install -m 755 "$SRC_DIR/cli/record_job.py" "$FINAL_APPDIR/usr/bin/aigametools-record-job"
   install -m 644 "$APPIMAGE_SRC/aigametools.desktop" "$FINAL_APPDIR/aigametools.desktop"
   install -m 644 "$APPIMAGE_SRC/aigametools.png" "$FINAL_APPDIR/aigametools.png"
 

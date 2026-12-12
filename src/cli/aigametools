@@ -178,6 +178,39 @@ print_dry_run() {
   printf '\n'
 }
 
+ui_tool_for() {
+  # comando generativo -> id da ferramenta na UI (tools.json). Só comandos que
+  # produzem resultado são registrados no histórico.
+  case "$1:${2:-}" in
+    pipertts:speak) printf '%s\n' "audio.speak" ;;
+    acestepmusic:generate) printf '%s\n' "audio.music" ;;
+    mosssfx:generate) printf '%s\n' "audio.effect" ;;
+    fluximage:generate) printf '%s\n' "image.create" ;;
+    fluximage:edit) printf '%s\n' "image.edit" ;;
+    trellis2model:create|trellis2model:generate) printf '%s\n' "model3d.create" ;;
+    skintokensrig:rig) printf '%s\n' "rig.create" ;;
+    *) return 1 ;;
+  esac
+}
+
+has_output_arg() {
+  local arg
+  for arg in "$@"; do
+    [ "$arg" = "-o" ] && return 0
+    case "$arg" in -o=*) return 0 ;; esac
+  done
+  return 1
+}
+
+strip_no_record() {
+  # remove --no-record da lista (é um flag do dispatcher, não da ferramenta)
+  local arg
+  for arg in "$@"; do
+    [ "$arg" = "--no-record" ] && continue
+    printf '%s\0' "$arg"
+  done
+}
+
 run_tool() {
   local tool="$1"
   shift || true
@@ -189,6 +222,25 @@ run_tool() {
     print_dry_run "$bin" "$@"
     return 0
   fi
+
+  # registro no histórico compartilhado CLI↔UI (desligável com
+  # AIGAMETOOLS_RECORD_JOBS=0 ou --no-record)
+  if [ "${AIGAMETOOLS_RECORD_JOBS:-1}" != "0" ]; then
+    local ui_tool sub recorder
+    sub="${1:-}"
+    if ui_tool="$(ui_tool_for "$tool" "$sub")" && has_output_arg "-o" "$@"; then
+      recorder="$SELF_DIR/record_job.py"
+      [ -f "$recorder" ] || recorder="$BUNDLE/usr/bin/aigametools-record-job"
+      if [ -f "$recorder" ]; then
+        local py="${AIGAMETOOLS_UI_PYTHON:-python3}"
+        [ -x "$py" ] || py="python3"
+        local -a clean_args=()
+        while IFS= read -r -d '' arg; do clean_args+=("$arg"); done < <(strip_no_record "$@")
+        exec "$py" "$recorder" --ui-tool "$ui_tool" --bin "$bin" -- "${clean_args[@]}"
+      fi
+    fi
+  fi
+
   exec "$bin" "$@"
 }
 
@@ -369,6 +421,21 @@ GRUPOS
   model3d create  imagem -> GLB texturizado (TRELLIS.2, ROCm)
   rig create      malha -> esqueleto + skin (SkinTokens, ROCm)
 
+AJUDA POR FERRAMENTA
+  aigametools help audio|image|model3d|rig   opções completas de cada grupo
+  aigametools <grupo> <ação> --help          referência do motor (sd-cli etc.)
+
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
+  dos jobs da UI e o resultado volta para o terminal.
+
+  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
+  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
+  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+
 OUTROS
   aigametools tools          lista as ferramentas
   aigametools info [--json]  versões, bundle e diretório de dados
@@ -381,37 +448,80 @@ OUTROS
   aigametools version        versão do dispatcher
 
 EXEMPLOS
-  aigametools audio speak --text "Olá, tudo bem?" --language pt -o fala.wav
+  aigametools audio speak --text "Olá, tudo bem?" --language pt_BR -o fala.wav
   aigametools audio music --prompt "rock instrumental" --duration 60 -o musica.wav
-  aigametools audio effect "A dog barking in a park." -o dog.wav
-  aigametools image create --prompt "a red fox reading a book" -o fox.png
+  aigametools audio effect "A dog barking in a park." --seconds 5 -o dog.wav
+  aigametools image create --prompt "a red fox" --aspect 16:9 -o fox.png
   aigametools model3d create foto.png -o modelo.glb
   aigametools rig modelo.glb -o modelo_rigged.glb
   aigametools ui --open
 
 O AppImage roda tudo diretamente do bundle.
-Estado/cache: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
-Saídas da UI: <diretório invocado>/.aigametools/outputs
-Uploads da UI: <diretório invocado>/.aigametools/uploads
+Estado/cache/fila: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+Saídas (CLI e UI): <diretório invocado>/.aigametools/outputs
 Nenhum payload é copiado no primeiro uso.
 EOF
 }
 
 help_audio() {
   cat <<'EOF'
-aigametools audio - áudio local
+aigametools audio — áudio local
 
-  aigametools audio speak   Piper TTS (CPU)
-    --text TEXTO | --language ID | --voice ID | -o OUT.wav
-    --length-scale N | --noise-scale N | --noise-w N | --sentence-silence N
+Falar (TTS):
+    --text TEXTO  *
+    --language TEXTO
+    --voice TEXTO
+    --length-scale NÚMERO  — 1.0 = normal; valores maiores deixam mais lento.
+    avançados:
+    --noise-scale NÚMERO
+    --noise-w NÚMERO
+    --sentence-silence NÚMERO
 
-  aigametools audio music   ACE-Step (CPU)
-    --prompt TEXTO | --lyrics TEXTO | --duration S | --instrumental
-    --format wav|flac|mp3 | --seed N | --steps N | -o OUT
+Música:
+    --prompt TEXTO  *
+    --lyrics TEXTO
+    --duration NÚMERO
+    --instrumental
+    --format wav|wav32|flac|mp3|opus|aac
+    --count N
+    avançados:
+    --bpm N
+    --keyscale TEXTO
+    --timesignature TEXTO
+    --seed N
+    --steps N  — Vazio usa o padrão do modelo.
+    --model acestep-v15-turbo|acestep-v15-base
+    --lm acestep-5Hz-lm-0.6B|acestep-5Hz-lm-1.7B
+    --no-lm
+    --sample-query TEXTO  — Modo simples: o LM escreve caption/letra/metadados.
+    --format-input
+    --reference-audio ARQUIVO
+    --lora ARQUIVO
+    --lora-scale NÚMERO
 
-  aigametools audio effect  MOSS SoundEffect (ROCm/gfx1102)
-    "PROMPT EM INGLÊS/CHINÊS" | --seconds S | --steps N | --cfg-scale F
-    --seed N | --negative-prompt TEXTO | -o OUT.wav
+Sound Effect:
+    DESCRIÇÃO_DO_EFEITO  *
+    --seconds NÚMERO
+    avançados:
+    --steps N
+    --cfg-scale NÚMERO
+    --sigma-shift NÚMERO
+    --seed N
+    --negative-prompt TEXTO
+    --max-inference-seconds N
+    --device cuda|cpu
+    --dtype bfloat16|float16|float32
+
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
+  dos jobs da UI e o resultado volta para o terminal.
+
+  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
+  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
+  forma própria (flags) listada abaixo — 1:1 com os campos do form.
 
 A UI única com todos os formulários: aigametools ui
 EOF
@@ -419,12 +529,118 @@ EOF
 
 help_image() {
   cat <<'EOF'
-aigametools image - imagens com FLUX.2 Klein 4B (Vulkan)
+aigametools image — imagens (FLUX.2 Klein 4B, Vulkan)
 
-  create (padrão): --prompt TEXTO | --negative TEXTO | --preset NOME
-                    --profile distilled|base | --aspect 1:1 | -o OUT.png
-  edit:            --ref-image ARQUIVO | --init-image ARQUIVO | --mask ARQUIVO
-                    --prompt TEXTO | --strength 0..1 | -o OUT.png
+Criar imagem:
+    --prompt TEXTO  *
+    --negative TEXTO
+    --preset standard|fast|quality|print|portrait|landscape|edit
+    --aspect 1:1|3:4|4:3|9:16|16:9
+    --batch N
+    avançados:
+    --profile distilled|base
+    --width N
+    --height N
+    --steps N
+    --cfg NÚMERO
+    --seed N
+    --sampling-method TEXTO
+    --scheduler TEXTO
+    --guidance NÚMERO
+    --sigmas TEXTO
+    --clip-skip N
+    --eta NÚMERO
+    --flow-shift NÚMERO
+    --offload-to-cpu
+    --vae-tiling
+    --vae-tile-size TEXTO
+    --vae-tile-overlap TEXTO
+    --vae-on-cpu
+    --clip-on-cpu
+    --flash-attn auto|on|off
+    --backend TEXTO
+    --params-backend TEXTO
+    --threads N
+    --max-vram TEXTO
+    --max-ram TEXTO
+    --cache-mode TEXTO
+    --cache-option TEXTO
+    --disable-image-metadata
+    --hires
+    --hires-scale NÚMERO
+    --hires-width N
+    --hires-height N
+    --hires-steps N
+    --hires-denoising-strength NÚMERO
+    --hires-upscaler TEXTO
+    --hires-sigmas TEXTO
+    --control-image ARQUIVO
+    --control-net TEXTO
+    --control-type openpose|depth|scribble|canny|normal|segment|tile|repaint
+    --control-strength NÚMERO
+    --init-img ARQUIVO
+    --mask ARQUIVO
+
+Editar imagem:
+    --ref-image ARQUIVO  *
+    --prompt TEXTO  *
+    --strength NÚMERO
+    avançados:
+    --init-image ARQUIVO
+    --mask ARQUIVO
+    --negative TEXTO
+    --preset standard|fast|quality|print|portrait|landscape|edit
+    --profile distilled|base
+    --width N
+    --height N
+    --steps N
+    --cfg NÚMERO
+    --seed N
+    --sampling-method TEXTO
+    --scheduler TEXTO
+    --guidance NÚMERO
+    --sigmas TEXTO
+    --clip-skip N
+    --eta NÚMERO
+    --flow-shift NÚMERO
+    --offload-to-cpu
+    --vae-tiling
+    --vae-tile-size TEXTO
+    --vae-tile-overlap TEXTO
+    --vae-on-cpu
+    --clip-on-cpu
+    --flash-attn auto|on|off
+    --backend TEXTO
+    --params-backend TEXTO
+    --threads N
+    --max-vram TEXTO
+    --max-ram TEXTO
+    --cache-mode TEXTO
+    --cache-option TEXTO
+    --disable-image-metadata
+    --hires
+    --hires-scale NÚMERO
+    --hires-width N
+    --hires-height N
+    --hires-steps N
+    --hires-denoising-strength NÚMERO
+    --hires-upscaler TEXTO
+    --hires-sigmas TEXTO
+    --control-image ARQUIVO
+    --control-net TEXTO
+    --control-type openpose|depth|scribble|canny|normal|segment|tile|repaint
+    --control-strength NÚMERO
+
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
+  dos jobs da UI e o resultado volta para o terminal.
+
+  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
+  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
+  forma própria (flags) listada abaixo — 1:1 com os campos do form.
 
 A UI única com todos os formulários: aigametools ui
 EOF
@@ -432,26 +648,71 @@ EOF
 
 help_model3d() {
   cat <<'EOF'
-aigametools model3d - imagem para GLB com TRELLIS.2 (ROCm/gfx1102)
+aigametools model3d — imagem para GLB (TRELLIS.2, ROCm/gfx1102)
 
-  create (padrão): IMAGEM -o OUT.glb
-    --pipeline 512|1024|1024_cascade | --seed N | --steps N
-    --texture-size 1024|2048|4096 | --decimation N | --normal-map
-    --simplifier auto|cumesh|meshopt | --profile low-vram|all-gpu
+Imagem para 3D:
+    IMAGEM_DE_ENTRADA  *
+    --pipeline 512|1024|1024_cascade
+    --steps N
+    --texture-size 1024|2048|4096
+    --decimation N
+    avançados:
+    --seed N
+    --normal-map
+    --remove-hidden
+    --one-sided-remesh
+    --simplifier auto|cumesh|meshopt
+    --profile low-vram|all-gpu
+    --stream
+    --attn auto|flash_attn|sdpa
+    --decode-tiles auto|off|force
+    --bvh gpu|cpu
+    --texture-fill gpu|telea
+    --alpha-mask
 
-  estágios: shape, texture, texture-mesh, preview, artifacts
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
+  dos jobs da UI e o resultado volta para o terminal.
+
+  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
+  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
+  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+
 A UI única com todos os formulários: aigametools ui
 EOF
 }
 
 help_rig() {
   cat <<'EOF'
-aigametools rig - malha para esqueleto + skin com SkinTokens (ROCm/gfx1102)
+aigametools rig — malha para esqueleto + skin (SkinTokens, ROCm/gfx1102)
 
-  create (padrão): MALHA -o OUT.glb
-    --no-transfer | --use-skeleton | --use-postprocess
-    --top-k N | --top-p F | --temperature F | --num-beams N
-    --device auto|cuda|cpu | --json
+Rig de malha:
+    MALHA_(.GLB/.OBJ/.FBX)  *
+    --use-skeleton
+    avançados:
+    --use-transfer
+    --use-postprocess
+    --top-k N
+    --top-p NÚMERO
+    --temperature NÚMERO
+    --repetition-penalty NÚMERO
+    --num-beams N
+    --device auto|cuda|cpu
+    --auto-cpu-fallback
+
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
+  dos jobs da UI e o resultado volta para o terminal.
+
+  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
+  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
+  forma própria (flags) listada abaixo — 1:1 com os campos do form.
 
 A UI única com todos os formulários: aigametools ui
 EOF
@@ -679,7 +940,16 @@ case "$cmd" in
   schema) schema_main "$@" ;;
   setup|install) setup_main "$@" ;;
   unsetup|uninstall) unsetup_main "$@" ;;
-  help|-h|--help|"") help_main "$@" ;;
+  help|-h|--help)
+    case "${1:-}" in
+      audio) help_audio ;;
+      image) help_image ;;
+      model3d) help_model3d ;;
+      rig) help_rig ;;
+      ""|-h|--help) help_main ;;
+      *) help_main ;;
+    esac
+    ;;
   version|--version|-V) printf '%s\n' "$AIGAMETOOLS_VERSION" ;;
   run)
     [ $# -gt 0 ] || die "uso: aigametools run <tool> ..."

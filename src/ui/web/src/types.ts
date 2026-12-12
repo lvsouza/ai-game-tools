@@ -26,6 +26,12 @@ export interface ToolField {
   omit_true?: boolean;
   /** UI-only metadata: which section renders the field. */
   group?: "primary" | "advanced";
+  /** Sugestões de autocomplete para inputs de texto/número. */
+  datalist?: string[];
+  /** Explicação técnica acessível (ícone de info + tooltip). */
+  tooltip?: string;
+  /** Rótulos amigáveis para as opções de um select (o valor enviado é o original). */
+  optionLabels?: Record<string, string>;
 }
 
 export interface ToolUI {

@@ -3,6 +3,59 @@ import type { ToolField } from "../types";
 import { IconChevronRight } from "./icons";
 import { UploadArea } from "./UploadArea";
 
+/** Ícone de informação com tooltip acessível (hover + teclado). */
+function InfoTip({ text }: { text: string }) {
+  return (
+    <span
+      className="info-tip"
+      tabIndex={0}
+      role="note"
+      aria-label={text}
+      data-tooltip={text}
+    >
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4" />
+        <path d="M12 8h.01" />
+      </svg>
+    </span>
+  );
+}
+
+function FieldLabel({
+  htmlFor,
+  id,
+  field,
+  labelOverride,
+  required,
+}: {
+  htmlFor?: string;
+  id: string;
+  field: ToolField;
+  labelOverride?: string;
+  required?: boolean;
+}) {
+  return (
+    <label htmlFor={htmlFor ?? id} className="field-label-row">
+      <span>
+        {labelOverride || field.label}
+        {(required ?? field.required) && <span className="req">*</span>}
+      </span>
+      {field.tooltip && <InfoTip text={field.tooltip} />}
+    </label>
+  );
+}
+
+function Datalist({ id, values }: { id: string; values: string[] }) {
+  return (
+    <datalist id={id}>
+      {values.map((value) => (
+        <option key={value} value={value} />
+      ))}
+    </datalist>
+  );
+}
+
 interface PromptEditorProps {
   field?: ToolField;
   label?: string;
@@ -120,12 +173,7 @@ interface FieldRendererProps {
  */
 export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
   const id = useId();
-  const label = (
-    <label htmlFor={id}>
-      {field.label}
-      {field.required && <span className="req">*</span>}
-    </label>
-  );
+  const datalistId = `${id}-options`;
 
   if (field.type === "file") {
     if (!toolId) {
@@ -146,7 +194,10 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
         />
         <span className="track" />
         <span className="switch-text">
-          <span className="switch-title">{field.label}</span>
+          <span className="switch-title">
+            {field.label}
+            {field.tooltip && <InfoTip text={field.tooltip} />}
+          </span>
           {field.help && <span className="switch-help">{field.help}</span>}
         </span>
       </label>
@@ -158,23 +209,27 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       field.min !== undefined && field.max !== undefined && field.max - field.min <= 620;
     return (
       <div className="field">
-        {label}
+        <FieldLabel id={id} field={field} />
         {asSlider ? (
           <SliderField field={field} value={value} onChange={onChange} />
         ) : (
-          <input
-            id={id}
-            type="number"
-            min={field.min}
-            max={field.max}
-            step={field.type === "integer" ? 1 : field.step ?? "any"}
-            placeholder={field.placeholder ?? "padrão"}
-            value={value === undefined || value === null ? "" : String(value)}
-            onChange={(event) => {
-              const raw = event.target.value;
-              onChange(raw === "" ? "" : Number(raw));
-            }}
-          />
+          <>
+            <input
+              id={id}
+              type="number"
+              min={field.min}
+              max={field.max}
+              step={field.type === "integer" ? 1 : field.step ?? "any"}
+              placeholder={field.placeholder ?? "padrão"}
+              value={value === undefined || value === null ? "" : String(value)}
+              onChange={(event) => {
+                const raw = event.target.value;
+                onChange(raw === "" ? "" : Number(raw));
+              }}
+              list={field.datalist?.length ? datalistId : undefined}
+            />
+            {field.datalist?.length ? <Datalist id={datalistId} values={field.datalist} /> : null}
+          </>
         )}
         {field.help && <p className="hint">{field.help}</p>}
       </div>
@@ -184,7 +239,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
   if (field.type === "select") {
     return (
       <div className="field">
-        {label}
+        <FieldLabel id={id} field={field} />
         <select
           id={id}
           value={value === undefined || value === null ? "" : String(value)}
@@ -193,7 +248,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
           {field.default === undefined && <option value="">padrão</option>}
           {(field.options || []).map((option) => (
             <option key={option} value={option}>
-              {option}
+              {field.optionLabels?.[option] ?? option}
             </option>
           ))}
         </select>
@@ -208,14 +263,18 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
 
   return (
     <div className="field">
-      {label}
-      <input
-        id={id}
-        type="text"
-        placeholder={field.placeholder ?? "padrão"}
-        value={typeof value === "string" ? value : ""}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      <FieldLabel id={id} field={field} />
+      <>
+        <input
+          id={id}
+          type="text"
+          placeholder={field.placeholder ?? "padrão"}
+          value={typeof value === "string" ? value : ""}
+          onChange={(event) => onChange(event.target.value)}
+          list={field.datalist?.length ? datalistId : undefined}
+        />
+        {field.datalist?.length ? <Datalist id={datalistId} values={field.datalist} /> : null}
+      </>
       {field.help && <p className="hint">{field.help}</p>}
     </div>
   );

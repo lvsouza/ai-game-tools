@@ -25,7 +25,6 @@ export type AssetsTab = "assets" | "details";
 
 type ValuesMap = Record<string, Record<string, unknown>>;
 type FilesMap = Record<string, Record<string, FileMeta>>;
-type AdvancedMap = Record<string, string>;
 
 interface WorkspaceContextValue {
   config: ToolsConfig | null;
@@ -39,8 +38,6 @@ interface WorkspaceContextValue {
   setValue: (toolId: string, field: string, value: unknown) => void;
   getFile: (toolId: string, field: string) => FileMeta | undefined;
   setFile: (toolId: string, field: string, meta: FileMeta | null) => void;
-  getAdvanced: (toolId: string) => string;
-  setAdvanced: (toolId: string, value: string) => void;
 
   jobs: JobSummary[];
   refreshJobs: () => Promise<void>;
@@ -97,7 +94,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [toolId, setToolIdState] = useState<string | null>(() => readStorage(TOOL_KEY));
   const [valuesRef, setValuesRef] = useState<ValuesMap>({});
   const [filesRef, setFilesRef] = useState<FilesMap>({});
-  const [advancedRef, setAdvancedRef] = useState<AdvancedMap>({});
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -205,11 +201,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const getAdvanced = useCallback((id: string) => advancedRef[id] ?? "", [advancedRef]);
-  const setAdvanced = useCallback((id: string, value: string) => {
-    setAdvancedRef((current) => ({ ...current, [id]: value }));
-  }, []);
-
   const selectJob = useCallback(
     (jobId: string | null, opts?: { switchTool?: boolean }) => {
       setSelectedJobId(jobId);
@@ -272,8 +263,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
-      getAdvanced,
-      setAdvanced,
       jobs,
       refreshJobs,
       selectedJobId,
@@ -303,8 +292,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
-      getAdvanced,
-      setAdvanced,
       jobs,
       refreshJobs,
       selectedJobId,
