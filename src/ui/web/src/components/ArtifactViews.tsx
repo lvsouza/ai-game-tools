@@ -5,7 +5,7 @@ import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconReference, IconCube, IconWand, IconMusic } from "./icons";
 import type { ComponentType } from "react";
-import type { Artifact } from "../types";
+import type { Artifact, JobSnapshot } from "../types";
 
 /**
  * Reuses a generated artifact in another tool: downloads the blob and uploads
@@ -54,10 +54,11 @@ export interface ArtifactAction {
  */
 export function useArtifactActions(
   artifact: Artifact | null,
-  sourceToolId: string | null
+  sourceToolId: string | null,
+  sourceJob?: JobSnapshot | null
 ): ArtifactAction[] {
   const sendAsReference = useArtifactAsReference();
-  const { toolId } = useWorkspace();
+  const { toolId, setToolId, setValue, setFile, toast } = useWorkspace();
 
   return useMemo(() => {
     if (!artifact) return [];
@@ -79,15 +80,47 @@ export function useArtifactActions(
         IconWand,
         "edit"
       );
-      chain("model3d.create", "image", "Imagem para 3D", IconCube, "to3d");
-    } else if (artifact.type === "model" && sourceToolId === "model3d.create") {
-      // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
-      chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");
+      chain("model3d.shape", "image", "Imagem para Shape 3D", IconCube, "to3d");
+    } else if (artifact.type === "model") {
+      const storedSource = sourceJob?.values?.source_job;
+      const parentId = storedSource ? String(storedSource) : null;
+      const isShape = sourceToolId === "model3d.shape";
+      const canNativeTexture =
+        isShape ||
+        (sourceToolId === "model3d.texture" &&
+          String(sourceJob?.values?.texture_mode || "") === "shape" &&
+          !!parentId);
+      if (canNativeTexture && sourceJob) {
+        actions.push({
+          id: "texture",
+          label: isShape ? "Texturizar shape" : "Regerar textura",
+          icon: IconWand,
+          run: () => {
+            setToolId("model3d.texture");
+            setValue("model3d.texture", "texture_mode", "shape");
+            setValue(
+              "model3d.texture",
+              "source_job",
+              isShape ? sourceJob.id : parentId || sourceJob.id
+            );
+            setFile("model3d.texture", "mesh", null);
+            toast("Ajuste a seed e clique em Gerar.", "info");
+          },
+        });
+      }
+      if (
+        sourceToolId === "model3d.create" ||
+        sourceToolId === "model3d.shape" ||
+        sourceToolId === "model3d.texture"
+      ) {
+        // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
+        chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");
+      }
     } else if (artifact.type === "audio" && (sourceToolId === "audio.speak" || sourceToolId === "audio.effect")) {
       chain("audio.music", "reference_audio", "Usar como referência musical", IconMusic, "toMusic");
     }
     return actions;
-  }, [artifact, sourceToolId, toolId, sendAsReference]);
+  }, [artifact, sourceToolId, sourceJob, toolId, sendAsReference, setToolId, setValue, setFile, toast]);
 }
 
 interface ReferenceAction {
@@ -126,7 +159,7 @@ export function ImageResultView({ artifacts, referenceActions }: ImageResultView
               className={`gallery-thumb${position === selected ? " active" : ""}`}
               onClick={() => setIndex(position)}
             >
-              <img src={artifact.url} alt={artifact.name} loading="lazy" />
+              <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
               <span className="idx">{position + 1}</span>
             </button>
           ))}
@@ -151,6 +184,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
         src={artifact.url}
         alt={artifact.name}
         loading="lazy"
+        draggable={false}
         onClick={() => openLightbox(artifact.url, artifact.name)}
       />
       <div className="image-hover-actions">

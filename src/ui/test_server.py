@@ -121,6 +121,48 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(data["uploads_dir"], self.uploads_dir)
         self.assertEqual(data["outputs_dir"], self.outputs_dir)
 
+    def test_ui_state_defaults_and_updates(self) -> None:
+        status, data = self.request_json("GET", "/api/ui-state")
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertTrue(data["sidebars"]["config"])
+        self.assertTrue(data["sidebars"]["assets"])
+        self.assertTrue(data["random_seed"]["model3d.shape"])
+
+        status, data = self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={"sidebars": {"assets": False}, "random_seed": {"model3d.shape": False}},
+        )
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertFalse(data["sidebars"]["assets"])
+        self.assertFalse(data["random_seed"]["model3d.shape"])
+
+        status, data = self.request_json("GET", "/api/ui-state")
+        data = cast(dict[str, Any], data)
+        self.assertFalse(data["sidebars"]["assets"])
+        self.assertFalse(data["random_seed"]["model3d.shape"])
+
+    def test_shape_integrated_builds_generate_command(self) -> None:
+        tool = self.manager.tools["model3d.shape"]
+        commands, output = self.manager._build_commands(
+            tool,
+            {
+                "image": "/tmp/input.png",
+                "mode": "integrated",
+                "pipeline": "512",
+                "seed": 42,
+                "steps": 12,
+                "texture_size": "2048",
+                "decimation": 200000,
+            },
+            "",
+            "/tmp/job",
+        )
+        self.assertEqual(commands[0][1:3], ["model3d", "generate"])
+        self.assertIn(output, commands[0])
+
     def test_static_assets_are_served(self) -> None:
         status, body, headers = self.request("GET", "/assets/app.js")
         self.assertEqual(status, 200)
@@ -242,12 +284,21 @@ class UITestCase(unittest.TestCase):
         for tool_id, tool in self.manager.tools.items():
             values: dict[str, Any] = {}
             for field in tool.get("fields", []):
+                if field.get("type") == "checkbox":
+                    values[field["name"]] = field.get("default") is True
+                elif field.get("default") is not None:
+                    values[field["name"]] = field["default"]
                 if field.get("required"):
                     values[field["name"]] = "/tmp/input.bin" if field.get("type") == "file" else "x"
-            command, output = self.manager._build_command(tool, values, "--extra 1", "/tmp/job")
-            self.assertEqual(command[1 : 1 + len(tool["command"])], tool["command"], tool_id)
-            self.assertIn(output, command, tool_id)
-            self.assertIn("--extra", command, tool_id)
+            commands, output = self.manager._build_commands(tool, values, "--extra 1", "/tmp/job")
+            self.assertTrue(commands, tool_id)
+            first = commands[0]
+            self.assertEqual(first[1 : 1 + len(tool["command"])], tool["command"], tool_id)
+            if (tool.get("output") or {}).get("none"):
+                self.assertNotIn(output, commands[-1], tool_id)
+            else:
+                self.assertIn(output, commands[-1], tool_id)
+            self.assertIn("--extra", commands[-1], tool_id)
 
     def test_mock_all_tools(self) -> None:
         status, upload = self.request_json(
@@ -263,6 +314,12 @@ class UITestCase(unittest.TestCase):
             "image.create": {"prompt": "cat"},
             "image.edit": {"ref_image": path, "prompt": "edit"},
             "model3d.create": {"image": path},
+            "model3d.shape": {"image": path, "mode": "staged"},
+            "model3d.texture": {
+                "texture_mode": "mesh",
+                "mesh": path,
+                "reference_image": path,
+            },
             "rig.create": {"input": path},
         }
         for tool, values in cases.items():
@@ -311,6 +368,36 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(any("preview" in name for name in names))
         self.assertTrue(any(a.get("primary") for a in job["artifacts"]))
         self.assertTrue(all(name.startswith("model3d-create-") for name in names))
+
+    def test_texture_stage_reuses_shape_job(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "shape-input.png"}
+        )
+        self.assertEqual(status, 200, upload)
+        upload = cast(dict[str, Any], upload)
+        shape_id = self.submit(
+            "model3d.shape",
+            {"image": upload["path"], "mode": "shape", "mock_sleep": 0.05},
+        )
+        shape_job = self.wait_status(shape_id, {"done", "error", "canceled"})
+        self.assertEqual(shape_job["status"], "done", shape_job.get("error"))
+        self.assertTrue(any(a["type"] == "model" for a in shape_job["artifacts"]))
+
+        texture_id = self.submit(
+            "model3d.texture",
+            {"texture_mode": "shape", "source_job": shape_id, "mock_sleep": 0.05},
+        )
+        texture_job = self.wait_status(texture_id, {"done", "error", "canceled"})
+        self.assertEqual(texture_job["status"], "done", texture_job.get("error"))
+        self.assertEqual(texture_job["parent_job_id"], shape_id)
+        self.assertEqual(texture_job["pipeline_id"], shape_job["pipeline_id"])
+        self.assertTrue(any(a["name"].endswith(".glb") for a in texture_job["artifacts"]))
+        self.assertTrue(
+            os.path.isfile(os.path.join(texture_job["job_dir"], "shape", "mock", "mesh.glb"))
+        )
+        self.assertTrue(
+            os.path.isfile(os.path.join(texture_job["job_dir"], "background", "mock", "rgba.png"))
+        )
 
     def test_invalid_workspace_is_rejected(self) -> None:
         data_dir = tempfile.mkdtemp(prefix="ui-invalid-", dir=BASE_TMP)

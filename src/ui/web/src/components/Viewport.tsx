@@ -65,7 +65,11 @@ function emptyHint(toolId: string | null): string {
     case "image.edit":
       return "Envie a imagem original (gere uma em Criar imagem e use \"Editar esta imagem\"), descreva a edição e compare antes/depois aqui.";
     case "model3d.create":
-      return "Envie uma imagem do objeto (ou gere uma em Criar imagem e use \"Imagem para 3D\") e inspecione o modelo aqui.";
+      return "Envie uma imagem do objeto (ou gere uma em Criar imagem e use \"Imagem para 3D\") e inspecione o modelo aqui. Este modo não preserva shape/state.";
+    case "model3d.shape":
+      return "Gere o shape a partir de uma imagem. Com \"Gerar textura agora\" desligado, o mesh e o state.pt ficam salvos para texturizar depois.";
+    case "model3d.texture":
+      return "Escolha um shape concluído ou envie uma malha e uma referência para gerar novas texturas. Depois é possível rigar o resultado.";
     case "rig.create":
       return "Envie uma malha .glb/.gltf/.obj/.fbx — gere uma em Imagem para 3D e use \"Rigar esta malha\". O modelo rigado aparece aqui.";
     case "audio.speak":
@@ -126,7 +130,7 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
     );
   }
 
-  if (toolId === "model3d.create") {
+  if (toolId === "model3d.create" || toolId === "model3d.shape" || toolId === "model3d.texture") {
     const previews = images;
     return (
       <div className="viewport-body">
@@ -141,7 +145,7 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
           <div className="viewport-strip">
             {previews.map((artifact) => (
               <a key={artifact.url} className="strip-thumb" href={artifact.url} target="_blank" rel="noopener">
-                <img src={artifact.url} alt={artifact.name} loading="lazy" />
+                <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
               </a>
             ))}
           </div>
@@ -201,7 +205,7 @@ function ToolViewport({ job, toolId }: ToolViewportProps) {
 function FloatingActions({ job }: { job: JobSnapshot }) {
   const { openLightbox } = useWorkspace();
   const primary = job.artifacts.find((item) => item.primary) || job.artifacts[0];
-  const actions = useArtifactActions(primary || null, job.tool);
+  const actions = useArtifactActions(primary || null, job.tool, job);
   if (!primary) return null;
   return (
     <div className="viewport-actions">

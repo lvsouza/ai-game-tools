@@ -9,7 +9,8 @@ import type { ToolConfig } from "../types";
  * posts the job and selects it so the result panel follows it live.
  */
 export function useSubmitJob(tool: ToolConfig | null) {
-  const { getValue, getFile, selectJob, refreshJobs, toast } = useWorkspace();
+  const { getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast } =
+    useWorkspace();
 
   return useCallback(async () => {
     if (!tool) return false;
@@ -20,6 +21,19 @@ export function useSubmitJob(tool: ToolConfig | null) {
       toast(`Preencha os campos obrigatórios: ${missing.join(", ")}`, "error");
       return false;
     }
+
+    let usedSeed: number | null = null;
+    if (getRandomSeed(tool.id)) {
+      const seedField = (tool.fields || []).find(
+        (field) => field.name === "seed" || field.name.endsWith("_seed")
+      );
+      if (seedField) {
+        usedSeed = Math.floor(Math.random() * 2_147_483_647);
+        values[seedField.name] = usedSeed;
+        setValue(tool.id, seedField.name, usedSeed);
+      }
+    }
+
     try {
       const job = await api.createJob({
         tool: tool.id,
@@ -27,12 +41,17 @@ export function useSubmitJob(tool: ToolConfig | null) {
         advanced: "",
       });
       selectJob(job.id);
-      toast("Job enviado para a fila.", "ok");
+      toast(
+        usedSeed === null
+          ? "Job enviado para a fila."
+          : `Job enviado para a fila (seed ${usedSeed}).`,
+        "ok"
+      );
       void refreshJobs();
       return true;
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
       return false;
     }
-  }, [tool, getValue, getFile, selectJob, refreshJobs, toast]);
+  }, [tool, getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast]);
 }

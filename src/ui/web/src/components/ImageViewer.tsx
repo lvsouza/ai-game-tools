@@ -20,6 +20,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
         src={artifact.url}
         alt={artifact.name}
         loading="lazy"
+        draggable={false}
         onClick={() => openLightbox(artifact.url, artifact.name)}
       />
       <div className="image-hover-actions">
@@ -76,7 +77,7 @@ export function Lightbox() {
           <IconX size={16} />
         </button>
       </div>
-      <img src={lightbox.url} alt={lightbox.name} onClick={(event) => event.stopPropagation()} />
+      <img src={lightbox.url} alt={lightbox.name} draggable={false} onClick={(event) => event.stopPropagation()} />
       <span className="lightbox-name">{lightbox.name}</span>
     </div>
   );

@@ -24,6 +24,7 @@ interface AssetDragPayload {
   url: string;
   name: string;
   type: string;
+  thumbnail?: string;
 }
 
 function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetDragPayload | null {
@@ -32,7 +33,12 @@ function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetD
   try {
     const parsed = JSON.parse(raw) as Partial<AssetDragPayload>;
     if (parsed.url && parsed.name && parsed.type) {
-      return { url: parsed.url, name: parsed.name, type: parsed.type };
+      return {
+        url: parsed.url,
+        name: parsed.name,
+        type: parsed.type,
+        thumbnail: typeof parsed.thumbnail === "string" ? parsed.thumbnail : undefined,
+      };
     }
   } catch {
     /* não é um asset arrastado */
@@ -43,14 +49,17 @@ function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetD
 /** Drag & drop de um asset do painel de Assets: baixa e envia via /api/upload. */
 function useAssetDrop() {
   const { toast } = useWorkspace();
-  return async (payload: AssetDragPayload, apply: (meta: { path: string; name: string; size: number }) => void) => {
+  return async (
+    payload: AssetDragPayload,
+    apply: (meta: { path: string; name: string; size: number }, thumbnail?: string) => void
+  ) => {
     try {
       const response = await fetch(payload.url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const file = new File([blob], payload.name, { type: blob.type || "application/octet-stream" });
       const result = await api.upload(file, file.name);
-      apply(result);
+      apply(result, payload.thumbnail);
       toast(`${payload.name} aplicado do painel de assets.`, "ok");
     } catch (error) {
       toast(
@@ -71,12 +80,17 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   const assetDrop = useAssetDrop();
 
   const applyFile = useCallback(
-    (result: { path: string; name: string; size: number }, blobUrl?: string) => {
+    (
+      result: { path: string; name: string; size: number },
+      blobUrl?: string,
+      thumbnailUrl?: string
+    ) => {
       setFile(toolId, field.name, {
         path: result.path,
         name: result.name,
         size: result.size,
         blobUrl,
+        thumbnailUrl,
       });
     },
     [toolId, field.name, setFile]
@@ -111,8 +125,13 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       const asset = readAssetPayload(event.dataTransfer);
       if (asset) {
         setUploading(true);
-        void assetDrop(asset, (result) => applyFile(result, asset.type === "image" ? asset.url : undefined))
-          .finally(() => setUploading(false));
+        void assetDrop(asset, (result, thumbnail) =>
+          applyFile(
+            result,
+            asset.type === "image" ? asset.url : undefined,
+            thumbnail
+          )
+        ).finally(() => setUploading(false));
         return;
       }
       const file = event.dataTransfer.files?.[0];
@@ -131,8 +150,13 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           </label>
         ) : null}
         <div className="upload-filled">
-          {preview && meta.blobUrl ? (
-            <img className="upload-thumb" src={meta.blobUrl} alt={meta.name} />
+          {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
+            <img
+              className="upload-thumb"
+              src={meta.thumbnailUrl || meta.blobUrl}
+              alt={meta.name}
+              draggable={false}
+            />
           ) : preview ? (
             <div className="upload-thumb placeholder">
               <IconFile size={22} />

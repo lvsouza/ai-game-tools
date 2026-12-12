@@ -20,11 +20,12 @@
    ]
   },
   {
-   "id": "model3d",
-   "label": "3D",
-   "tools": [
-    "model3d.create"
-   ]
+      "id": "model3d",
+      "label": "3D",
+      "tools": [
+        "model3d.shape",
+        "model3d.texture"
+      ]
   },
   {
    "id": "rig",
@@ -1733,10 +1734,11 @@
     "tagline": "Edite e compare imagens com FLUX.2 Klein 4B."
    }
   },
-  "model3d.create": {
-   "label": "Imagem para 3D",
-   "category": "model3d",
-   "description": "Imagem para GLB texturizado com TRELLIS.2. ROCm/gfx1102.",
+    "model3d.create": {
+      "label": "3D rápido",
+      "category": "model3d",
+      "stage": "full",
+      "description": "Imagem para GLB texturizado em uma passada (sem etapas salvas). ROCm/gfx1102.",
    "command": [
     "model3d",
     "create"
@@ -2000,15 +2002,504 @@
      "tooltip": "Usa o alfa da imagem para recortar o objeto do fundo."
     }
    ],
-   "ui": {
-    "icon": "model3d",
-    "tagline": "Imagem em modelo 3D texturizado com TRELLIS.2."
-   }
-  },
-  "rig.create": {
-   "label": "Rig de malha",
-   "category": "rig",
-   "description": "Malha 3D para esqueleto + skin com SkinTokens. ROCm/gfx1102.",
+      "ui": {
+        "icon": "model3d",
+        "tagline": "Rápido: imagem em GLB texturizado, sem preservar shape/state."
+      }
+    },
+    "model3d.shape": {
+      "label": "Shape 3D",
+      "category": "model3d",
+      "stage": "shape",
+      "description": "Imagem para shape 3D. Escolha apenas shape, shape + textura ou shape + textura integrada.",
+      "command": [
+        "model3d",
+        "shape"
+      ],
+      "job_arg": "--job",
+      "keep_job_dir": true,
+      "output": {
+        "ext": "glb",
+        "none": true,
+        "globs": [
+          "output.glb",
+          "texture/*/model.glb",
+          "shape/*/mesh.glb"
+        ]
+      },
+      "artifacts": [
+        {
+          "type": "model",
+          "glob": "output.glb"
+        },
+        {
+          "type": "model",
+          "glob": "texture/*/model.glb"
+        },
+        {
+          "type": "image",
+          "glob": "texture/*/thumbnail.png"
+        },
+        {
+          "type": "model",
+          "glob": "shape/*/mesh.glb"
+        },
+        {
+          "type": "model",
+          "glob": "shape/*/preview.glb"
+        },
+        {
+          "type": "image",
+          "glob": "shape/*/thumbnail.png"
+        },
+        {
+          "type": "image",
+          "glob": "background/*/rgba.png"
+        }
+      ],
+      "pipeline": [
+        {
+          "command": [
+            "model3d",
+            "generate"
+          ],
+          "fields": [
+            "image",
+            "pipeline",
+            "seed",
+            "steps",
+            "texture_size",
+            "decimation"
+          ],
+          "when": {
+            "field": "mode",
+            "equals": "integrated"
+          },
+          "output": {
+            "arg": "-o",
+            "ext": "glb"
+          }
+        },
+        {
+          "command": [
+            "model3d",
+            "shape"
+          ],
+          "fields": [
+            "image",
+            "pipeline",
+            "seed",
+            "steps"
+          ],
+          "when_in": {
+            "field": "mode",
+            "values": [
+              "shape",
+              "staged"
+            ]
+          }
+        },
+        {
+          "command": [
+            "model3d",
+            "texture"
+          ],
+          "fields": [
+            "seed",
+            "steps",
+            "texture_size",
+            "faces",
+            "simplifier",
+            "normal_map",
+            "remove_hidden",
+            "alpha_mask"
+          ],
+          "when": {
+            "field": "mode",
+            "equals": "staged"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "image",
+          "label": "Imagem de entrada",
+          "type": "file",
+          "positional": true,
+          "accept": "image/*",
+          "required": true,
+          "group": "primary"
+        },
+        {
+          "name": "pipeline",
+          "label": "Pipeline",
+          "type": "select",
+          "arg": "--pipeline",
+          "options": [
+            "512",
+            "1024",
+            "1024_cascade"
+          ],
+          "default": "512",
+          "group": "primary"
+        },
+        {
+          "name": "mode",
+          "label": "Modo",
+          "type": "select",
+          "options": [
+            "shape",
+            "staged",
+            "integrated"
+          ],
+          "optionLabels": {
+            "shape": "Apenas shape",
+            "staged": "Shape + Textura",
+            "integrated": "Shape + Textura integrada"
+          },
+          "default": "staged",
+          "group": "primary"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": 42,
+          "group": "primary"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "default": 12,
+          "min": 4,
+          "max": 50,
+          "group": "primary"
+        },
+        {
+          "name": "texture_size",
+          "label": "Textura",
+          "type": "select",
+          "arg": "--texture-size",
+          "options": [
+            "1024",
+            "2048",
+            "4096"
+          ],
+          "default": "2048",
+          "group": "primary"
+        },
+        {
+          "name": "faces",
+          "label": "Faces alvo",
+          "type": "integer",
+          "arg": "--faces",
+          "default": 200000,
+          "min": 5000,
+          "max": 1000000,
+          "group": "primary"
+        },
+        {
+          "name": "simplifier",
+          "label": "Simplifier",
+          "type": "select",
+          "arg": "--simplifier",
+          "options": [
+            "auto",
+            "cumesh",
+            "meshopt"
+          ],
+          "default": "auto",
+          "group": "advanced"
+        },
+        {
+          "name": "normal_map",
+          "label": "Normal map",
+          "type": "checkbox",
+          "arg": "--normal-map",
+          "false_arg": "--no-normal-map",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "remove_hidden",
+          "label": "Remover faces internas",
+          "type": "checkbox",
+          "arg": "--remove-hidden",
+          "false_arg": "--no-remove-hidden",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "alpha_mask",
+          "label": "Alpha mask",
+          "type": "checkbox",
+          "arg": "--alpha-mask",
+          "group": "advanced"
+        },
+        {
+          "name": "decimation",
+          "label": "Faces alvo (integrada)",
+          "type": "integer",
+          "arg": "--decimation",
+          "default": 200000,
+          "min": 5000,
+          "max": 1000000,
+          "group": "primary"
+        }
+      ],
+      "ui": {
+        "icon": "model3d",
+        "tagline": "Shape 3D: escolha apenas shape, shape + textura ou shape + textura integrada."
+      }
+    },
+    "model3d.texture": {
+      "label": "Textura 3D",
+      "category": "model3d",
+      "stage": "texture",
+      "description": "Gere ou regenere a textura de um shape ou de uma malha GLB/OBJ usando TRELLIS.2.",
+      "command": [
+        "model3d",
+        "texture"
+      ],
+      "job_arg": "--job",
+      "keep_job_dir": true,
+      "output": {
+        "ext": "glb",
+        "none": true,
+        "glob": "texture/*/model.glb"
+      },
+      "artifacts": [
+        {
+          "type": "model",
+          "glob": "texture/*/model.glb"
+        },
+        {
+          "type": "image",
+          "glob": "texture/*/thumbnail.png"
+        }
+      ],
+      "pipeline": [
+        {
+          "command": [
+            "model3d",
+            "background"
+          ],
+          "fields": [
+            "reference_image"
+          ],
+          "when": {
+            "field": "texture_mode",
+            "equals": "mesh"
+          },
+          "when_file": "reference_image"
+        },
+        {
+          "command": [
+            "model3d",
+            "texture"
+          ],
+          "fields": [
+            "seed",
+            "steps",
+            "texture_size",
+            "faces",
+            "simplifier",
+            "normal_map",
+            "remove_hidden",
+            "alpha_mask"
+          ],
+          "when": {
+            "field": "texture_mode",
+            "equals": "shape"
+          }
+        },
+        {
+          "command": [
+            "model3d",
+            "texture-mesh"
+          ],
+          "fields": [
+            "mesh",
+            "seed",
+            "steps",
+            "texture_size",
+            "faces",
+            "simplifier",
+            "normal_map",
+            "remove_hidden",
+            "alpha_mask",
+            "resolution",
+            "remesh"
+          ],
+          "when": {
+            "field": "texture_mode",
+            "equals": "mesh"
+          }
+        }
+      ],
+      "fields": [
+        {
+          "name": "texture_mode",
+          "label": "Origem da textura",
+          "type": "select",
+          "options": [
+            "shape",
+            "mesh"
+          ],
+          "default": "shape",
+          "group": "primary"
+        },
+        {
+          "name": "source_job",
+          "label": "Shape de origem",
+          "type": "job",
+          "group": "primary"
+        },
+        {
+          "name": "mesh",
+          "label": "Malha (.glb/.gltf/.obj)",
+          "type": "file",
+          "arg": "--mesh",
+          "accept": ".glb,.gltf,.obj",
+          "group": "primary"
+        },
+        {
+          "name": "reference_job",
+          "label": "Referência do projeto",
+          "type": "job",
+          "group": "primary"
+        },
+        {
+          "name": "reference_image",
+          "label": "Imagem de referência",
+          "type": "file",
+          "arg": "--image",
+          "accept": "image/*",
+          "group": "primary"
+        },
+        {
+          "name": "seed",
+          "label": "Seed",
+          "type": "integer",
+          "arg": "--seed",
+          "default": 42,
+          "group": "primary"
+        },
+        {
+          "name": "steps",
+          "label": "Steps",
+          "type": "integer",
+          "arg": "--steps",
+          "default": 12,
+          "min": 1,
+          "max": 50,
+          "group": "primary"
+        },
+        {
+          "name": "texture_size",
+          "label": "Textura",
+          "type": "select",
+          "arg": "--texture-size",
+          "options": [
+            "1024",
+            "2048",
+            "4096"
+          ],
+          "default": "2048",
+          "group": "primary"
+        },
+        {
+          "name": "faces",
+          "label": "Faces alvo",
+          "type": "integer",
+          "arg": "--faces",
+          "default": 200000,
+          "min": 5000,
+          "max": 1000000,
+          "group": "primary"
+        },
+        {
+          "name": "simplifier",
+          "label": "Simplifier",
+          "type": "select",
+          "arg": "--simplifier",
+          "options": [
+            "auto",
+            "cumesh",
+            "meshopt"
+          ],
+          "default": "auto",
+          "group": "advanced"
+        },
+        {
+          "name": "normal_map",
+          "label": "Normal map",
+          "type": "checkbox",
+          "arg": "--normal-map",
+          "false_arg": "--no-normal-map",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "remove_hidden",
+          "label": "Remover faces internas",
+          "type": "checkbox",
+          "arg": "--remove-hidden",
+          "false_arg": "--no-remove-hidden",
+          "default": true,
+          "omit_true": true,
+          "group": "advanced"
+        },
+        {
+          "name": "alpha_mask",
+          "label": "Alpha mask",
+          "type": "checkbox",
+          "arg": "--alpha-mask",
+          "group": "advanced"
+        },
+        {
+          "name": "resolution",
+          "label": "Resolução latente (malha)",
+          "type": "select",
+          "arg": "--opt",
+          "value_prefix": "resolution=",
+          "options": [
+            "1024",
+            "512"
+          ],
+          "default": "1024",
+          "group": "advanced"
+        },
+        {
+          "name": "remesh",
+          "label": "Remesh da malha",
+          "type": "select",
+          "arg": "--opt",
+          "value_prefix": "remesh=",
+          "options": [
+            "true",
+            "false"
+          ],
+          "default": "true",
+          "group": "advanced"
+        }
+      ],
+      "ui": {
+        "icon": "texture",
+        "tagline": "Textura 3D: use o state de um shape ou texturize uma malha externa."
+      }
+    },
+    "rig.create": {
+      "label": "Rig de malha",
+      "category": "rig",
+      "stage": "rig",
+      "description": "Malha 3D para esqueleto + skin com SkinTokens. ROCm/gfx1102.",
    "command": [
     "rig",
     "create"

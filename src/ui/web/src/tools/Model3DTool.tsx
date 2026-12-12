@@ -17,8 +17,8 @@ export function Model3DTool() {
       <UploadArea toolId={tool.id} field={fields.image} preview label="Imagem de entrada" />
       <CanvasSourceButton toolId={tool.id} field={fields.image} types={["image"]} />
       <p className="hint" style={{ marginTop: -6 }}>
-        Uma imagem clara do objeto (fundo simples) gera o melhor modelo. O GLB sai texturizado e
-        pode ser inspecionado no viewport.
+        Modo rápido: gera o GLB texturizado em uma passada, sem salvar shape/state. Para escolher
+        shape sem textura ou retexturizar depois, use Shape 3D.
       </p>
 
       <SettingsCard title="Geração 3D">

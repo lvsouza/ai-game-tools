@@ -125,6 +125,39 @@ def main(argv: list[str]) -> int:
         log(f"mock: wrote {target}")
         return 0
 
+    if tool == "model3d.shape":
+        shape = os.path.join(job_dir, "shape", "mock")
+        os.makedirs(shape, exist_ok=True)
+        write_glb(os.path.join(shape, "mesh.glb"))
+        write_glb(os.path.join(shape, "preview.glb"))
+        write_png(os.path.join(shape, "thumbnail.png"), width=128, height=128)
+        with open(os.path.join(shape, "meta.json"), "w", encoding="utf-8") as handle:
+            json.dump({"stage": "shape", "model": "mock"}, handle)
+        background = os.path.join(job_dir, "background", "mock")
+        os.makedirs(background, exist_ok=True)
+        write_png(os.path.join(background, "rgba.png"), width=128, height=128)
+        with open(os.path.join(job_dir, "input.png"), "wb") as handle:
+            handle.write(b"png")
+        mode = str(values.get("mode") or "staged")
+        if mode == "staged":
+            texture = os.path.join(job_dir, "texture", "mock")
+            os.makedirs(texture, exist_ok=True)
+            write_glb(os.path.join(texture, "model.glb"))
+            write_png(os.path.join(texture, "thumbnail.png"), width=128, height=128)
+        elif mode == "integrated":
+            write_glb(os.path.join(job_dir, "output.glb"))
+            write_png(os.path.join(job_dir, "preview.png"), width=128, height=128)
+        log("mock: wrote shape artifacts")
+        return 0
+
+    if tool == "model3d.texture":
+        texture = os.path.join(job_dir, "texture", "mock")
+        os.makedirs(texture, exist_ok=True)
+        write_glb(os.path.join(texture, "model.glb"))
+        write_png(os.path.join(texture, "thumbnail.png"), width=128, height=128)
+        log("mock: wrote texture artifacts")
+        return 0
+
     if tool.startswith("model3d.") or tool.startswith("rig."):
         target = os.path.join(job_dir, "output.glb")
         write_glb(target)

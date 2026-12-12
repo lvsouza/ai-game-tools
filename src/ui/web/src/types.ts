@@ -5,7 +5,8 @@ export type FieldType =
   | "integer"
   | "select"
   | "checkbox"
-  | "file";
+  | "file"
+  | "job";
 
 export interface ToolField {
   name: string;
@@ -24,6 +25,8 @@ export interface ToolField {
   positional?: boolean;
   false_arg?: string;
   omit_true?: boolean;
+  /** Prefixo aplicado ao valor (ex.: "resolution=" para --opt). */
+  value_prefix?: string;
   /** UI-only metadata: which section renders the field. */
   group?: "primary" | "advanced";
   /** Sugestões de autocomplete para inputs de texto/número. */
@@ -39,13 +42,40 @@ export interface ToolUI {
   tagline?: string;
 }
 
+export interface ToolPipelineStep {
+  command?: string[];
+  fields?: string[];
+  job_arg?: string;
+  when?: { field: string; equals?: unknown };
+  when_in?: { field: string; values?: unknown[] };
+  when_file?: string;
+  output?: {
+    arg?: string;
+    ext?: string;
+    positional?: boolean;
+    none?: boolean;
+  };
+}
+
 export interface ToolConfig {
   id: string;
   label: string;
   category: string;
   description: string;
+  stage?: string;
   command: string[];
-  output: { arg?: string; ext: string; ext_field?: string; positional?: boolean };
+  job_arg?: string;
+  keep_job_dir?: boolean;
+  pipeline?: ToolPipelineStep[];
+  output: {
+    arg?: string;
+    ext: string;
+    ext_field?: string;
+    positional?: boolean;
+    none?: boolean;
+    glob?: string;
+    globs?: string[];
+  };
   artifacts: { type: string; glob: string }[];
   fields: ToolField[];
   ui?: ToolUI;
@@ -55,6 +85,11 @@ export interface ToolCategory {
   id: string;
   label: string;
   tools: string[];
+}
+
+export interface UiState {
+  sidebars: { config: boolean; assets: boolean };
+  random_seed: Record<string, boolean>;
 }
 
 export interface ToolsConfig {
@@ -84,6 +119,10 @@ export interface JobSummary {
   id: string;
   tool: string;
   label: string;
+  stage?: string;
+  pipeline_id?: string | null;
+  parent_job_id?: string | null;
+  thumbnail_url?: string | null;
   status: JobStatus;
   created: string | null;
   updated: string | null;
@@ -124,6 +163,7 @@ export interface FileMeta {
   name: string;
   size: number;
   blobUrl?: string;
+  thumbnailUrl?: string;
 }
 
 export const TERMINAL_STATUSES: JobStatus[] = ["done", "error", "canceled", "interrupted"];

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { ToolField } from "../types";
-import { IconChevronRight } from "./icons";
+import { useWorkspace } from "../state/store";
+import { IconChevronRight, IconDice } from "./icons";
 import { UploadArea } from "./UploadArea";
 
 /** Ícone de informação; o tooltip é renderizado pela linha (CSS) para não
@@ -28,25 +29,26 @@ function FieldLabel({
   field,
   labelOverride,
   required,
+  extra,
 }: {
   htmlFor?: string;
   id: string;
   field: ToolField;
   labelOverride?: string;
   required?: boolean;
+  extra?: ReactNode;
 }) {
   return (
-    <label
-      htmlFor={htmlFor ?? id}
-      className="field-label-row"
-      data-tip={field.tooltip || undefined}
-    >
-      <span>
-        {labelOverride || field.label}
-        {(required ?? field.required) && <span className="req">*</span>}
-      </span>
-      {field.tooltip && <InfoTip />}
-    </label>
+    <div className="field-label-row" data-tip={field.tooltip || undefined}>
+      <label htmlFor={htmlFor ?? id}>
+        <span>
+          {labelOverride || field.label}
+          {(required ?? field.required) && <span className="req">*</span>}
+        </span>
+        {field.tooltip && <InfoTip />}
+      </label>
+      {extra}
+    </div>
   );
 }
 
@@ -123,9 +125,10 @@ interface SliderFieldProps {
   field: ToolField;
   value: unknown;
   onChange: (value: unknown) => void;
+  disabled?: boolean;
 }
 
-function SliderField({ field, value, onChange }: SliderFieldProps) {
+function SliderField({ field, value, onChange, disabled }: SliderFieldProps) {
   const min = field.min ?? 0;
   const max = field.max ?? 100;
   const step = field.step ?? 1;
@@ -141,6 +144,7 @@ function SliderField({ field, value, onChange }: SliderFieldProps) {
           max={max}
           step={step}
           value={numeric ?? min}
+          disabled={disabled}
           onChange={(event) => onChange(Number(event.target.value))}
         />
         <span className="slider-value">
@@ -154,6 +158,7 @@ function SliderField({ field, value, onChange }: SliderFieldProps) {
         step={step}
         value={numeric ?? ""}
         placeholder="auto"
+        disabled={disabled}
         onChange={(event) => {
           const raw = event.target.value;
           onChange(raw === "" ? "" : Number(raw));
@@ -178,6 +183,20 @@ interface FieldRendererProps {
 export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
   const id = useId();
   const datalistId = `${id}-options`;
+  const { getRandomSeed, setRandomSeed } = useWorkspace();
+  const isSeed = field.name === "seed" || field.name.endsWith("_seed");
+  const randomSeed = !!toolId && isSeed && getRandomSeed(toolId);
+  const seedToggle = toolId && isSeed ? (
+    <button
+      type="button"
+      className={`seed-random-btn${randomSeed ? " active" : ""}`}
+      title={randomSeed ? "Desativar seed aleatória" : "Ativar seed aleatória"}
+      aria-pressed={randomSeed}
+      onClick={() => setRandomSeed(toolId, !randomSeed)}
+    >
+      <IconDice size={12} />
+    </button>
+  ) : undefined;
 
   if (field.type === "file") {
     if (!toolId) {
@@ -213,9 +232,9 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       field.min !== undefined && field.max !== undefined && field.max - field.min <= 620;
     return (
       <div className="field">
-        <FieldLabel id={id} field={field} />
+        <FieldLabel id={id} field={field} extra={seedToggle} />
         {asSlider ? (
-          <SliderField field={field} value={value} onChange={onChange} />
+          <SliderField field={field} value={value} onChange={onChange} disabled={randomSeed} />
         ) : (
           <>
             <input
@@ -224,8 +243,9 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
               min={field.min}
               max={field.max}
               step={field.type === "integer" ? 1 : field.step ?? "any"}
-              placeholder={field.placeholder ?? "padrão"}
+              placeholder={randomSeed ? "aleatório" : field.placeholder ?? "padrão"}
               value={value === undefined || value === null ? "" : String(value)}
+              disabled={randomSeed}
               onChange={(event) => {
                 const raw = event.target.value;
                 onChange(raw === "" ? "" : Number(raw));
@@ -234,6 +254,9 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
             />
             {field.datalist?.length ? <Datalist id={datalistId} values={field.datalist} /> : null}
           </>
+        )}
+        {randomSeed && (
+          <p className="hint">Seed aleatória: um novo valor inteiro é sorteado a cada envio.</p>
         )}
         {field.help && <p className="hint">{field.help}</p>}
       </div>

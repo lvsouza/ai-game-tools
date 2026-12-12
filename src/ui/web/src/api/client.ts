@@ -1,4 +1,4 @@
-import type { JobSnapshot, JobSummary, ToolsConfig, UploadResult } from "../types";
+import type { JobSnapshot, JobSummary, ToolsConfig, UiState, UploadResult } from "../types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -36,6 +36,13 @@ export const api = {
     }
     return { ...config, tools };
   },
+
+  getUiState: () => request<UiState>("/api/ui-state"),
+
+  updateUiState: (patch: {
+    sidebars?: Partial<UiState["sidebars"]>;
+    random_seed?: Record<string, boolean>;
+  }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () =>
     request<{

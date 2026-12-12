@@ -17,8 +17,8 @@ export function RigTool() {
       <UploadArea toolId={tool.id} field={fields.input} preview label="Malha de entrada" />
       <CanvasSourceButton toolId={tool.id} field={fields.input} types={["model"]} />
       <p className="hint" style={{ marginTop: -6 }}>
-        Formatos aceitos: .glb, .gltf, .obj, .fbx. Após processar, o modelo e o esqueleto aparecem
-        no viewport.
+        Formatos aceitos: .glb, .gltf, .obj, .fbx. Gere a textura antes de rigar para preservá-la;
+        o rig transfere textura/escala do GLB de entrada.
       </p>
 
       <SettingsCard title="Preparação">

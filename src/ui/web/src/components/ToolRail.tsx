@@ -20,6 +20,7 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   image: IconImage,
   imageEdit: IconWand,
   model3d: IconCube,
+  texture: IconWand,
   rig: IconBone,
 };
 
@@ -35,6 +36,8 @@ const SHORT_NAMES: Record<string, string> = {
   "image.create": "Criar",
   "image.edit": "Editar",
   "model3d.create": "3D",
+  "model3d.shape": "Shape",
+  "model3d.texture": "Textura",
   "rig.create": "Rig",
 };
 

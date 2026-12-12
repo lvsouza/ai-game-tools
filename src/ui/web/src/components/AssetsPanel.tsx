@@ -4,8 +4,9 @@ import { useWorkspace, useTool } from "../state/store";
 import { useJobDetail } from "../hooks/useJobDetail";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { useArtifactActions } from "./ArtifactViews";
+import { ArtifactThumb } from "./AssetThumb";
 import { statusLabel } from "../tools/shared";
-import { IconFile, IconMusic, IconCube, IconDownload, IconRefresh, IconX } from "./icons";
+import { IconFile, IconDownload, IconRefresh, IconX } from "./icons";
 import type { Artifact, JobSummary } from "../types";
 
 type TypeFilter = "" | "image" | "audio" | "model" | "file";
@@ -125,23 +126,22 @@ function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void
         if (!artifact || !event.dataTransfer) return;
         event.dataTransfer.setData(
           "application/x-aigametools-asset",
-          JSON.stringify({ url: artifact.url, name: artifact.name, type: artifact.type })
+          JSON.stringify({
+            url: artifact.url,
+            name: artifact.name,
+            type: artifact.type,
+            thumbnail: artifact.type === "image" ? artifact.url : job.thumbnail_url,
+          })
         );
         event.dataTransfer.effectAllowed = "copy";
       }}
       title={`${tool?.label || job.tool} · ${job.id}`}
     >
       <span className={`asset-thumb${artifact?.type === "image" ? " media" : ""}`}>
-        {artifact?.type === "image" ? (
-          <img src={artifact.url} alt={artifact.name} loading="lazy" />
-        ) : busy ? (
+        {busy ? (
           <span className="spinner" />
-        ) : artifact?.type === "audio" ? (
-          <IconMusic size={20} />
-        ) : artifact?.type === "model" ? (
-          <IconCube size={20} />
         ) : artifact ? (
-          <IconFile size={20} />
+          <ArtifactThumb artifact={artifact} thumbnailUrl={job.thumbnail_url} />
         ) : (
           <IconFile size={20} />
         )}
@@ -173,7 +173,7 @@ function DetailsTab() {
   const artifact = job
     ? job.artifacts.find((item) => item.primary) || job.artifacts[0] || null
     : null;
-  const actions = useArtifactActions(artifact, job?.tool ?? null);
+  const actions = useArtifactActions(artifact, job?.tool ?? null, job);
 
   if (!selectedJobId) {
     return (
@@ -224,14 +224,26 @@ function DetailsTab() {
 
       {artifact?.type === "image" && (
         <a className="details-preview" href={artifact.url} target="_blank" rel="noopener">
-          <img src={artifact.url} alt={artifact.name} loading="lazy" />
+          <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
         </a>
+      )}
+      {artifact?.type === "model" && job.thumbnail_url && (
+        <a
+          className="details-preview model"
+          href={artifact.url}
+          target="_blank"
+          rel="noopener"
+          style={{ backgroundImage: `url("${job.thumbnail_url}")` }}
+          aria-label={artifact.name}
+        />
       )}
       {job.error && <div className="error-banner"><span>{job.error}</span></div>}
 
       <div className="details-rows">
         <DetailRow label="Arquivo" value={artifact ? artifact.name : "—"} />
         <DetailRow label="Ferramenta" value={tool?.label || job.tool} />
+        {job.stage && <DetailRow label="Etapa" value={job.stage} />}
+        {job.parent_job_id && <DetailRow label="Origem" value={job.parent_job_id} />}
         <DetailRow label="Criado" value={formatDateTime(job.created)} />
         {job.finished && <DetailRow label="Concluído" value={formatDateTime(job.finished)} />}
         {duration !== null && <DetailRow label="Duração" value={`${duration}s`} />}

@@ -38,6 +38,8 @@ interface WorkspaceContextValue {
   setValue: (toolId: string, field: string, value: unknown) => void;
   getFile: (toolId: string, field: string) => FileMeta | undefined;
   setFile: (toolId: string, field: string, meta: FileMeta | null) => void;
+  getRandomSeed: (toolId: string) => boolean;
+  setRandomSeed: (toolId: string, value: boolean) => void;
 
   jobs: JobSummary[];
   refreshJobs: () => Promise<void>;
@@ -67,8 +69,6 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 const TOOL_KEY = "aigametools.tool";
-const CONFIG_KEY = "aigametools.config-panel";
-const ASSETS_KEY = "aigametools.assets-panel";
 
 function readStorage(key: string): string | null {
   try {
@@ -94,12 +94,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [toolId, setToolIdState] = useState<string | null>(() => readStorage(TOOL_KEY));
   const [valuesRef, setValuesRef] = useState<ValuesMap>({});
   const [filesRef, setFilesRef] = useState<FilesMap>({});
+  const [randomSeeds, setRandomSeeds] = useState<Record<string, boolean>>({});
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [configOpen, setConfigOpen] = useState(() => readStorage(CONFIG_KEY) !== "0");
-  const [assetsOpen, setAssetsOpen] = useState(() => readStorage(ASSETS_KEY) !== "0");
+  const [configOpen, setConfigOpen] = useState(true);
+  const [assetsOpen, setAssetsOpen] = useState(true);
   const [assetsTab, setAssetsTabState] = useState<AssetsTab>("assets");
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -107,15 +108,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const toggleConfig = useCallback(() => {
     setConfigOpen((value) => {
-      writeStorage(CONFIG_KEY, value ? "1" : "0");
-      return !value;
+      const next = !value;
+      void api.updateUiState({ sidebars: { config: next } }).catch(() => undefined);
+      return next;
     });
   }, []);
 
   const toggleAssets = useCallback(() => {
     setAssetsOpen((value) => {
-      writeStorage(ASSETS_KEY, value ? "1" : "0");
-      return !value;
+      const next = !value;
+      void api.updateUiState({ sidebars: { assets: next } }).catch(() => undefined);
+      return next;
     });
   }, []);
 
@@ -148,8 +151,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const data = await api.getTools();
+        const uiState = await api.getUiState().catch(() => null);
         if (!alive) return;
         setConfig(data);
+        if (uiState) {
+          setConfigOpen(uiState.sidebars.config);
+          setAssetsOpen(uiState.sidebars.assets);
+          setRandomSeeds(uiState.random_seed || {});
+        }
       } catch (error) {
         if (!alive) return;
         setConfigError(error instanceof Error ? error.message : String(error));
@@ -189,6 +198,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       ...current,
       [id]: { ...current[id], [field]: value },
     }));
+  }, []);
+
+  const getRandomSeed = useCallback(
+    (id: string) => randomSeeds[id] ?? true,
+    [randomSeeds]
+  );
+  const setRandomSeed = useCallback((id: string, value: boolean) => {
+    setRandomSeeds((current) => ({ ...current, [id]: value }));
+    void api.updateUiState({ random_seed: { [id]: value } }).catch(() => undefined);
   }, []);
 
   const getFile = useCallback((id: string, field: string) => filesRef[id]?.[field], [filesRef]);
@@ -247,6 +265,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!config) return;
     const first = config.categories?.[0]?.tools?.[0] || Object.keys(config.tools || {})[0];
+    if (toolId === "model3d.create" && config.tools?.["model3d.shape"]) {
+      setToolId("model3d.shape");
+      return;
+    }
     if (!toolId || !config.tools?.[toolId]) {
       if (first) setToolId(first);
     }
@@ -263,6 +285,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
+      getRandomSeed,
+      setRandomSeed,
       jobs,
       refreshJobs,
       selectedJobId,
@@ -292,6 +316,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
+      getRandomSeed,
+      setRandomSeed,
       jobs,
       refreshJobs,
       selectedJobId,

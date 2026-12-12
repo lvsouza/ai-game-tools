@@ -155,8 +155,10 @@ class JobManager:
 
         self.jobs_dir = os.path.join(self.data_dir, "jobs")
         self.cache_dir = os.path.join(self.data_dir, "cache")
+        self.ui_state_path = os.path.join(self.data_dir, "ui-state.json")
         for directory in (self.jobs_dir, self.cache_dir):
             os.makedirs(directory, exist_ok=True)
+        self.ui_state = self._load_ui_state()
 
         self.lock = threading.RLock()
         self.jobs: dict[str, dict[str, Any]] = {}
@@ -172,6 +174,69 @@ class JobManager:
         self.worker.start()
         self.heartbeat = threading.Thread(target=self._heartbeat_loop, name="aigametools-heartbeat", daemon=True)
         self.heartbeat.start()
+
+    def _seed_tools(self) -> list[str]:
+        tools: list[str] = []
+        for tool_id, tool in self.tools.items():
+            for field in tool.get("fields", []):
+                name = str(field.get("name") or "")
+                if name == "seed" or name.endswith("_seed"):
+                    tools.append(tool_id)
+                    break
+        return tools
+
+    def _default_ui_state(self) -> dict[str, Any]:
+        return {
+            "sidebars": {"config": True, "assets": True},
+            "random_seed": {tool_id: True for tool_id in self._seed_tools()},
+        }
+
+    def _load_ui_state(self) -> dict[str, Any]:
+        state = self._default_ui_state()
+        try:
+            with open(self.ui_state_path, encoding="utf-8") as handle:
+                loaded = json.load(handle)
+        except Exception:
+            loaded = {}
+        if isinstance(loaded, dict):
+            sidebars = loaded.get("sidebars")
+            if isinstance(sidebars, dict):
+                for key in ("config", "assets"):
+                    if isinstance(sidebars.get(key), bool):
+                        state["sidebars"][key] = sidebars[key]
+            random_seed = loaded.get("random_seed")
+            if isinstance(random_seed, dict):
+                for tool_id in self._seed_tools():
+                    if isinstance(random_seed.get(tool_id), bool):
+                        state["random_seed"][tool_id] = random_seed[tool_id]
+        return state
+
+    def _save_ui_state(self) -> None:
+        path = self.ui_state_path
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(self.ui_state, handle, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
+
+    def ui_state_snapshot(self) -> dict[str, Any]:
+        with self.lock:
+            return json.loads(json.dumps(self.ui_state))
+
+    def update_ui_state(self, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            sidebars = payload.get("sidebars")
+            if isinstance(sidebars, dict):
+                for key in ("config", "assets"):
+                    if isinstance(sidebars.get(key), bool):
+                        self.ui_state["sidebars"][key] = sidebars[key]
+            random_seed = payload.get("random_seed")
+            if isinstance(random_seed, dict):
+                known = set(self._seed_tools())
+                for tool_id, value in random_seed.items():
+                    if tool_id in known and isinstance(value, bool):
+                        self.ui_state["random_seed"][tool_id] = value
+            self._save_ui_state()
+            return json.loads(json.dumps(self.ui_state))
 
     def _heartbeat_loop(self) -> None:
         # independente do polling do browser (abas em segundo plano podem ser
@@ -321,6 +386,10 @@ class JobManager:
                 "id": job["id"],
                 "tool": job["tool"],
                 "label": job.get("label", job["tool"]),
+                "stage": job.get("stage", ""),
+                "pipeline_id": job.get("pipeline_id"),
+                "parent_job_id": job.get("parent_job_id"),
+                "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
                 "status": job.get("status", "queued"),
                 "created": job.get("created"),
                 "updated": job.get("updated"),
@@ -362,6 +431,10 @@ class JobManager:
                     "id": job["id"],
                     "tool": job["tool"],
                     "label": job.get("label", job["tool"]),
+                    "stage": job.get("stage", ""),
+                    "pipeline_id": job.get("pipeline_id"),
+                    "parent_job_id": job.get("parent_job_id"),
+                    "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
                     "status": job.get("status", "queued"),
                     "created": job.get("created"),
                     "updated": job.get("updated"),
@@ -402,6 +475,22 @@ class JobManager:
             if field.get("type") == "file" and value:
                 if not is_within(self.uploads_dir, str(value)):
                     raise ValueError(f"arquivo não enviado pela UI: {name}")
+            if field.get("type") == "job" and value:
+                job_id = str(value)
+                if job_id not in self.jobs:
+                    raise ValueError(f"job de origem não encontrado: {job_id}")
+
+        # Validação condicional da etapa de textura (shape nativo x malha externa).
+        if str(tool_cfg.get("stage") or "") == "texture":
+            mode = str(values.get("texture_mode") or "shape")
+            if mode == "shape":
+                if not values.get("source_job"):
+                    raise ValueError("selecione um shape de origem")
+            elif mode == "mesh":
+                if not values.get("mesh"):
+                    raise ValueError("envie uma malha para texturizar")
+                if not values.get("reference_job") and not values.get("reference_image"):
+                    raise ValueError("informe uma referência (imagem ou job de origem)")
 
     def _ext_for(self, tool_cfg: dict[str, Any], values: dict[str, Any]) -> str:
         output = tool_cfg.get("output") or {}
@@ -414,6 +503,101 @@ class JobManager:
         ext = ext.lstrip(".")
         return ext or "bin"
 
+    def _build_commands(
+        self,
+        tool_cfg: dict[str, Any],
+        values: dict[str, Any],
+        advanced: str,
+        job_dir: str,
+    ) -> tuple[list[list[str]], str]:
+        fields: list[dict[str, Any]] = list(tool_cfg.get("fields") or [])
+        by_name = {field["name"]: field for field in fields}
+        steps = tool_cfg.get("pipeline")
+        if not steps:
+            steps = [{"command": tool_cfg.get("command", [])}]
+
+        commands: list[list[str]] = []
+        for step in steps:
+            when = step.get("when")
+            if when:
+                actual = values.get(when.get("field"))
+                expected = when.get("equals", True)
+                if actual != expected:
+                    continue
+            when_in = step.get("when_in")
+            if when_in:
+                actual = values.get(when_in.get("field"))
+                if actual not in (when_in.get("values") or []):
+                    continue
+            when_file = step.get("when_file")
+            if when_file and not values.get(when_file):
+                continue
+            names = step.get("fields")
+            selected = (
+                [by_name[name] for name in names if name in by_name]
+                if names is not None
+                else fields
+            )
+            cmd = [self.cli_path] + [str(part) for part in (step.get("command") or [])]
+            job_arg = step.get("job_arg", tool_cfg.get("job_arg"))
+            if job_arg:
+                cmd.extend([str(job_arg), job_dir])
+            for field in selected:
+                name = field["name"]
+                if field.get("type") == "job":
+                    continue
+                value = values.get(name)
+                arg = field.get("arg")
+                prefix = str(field.get("value_prefix") or "")
+                if field.get("type") == "checkbox":
+                    if value is True:
+                        if arg and not field.get("omit_true"):
+                            cmd.append(arg)
+                    elif value is False and field.get("false_arg"):
+                        cmd.append(field["false_arg"])
+                    continue
+                if value is None or value == "":
+                    continue
+                if isinstance(value, list):
+                    for item in value:
+                        if field.get("positional"):
+                            cmd.append(str(item))
+                        else:
+                            if arg:
+                                cmd.append(arg)
+                            cmd.append(prefix + str(item))
+                    continue
+                if field.get("positional"):
+                    cmd.append(str(value))
+                else:
+                    if arg:
+                        cmd.append(arg)
+                    cmd.append(prefix + str(value))
+            step_output = step.get("output")
+            if isinstance(step_output, dict) and not step_output.get("none"):
+                step_ext = str(step_output.get("ext") or self._ext_for(tool_cfg, values)).lstrip(".") or "bin"
+                step_path = os.path.join(job_dir, f"output.{step_ext}")
+                if step_output.get("positional"):
+                    cmd.append(step_path)
+                else:
+                    cmd.append(str(step_output.get("arg") or "-o"))
+                    cmd.append(step_path)
+            commands.append(cmd)
+
+        if advanced and advanced.strip() and commands:
+            commands[-1].extend(shlex.split(advanced))
+
+        ext = self._ext_for(tool_cfg, values)
+        output_path = os.path.join(job_dir, f"output.{ext}")
+        output_cfg = tool_cfg.get("output") or {}
+        if not output_cfg.get("none") and commands:
+            if output_cfg.get("positional"):
+                commands[-1].append(output_path)
+            else:
+                commands[-1].append(output_cfg.get("arg") or "-o")
+                commands[-1].append(output_path)
+        return commands, output_path
+
     def _build_command(
         self,
         tool_cfg: dict[str, Any],
@@ -421,48 +605,9 @@ class JobManager:
         advanced: str,
         job_dir: str,
     ) -> tuple[list[str], str]:
-        cmd = [self.cli_path] + [str(part) for part in tool_cfg.get("command", [])]
-        for field in tool_cfg.get("fields", []):
-            name = field["name"]
-            value = values.get(name)
-            arg = field.get("arg")
-            if field.get("type") == "checkbox":
-                if value is True:
-                    if arg and not field.get("omit_true"):
-                        cmd.append(arg)
-                elif value is False and field.get("false_arg"):
-                    cmd.append(field["false_arg"])
-                continue
-            if value is None or value == "":
-                continue
-            if isinstance(value, list):
-                for item in value:
-                    if field.get("positional"):
-                        cmd.append(str(item))
-                    else:
-                        if arg:
-                            cmd.append(arg)
-                        cmd.append(str(item))
-                continue
-            if field.get("positional"):
-                cmd.append(str(value))
-            else:
-                if arg:
-                    cmd.append(arg)
-                cmd.append(str(value))
-
-        if advanced and advanced.strip():
-            cmd.extend(shlex.split(advanced))
-
-        ext = self._ext_for(tool_cfg, values)
-        output_path = os.path.join(job_dir, f"output.{ext}")
-        output_cfg = tool_cfg.get("output") or {}
-        if output_cfg.get("positional"):
-            cmd.append(output_path)
-        else:
-            cmd.append(output_cfg.get("arg") or "-o")
-            cmd.append(output_path)
-        return cmd, output_path
+        """Compatibilidade: retorna o primeiro comando de uma ferramenta."""
+        commands, output = self._build_commands(tool_cfg, values, advanced, job_dir)
+        return (commands[0] if commands else []), output
 
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
@@ -478,11 +623,24 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         job_dir = os.path.join(self.jobs_dir, job_id)
         os.makedirs(job_dir, exist_ok=True)
-        command, output_path = self._build_command(tool_cfg, values, advanced, job_dir)
+        commands, output_path = self._build_commands(tool_cfg, values, advanced, job_dir)
+
+        stage = str(tool_cfg.get("stage") or "")
+        source_id = str(values.get("source_job") or values.get("reference_job") or "")
+        source_job = self.jobs.get(source_id) if source_id else None
+        pipeline_id = job_id
+        parent_job_id = None
+        if source_job:
+            parent_job_id = source_id
+            pipeline_id = str(source_job.get("pipeline_id") or source_id)
+
         job: dict[str, Any] = {
             "id": job_id,
             "tool": tool_id,
             "label": tool_cfg.get("label", tool_id),
+            "stage": stage,
+            "pipeline_id": pipeline_id,
+            "parent_job_id": parent_job_id,
             "status": "queued",
             "created": now_iso(),
             "updated": now_iso(),
@@ -492,12 +650,14 @@ class JobManager:
             "error": None,
             "values": values,
             "advanced": advanced,
-            "command": command,
+            "command": commands[0] if commands else [],
+            "commands": commands,
             "output": output_path,
             "job_dir": job_dir,
             "workspace": self.workspace_dir,
             "outputs_dir": self.outputs_dir,
             "artifacts": [],
+            "thumbnail": None,
             "log": [],
             "log_version": 0,
             "log_start": 0,
@@ -644,6 +804,7 @@ class JobManager:
         self, job: dict[str, Any], tool_cfg: dict[str, Any]
     ) -> tuple[list[dict[str, Any]], list[str]]:
         patterns = tool_cfg.get("artifacts") or []
+        keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
         ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
         job_dir = job["job_dir"]
         sources: list[tuple[str, str]] = []
@@ -653,16 +814,42 @@ class JobManager:
                 if not os.path.isfile(path) or os.path.islink(path):
                     continue
                 rel = os.path.relpath(path, job_dir)
-                if rel in ignored:
+                if rel in ignored or os.path.basename(rel) in ignored:
+                    continue
+                if keep_job_dir and not any(
+                    fnmatch.fnmatch(rel, str(spec.get("glob") or ""))
+                    or fnmatch.fnmatch(name, str(spec.get("glob") or ""))
+                    for spec in patterns
+                    if spec.get("glob")
+                ):
                     continue
                 sources.append((rel, path))
         sources.sort(key=lambda item: item[0])
 
+        output_cfg = tool_cfg.get("output") or {}
+        primary_globs = list(output_cfg.get("globs") or [])
+        if output_cfg.get("glob"):
+            primary_globs.append(str(output_cfg["glob"]))
         primary_source = os.path.abspath(job.get("output") or "")
-        primary_rel = next(
-            (rel for rel, path in sources if os.path.abspath(path) == primary_source),
-            sources[0][0] if sources else None,
-        )
+        primary_rel = None
+        if primary_globs:
+            primary_rel = next(
+                (
+                    rel
+                    for rel, _path in sources
+                    if any(
+                        fnmatch.fnmatch(rel, str(pattern))
+                        or fnmatch.fnmatch(os.path.basename(rel), str(pattern))
+                        for pattern in primary_globs
+                    )
+                ),
+                None,
+            )
+        if primary_rel is None:
+            primary_rel = next(
+                (rel for rel, path in sources if os.path.abspath(path) == primary_source),
+                sources[0][0] if sources else None,
+            )
 
         slug = safe_name(str(job.get("tool") or "job").replace(".", "-"))
         artifacts: list[dict[str, Any]] = []
@@ -680,7 +867,10 @@ class JobManager:
             moved = True
             try:
                 if os.path.abspath(path) != os.path.abspath(target):
-                    shutil.move(path, target)
+                    if keep_job_dir:
+                        shutil.copy2(path, target)
+                    else:
+                        shutil.move(path, target)
             except Exception as exc:
                 moved = False
                 errors.append(f"falha ao publicar {rel}: {exc}")
@@ -699,6 +889,59 @@ class JobManager:
             )
         artifacts.sort(key=lambda item: (not item.get("primary"), item["name"]))
         return artifacts, errors
+
+    def _generate_thumbnail(
+        self, job: dict[str, Any], artifacts: list[dict[str, Any]]
+    ) -> None:
+        if self.mock:
+            return
+        model = next(
+            (item for item in artifacts if item.get("type") == "model"),
+            None,
+        )
+        if not model or not os.path.isfile(str(model.get("path") or "")):
+            return
+        if not os.path.exists(self.cli_path):
+            return
+        thumb = os.path.join(job["job_dir"], "thumbnail.png")
+        cmd = [
+            self.cli_path,
+            "model3d",
+            "preview",
+            str(model["path"]),
+            "-o",
+            thumb,
+            "--size",
+            "320",
+            "--cpu",
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                cwd=job["job_dir"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=180,
+            )
+        except Exception:
+            return
+        if proc.returncode != 0 or not os.path.isfile(thumb):
+            return
+        job["thumbnail"] = {
+            "path": os.path.abspath(thumb),
+            "url": f"/api/jobs/{job['id']}/thumbnail",
+        }
+
+    def thumbnail_path(self, job_id: str) -> str | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            thumb = job.get("thumbnail") or {}
+            path = thumb.get("path")
+            if path and os.path.isfile(path):
+                return str(path)
+        return None
 
     def _queue_lock(self) -> "contextlib.AbstractContextManager[None]":
         """Lock exclusivo de execução (CLI e server compartilham)."""
@@ -800,6 +1043,83 @@ class JobManager:
             return "skintokensrig"
         return None
 
+    @staticmethod
+    def _link_or_copy(src: str, dst: str) -> None:
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        if os.path.exists(dst):
+            return
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+
+    def _copy_tree(self, src: str, dst: str) -> None:
+        if not os.path.isdir(src):
+            return
+        for root, _dirs, names in os.walk(src):
+            rel = os.path.relpath(root, src)
+            for name in names:
+                self._link_or_copy(
+                    os.path.join(root, name),
+                    os.path.join(dst, rel, name) if rel != "." else os.path.join(dst, name),
+                )
+
+    @staticmethod
+    def _newest_shape_dir(source_dir: str) -> str | None:
+        candidates = []
+        for path in glob.glob(os.path.join(source_dir, "shape", "*")):
+            if os.path.isdir(path) and os.path.isfile(os.path.join(path, "meta.json")):
+                candidates.append(path)
+        if not candidates:
+            return None
+        return max(candidates, key=os.path.getmtime)
+
+    def _prepare_stage_inputs(self, job: dict[str, Any]) -> None:
+        """Prepara o job de textura com os artefatos da origem escolhida."""
+        tool_id = str(job.get("tool") or "")
+        if tool_id != "model3d.texture":
+            return
+        values = job.get("values") or {}
+        mode = str(values.get("texture_mode") or "shape")
+        job_dir = str(job["job_dir"])
+
+        if mode == "shape":
+            source_id = str(values.get("source_job") or "")
+            source = self.jobs.get(source_id)
+            if not source:
+                raise ValueError("shape de origem não encontrado")
+            if source.get("status") != "done":
+                raise ValueError("o shape de origem ainda não terminou")
+            source_dir = str(source["job_dir"])
+            shape_dir = self._newest_shape_dir(source_dir)
+            if not shape_dir:
+                raise ValueError("o job de origem não contém um shape")
+            input_png = os.path.join(source_dir, "input.png")
+            if os.path.isfile(input_png):
+                self._link_or_copy(input_png, os.path.join(job_dir, "input.png"))
+            self._copy_tree(
+                os.path.join(source_dir, "background"), os.path.join(job_dir, "background")
+            )
+            self._copy_tree(
+                shape_dir, os.path.join(job_dir, "shape", os.path.basename(shape_dir))
+            )
+            return
+
+        if mode == "mesh":
+            reference_image = values.get("reference_image")
+            reference_id = str(values.get("reference_job") or "")
+            if reference_image or not reference_id:
+                return
+            reference = self.jobs.get(reference_id)
+            if not reference:
+                raise ValueError("job de referência não encontrado")
+            if reference.get("status") != "done":
+                raise ValueError("o job de referência ainda não terminou")
+            self._copy_tree(
+                os.path.join(str(reference["job_dir"]), "background"),
+                os.path.join(job_dir, "background"),
+            )
+
     def _run_job(self, job_id: str) -> None:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -822,13 +1142,16 @@ class JobManager:
         env["AIGAMETOOLS_RECORD_JOBS"] = "0"
 
         if self.mock:
-            cmd = [sys.executable, self.mock_tool, job["tool"], job["job_dir"]]
+            commands = [[sys.executable, self.mock_tool, job["tool"], job["job_dir"]]]
             env["MOCK_SPEC"] = json.dumps(
                 {"tool": job["tool"], "values": job.get("values", {}), "advanced": job.get("advanced", "")},
                 ensure_ascii=False,
             )
         else:
-            cmd = [str(part) for part in job.get("command", [])]
+            commands = [
+                [str(part) for part in command]
+                for command in (job.get("commands") or [job.get("command", [])])
+            ]
             if job.get("origin") == "cli":
                 # replay das exportações do setup_env registradas pela CLI
                 for key, value in (job.get("cli_env") or {}).items():
@@ -839,8 +1162,14 @@ class JobManager:
         rc = 0
         err: str | None = None
 
+        try:
+            self._prepare_stage_inputs(job)
+        except Exception as exc:
+            err = str(exc)
+            rc = rc or 1
+
         # Container mode: download missing weights before running the tool.
-        if not self.mock and self.fetch_on_job:
+        if not self.mock and self.fetch_on_job and err is None:
             fetch_tool = self._fetch_tool_for(job["tool"])
             if fetch_tool and os.path.exists(self.cli_path):
                 self._append_log(job, "stdout", f"verificando pesos de {fetch_tool}...")
@@ -852,7 +1181,14 @@ class JobManager:
             # exclusão mútua com execuções locais da CLI (flock no mesmo
             # arquivo): nunca há duas gerações simultâneas no mesmo data dir
             with self._queue_lock():
-                rc, err = self._run_process(job, cmd, env)
+                for command in commands:
+                    if job.get("cancel_requested"):
+                        break
+                    if not command:
+                        continue
+                    rc, err = self._run_process(job, command, env)
+                    if err or rc != 0:
+                        break
 
         # Persist raw streams for debugging.
         try:
@@ -874,6 +1210,8 @@ class JobManager:
             traceback.print_exc()
             artifacts = []
             publish_errors = [f"falha ao publicar artefatos: {exc}"]
+
+        self._generate_thumbnail(job, artifacts)
 
         with self.lock:
             job["returncode"] = rc
@@ -1038,6 +1376,9 @@ class UIHandler(BaseHTTPRequestHandler):
                     payload["outputs_dir"] = self.manager.outputs_dir
                     self._send_json(payload)
                     return
+                if path == "/api/ui-state":
+                    self._send_json(self.manager.ui_state_snapshot())
+                    return
                 if path == "/api/jobs":
                     limit = query.get("limit", [None])[0]
                     offset = int(query.get("offset", ["0"])[0] or "0")
@@ -1056,6 +1397,14 @@ class UIHandler(BaseHTTPRequestHandler):
                         self._send_error_json("job não encontrado", 404)
                     else:
                         self._send_json(snapshot)
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/thumbnail", path)
+                if match:
+                    target = self.manager.thumbnail_path(match.group(1))
+                    if target is None:
+                        self._send_error_json("thumbnail não encontrada", 404)
+                    else:
+                        self._send_file(target, "image/png")
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)/files/(.+)", path)
                 if match:
@@ -1093,6 +1442,10 @@ class UIHandler(BaseHTTPRequestHandler):
                 name = urllib.parse.unquote(name)
                 data = self._read_body(MAX_UPLOAD)
                 self._send_json(self.manager.upload_path(name, data))
+                return
+            if path == "/api/ui-state":
+                payload = self._read_json()
+                self._send_json(self.manager.update_ui_state(payload))
                 return
             if path == "/api/jobs":
                 payload = self._read_json()

@@ -3,6 +3,7 @@ import { api, formatDateTime } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
 import { statusLabel, categoryAccent } from "../tools/shared";
 import { JobStatusBadge } from "./JobStatusBadge";
+import { ArtifactThumb } from "./AssetThumb";
 import {
   IconMenu,
   IconSettings,
@@ -321,12 +322,8 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
       tabIndex={0}
     >
       <span className="qi-icon" style={{ color: categoryAccent(tool?.category || "") }}>
-        {artifact?.type === "image" ? (
-          <img
-            src={artifact.url}
-            alt=""
-            style={{ width: 32, height: 32, borderRadius: 9, objectFit: "cover" }}
-          />
+        {artifact ? (
+          <ArtifactThumb artifact={artifact} thumbnailUrl={job.thumbnail_url} iconSize={16} />
         ) : (
           <IconFile size={16} />
         )}
