@@ -1,5 +1,6 @@
 import { useWorkspace } from "../state/store";
 import { useArtifactAsReference } from "./ArtifactViews";
+import { visibleArtifacts } from "../tools/shared";
 import type { Artifact, ToolField } from "../types";
 
 interface CanvasSourceButtonProps {
@@ -19,15 +20,17 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
   const sendAsReference = useArtifactAsReference();
 
   const job = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
-  const selected =
-    job && selectedAssetKey
-      ? job.artifacts.find(
-          (item) => `${job.id}:${item.url}` === selectedAssetKey && types.includes(item.type)
-        )
-      : undefined;
-  const candidates = job ? job.artifacts.filter((item) => types.includes(item.type)) : [];
+  const artifacts = job ? visibleArtifacts(job) : [];
+  const canvasArtifact = job
+    ? selectedAssetKey
+      ? artifacts.find((item) => `${job.id}:${item.url}` === selectedAssetKey) ||
+        artifacts.find((item) => item.primary) ||
+        artifacts[0] ||
+        null
+      : artifacts.find((item) => item.primary) || artifacts[0] || null
+    : null;
   const artifact =
-    selected || candidates.find((item) => item.primary) || candidates[0] || null;
+    canvasArtifact && types.includes(canvasArtifact.type) ? canvasArtifact : null;
   if (!artifact) return null;
 
   const label =

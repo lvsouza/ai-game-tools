@@ -1,4 +1,15 @@
-import type { ToolConfig, FileMeta } from "../types";
+import type { Artifact, ToolConfig, FileMeta } from "../types";
+
+/** Esconde artifacts internos que não devem aparecer como assets. */
+export function visibleArtifacts(job: {
+  tool: string;
+  artifacts: Artifact[];
+}): Artifact[] {
+  if (job.tool === "model3d.background") {
+    return job.artifacts.filter((artifact) => artifact.type === "image");
+  }
+  return job.artifacts;
+}
 
 export function statusLabel(job: { status: string; queue_position?: number }): string {
   switch (job.status) {

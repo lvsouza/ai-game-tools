@@ -382,6 +382,56 @@
   overflow-y: auto;
 }
 
+.viewport-error {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 860px;
+}
+.error-details-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.error-details-head h2 {
+  margin: 4px 0 0;
+  font-size: 20px;
+}
+.eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--err);
+}
+.error-details-rows {
+  border-radius: 10px;
+}
+.error-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.error-log pre {
+  margin: 0;
+  max-height: 280px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .viewport-stage {
   flex: 1;
   min-height: 0;
@@ -1661,6 +1711,15 @@ img {
   place-items: center;
   color: var(--text-2);
   flex: none;
+  overflow: hidden;
+}
+.queue-item .qi-icon img,
+.queue-item .qi-icon .model-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
 }
 .queue-item .qi-main {
   min-width: 0;

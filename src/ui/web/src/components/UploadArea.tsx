@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
+import { imageHasTransparency } from "../utils/image";
 import { IconUploadCloud, IconFile, IconTrash, IconRefresh } from "./icons";
 import type { ToolField, UploadResult } from "../types";
 
@@ -114,9 +115,23 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   );
 
   const finishUpload = useCallback(
-    async (result: UploadResult, blobUrl?: string, thumbnailUrl?: string) => {
+    async (
+      result: UploadResult,
+      blobUrl?: string,
+      thumbnailUrl?: string,
+      detectionSource?: Blob | File | string
+    ) => {
       if (!field.remove_bg) {
         applyFile(result, blobUrl, thumbnailUrl);
+        return;
+      }
+      setPhase("Verificando transparência…");
+      const alreadyCutout = detectionSource
+        ? await imageHasTransparency(detectionSource)
+        : false;
+      if (alreadyCutout) {
+        applyFile(result, blobUrl, thumbnailUrl, true);
+        toast("A imagem já está sem fundo.", "info");
         return;
       }
       setPhase("Removendo fundo…");
@@ -145,7 +160,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         : undefined;
       try {
         const result = await api.upload(file, file.name);
-        await finishUpload(result, blobUrl);
+        await finishUpload(result, blobUrl, undefined, file);
       } catch (error) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
         toast(
@@ -171,7 +186,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           await finishUpload(
             result,
             asset.type === "image" ? asset.url : undefined,
-            thumbnail
+            thumbnail,
+            asset.type === "image" ? asset.url : undefined
           );
         }).finally(() => setUploading(false));
         return;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, formatDateTime } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
-import { statusLabel, categoryAccent } from "../tools/shared";
+import { statusLabel, categoryAccent, visibleArtifacts } from "../tools/shared";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { ArtifactThumb } from "./AssetThumb";
 import {
@@ -61,6 +61,26 @@ export function Topbar() {
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
+  useEffect(() => {
+    if (!historyOpen) return;
+    const onMouseDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest(".queue-popover") || target?.closest("[data-history-toggle]")) {
+        return;
+      }
+      setHistoryOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setHistoryOpen(false);
+    };
+    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [historyOpen, setHistoryOpen]);
+
   const openSettings = async () => {
     const next = !settingsOpen;
     setSettingsOpen(next);
@@ -102,6 +122,7 @@ export function Topbar() {
           className={`topbar-btn${running.length > 0 ? " running" : ""}${historyOpen ? " open" : ""}`}
           onClick={() => setHistoryOpen(!historyOpen)}
           title="Fila e histórico de jobs"
+          data-history-toggle
         >
           {running.length > 0 && <span className="live-dot" />}
           <IconHistory size={16} />
@@ -311,7 +332,8 @@ interface QueueRowProps {
 
 function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
   const tool = useTool(job.tool);
-  const artifact = job.artifacts[0];
+  const artifacts = visibleArtifacts(job);
+  const artifact = artifacts.find((item) => item.primary) || artifacts[0];
   const cancellable = !isTerminal(job.status);
 
   return (

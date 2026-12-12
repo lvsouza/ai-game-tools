@@ -5,7 +5,7 @@ import { useJobDetail } from "../hooks/useJobDetail";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { useArtifactActions } from "./ArtifactViews";
 import { ArtifactThumb } from "./AssetThumb";
-import { statusLabel } from "../tools/shared";
+import { statusLabel, visibleArtifacts } from "../tools/shared";
 import { IconFile, IconDownload, IconRefresh, IconX } from "./icons";
 import type { Artifact, JobSummary } from "../types";
 
@@ -59,12 +59,13 @@ function buildEntries(jobs: JobSummary[], filter: TypeFilter): AssetItem[] {
       if (filter === "") entries.push({ job, artifact: null, key: job.id });
       continue;
     }
-    for (const artifact of job.artifacts) {
+    const artifacts = visibleArtifacts(job);
+    for (const artifact of artifacts) {
       if (filter === "" || artifact.type === filter || (filter === "file" && !["image", "audio", "model"].includes(artifact.type))) {
         entries.push({ job, artifact, key: `${job.id}:${artifact.url}` });
       }
     }
-    if (job.artifacts.length === 0 && filter === "") {
+    if (artifacts.length === 0 && filter === "") {
       entries.push({ job, artifact: null, key: job.id });
     }
   }
@@ -72,7 +73,7 @@ function buildEntries(jobs: JobSummary[], filter: TypeFilter): AssetItem[] {
 }
 
 function AssetsGrid() {
-  const { jobs, selectJob, toast } = useWorkspace();
+  const { jobs, selectJob } = useWorkspace();
   const [filter, setFilter] = useState<TypeFilter>("");
   const entries = useMemo(() => buildEntries(jobs, filter), [jobs, filter]);
 
@@ -99,9 +100,6 @@ function AssetsGrid() {
         )}
         {entries.map((entry) => (
           <AssetCard key={entry.key} entry={entry} onSelect={() => {
-            if (entry.job.status === "error") {
-              toast("Esse job falhou — veja os detalhes.", "error");
-            }
             selectJob(entry.job.id, {
               switchTool: false,
               assetKey: entry.key,
@@ -175,12 +173,11 @@ function DetailsTab() {
   const job = useJobDetail(selectedJobId);
   const summary = jobs.find((item) => item.id === selectedJobId) || null;
   const tool = useTool(job?.tool || summary?.tool || null);
+  const artifacts = job ? visibleArtifacts(job) : [];
   const artifact = job
-    ? job.artifacts.find(
-        (item) => `${job.id}:${item.url}` === selectedAssetKey
-      ) ||
-      job.artifacts.find((item) => item.primary) ||
-      job.artifacts[0] ||
+    ? artifacts.find((item) => `${job.id}:${item.url}` === selectedAssetKey) ||
+      artifacts.find((item) => item.primary) ||
+      artifacts[0] ||
       null
     : null;
   const actions = useArtifactActions(artifact, job?.tool ?? null, job);

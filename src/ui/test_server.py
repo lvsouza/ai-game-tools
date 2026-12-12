@@ -420,6 +420,27 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(any(a.get("primary") for a in job["artifacts"]))
         self.assertTrue(all(name.startswith("model3d-create-") for name in names))
 
+    def test_background_tool_publishes_only_cutout(self) -> None:
+        job_dir = tempfile.mkdtemp(prefix="ui-bg-", dir=self.data_dir)
+        os.makedirs(os.path.join(job_dir, "background", "mock"))
+        with open(os.path.join(job_dir, "background", "mock", "rgba.png"), "wb") as handle:
+            handle.write(b"png")
+        with open(os.path.join(job_dir, "input.png"), "wb") as handle:
+            handle.write(b"png")
+        job = {
+            "id": "bg-test",
+            "tool": "model3d.background",
+            "job_dir": job_dir,
+            "output": None,
+        }
+        artifacts, errors = self.manager._publish_artifacts(
+            job, self.manager.tools["model3d.background"]
+        )
+        self.assertEqual(errors, [])
+        self.assertEqual(len(artifacts), 1, artifacts)
+        self.assertEqual(artifacts[0]["type"], "image")
+        self.assertNotIn("input", artifacts[0]["name"])
+
     def test_texture_stage_reuses_shape_job(self) -> None:
         status, upload = self.request_json(
             "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "shape-input.png"}

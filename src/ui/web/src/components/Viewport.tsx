@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useJobDetail } from "../hooks/useJobDetail";
 import { useWorkspace } from "../state/store";
+import { formatDateTime } from "../api/client";
 import { iconFor } from "./ToolRail";
 import { ImageResultView, FallbackArtifacts } from "./ArtifactViews";
 import { useArtifactActions } from "./ArtifactViews";
@@ -11,6 +12,7 @@ import { ImageArtifact } from "./ImageViewer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconEye, IconFile, IconSparkles } from "./icons";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
+import { visibleArtifacts } from "../tools/shared";
 
 /**
  * O viewport central é a área principal de trabalho: fundo escuro full-bleed,
@@ -19,10 +21,12 @@ import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 export function Viewport() {
   const { toolId, selectedJobId, selectedAssetKey } = useWorkspace();
   const job = useJobDetail(selectedJobId);
+  const visible = job ? visibleArtifacts(job) : [];
   const selectedArtifact = job
-    ? job.artifacts.find(
-        (item) => `${job.id}:${item.url}` === selectedAssetKey
-      ) || null
+    ? visible.find((item) => `${job.id}:${item.url}` === selectedAssetKey) ||
+      visible.find((item) => item.primary) ||
+      visible[0] ||
+      null
     : null;
   const tool = useWorkspace().config?.tools?.[toolId || ""] || null;
   const viewedTool = useWorkspace().config?.tools?.[job?.tool || ""] || tool;
@@ -56,10 +60,79 @@ export function Viewport() {
         </div>
       )}
 
-      {job && isTerminal(job.status) && (
+      {job && isTerminal(job.status) && job.status === "error" && (
+        <JobErrorView job={job} />
+      )}
+
+      {job && isTerminal(job.status) && job.status !== "error" && (
         <ToolViewport job={job} toolId={job.tool} selectedArtifact={selectedArtifact} />
       )}
     </section>
+  );
+}
+
+function JobErrorView({ job }: { job: JobSnapshot }) {
+  const { assetsOpen, toggleAssets, setAssetsTab } = useWorkspace();
+  const logLines = job.log
+    .filter((entry) => entry.stream === "stderr")
+    .slice(-12)
+    .map((entry) => entry.text);
+
+  const openDetails = () => {
+    setAssetsTab("details");
+    if (!assetsOpen) toggleAssets();
+  };
+
+  return (
+    <div className="viewport-error">
+      <div className="error-details-head">
+        <div>
+          <span className="eyebrow">Job com erro</span>
+          <h2>{job.label || job.tool}</h2>
+        </div>
+        <button type="button" className="btn subtle small" onClick={openDetails}>
+          Abrir detalhes
+        </button>
+      </div>
+
+      <div className="error-banner">
+        <span>{job.error || "O processo terminou com erro."}</span>
+      </div>
+
+      <div className="details-rows error-details-rows">
+        <div className="detail-row">
+          <span className="dr-label">Job</span>
+          <span className="dr-value">{job.id}</span>
+        </div>
+        <div className="detail-row">
+          <span className="dr-label">Ferramenta</span>
+          <span className="dr-value">{job.tool}</span>
+        </div>
+        <div className="detail-row">
+          <span className="dr-label">Criado</span>
+          <span className="dr-value">{formatDateTime(job.created)}</span>
+        </div>
+        {job.finished && (
+          <div className="detail-row">
+            <span className="dr-label">Finalizado</span>
+            <span className="dr-value">{formatDateTime(job.finished)}</span>
+          </div>
+        )}
+        {job.returncode !== null && (
+          <div className="detail-row">
+            <span className="dr-label">Código</span>
+            <span className="dr-value">{job.returncode}</span>
+          </div>
+        )}
+      </div>
+
+      {logLines.length > 0 && (
+        <div className="error-log">
+          <span className="section-title">Últimas linhas do log</span>
+          <pre>{logLines.join("\n")}</pre>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -97,7 +170,7 @@ interface ToolViewportProps {
 /** Renders the artifacts of a finished job with the viewer suited to the tool. */
 function ToolViewport({ job, toolId, selectedArtifact }: ToolViewportProps) {
   const { getFile } = useWorkspace();
-  const artifacts = job.artifacts;
+  const artifacts = visibleArtifacts(job);
 
   const images = useMemo(() => artifacts.filter((item) => item.type === "image"), [artifacts]);
   const audio = useMemo(() => artifacts.filter((item) => item.type === "audio"), [artifacts]);
@@ -210,6 +283,20 @@ function ToolViewport({ job, toolId, selectedArtifact }: ToolViewportProps) {
     );
   }
 
+  if (images.length > 0) {
+    return (
+      <div className="viewport-body">
+        <ImageResultView
+          artifacts={artifacts}
+          selectedUrl={
+            selectedArtifact?.type === "image" ? selectedArtifact.url : undefined
+          }
+        />
+        <FloatingActions job={job} selectedArtifact={selectedArtifact} />
+      </div>
+    );
+  }
+
   return (
     <div className="viewport-body">
       <FallbackArtifacts artifacts={artifacts} />
@@ -227,10 +314,11 @@ function FloatingActions({
   selectedArtifact: Artifact | null;
 }) {
   const { openLightbox } = useWorkspace();
+  const artifacts = visibleArtifacts(job);
   const primary =
     selectedArtifact ||
-    job.artifacts.find((item) => item.primary) ||
-    job.artifacts[0];
+    artifacts.find((item) => item.primary) ||
+    artifacts[0];
   const actions = useArtifactActions(primary || null, job.tool, job);
   if (!primary) return null;
   return (

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
+import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconReference, IconCube, IconWand, IconMusic } from "./icons";
@@ -33,31 +34,42 @@ export function useArtifactAsReference() {
       };
 
       if (targetField?.remove_bg) {
-        toast("Removendo fundo…", "info");
-        try {
-          const { upload: processed, artifact: cutout } = await removeBackground(upload);
-          setFile(targetToolId, fieldName, {
-            path: processed.path,
-            name: processed.name,
-            size: processed.size,
-            blobUrl: cutout.url,
-            thumbnailUrl: cutout.url,
-          });
-          applyFlags(true);
-        } catch (error) {
+        if (await imageHasTransparency(blob)) {
           setFile(targetToolId, fieldName, {
             path: upload.path,
             name: upload.name,
             size: upload.size,
             blobUrl,
           });
-          applyFlags(false);
-          toast(
-            `Não foi possível remover o fundo: ${
-              error instanceof Error ? error.message : error
-            }. Usando a imagem original.`,
-            "error"
-          );
+          applyFlags(true);
+          toast("A imagem já está sem fundo.", "info");
+        } else {
+          toast("Removendo fundo…", "info");
+          try {
+            const { upload: processed, artifact: cutout } = await removeBackground(upload);
+            setFile(targetToolId, fieldName, {
+              path: processed.path,
+              name: processed.name,
+              size: processed.size,
+              blobUrl: cutout.url,
+              thumbnailUrl: cutout.url,
+            });
+            applyFlags(true);
+          } catch (error) {
+            setFile(targetToolId, fieldName, {
+              path: upload.path,
+              name: upload.name,
+              size: upload.size,
+              blobUrl,
+            });
+            applyFlags(false);
+            toast(
+              `Não foi possível remover o fundo: ${
+                error instanceof Error ? error.message : error
+              }. Usando a imagem original.`,
+              "error"
+            );
+          }
         }
       } else {
         setFile(targetToolId, fieldName, {

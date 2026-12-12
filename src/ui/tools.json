@@ -2537,6 +2537,7 @@
         "background"
       ],
       "job_arg": "--job",
+      "keep_job_dir": true,
       "output": {
         "ext": "png",
         "none": true,
