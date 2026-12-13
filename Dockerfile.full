@@ -1,0 +1,50 @@
+# aigametools container - runtimes embedded, weights fetched on demand.
+#
+# Same layout as the AppImage: per-tool runtimes live under
+# /opt/aigametools/tools/<tool>/usr. Heavy weights stay OUT of the image:
+# `aigametools fetch` (or AIGAMETOOLS_FETCH_ON_JOB=1) downloads them from
+# Hugging Face into /data/state on first use. skintokensrig is the exception:
+# its fetch is still TODO upstream, so its checkpoints ship inside its runtime
+# tree.
+#
+# Build with ./build-container.sh --runtimes (context assembled from the
+# deduped AppImage staging). The placeholder CLI/UI-only image remains
+# available via plain ./build-container.sh (Dockerfile).
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    AIGAMETOOLS_HOME=/opt/aigametools \
+    AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
+    AIGAMETOOLS_DATA_DIR=/data/state \
+    AIGAMETOOLS_WORKSPACE=/data/workspace \
+    AIGAMETOOLS_MODE=container \
+    AIGAMETOOLS_UI_PYTHON=/usr/bin/python3 \
+    AIGAMETOOLS_FETCH_ON_JOB=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      python3 ca-certificates curl wget tar zstd xz-utils \
+      ffmpeg libsndfile1 libgomp1 libstdc++6 \
+      libgl1 libglib2.0-0 libegl1 libgbm1 \
+      libx11-6 libxext6 libxrender1 libxfixes3 libxi6 libxcursor1 \
+      libxrandr2 libxinerama1 libxkbcommon0 libxxf86vm1 \
+      libsm6 libice6 libtbb12 \
+      libusb-1.0-0 libudev1 libdrm2 libelf1 libpciaccess0 libnuma1 \
+      libvulkan1 mesa-vulkan-drivers \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/aigametools
+
+COPY cli/ /opt/aigametools/cli
+COPY ui/ /opt/aigametools/ui
+COPY tools/ /opt/aigametools/tools/
+
+RUN chmod +x /opt/aigametools/cli/aigametools /opt/aigametools/cli/fetch.py \
+    && mkdir -p /data/state /data/workspace
+
+VOLUME ["/data"]
+EXPOSE 7860
+
+ENTRYPOINT ["/opt/aigametools/cli/aigametools"]
+CMD ["ui", "--host", "0.0.0.0", "--port", "7860"]
