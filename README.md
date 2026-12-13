@@ -142,15 +142,27 @@ build/test_appimage.sh --only trellis,ui
 build/test_appimage.sh --skip-gpu
 ```
 
-## Container (placeholder)
+## Container
 
-O `Dockerfile` atual entrega apenas CLI/UI, sem runtimes ou pesos. Para buildar,
+O `Dockerfile` entrega CLI/UI sem runtimes ou pesos (placeholder). Para buildar,
 compile o frontend antes (o `dist` não é versionado):
 
 ```bash
 cd frontend && npm ci && npm run build && cd ..
 ./build-container.sh
 ```
+
+A imagem completa, com os runtimes das seis ferramentas embutidos (mesmo layout
+do AppImage, já dedupado) e pesos baixados em runtime para `/data/state`, sai
+do staging do AppImage:
+
+```bash
+./build-container.sh --runtimes   # gera aigametools:full (~23 GiB)
+```
+
+Libs Python compartilhadas entre runtimes são fixadas em
+`build/constraints-common.txt` para manter o dedupe de arquivos idênticos; as
+exceções (mosssfx, skintokensrig) estão documentadas nesse arquivo.
 
 ## Desenvolvimento da UI (container dev)
 

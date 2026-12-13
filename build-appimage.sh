@@ -48,10 +48,13 @@ STAGE_ONLY=0
 CLEANUP_DOCKER=0
 CLEAN=0
 DEDUPE=1
+DEDUPE_MODELS=1
 PRUNE_WEB=1
 PRUNE_GPU_KERNELS=0
 MIN_FREE_GB="${AIGAMETOOLS_MIN_FREE_GB:-120}"
 COMP="zstd"
+ZSTD_LEVEL="${AIGAMETOOLS_ZSTD_LEVEL:-19}"
+SQUASHFS_BLOCK="${AIGAMETOOLS_SQUASHFS_BLOCK:-1M}"
 ONLY=""
 ONLY_SET=0
 
@@ -73,6 +76,7 @@ Opções:
   --skip-web             não recompila o frontend (usa src/ui/dist existente)
   --clean                remove .build-aigametools e sai
   --no-dedupe            não hardlinka arquivos idênticos entre tools
+  --no-dedupe-models     não hardlinka pesos/HF-cache byte-idênticos entre tools
   --no-prune-web         mantém Gradio/UI web nos runtimes (não recomendado)
   --prune-gpu-kernels    poda kernels hipBLASLt/Tensile não-gfx1102 (opt-in)
   --comp zstd|xz|gzip    compressão do squashfs (default: zstd)
@@ -101,6 +105,7 @@ while [ $# -gt 0 ]; do
     --cleanup-docker) CLEANUP_DOCKER=1; shift ;;
     --clean) CLEAN=1; shift ;;
     --no-dedupe) DEDUPE=0; shift ;;
+    --no-dedupe-models) DEDUPE_MODELS=0; shift ;;
     --no-prune-web) PRUNE_WEB=0; shift ;;
     --prune-gpu-kernels) PRUNE_GPU_KERNELS=1; shift ;;
     --only) [ $# -ge 2 ] || die "--only exige valor"; ONLY="$2"; ONLY_SET=1; shift 2 ;;
@@ -222,6 +227,7 @@ print_plan() {
     printf '  %-16s %-22s -> %s\n' "$tool" "$src" "$stage"
   done
   printf '\n  dedupe:        %s\n' "$([ "$DEDUPE" = "1" ] && printf sim || printf nao)"
+  printf '  dedupe models: %s\n' "$([ "$DEDUPE_MODELS" = "1" ] && printf sim || printf nao)"
   printf '  prune web:     %s\n' "$([ "$PRUNE_WEB" = "1" ] && printf sim || printf nao)"
   printf '  prune kernels: %s\n' "$([ "$PRUNE_GPU_KERNELS" = "1" ] && printf sim || printf nao)"
   printf '  compressão:    %s\n' "$COMP"
@@ -376,13 +382,18 @@ print(f"schema: {out} ({len(merged['tools'])} tools)")
 PY
 
   chmod +x "$FINAL_APPDIR/AppRun" "$FINAL_APPDIR/usr/bin/aigametools"
+  # AppImages can be run by users other than the packager; make every payload
+  # file at least a+rX (metadata-only, no content rewrite).
+  chmod -R a+rX "$FINAL_APPDIR"
   log "tamanho do AppDir: $(du -sh "$FINAL_APPDIR" | awk '{print $1}')"
 }
 
 dedupe_stage() {
   [ "$DEDUPE" = "1" ] || return 0
   log "dedupe por hardlink entre tools"
-  python3 "$ROOT_DIR/build/dedupe.py" --root "$STAGE_DIR"
+  local -a args=(--root "$STAGE_DIR")
+  [ "$DEDUPE_MODELS" = "1" ] && args+=(--include-models)
+  python3 "$ROOT_DIR/build/dedupe.py" "${args[@]}"
 }
 
 build_image() {
@@ -399,8 +410,15 @@ build_image() {
   fi
   log "gerando $OUTPUT"
   rm -f "$OUTPUT"
+  local -a comp_args=(--comp "$COMP")
+  case "$COMP" in
+    zstd)
+      comp_args+=(--mksquashfs-opt -Xcompression-level --mksquashfs-opt "$ZSTD_LEVEL")
+      comp_args+=(--mksquashfs-opt -b --mksquashfs-opt "$SQUASHFS_BLOCK")
+      ;;
+  esac
   ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream \
-    --comp "$COMP" "$FINAL_APPDIR" "$OUTPUT"
+    "${comp_args[@]}" "$FINAL_APPDIR" "$OUTPUT"
   chmod +x "$OUTPUT"
   printf 'pronto: %s (%s)\n' "$OUTPUT" "$(du -h "$OUTPUT" | awk '{print $1}')"
 }

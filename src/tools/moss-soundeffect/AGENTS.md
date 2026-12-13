@@ -58,7 +58,7 @@ mosssfx --serve --port 17862
 
 - Target GPU: AMD Radeon RX 7600 (Navi 33, `gfx1102`, 8 GB).
 - Runtime: Python 3.12 (python-build-standalone), PyTorch 2.13.0+rocm10.2.0,
-  torchaudio 2.11.0.2+rocm10.2.0.
+  torchaudio 2.11.1+rocm10.2.0.
 - Weights: MOSS-SoundEffect-v2.0 (~11 GB), embedded flat (no HF cache).
 - Disk: AppImage ~12 GB; installed ~19 GB.
 

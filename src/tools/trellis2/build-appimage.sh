@@ -39,6 +39,7 @@ link_or_copy() { cp -al "$1" "$2" 2>/dev/null || cp -a --no-preserve=ownership "
 
 build_env_docker() {
   log "building runtime environment in Docker (GPU_ARCH=$GPU_ARCH)"
+  cp -f "$ROOT_DIR/../../../build/constraints-common.txt" "$APPIMAGE_SRC/constraints-common.txt"
   docker build -f "$APPIMAGE_SRC/Dockerfile.build" -t trellis2model-env \
     --build-arg "GPU_ARCH=$GPU_ARCH" --build-arg "TRELLIS_COMMIT=$TRELLIS_COMMIT" "$APPIMAGE_SRC"
   mkdir -p "$BUILD_DIR/env"

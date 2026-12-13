@@ -1,0 +1,36 @@
+# Shared Python dependency pins across the aigametools runtimes that CAN share
+# them (acestepmusic and trellis2model, both CPython 3.12).
+#
+# Goal: the runtimes resolve the SAME versions for libs they have in common, so
+# build/dedupe.py can hardlink identical files between the embedded runtimes
+# and keep the AppImage small.
+#
+# Rules:
+#   - add a pin here when at least two runtimes share the package;
+#   - per-tool stack pins (torch/torchaudio/torchvision CPU vs ROCm variants)
+#     stay in each tool's own constraints/Dockerfile;
+#   - EXCEPTIONS: mosssfx and skintokensrig stay OUT of this file entirely.
+#     mosssfx: upstream moss_soundeffect_v2 pyproject pins numpy==1.26.4.
+#     skintokensrig: runs Python 3.11 for bpy 4.2 and numpy 2.5.5 has no cp311
+#     wheel. Both keep their own constraints/requirements pins as the source
+#     of truth for their shared libs.
+#   - if a tool needs another exception, put it in the tool's own constraints
+#     file (pip: the last --constraint flag still applies, so document it there).
+einops==0.8.2
+filelock==4.5.1
+fsspec==2026.9.0
+huggingface_hub==0.36.2
+jinja2==3.1.6
+networkx==3.7
+numpy==2.5.5
+pillow==13.0.0
+pyyaml==6.0.4
+regex==2026.12.10
+requests==2.34.2
+safetensors==0.8.0
+scipy==1.18.1
+sympy==1.14.0
+tokenizers==0.22.2
+tqdm==4.70.1
+transformers==4.57.6
+typing_extensions==4.16.0
