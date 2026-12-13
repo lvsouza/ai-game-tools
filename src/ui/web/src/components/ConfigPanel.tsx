@@ -1,5 +1,6 @@
 import { useWorkspace, useTool } from "../state/store";
 import { GenerateBar } from "./GenerateBar";
+import { AnimationActionBar } from "./AnimationActionBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
 import { IconChevronLeft } from "./icons";
@@ -48,7 +49,14 @@ export function ConfigPanel() {
         </button>
       </header>
       <div className="config-scroll">{Config && <Config key={toolId || "none"} />}</div>
-      <footer className="config-foot">{tool && <GenerateBar toolId={tool.id} />}</footer>
+      <footer className="config-foot">
+        {tool &&
+          (tool.ui?.client ? (
+            <AnimationActionBar />
+          ) : (
+            <GenerateBar toolId={tool.id} />
+          ))}
+      </footer>
     </aside>
   );
 }

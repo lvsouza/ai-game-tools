@@ -8,6 +8,7 @@ import { Model3DTool } from "./Model3DTool";
 import { Model3DShapeTool } from "./Model3DShapeTool";
 import { Model3DTextureTool } from "./Model3DTextureTool";
 import { RigTool } from "./RigTool";
+import { AnimationTool } from "./AnimationTool";
 
 /** Maps tool ids (tools.json) to their dedicated screen component. */
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
@@ -20,4 +21,5 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "model3d.shape": Model3DShapeTool,
   "model3d.texture": Model3DTextureTool,
   "rig.create": RigTool,
+  "animation.create": AnimationTool,
 };

@@ -5,7 +5,7 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { IconDownload, IconReference, IconCube, IconWand, IconMusic } from "./icons";
+import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation } from "./icons";
 import type { ComponentType } from "react";
 import type { Artifact, JobSnapshot } from "../types";
 
@@ -167,6 +167,18 @@ export function useArtifactActions(
       ) {
         // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
         chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");
+      }
+      if (sourceToolId === "rig.create") {
+        chain("animation.create", "target", "Animar este modelo", IconAnimation, "toAnimation");
+      }
+      if (sourceToolId === "animation.create") {
+        chain(
+          "animation.create",
+          "target",
+          toolId === "animation.create" ? "Continuar com este modelo" : "Adicionar mais animações",
+          IconAnimation,
+          "moreAnimations"
+        );
       }
     } else if (artifact.type === "audio" && (sourceToolId === "audio.speak" || sourceToolId === "audio.effect")) {
       chain("audio.music", "reference_audio", "Usar como referência musical", IconMusic, "toMusic");

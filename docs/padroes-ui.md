@@ -62,6 +62,8 @@ Fonte única de verdade: `useArtifactActions(artifact, sourceToolId)` em
 | Imagem (criar/editar/prévia do 3D) | "Editar esta imagem" / "Continuar editando…" | `image.edit` → `ref_image` |
 | Imagem (criar/editar/prévia do 3D) | "Imagem para 3D" | `model3d.create` → `image` |
 | GLB do 3D | "Rigar esta malha" | `rig.create` → `input` |
+| GLB do Rig | "Animar este modelo" | `animation.create` → `target` |
+| GLB da Animação | "Adicionar mais animações" | `animation.create` → `target` |
 | Fala / Sound Effect | "Usar como referência musical" | `audio.music` → `reference_audio` |
 | GLB do Rig / WAV da Música | (endpoint — só download) | — |
 
@@ -136,7 +138,7 @@ Regras:
 
 ## Checklist para nova ferramenta ou capacidade
 
-Ex.: "animação" (imagem/vídeo → animação), ou qualquer tool nova:
+Ex.: nova ferramenta de vídeo, ou uma capacidade client-side como Animação:
 
 1. **`src/ui/tools.json`**: cadastrar a tool (id, command, fields com
    `group`, `required`, `accept`, `ui.icon`, `ui.tagline`). Não versionar
@@ -155,6 +157,38 @@ Ex.: "animação" (imagem/vídeo → animação), ou qualquer tool nova:
    novo tipo (mantém o dev viável sem runtimes).
 7. **Validar**: `tsc --noEmit`, geração real no dev container, cadeia
    ida-e-volta pela UI (ver `README.md` → Desenvolvimento da UI).
+
+## Ferramentas client-side (ex.: Animação)
+
+Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
+
+- **Não** geram job de CLI (`server.py` rejeita `POST /api/jobs` para elas).
+- O arquivo final é enviado por `POST /api/artifacts?tool=<id>` (header
+  `X-Filename`, corpo binário, `X-Meta` opcional em JSON) e entra no
+  histórico/assets como job `done` (`JobManager.import_artifact`).
+- No `ConfigPanel`, o rodapé fixo usa o componente de ação da ferramenta
+  (`AnimationActionBar`) em vez do `GenerateBar`.
+- O estado de edição vive no motor client-side (`src/ui/web/src/animation/`),
+  compartilhado entre painel e viewport via `useSyncExternalStore`.
+- Presets auxiliares (ex.: mapeamento de ossos) podem ser persistidos no
+  workspace em `.aigametools/presets/<tipo>` via endpoints dedicados
+  (`/api/presets/bonemap`).
+- Passos 2–5 e 7 do checklist continuam valendo; o passo 6 (mock) não se
+  aplica (não há runtime/processo).
+
+### Aba Animação: duas fontes
+
+- **Abas `Upload` e `Catálogo`** dentro da ferramenta. O modelo rigado fica na
+  aba `Upload`, junto do upload de animação; a aba `Catálogo` aplica clipes ao
+  modelo já carregado (se faltar, mostra aviso + atalho para `Upload`).
+- Catálogo estático servido de `public/animation-catalog/` (GLBs CC0,
+  `catalog.json`, thumbnails SVG). Busca por nome/tag/rig, filtro por rig/tag e
+  toggles loop/root motion (`src/animation/catalog.ts`).
+- Estado da fonte no motor: `sourceKind: "upload" | "catalog"`, `sourceRig`,
+  `catalogKey`. O efeito de limpeza só zera a fonte de **upload**; trocar para o
+  catálogo não apaga a seleção de forma inesperada.
+- `server.py` serve `.glb`/`.gltf`/`.bin` estáticos com MIME próprio; o
+  catálogo é gerado por `build/vendor-mesh2motion-animations.py` (commit pinado).
 
 ## Ambientes de execução
 

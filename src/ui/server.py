@@ -41,6 +41,7 @@ WEB_STATIC_EXTS = {
     ".html", ".js", ".mjs", ".css", ".map", ".json", ".txt",
     ".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".ico",
     ".woff", ".woff2", ".ttf", ".otf", ".wasm",
+    ".glb", ".gltf", ".bin",
 }
 
 FRONTEND_MISSING_HTML = """<!doctype html>
@@ -152,11 +153,14 @@ class JobManager:
         self.workspace_dir, self.uploads_dir, self.outputs_dir = prepare_workspace(
             workspace_dir or os.environ.get("AIGAMETOOLS_WORKSPACE")
         )
+        self.presets_dir = os.path.join(
+            self.workspace_dir, WORKSPACE_DIR_NAME, "presets", "bonemap"
+        )
 
         self.jobs_dir = os.path.join(self.data_dir, "jobs")
         self.cache_dir = os.path.join(self.data_dir, "cache")
         self.ui_state_path = os.path.join(self.data_dir, "ui-state.json")
-        for directory in (self.jobs_dir, self.cache_dir):
+        for directory in (self.jobs_dir, self.cache_dir, self.presets_dir):
             os.makedirs(directory, exist_ok=True)
         self.ui_state = self._load_ui_state()
 
@@ -466,6 +470,131 @@ class JobManager:
             handle.write(data)
         return {"path": path, "name": name, "size": len(data)}
 
+    # ------------------------------------------------------------- presets
+    def _preset_path(self, preset_id: str) -> str | None:
+        cleaned = safe_name(preset_id or "")
+        if not cleaned:
+            return None
+        path = os.path.join(self.presets_dir, f"{cleaned}.json")
+        return path if is_within(self.presets_dir, path) else None
+
+    def list_bonemap_presets(self) -> list[dict[str, Any]]:
+        presets: list[dict[str, Any]] = []
+        for path in sorted(glob.glob(os.path.join(self.presets_dir, "*.json"))):
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except Exception:
+                continue
+            if isinstance(data, dict):
+                data.setdefault("id", os.path.splitext(os.path.basename(path))[0])
+                presets.append(data)
+        presets.sort(key=lambda item: str(item.get("updated") or item.get("name") or ""))
+        return presets
+
+    def save_bonemap_preset(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError("preset inválido")
+        mapping = payload.get("map")
+        if not isinstance(mapping, dict) or not mapping:
+            raise ValueError("mapeamento de ossos vazio")
+        preset_id = str(payload.get("id") or "").strip() or uuid.uuid4().hex[:12]
+        path = self._preset_path(preset_id)
+        if path is None:
+            raise ValueError("id de preset inválido")
+        cleaned = os.path.splitext(os.path.basename(path))[0]
+        data = {
+            "id": cleaned,
+            "name": str(payload.get("name") or "").strip() or cleaned,
+            "targetSkeleton": str(payload.get("targetSkeleton") or ""),
+            "sourceSkeleton": str(payload.get("sourceSkeleton") or ""),
+            "map": {str(key): str(value) for key, value in mapping.items()},
+            "updated": now_iso(),
+        }
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, indent=1, ensure_ascii=False)
+        os.replace(tmp, path)
+        return data
+
+    def delete_bonemap_preset(self, preset_id: str) -> bool:
+        path = self._preset_path(preset_id)
+        if path is None or not os.path.isfile(path):
+            return False
+        os.unlink(path)
+        return True
+
+    # ---------------------------------------------------------- client jobs
+    def import_artifact(
+        self,
+        tool_id: str,
+        filename: str,
+        data: bytes,
+        meta: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """Registra um artefato gerado no navegador (ex.: GLB animado).
+
+        Ferramentas com `ui.client = true` não executam CLI; o frontend produz o
+        arquivo e o envia aqui para entrar no histórico/assets como job `done`.
+        """
+        tool_cfg = self.tools.get(tool_id)
+        if not tool_cfg:
+            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+        if not (tool_cfg.get("ui") or {}).get("client"):
+            raise ValueError(f"ferramenta não aceita artefato do navegador: {tool_id}")
+        if not data:
+            raise ValueError("arquivo vazio")
+        name = safe_name(filename or "output.glb")
+        ext = os.path.splitext(name)[1] or ".glb"
+        job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+        job_dir = os.path.join(self.jobs_dir, job_id)
+        os.makedirs(job_dir, exist_ok=True)
+        output_path = os.path.join(job_dir, f"output{ext}")
+        with open(output_path, "wb") as handle:
+            handle.write(data)
+        client_meta = meta if isinstance(meta, dict) else {}
+        job: dict[str, Any] = {
+            "id": job_id,
+            "tool": tool_id,
+            "label": tool_cfg.get("label", tool_id),
+            "stage": str(tool_cfg.get("stage") or ""),
+            "pipeline_id": job_id,
+            "parent_job_id": client_meta.get("source_job") or None,
+            "status": "done",
+            "created": now_iso(),
+            "updated": now_iso(),
+            "started": now_iso(),
+            "finished": now_iso(),
+            "returncode": 0,
+            "error": None,
+            "values": client_meta,
+            "advanced": "",
+            "command": [],
+            "commands": [],
+            "output": output_path,
+            "job_dir": job_dir,
+            "workspace": self.workspace_dir,
+            "outputs_dir": self.outputs_dir,
+            "artifacts": [],
+            "thumbnail": None,
+            "log": [],
+            "log_version": 0,
+            "log_start": 0,
+            "cancel_requested": False,
+            "origin": "ui",
+            "client": True,
+        }
+        artifacts, errors = self._publish_artifacts(job, tool_cfg)
+        job["artifacts"] = artifacts
+        if errors:
+            job["log"].append({"n": 0, "stream": "stderr", "text": "; ".join(errors)})
+            job["log_version"] = 1
+        with self.lock:
+            self.jobs[job_id] = job
+            self.order.append(job_id)
+            self._save_meta(job)
+        return self.snapshot(job_id) or {}
+
     def _validate_values(self, tool_cfg: dict[str, Any], values: dict[str, Any]) -> None:
         for field in tool_cfg.get("fields", []):
             name = field["name"]
@@ -617,6 +746,8 @@ class JobManager:
         tool_cfg = self.tools.get(tool_id)
         if not tool_cfg:
             raise ValueError(f"ferramenta desconhecida: {tool_id}")
+        if (tool_cfg.get("ui") or {}).get("client"):
+            raise ValueError(f"ferramenta client-side não usa job de CLI: {tool_id}")
         values = payload.get("values") or {}
         if not isinstance(values, dict):
             raise ValueError("values deve ser um objeto")
@@ -1299,7 +1430,14 @@ class UIHandler(BaseHTTPRequestHandler):
             self._send_error_json("arquivo não encontrado", 404)
             return
         if os.path.isfile(target):
-            self._send_file(target)
+            content_type = None
+            if ext == ".glb":
+                content_type = "model/gltf-binary"
+            elif ext == ".gltf":
+                content_type = "model/gltf+json"
+            elif ext == ".bin":
+                content_type = "application/octet-stream"
+            self._send_file(target, content_type)
             return
         if rel == "index.html":
             index = os.path.join(self.web_dir, "index.html")
@@ -1401,6 +1539,9 @@ class UIHandler(BaseHTTPRequestHandler):
                 if path == "/api/ui-state":
                     self._send_json(self.manager.ui_state_snapshot())
                     return
+                if path == "/api/presets/bonemap":
+                    self._send_json({"presets": self.manager.list_bonemap_presets()})
+                    return
                 if path == "/api/jobs":
                     limit = query.get("limit", [None])[0]
                     offset = int(query.get("offset", ["0"])[0] or "0")
@@ -1469,6 +1610,27 @@ class UIHandler(BaseHTTPRequestHandler):
                 payload = self._read_json()
                 self._send_json(self.manager.update_ui_state(payload))
                 return
+            if path == "/api/presets/bonemap":
+                payload = self._read_json()
+                self._send_json(self.manager.save_bonemap_preset(payload), 201)
+                return
+            if path == "/api/artifacts":
+                tool_id = query.get("tool", [""])[0]
+                filename = self.headers.get("X-Filename") or query.get("name", ["output.glb"])[0]
+                filename = urllib.parse.unquote(filename)
+                meta: dict[str, Any] = {}
+                raw_meta = self.headers.get("X-Meta") or ""
+                if raw_meta:
+                    try:
+                        decoded = json.loads(urllib.parse.unquote(raw_meta))
+                        if isinstance(decoded, dict):
+                            meta = decoded
+                    except Exception:
+                        meta = {}
+                data = self._read_body(MAX_UPLOAD)
+                snapshot = self.manager.import_artifact(tool_id, filename, data, meta)
+                self._send_json(snapshot, 201)
+                return
             if path == "/api/jobs":
                 payload = self._read_json()
                 snapshot = self.manager.new_job(payload)
@@ -1485,6 +1647,22 @@ class UIHandler(BaseHTTPRequestHandler):
             self._send_error_json("rota não encontrada", 404)
         except ValueError as exc:
             self._send_error_json(str(exc), 400)
+        except Exception as exc:
+            self._send_error_json(f"erro interno: {exc}", 500)
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        try:
+            match = re.fullmatch(r"/api/presets/bonemap/([^/]+)", path)
+            if match:
+                ok = self.manager.delete_bonemap_preset(urllib.parse.unquote(match.group(1)))
+                if ok:
+                    self._send_json({"ok": True})
+                else:
+                    self._send_error_json("preset não encontrado", 404)
+                return
+            self._send_error_json("rota não encontrada", 404)
         except Exception as exc:
             self._send_error_json(f"erro interno: {exc}", 500)
 

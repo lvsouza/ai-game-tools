@@ -89,7 +89,64 @@ export const api = {
     }
     return data as UploadResult;
   },
+
+  /** Salva um artefato gerado no navegador (ex.: GLB animado) no histórico. */
+  importArtifact: async (
+    blob: Blob,
+    filename: string,
+    meta: Record<string, unknown> = {}
+  ): Promise<JobSnapshot> => {
+    const response = await fetch(
+      `/api/artifacts?tool=${encodeURIComponent("animation.create")}`,
+      {
+        method: "POST",
+        headers: {
+          "X-Filename": encodeURIComponent(filename),
+          "X-Meta": encodeURIComponent(JSON.stringify(meta)),
+        },
+        body: blob,
+      }
+    );
+    const text = await response.text();
+    let data: unknown = null;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = { error: text };
+    }
+    if (!response.ok) {
+      throw new Error((data as { error?: string })?.error || `HTTP ${response.status}`);
+    }
+    return data as JobSnapshot;
+  },
+
+  listBonePresets: async (): Promise<BonePreset[]> => {
+    const data = await request<{ presets: BonePreset[] }>("/api/presets/bonemap");
+    return data.presets || [];
+  },
+
+  saveBonePreset: (preset: BonePreset) =>
+    post<BonePreset>("/api/presets/bonemap", preset),
+
+  deleteBonePreset: async (id: string): Promise<void> => {
+    const response = await fetch(`/api/presets/bonemap/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!response.ok) {
+      const text = await response.text();
+      throw new Error(text || `HTTP ${response.status}`);
+    }
+  },
 };
+
+export interface BonePreset {
+  id: string;
+  name: string;
+  targetSkeleton: string;
+  sourceSkeleton: string;
+  map: Record<string, string>;
+  updated?: string;
+}
 
 export function formatSize(bytes: number): string {
   const value = Number(bytes) || 0;

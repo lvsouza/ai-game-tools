@@ -221,6 +221,37 @@ class UITestCase(unittest.TestCase):
         status, body, _ = self.request("GET", "/missing.js")
         self.assertEqual(status, 404)
 
+    def test_static_serves_catalog_glb(self) -> None:
+        catalog_dir = os.path.join(self.web_dir, "animation-catalog", "human", "animations")
+        os.makedirs(catalog_dir, exist_ok=True)
+        with open(os.path.join(catalog_dir, "walk.glb"), "wb") as handle:
+            handle.write(b"glTF")
+        status, body, headers = self.request(
+            "GET", "/animation-catalog/human/animations/walk.glb"
+        )
+        self.assertEqual(status, 200, body)
+        self.assertEqual(headers.get("Content-Type"), "model/gltf-binary")
+        self.assertEqual(body, b"glTF")
+
+    def test_animation_catalog_assets(self) -> None:
+        catalog_path = os.path.join(
+            UI_DIR, "web", "public", "animation-catalog", "catalog.json"
+        )
+        if not os.path.isfile(catalog_path):
+            self.skipTest("catálogo de animações não vendorizado")
+        with open(catalog_path, encoding="utf-8") as handle:
+            catalog = json.load(handle)
+        clips = catalog.get("clips", [])
+        self.assertEqual(len(clips), 342)
+        base = os.path.dirname(catalog_path)
+        for clip in clips:
+            glb = os.path.join(base, clip["file"])
+            thumb = os.path.join(
+                base, clip["thumbnail"].removeprefix("/animation-catalog/")
+            )
+            self.assertTrue(os.path.isfile(glb), clip["file"])
+            self.assertTrue(os.path.isfile(thumb), clip["thumbnail"])
+
     def test_static_blocks_disallowed_files(self) -> None:
         with open(os.path.join(self.web_dir, "secret.py"), "w", encoding="utf-8") as handle:
             handle.write("# nope")
@@ -380,6 +411,46 @@ class UITestCase(unittest.TestCase):
             job = self.wait_status(job, {"done", "error", "canceled"})
             self.assertEqual(job["status"], "done", f"{tool}: {job.get('error')} {job.get('log')}")
             self.assertTrue(job["artifacts"], tool)
+
+    def test_client_artifact_import_and_bone_presets(self) -> None:
+        status, preset = self.request_json(
+            "POST",
+            "/api/presets/bonemap",
+            payload={"name": "skin->mixamo", "map": {"bone_0": "mixamorig:Hips"}},
+        )
+        self.assertEqual(status, 201, preset)
+        preset = cast(dict[str, Any], preset)
+        self.assertEqual(preset["map"], {"bone_0": "mixamorig:Hips"})
+
+        status, data = self.request_json("GET", "/api/presets/bonemap")
+        self.assertEqual(status, 200, data)
+        presets = cast(dict[str, Any], data)["presets"]
+        self.assertEqual(len(presets), 1)
+        self.assertEqual(presets[0]["name"], "skin->mixamo")
+
+        status, body, _ = self.request(
+            "POST",
+            "/api/artifacts?tool=animation.create",
+            raw=b"glTFbinary",
+            headers={"X-Filename": "animado.glb"},
+        )
+        self.assertEqual(status, 201, body)
+        job = json.loads(body.decode("utf-8"))
+        self.assertEqual(job["status"], "done")
+        self.assertTrue(job["artifacts"])
+        self.assertEqual(job["artifacts"][0]["type"], "model")
+        self.assertTrue(job["artifacts"][0]["name"].endswith(".glb"))
+
+        # ferramenta client não aceita job de CLI
+        status, body = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={"tool": "animation.create", "values": {}, "advanced": ""},
+        )
+        self.assertEqual(status, 400)
+
+        status, body, _ = self.request("DELETE", f"/api/presets/bonemap/{preset['id']}")
+        self.assertEqual(status, 200, body)
 
     def test_workspace_layout_and_gitignore(self) -> None:
         self.assertTrue(os.path.isdir(self.uploads_dir))

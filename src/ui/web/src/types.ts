@@ -44,6 +44,8 @@ export interface ToolField {
 export interface ToolUI {
   icon?: string;
   tagline?: string;
+  /** Ferramenta executada no navegador; não gera job de CLI. */
+  client?: boolean;
 }
 
 export interface ToolPipelineStep {

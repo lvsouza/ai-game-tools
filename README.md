@@ -16,6 +16,20 @@ download em tempo de execução.
 | `aigametools rig create` | SkinTokens | rigging de malhas (ROCm) |
 | `aigametools model3d create` | TRELLIS.2 | imagem → 3D (ROCm) |
 
+A aba **Animação** (`animation.create`) roda inteiramente no navegador: carregue
+um modelo rigado (ex.: saída do `rig create`), envie um GLB/GLTF/FBX com clipes
+ou escolha no **catálogo de animações prontas**, correlacione os ossos (auto +
+manual) e exporte um GLB combinado, salvo no histórico/assets. Não usa GPU nem
+runtime adicional.
+
+O catálogo embute 342 animações CC0 do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
+(~21 MB de GLBs + thumbnails SVG), vendorizadas no AppImage. Para regenerar:
+
+```bash
+python3 build/vendor-mesh2motion-animations.py           # baixa/monta thumbnails
+python3 build/vendor-mesh2motion-animations.py --verify  # valida os arquivos
+```
+
 `aigametools ui` sobe a interface web única (fila serializada, um job por vez).
 
 ## Layout

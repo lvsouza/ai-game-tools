@@ -1,0 +1,5523 @@
+{
+ "version": 1,
+ "source": "https://github.com/Mesh2Motion/mesh2motion-app",
+ "commit": "342da14956893dab0d2a4687588c2ce09f423e01",
+ "license": "CC0-1.0",
+ "generated": "2026-11-22T18:04:32.961Z",
+ "rigs": [
+  {
+   "id": "bird",
+   "label": "Pássaro",
+   "fps": 24,
+   "count": 9
+  },
+  {
+   "id": "dragon",
+   "label": "Dragão",
+   "fps": 24,
+   "count": 12
+  },
+  {
+   "id": "fox",
+   "label": "Raposa",
+   "fps": 24,
+   "count": 21
+  },
+  {
+   "id": "horse",
+   "label": "Cavalo",
+   "fps": 30,
+   "count": 14
+  },
+  {
+   "id": "human",
+   "label": "Humano",
+   "fps": 24,
+   "count": 250
+  },
+  {
+   "id": "kaiju",
+   "label": "Kaiju",
+   "fps": 30,
+   "count": 10
+  },
+  {
+   "id": "shark",
+   "label": "Peixe",
+   "fps": 24,
+   "count": 7
+  },
+  {
+   "id": "snake",
+   "label": "Cobra",
+   "fps": 24,
+   "count": 8
+  },
+  {
+   "id": "spider",
+   "label": "Aranha",
+   "fps": 24,
+   "count": 11
+  }
+ ],
+ "clips": [
+  {
+   "id": "bird/death",
+   "name": "Death",
+   "rig": "bird",
+   "file": "bird/animations/death.glb",
+   "url": "/animation-catalog/bird/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 56812
+  },
+  {
+   "id": "bird/flap",
+   "name": "Flap",
+   "rig": "bird",
+   "file": "bird/animations/flap.glb",
+   "url": "/animation-catalog/bird/animations/flap.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/flap.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.5417,
+   "frameCount": 13,
+   "size": 50560
+  },
+  {
+   "id": "bird/glide",
+   "name": "Glide",
+   "rig": "bird",
+   "file": "bird/animations/glide.glb",
+   "url": "/animation-catalog/bird/animations/glide.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/glide.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.5417,
+   "frameCount": 13,
+   "size": 50760
+  },
+  {
+   "id": "bird/hop",
+   "name": "Hop",
+   "rig": "bird",
+   "file": "bird/animations/hop.glb",
+   "url": "/animation-catalog/bird/animations/hop.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/hop.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.8333,
+   "frameCount": 20,
+   "size": 53280
+  },
+  {
+   "id": "bird/idle",
+   "name": "Idle",
+   "rig": "bird",
+   "file": "bird/animations/idle.glb",
+   "url": "/animation-catalog/bird/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/idle.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.1667,
+   "frameCount": 28,
+   "size": 50312
+  },
+  {
+   "id": "bird/land",
+   "name": "Land",
+   "rig": "bird",
+   "file": "bird/animations/land.glb",
+   "url": "/animation-catalog/bird/animations/land.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/land.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 57632
+  },
+  {
+   "id": "bird/rest-pose",
+   "name": "Rest Pose",
+   "rig": "bird",
+   "file": "bird/animations/rest-pose.glb",
+   "url": "/animation-catalog/bird/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.3333,
+   "frameCount": 8,
+   "size": 48964
+  },
+  {
+   "id": "bird/take-off",
+   "name": "Take_Off",
+   "rig": "bird",
+   "file": "bird/animations/take-off.glb",
+   "url": "/animation-catalog/bird/animations/take-off.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/take-off.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 56312
+  },
+  {
+   "id": "bird/walk",
+   "name": "Walk",
+   "rig": "bird",
+   "file": "bird/animations/walk.glb",
+   "url": "/animation-catalog/bird/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/bird/walk.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.4167,
+   "frameCount": 10,
+   "size": 50332
+  },
+  {
+   "id": "dragon/attack",
+   "name": "Attack",
+   "rig": "dragon",
+   "file": "dragon/animations/attack.glb",
+   "url": "/animation-catalog/dragon/animations/attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/attack.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 93196
+  },
+  {
+   "id": "dragon/death",
+   "name": "Death",
+   "rig": "dragon",
+   "file": "dragon/animations/death.glb",
+   "url": "/animation-catalog/dragon/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.1667,
+   "frameCount": 100,
+   "size": 106556
+  },
+  {
+   "id": "dragon/fire-breath",
+   "name": "Fire_Breath",
+   "rig": "dragon",
+   "file": "dragon/animations/fire-breath.glb",
+   "url": "/animation-catalog/dragon/animations/fire-breath.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/fire-breath.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.125,
+   "frameCount": 75,
+   "size": 94544
+  },
+  {
+   "id": "dragon/fly-flap",
+   "name": "Fly Flap",
+   "rig": "dragon",
+   "file": "dragon/animations/fly-flap.glb",
+   "url": "/animation-catalog/dragon/animations/fly-flap.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/fly-flap.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 91036
+  },
+  {
+   "id": "dragon/fly-glide",
+   "name": "Fly Glide",
+   "rig": "dragon",
+   "file": "dragon/animations/fly-glide.glb",
+   "url": "/animation-catalog/dragon/animations/fly-glide.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/fly-glide.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 92244
+  },
+  {
+   "id": "dragon/hurt",
+   "name": "Hurt",
+   "rig": "dragon",
+   "file": "dragon/animations/hurt.glb",
+   "url": "/animation-catalog/dragon/animations/hurt.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/hurt.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 90076
+  },
+  {
+   "id": "dragon/idle",
+   "name": "Idle",
+   "rig": "dragon",
+   "file": "dragon/animations/idle.glb",
+   "url": "/animation-catalog/dragon/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/idle.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 88880
+  },
+  {
+   "id": "dragon/land",
+   "name": "Land",
+   "rig": "dragon",
+   "file": "dragon/animations/land.glb",
+   "url": "/animation-catalog/dragon/animations/land.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/land.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.75,
+   "frameCount": 90,
+   "size": 110080
+  },
+  {
+   "id": "dragon/rest-pose",
+   "name": "Rest Pose",
+   "rig": "dragon",
+   "file": "dragon/animations/rest-pose.glb",
+   "url": "/animation-catalog/dragon/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/rest-pose.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.125,
+   "frameCount": 3,
+   "size": 81368
+  },
+  {
+   "id": "dragon/roar",
+   "name": "Roar",
+   "rig": "dragon",
+   "file": "dragon/animations/roar.glb",
+   "url": "/animation-catalog/dragon/animations/roar.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/roar.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.4583,
+   "frameCount": 107,
+   "size": 110640
+  },
+  {
+   "id": "dragon/take-off",
+   "name": "Take_Off",
+   "rig": "dragon",
+   "file": "dragon/animations/take-off.glb",
+   "url": "/animation-catalog/dragon/animations/take-off.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/take-off.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.3333,
+   "frameCount": 80,
+   "size": 110412
+  },
+  {
+   "id": "dragon/walk",
+   "name": "Walk",
+   "rig": "dragon",
+   "file": "dragon/animations/walk.glb",
+   "url": "/animation-catalog/dragon/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/dragon/walk.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 89816
+  },
+  {
+   "id": "fox/bark",
+   "name": "Bark",
+   "rig": "fox",
+   "file": "fox/animations/bark.glb",
+   "url": "/animation-catalog/fox/animations/bark.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/bark.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.75,
+   "frameCount": 66,
+   "size": 51844
+  },
+  {
+   "id": "fox/bite",
+   "name": "Bite",
+   "rig": "fox",
+   "file": "fox/animations/bite.glb",
+   "url": "/animation-catalog/fox/animations/bite.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/bite.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.8333,
+   "frameCount": 20,
+   "size": 51092
+  },
+  {
+   "id": "fox/death",
+   "name": "Death",
+   "rig": "fox",
+   "file": "fox/animations/death.glb",
+   "url": "/animation-catalog/fox/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4167,
+   "frameCount": 34,
+   "size": 54740
+  },
+  {
+   "id": "fox/fall",
+   "name": "Fall",
+   "rig": "fox",
+   "file": "fox/animations/fall.glb",
+   "url": "/animation-catalog/fox/animations/fall.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/fall.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5,
+   "frameCount": 12,
+   "size": 48936
+  },
+  {
+   "id": "fox/fetch",
+   "name": "Fetch",
+   "rig": "fox",
+   "file": "fox/animations/fetch.glb",
+   "url": "/animation-catalog/fox/animations/fetch.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/fetch.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.1667,
+   "frameCount": 28,
+   "size": 52456
+  },
+  {
+   "id": "fox/flip",
+   "name": "Flip",
+   "rig": "fox",
+   "file": "fox/animations/flip.glb",
+   "url": "/animation-catalog/fox/animations/flip.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/flip.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.6667,
+   "frameCount": 88,
+   "size": 64572
+  },
+  {
+   "id": "fox/howl",
+   "name": "Howl",
+   "rig": "fox",
+   "file": "fox/animations/howl.glb",
+   "url": "/animation-catalog/fox/animations/howl.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/howl.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.8333,
+   "frameCount": 68,
+   "size": 53392
+  },
+  {
+   "id": "fox/idle-alert",
+   "name": "Idle Alert",
+   "rig": "fox",
+   "file": "fox/animations/idle-alert.glb",
+   "url": "/animation-catalog/fox/animations/idle-alert.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/idle-alert.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 56128
+  },
+  {
+   "id": "fox/idle",
+   "name": "Idle",
+   "rig": "fox",
+   "file": "fox/animations/idle.glb",
+   "url": "/animation-catalog/fox/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/idle.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 51788
+  },
+  {
+   "id": "fox/jump",
+   "name": "Jump",
+   "rig": "fox",
+   "file": "fox/animations/jump.glb",
+   "url": "/animation-catalog/fox/animations/jump.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/jump.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.125,
+   "frameCount": 51,
+   "size": 54892
+  },
+  {
+   "id": "fox/play-bow",
+   "name": "Play Bow",
+   "rig": "fox",
+   "file": "fox/animations/play-bow.glb",
+   "url": "/animation-catalog/fox/animations/play-bow.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/play-bow.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.125,
+   "frameCount": 99,
+   "size": 60152
+  },
+  {
+   "id": "fox/rest-pose",
+   "name": "Rest Pose",
+   "rig": "fox",
+   "file": "fox/animations/rest-pose.glb",
+   "url": "/animation-catalog/fox/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/rest-pose.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.25,
+   "frameCount": 6,
+   "size": 46976
+  },
+  {
+   "id": "fox/run",
+   "name": "Run",
+   "rig": "fox",
+   "file": "fox/animations/run.glb",
+   "url": "/animation-catalog/fox/animations/run.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/run.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.5417,
+   "frameCount": 13,
+   "size": 49428
+  },
+  {
+   "id": "fox/scratch-ear",
+   "name": "Scratch_Ear",
+   "rig": "fox",
+   "file": "fox/animations/scratch-ear.glb",
+   "url": "/animation-catalog/fox/animations/scratch-ear.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/scratch-ear.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.3333,
+   "frameCount": 80,
+   "size": 59048
+  },
+  {
+   "id": "fox/shake-off",
+   "name": "Shake_Off",
+   "rig": "fox",
+   "file": "fox/animations/shake-off.glb",
+   "url": "/animation-catalog/fox/animations/shake-off.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/shake-off.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.7083,
+   "frameCount": 89,
+   "size": 64952
+  },
+  {
+   "id": "fox/sit",
+   "name": "Sit",
+   "rig": "fox",
+   "file": "fox/animations/sit.glb",
+   "url": "/animation-catalog/fox/animations/sit.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/sit.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 50272
+  },
+  {
+   "id": "fox/sleep",
+   "name": "Sleep",
+   "rig": "fox",
+   "file": "fox/animations/sleep.glb",
+   "url": "/animation-catalog/fox/animations/sleep.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/sleep.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 7.5,
+   "frameCount": 180,
+   "size": 53936
+  },
+  {
+   "id": "fox/sneak",
+   "name": "Sneak",
+   "rig": "fox",
+   "file": "fox/animations/sneak.glb",
+   "url": "/animation-catalog/fox/animations/sneak.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/sneak.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.5833,
+   "frameCount": 38,
+   "size": 52044
+  },
+  {
+   "id": "fox/swim",
+   "name": "Swim",
+   "rig": "fox",
+   "file": "fox/animations/swim.glb",
+   "url": "/animation-catalog/fox/animations/swim.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/swim.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 49748
+  },
+  {
+   "id": "fox/trot",
+   "name": "Trot",
+   "rig": "fox",
+   "file": "fox/animations/trot.glb",
+   "url": "/animation-catalog/fox/animations/trot.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/trot.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.625,
+   "frameCount": 15,
+   "size": 50396
+  },
+  {
+   "id": "fox/walk",
+   "name": "Walk",
+   "rig": "fox",
+   "file": "fox/animations/walk.glb",
+   "url": "/animation-catalog/fox/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/fox/walk.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.9167,
+   "frameCount": 22,
+   "size": 50468
+  },
+  {
+   "id": "horse/death",
+   "name": "Death",
+   "rig": "horse",
+   "file": "horse/animations/death.glb",
+   "url": "/animation-catalog/horse/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5,
+   "frameCount": 45,
+   "size": 56752
+  },
+  {
+   "id": "horse/eating",
+   "name": "Eating",
+   "rig": "horse",
+   "file": "horse/animations/eating.glb",
+   "url": "/animation-catalog/horse/animations/eating.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/eating.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.6333,
+   "frameCount": 79,
+   "size": 57428
+  },
+  {
+   "id": "horse/headbut",
+   "name": "Head_But",
+   "rig": "horse",
+   "file": "horse/animations/headbut.glb",
+   "url": "/animation-catalog/horse/animations/headbut.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/headbut.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9667,
+   "frameCount": 29,
+   "size": 54248
+  },
+  {
+   "id": "horse/idle",
+   "name": "Idle",
+   "rig": "horse",
+   "file": "horse/animations/idle.glb",
+   "url": "/animation-catalog/horse/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.6333,
+   "frameCount": 79,
+   "size": 54896
+  },
+  {
+   "id": "horse/kick",
+   "name": "Kick",
+   "rig": "horse",
+   "file": "horse/animations/kick.glb",
+   "url": "/animation-catalog/horse/animations/kick.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/kick.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3,
+   "frameCount": 39,
+   "size": 55772
+  },
+  {
+   "id": "horse/lay-to-idle",
+   "name": "lay_to_idle",
+   "rig": "horse",
+   "file": "horse/animations/lay-to-idle.glb",
+   "url": "/animation-catalog/horse/animations/lay-to-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/lay-to-idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.6667,
+   "frameCount": 80,
+   "size": 65044
+  },
+  {
+   "id": "horse/rear",
+   "name": "Rear",
+   "rig": "horse",
+   "file": "horse/animations/rear.glb",
+   "url": "/animation-catalog/horse/animations/rear.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/rear.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9,
+   "frameCount": 87,
+   "size": 64036
+  },
+  {
+   "id": "horse/rest-pose",
+   "name": "Rest_Pose",
+   "rig": "horse",
+   "file": "horse/animations/rest-pose.glb",
+   "url": "/animation-catalog/horse/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9333,
+   "frameCount": 28,
+   "size": 48932
+  },
+  {
+   "id": "horse/run",
+   "name": "Run",
+   "rig": "horse",
+   "file": "horse/animations/run.glb",
+   "url": "/animation-catalog/horse/animations/run.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/run.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.4333,
+   "frameCount": 13,
+   "size": 52160
+  },
+  {
+   "id": "horse/sleep",
+   "name": "Sleep",
+   "rig": "horse",
+   "file": "horse/animations/sleep.glb",
+   "url": "/animation-catalog/horse/animations/sleep.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/sleep.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9667,
+   "frameCount": 59,
+   "size": 49628
+  },
+  {
+   "id": "horse/trot",
+   "name": "Trot",
+   "rig": "horse",
+   "file": "horse/animations/trot.glb",
+   "url": "/animation-catalog/horse/animations/trot.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/trot.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.6667,
+   "frameCount": 20,
+   "size": 54680
+  },
+  {
+   "id": "horse/turn-left",
+   "name": "Turn_Left",
+   "rig": "horse",
+   "file": "horse/animations/turn-left.glb",
+   "url": "/animation-catalog/horse/animations/turn-left.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/turn-left.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.6333,
+   "frameCount": 139,
+   "size": 72444
+  },
+  {
+   "id": "horse/turn-right",
+   "name": "Turn_Right",
+   "rig": "horse",
+   "file": "horse/animations/turn-right.glb",
+   "url": "/animation-catalog/horse/animations/turn-right.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/turn-right.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.6333,
+   "frameCount": 139,
+   "size": 72396
+  },
+  {
+   "id": "horse/walk",
+   "name": "Walk",
+   "rig": "horse",
+   "file": "horse/animations/walk.glb",
+   "url": "/animation-catalog/horse/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/horse/walk.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9333,
+   "frameCount": 28,
+   "size": 55592
+  },
+  {
+   "id": "human/attack-ground-pound",
+   "name": "Attack_Ground_Pound",
+   "rig": "human",
+   "file": "human/animations/attack-ground-pound.glb",
+   "url": "/animation-catalog/human/animations/attack-ground-pound.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/attack-ground-pound.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 68092
+  },
+  {
+   "id": "human/consume-powerup",
+   "name": "Consume Item",
+   "rig": "human",
+   "file": "human/animations/consume-powerup.glb",
+   "url": "/animation-catalog/human/animations/consume-powerup.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/consume-powerup.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 4.125,
+   "frameCount": 99,
+   "size": 68064
+  },
+  {
+   "id": "human/flying-forward-super",
+   "name": "Flying Forward Super",
+   "rig": "human",
+   "file": "human/animations/flying-forward-super.glb",
+   "url": "/animation-catalog/human/animations/flying-forward-super.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/flying-forward-super.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.4167,
+   "frameCount": 10,
+   "size": 58476
+  },
+  {
+   "id": "human/flying-forward",
+   "name": "Flying Forward",
+   "rig": "human",
+   "file": "human/animations/flying-forward.glb",
+   "url": "/animation-catalog/human/animations/flying-forward.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/flying-forward.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.4167,
+   "frameCount": 10,
+   "size": 57936
+  },
+  {
+   "id": "human/glide",
+   "name": "Glide",
+   "rig": "human",
+   "file": "human/animations/glide.glb",
+   "url": "/animation-catalog/human/animations/glide.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/glide.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.75,
+   "frameCount": 18,
+   "size": 58404
+  },
+  {
+   "id": "human/levitate-entrance",
+   "name": "Levitate Entrance",
+   "rig": "human",
+   "file": "human/animations/levitate-entrance.glb",
+   "url": "/animation-catalog/human/animations/levitate-entrance.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/levitate-entrance.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 60636
+  },
+  {
+   "id": "human/levitate-idle",
+   "name": "Levitate Idle",
+   "rig": "human",
+   "file": "human/animations/levitate-idle.glb",
+   "url": "/animation-catalog/human/animations/levitate-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/levitate-idle.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 61712
+  },
+  {
+   "id": "human/power-burst",
+   "name": "Power_Burst",
+   "rig": "human",
+   "file": "human/animations/power-burst.glb",
+   "url": "/animation-catalog/human/animations/power-burst.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/power-burst.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.2083,
+   "frameCount": 101,
+   "size": 82168
+  },
+  {
+   "id": "human/power-up",
+   "name": "Power Up",
+   "rig": "human",
+   "file": "human/animations/power-up.glb",
+   "url": "/animation-catalog/human/animations/power-up.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/power-up.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.6667,
+   "frameCount": 16,
+   "size": 58324
+  },
+  {
+   "id": "human/spell-simple-enter",
+   "name": "Spell_Simple_Enter",
+   "rig": "human",
+   "file": "human/animations/spell-simple-enter.glb",
+   "url": "/animation-catalog/human/animations/spell-simple-enter.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spell-simple-enter.svg",
+   "tags": [
+    "abilities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.625,
+   "frameCount": 15,
+   "size": 61304
+  },
+  {
+   "id": "human/spell-simple-exit",
+   "name": "Spell_Simple_Exit",
+   "rig": "human",
+   "file": "human/animations/spell-simple-exit.glb",
+   "url": "/animation-catalog/human/animations/spell-simple-exit.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spell-simple-exit.svg",
+   "tags": [
+    "abilities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5,
+   "frameCount": 12,
+   "size": 60632
+  },
+  {
+   "id": "human/spell-simple-idle",
+   "name": "Spell_Simple_Idle",
+   "rig": "human",
+   "file": "human/animations/spell-simple-idle.glb",
+   "url": "/animation-catalog/human/animations/spell-simple-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spell-simple-idle.svg",
+   "tags": [
+    "abilities",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.625,
+   "frameCount": 63,
+   "size": 59756
+  },
+  {
+   "id": "human/spell-simple-shoot",
+   "name": "Spell_Simple_Shoot",
+   "rig": "human",
+   "file": "human/animations/spell-simple-shoot.glb",
+   "url": "/animation-catalog/human/animations/spell-simple-shoot.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spell-simple-shoot.svg",
+   "tags": [
+    "abilities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5833,
+   "frameCount": 14,
+   "size": 60548
+  },
+  {
+   "id": "human/two-hand-blast",
+   "name": "Two-hand Blast",
+   "rig": "human",
+   "file": "human/animations/two-hand-blast.glb",
+   "url": "/animation-catalog/human/animations/two-hand-blast.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/two-hand-blast.svg",
+   "tags": [
+    "abilities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.4167,
+   "frameCount": 10,
+   "size": 57908
+  },
+  {
+   "id": "human/burpee",
+   "name": "Burpee",
+   "rig": "human",
+   "file": "human/animations/burpee.glb",
+   "url": "/animation-catalog/human/animations/burpee.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/burpee.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.2917,
+   "frameCount": 79,
+   "size": 72432
+  },
+  {
+   "id": "human/chest-open",
+   "name": "Chest_Open",
+   "rig": "human",
+   "file": "human/animations/chest-open.glb",
+   "url": "/animation-catalog/human/animations/chest-open.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/chest-open.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 62360
+  },
+  {
+   "id": "human/chop-tree",
+   "name": "Chop_Tree",
+   "rig": "human",
+   "file": "human/animations/chop-tree.glb",
+   "url": "/animation-catalog/human/animations/chop-tree.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/chop-tree.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.9167,
+   "frameCount": 22,
+   "size": 61052
+  },
+  {
+   "id": "human/chop-wood",
+   "name": "Chop_Wood",
+   "rig": "human",
+   "file": "human/animations/chop-wood.glb",
+   "url": "/animation-catalog/human/animations/chop-wood.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/chop-wood.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 61760
+  },
+  {
+   "id": "human/consume",
+   "name": "Consume",
+   "rig": "human",
+   "file": "human/animations/consume.glb",
+   "url": "/animation-catalog/human/animations/consume.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/consume.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 63132
+  },
+  {
+   "id": "human/drumming",
+   "name": "Drumming",
+   "rig": "human",
+   "file": "human/animations/drumming.glb",
+   "url": "/animation-catalog/human/animations/drumming.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/drumming.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 4,
+   "frameCount": 96,
+   "size": 65516
+  },
+  {
+   "id": "human/farm-harvest",
+   "name": "Farm_Harvest",
+   "rig": "human",
+   "file": "human/animations/farm-harvest.glb",
+   "url": "/animation-catalog/human/animations/farm-harvest.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/farm-harvest.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.2917,
+   "frameCount": 55,
+   "size": 65836
+  },
+  {
+   "id": "human/farm-plantseed",
+   "name": "Farm_PlantSeed",
+   "rig": "human",
+   "file": "human/animations/farm-plantseed.glb",
+   "url": "/animation-catalog/human/animations/farm-plantseed.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/farm-plantseed.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.75,
+   "frameCount": 66,
+   "size": 68184
+  },
+  {
+   "id": "human/farm-watering",
+   "name": "Farm_Watering",
+   "rig": "human",
+   "file": "human/animations/farm-watering.glb",
+   "url": "/animation-catalog/human/animations/farm-watering.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/farm-watering.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.7917,
+   "frameCount": 91,
+   "size": 66644
+  },
+  {
+   "id": "human/fixing-kneeling",
+   "name": "Fixing_Kneeling",
+   "rig": "human",
+   "file": "human/animations/fixing-kneeling.glb",
+   "url": "/animation-catalog/human/animations/fixing-kneeling.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fixing-kneeling.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 6.4583,
+   "frameCount": 155,
+   "size": 89668
+  },
+  {
+   "id": "human/guitar-playing",
+   "name": "Guitar_Playing",
+   "rig": "human",
+   "file": "human/animations/guitar-playing.glb",
+   "url": "/animation-catalog/human/animations/guitar-playing.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/guitar-playing.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.9583,
+   "frameCount": 95,
+   "size": 70188
+  },
+  {
+   "id": "human/hammering",
+   "name": "Hammering",
+   "rig": "human",
+   "file": "human/animations/hammering.glb",
+   "url": "/animation-catalog/human/animations/hammering.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/hammering.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 59608
+  },
+  {
+   "id": "human/interact",
+   "name": "Interact",
+   "rig": "human",
+   "file": "human/animations/interact.glb",
+   "url": "/animation-catalog/human/animations/interact.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/interact.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 62060
+  },
+  {
+   "id": "human/jumping-jacks",
+   "name": "Jumping Jacks",
+   "rig": "human",
+   "file": "human/animations/jumping-jacks.glb",
+   "url": "/animation-catalog/human/animations/jumping-jacks.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jumping-jacks.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.25,
+   "frameCount": 30,
+   "size": 60172
+  },
+  {
+   "id": "human/knock",
+   "name": "Knock",
+   "rig": "human",
+   "file": "human/animations/knock.glb",
+   "url": "/animation-catalog/human/animations/knock.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/knock.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.875,
+   "frameCount": 69,
+   "size": 62616
+  },
+  {
+   "id": "human/mining",
+   "name": "Mining",
+   "rig": "human",
+   "file": "human/animations/mining.glb",
+   "url": "/animation-catalog/human/animations/mining.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/mining.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 61888
+  },
+  {
+   "id": "human/open-door",
+   "name": "Open Door",
+   "rig": "human",
+   "file": "human/animations/open-door.glb",
+   "url": "/animation-catalog/human/animations/open-door.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/open-door.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.5417,
+   "frameCount": 109,
+   "size": 74556
+  },
+  {
+   "id": "human/pick-up",
+   "name": "Pick Up",
+   "rig": "human",
+   "file": "human/animations/pick-up.glb",
+   "url": "/animation-catalog/human/animations/pick-up.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pick-up.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.3333,
+   "frameCount": 56,
+   "size": 64636
+  },
+  {
+   "id": "human/pickup-table",
+   "name": "PickUp_Table",
+   "rig": "human",
+   "file": "human/animations/pickup-table.glb",
+   "url": "/animation-catalog/human/animations/pickup-table.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pickup-table.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 59980
+  },
+  {
+   "id": "human/push",
+   "name": "Push",
+   "rig": "human",
+   "file": "human/animations/push.glb",
+   "url": "/animation-catalog/human/animations/push.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/push.svg",
+   "tags": [
+    "activities",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.2917,
+   "frameCount": 79,
+   "size": 66512
+  },
+  {
+   "id": "human/pushup",
+   "name": "Pushup",
+   "rig": "human",
+   "file": "human/animations/pushup.glb",
+   "url": "/animation-catalog/human/animations/pushup.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pushup.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5417,
+   "frameCount": 37,
+   "size": 60736
+  },
+  {
+   "id": "human/rope-pull",
+   "name": "Rope Pull",
+   "rig": "human",
+   "file": "human/animations/rope-pull.glb",
+   "url": "/animation-catalog/human/animations/rope-pull.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rope-pull.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 62748
+  },
+  {
+   "id": "human/shovel-dig",
+   "name": "Shovel Dig",
+   "rig": "human",
+   "file": "human/animations/shovel-dig.glb",
+   "url": "/animation-catalog/human/animations/shovel-dig.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/shovel-dig.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 4.0833,
+   "frameCount": 98,
+   "size": 67600
+  },
+  {
+   "id": "human/sitting-writing",
+   "name": "Sitting Writing",
+   "rig": "human",
+   "file": "human/animations/sitting-writing.glb",
+   "url": "/animation-catalog/human/animations/sitting-writing.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sitting-writing.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.9583,
+   "frameCount": 95,
+   "size": 60896
+  },
+  {
+   "id": "human/throw-ball",
+   "name": "Throw Object",
+   "rig": "human",
+   "file": "human/animations/throw-ball.glb",
+   "url": "/animation-catalog/human/animations/throw-ball.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/throw-ball.svg",
+   "tags": [
+    "activities"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 66588
+  },
+  {
+   "id": "human/rest-pose",
+   "name": "Rest Pose",
+   "rig": "human",
+   "file": "human/animations/rest-pose.glb",
+   "url": "/animation-catalog/human/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.3333,
+   "frameCount": 8,
+   "size": 56308
+  },
+  {
+   "id": "human/defend",
+   "name": "Defend",
+   "rig": "human",
+   "file": "human/animations/defend.glb",
+   "url": "/animation-catalog/human/animations/defend.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/defend.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9167,
+   "frameCount": 22,
+   "size": 60156
+  },
+  {
+   "id": "human/dodge-back",
+   "name": "Dodge_back",
+   "rig": "human",
+   "file": "human/animations/dodge-back.glb",
+   "url": "/animation-catalog/human/animations/dodge-back.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-back.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 60100
+  },
+  {
+   "id": "human/dodge-back-rm",
+   "name": "Dodge_back_RM",
+   "rig": "human",
+   "file": "human/animations/dodge-back-rm.glb",
+   "url": "/animation-catalog/human/animations/dodge-back-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-back-rm.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 60396
+  },
+  {
+   "id": "human/dodge-left",
+   "name": "Dodge_left",
+   "rig": "human",
+   "file": "human/animations/dodge-left.glb",
+   "url": "/animation-catalog/human/animations/dodge-left.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-left.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 59912
+  },
+  {
+   "id": "human/dodge-left-rm",
+   "name": "Dodge_left_RM",
+   "rig": "human",
+   "file": "human/animations/dodge-left-rm.glb",
+   "url": "/animation-catalog/human/animations/dodge-left-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-left-rm.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 60028
+  },
+  {
+   "id": "human/dodge-right",
+   "name": "Dodge_right",
+   "rig": "human",
+   "file": "human/animations/dodge-right.glb",
+   "url": "/animation-catalog/human/animations/dodge-right.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-right.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 59896
+  },
+  {
+   "id": "human/dodge-right-rm",
+   "name": "Dodge_right_RM",
+   "rig": "human",
+   "file": "human/animations/dodge-right-rm.glb",
+   "url": "/animation-catalog/human/animations/dodge-right-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dodge-right-rm.svg",
+   "tags": [
+    "combat",
+    "defense"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 60016
+  },
+  {
+   "id": "human/idle-shield-break",
+   "name": "Idle_Shield_Break",
+   "rig": "human",
+   "file": "human/animations/idle-shield-break.glb",
+   "url": "/animation-catalog/human/animations/idle-shield-break.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-shield-break.svg",
+   "tags": [
+    "combat",
+    "defense",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.0417,
+   "frameCount": 25,
+   "size": 59976
+  },
+  {
+   "id": "human/idle-shield",
+   "name": "Idle_Shield",
+   "rig": "human",
+   "file": "human/animations/idle-shield.glb",
+   "url": "/animation-catalog/human/animations/idle-shield.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-shield.svg",
+   "tags": [
+    "combat",
+    "defense",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 60696
+  },
+  {
+   "id": "human/shield-oneshot",
+   "name": "Shield_OneShot",
+   "rig": "human",
+   "file": "human/animations/shield-oneshot.glb",
+   "url": "/animation-catalog/human/animations/shield-oneshot.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/shield-oneshot.svg",
+   "tags": [
+    "combat",
+    "defense",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 59084
+  },
+  {
+   "id": "human/sword-block",
+   "name": "Sword_Block",
+   "rig": "human",
+   "file": "human/animations/sword-block.glb",
+   "url": "/animation-catalog/human/animations/sword-block.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-block.svg",
+   "tags": [
+    "combat",
+    "defense",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 62316
+  },
+  {
+   "id": "human/dagger-stab",
+   "name": "Dagger Stab",
+   "rig": "human",
+   "file": "human/animations/dagger-stab.glb",
+   "url": "/animation-catalog/human/animations/dagger-stab.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dagger-stab.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4167,
+   "frameCount": 34,
+   "size": 63248
+  },
+  {
+   "id": "human/dual-wield-combo",
+   "name": "Dual_Wield_Combo",
+   "rig": "human",
+   "file": "human/animations/dual-wield-combo.glb",
+   "url": "/animation-catalog/human/animations/dual-wield-combo.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dual-wield-combo.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.2083,
+   "frameCount": 53,
+   "size": 65220
+  },
+  {
+   "id": "human/dual-wield-cross-slash",
+   "name": "Dual_Wield_Cross_Slash",
+   "rig": "human",
+   "file": "human/animations/dual-wield-cross-slash.glb",
+   "url": "/animation-catalog/human/animations/dual-wield-cross-slash.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dual-wield-cross-slash.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 62216
+  },
+  {
+   "id": "human/idle-sword",
+   "name": "Idle_Sword",
+   "rig": "human",
+   "file": "human/animations/idle-sword.glb",
+   "url": "/animation-catalog/human/animations/idle-sword.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-sword.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 64824
+  },
+  {
+   "id": "human/jump-attack",
+   "name": "Attack_Jump",
+   "rig": "human",
+   "file": "human/animations/jump-attack.glb",
+   "url": "/animation-catalog/human/animations/jump-attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-attack.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4167,
+   "frameCount": 58,
+   "size": 65680
+  },
+  {
+   "id": "human/one-hand-slash-combo",
+   "name": "One_Hand_Slash_Combo",
+   "rig": "human",
+   "file": "human/animations/one-hand-slash-combo.glb",
+   "url": "/animation-catalog/human/animations/one-hand-slash-combo.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/one-hand-slash-combo.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.75,
+   "frameCount": 42,
+   "size": 63296
+  },
+  {
+   "id": "human/one-hand-weapon-idle",
+   "name": "One Hand Weapon Idle",
+   "rig": "human",
+   "file": "human/animations/one-hand-weapon-idle.glb",
+   "url": "/animation-catalog/human/animations/one-hand-weapon-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/one-hand-weapon-idle.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.5833,
+   "frameCount": 62,
+   "size": 59520
+  },
+  {
+   "id": "human/polearm-idle",
+   "name": "Polearm Idle",
+   "rig": "human",
+   "file": "human/animations/polearm-idle.glb",
+   "url": "/animation-catalog/human/animations/polearm-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/polearm-idle.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.5833,
+   "frameCount": 62,
+   "size": 59076
+  },
+  {
+   "id": "human/polearm-run",
+   "name": "Polearm_Run",
+   "rig": "human",
+   "file": "human/animations/polearm-run.glb",
+   "url": "/animation-catalog/human/animations/polearm-run.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/polearm-run.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 59056
+  },
+  {
+   "id": "human/shield-dash-rm",
+   "name": "Shield_Dash_RM",
+   "rig": "human",
+   "file": "human/animations/shield-dash-rm.glb",
+   "url": "/animation-catalog/human/animations/shield-dash-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/shield-dash-rm.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.0833,
+   "frameCount": 26,
+   "size": 61124
+  },
+  {
+   "id": "human/spear-thrust",
+   "name": "Spear_Thrust",
+   "rig": "human",
+   "file": "human/animations/spear-thrust.glb",
+   "url": "/animation-catalog/human/animations/spear-thrust.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spear-thrust.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 62132
+  },
+  {
+   "id": "human/staff-combo",
+   "name": "Staff_Combo",
+   "rig": "human",
+   "file": "human/animations/staff-combo.glb",
+   "url": "/animation-catalog/human/animations/staff-combo.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/staff-combo.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 68224
+  },
+  {
+   "id": "human/staff-spin",
+   "name": "Staff_Spin",
+   "rig": "human",
+   "file": "human/animations/staff-spin.glb",
+   "url": "/animation-catalog/human/animations/staff-spin.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/staff-spin.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 59928
+  },
+  {
+   "id": "human/sword-attack-air-vertical",
+   "name": "Sword_Attack_Air_Vertical",
+   "rig": "human",
+   "file": "human/animations/sword-attack-air-vertical.glb",
+   "url": "/animation-catalog/human/animations/sword-attack-air-vertical.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-attack-air-vertical.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.8333,
+   "frameCount": 116,
+   "size": 61800
+  },
+  {
+   "id": "human/sword-attack",
+   "name": "Sword_Attack",
+   "rig": "human",
+   "file": "human/animations/sword-attack.glb",
+   "url": "/animation-catalog/human/animations/sword-attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-attack.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.875,
+   "frameCount": 45,
+   "size": 63200
+  },
+  {
+   "id": "human/sword-attack-rm",
+   "name": "Sword_Attack_RM",
+   "rig": "human",
+   "file": "human/animations/sword-attack-rm.glb",
+   "url": "/animation-catalog/human/animations/sword-attack-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-attack-rm.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 64004
+  },
+  {
+   "id": "human/sword-dash-rm",
+   "name": "Sword_Dash_RM",
+   "rig": "human",
+   "file": "human/animations/sword-dash-rm.glb",
+   "url": "/animation-catalog/human/animations/sword-dash-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-dash-rm.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.5833,
+   "frameCount": 38,
+   "size": 66628
+  },
+  {
+   "id": "human/sword-regular-a-rec",
+   "name": "Sword_Regular_A_Rec",
+   "rig": "human",
+   "file": "human/animations/sword-regular-a-rec.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-a-rec.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-a-rec.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9167,
+   "frameCount": 22,
+   "size": 61968
+  },
+  {
+   "id": "human/sword-regular-a",
+   "name": "Sword_Regular_A",
+   "rig": "human",
+   "file": "human/animations/sword-regular-a.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-a.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-a.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.4167,
+   "frameCount": 10,
+   "size": 59316
+  },
+  {
+   "id": "human/sword-regular-b-rec",
+   "name": "Sword_Regular_B_Rec",
+   "rig": "human",
+   "file": "human/animations/sword-regular-b-rec.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-b-rec.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-b-rec.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 62284
+  },
+  {
+   "id": "human/sword-regular-b",
+   "name": "Sword_Regular_B",
+   "rig": "human",
+   "file": "human/animations/sword-regular-b.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-b.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-b.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5417,
+   "frameCount": 13,
+   "size": 59904
+  },
+  {
+   "id": "human/sword-regular-c",
+   "name": "Sword_Regular_C",
+   "rig": "human",
+   "file": "human/animations/sword-regular-c.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-c.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-c.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 66080
+  },
+  {
+   "id": "human/sword-regular-c-rm",
+   "name": "Sword_Regular_C_RM",
+   "rig": "human",
+   "file": "human/animations/sword-regular-c-rm.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-c-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-c-rm.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 65056
+  },
+  {
+   "id": "human/sword-regular-combo",
+   "name": "Sword_Regular_Combo",
+   "rig": "human",
+   "file": "human/animations/sword-regular-combo.glb",
+   "url": "/animation-catalog/human/animations/sword-regular-combo.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sword-regular-combo.svg",
+   "tags": [
+    "combat",
+    "melee",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 71808
+  },
+  {
+   "id": "human/two-handed-horizontal-swing",
+   "name": "Two_Handed_Horizontal_Swing",
+   "rig": "human",
+   "file": "human/animations/two-handed-horizontal-swing.glb",
+   "url": "/animation-catalog/human/animations/two-handed-horizontal-swing.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/two-handed-horizontal-swing.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 63080
+  },
+  {
+   "id": "human/two-handed-overhead-slam",
+   "name": "Two_Handed_Overhead_Slam",
+   "rig": "human",
+   "file": "human/animations/two-handed-overhead-slam.glb",
+   "url": "/animation-catalog/human/animations/two-handed-overhead-slam.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/two-handed-overhead-slam.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.7917,
+   "frameCount": 43,
+   "size": 63784
+  },
+  {
+   "id": "human/weapon-block",
+   "name": "Weapon_Block",
+   "rig": "human",
+   "file": "human/animations/weapon-block.glb",
+   "url": "/animation-catalog/human/animations/weapon-block.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/weapon-block.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.875,
+   "frameCount": 45,
+   "size": 63204
+  },
+  {
+   "id": "human/weapon-draw",
+   "name": "Weapon_Draw",
+   "rig": "human",
+   "file": "human/animations/weapon-draw.glb",
+   "url": "/animation-catalog/human/animations/weapon-draw.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/weapon-draw.svg",
+   "tags": [
+    "combat",
+    "melee"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5,
+   "frameCount": 36,
+   "size": 61504
+  },
+  {
+   "id": "human/bow-pull-hold",
+   "name": "Bow Pull Hold",
+   "rig": "human",
+   "file": "human/animations/bow-pull-hold.glb",
+   "url": "/animation-catalog/human/animations/bow-pull-hold.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/bow-pull-hold.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 56348
+  },
+  {
+   "id": "human/bow-pull",
+   "name": "Bow Pull Back",
+   "rig": "human",
+   "file": "human/animations/bow-pull.glb",
+   "url": "/animation-catalog/human/animations/bow-pull.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/bow-pull.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 59412
+  },
+  {
+   "id": "human/bow-release",
+   "name": "Bow Release",
+   "rig": "human",
+   "file": "human/animations/bow-release.glb",
+   "url": "/animation-catalog/human/animations/bow-release.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/bow-release.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 58272
+  },
+  {
+   "id": "human/bow",
+   "name": "Bow",
+   "rig": "human",
+   "file": "human/animations/bow.glb",
+   "url": "/animation-catalog/human/animations/bow.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/bow.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.6667,
+   "frameCount": 88,
+   "size": 60292
+  },
+  {
+   "id": "human/grenade-throw",
+   "name": "Grenade_Throw",
+   "rig": "human",
+   "file": "human/animations/grenade-throw.glb",
+   "url": "/animation-catalog/human/animations/grenade-throw.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/grenade-throw.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 66580
+  },
+  {
+   "id": "human/knife-throw",
+   "name": "Knife_Throw",
+   "rig": "human",
+   "file": "human/animations/knife-throw.glb",
+   "url": "/animation-catalog/human/animations/knife-throw.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/knife-throw.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.1667,
+   "frameCount": 28,
+   "size": 62624
+  },
+  {
+   "id": "human/overhandthrow",
+   "name": "OverhandThrow",
+   "rig": "human",
+   "file": "human/animations/overhandthrow.glb",
+   "url": "/animation-catalog/human/animations/overhandthrow.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/overhandthrow.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 66004
+  },
+  {
+   "id": "human/pistol-aim-down",
+   "name": "Pistol_Aim_Down",
+   "rig": "human",
+   "file": "human/animations/pistol-aim-down.glb",
+   "url": "/animation-catalog/human/animations/pistol-aim-down.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-aim-down.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.125,
+   "frameCount": 3,
+   "size": 56324
+  },
+  {
+   "id": "human/pistol-aim-neutral",
+   "name": "Pistol_Aim_Neutral",
+   "rig": "human",
+   "file": "human/animations/pistol-aim-neutral.glb",
+   "url": "/animation-catalog/human/animations/pistol-aim-neutral.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-aim-neutral.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.125,
+   "frameCount": 3,
+   "size": 56324
+  },
+  {
+   "id": "human/pistol-aim-up",
+   "name": "Pistol_Aim_Up",
+   "rig": "human",
+   "file": "human/animations/pistol-aim-up.glb",
+   "url": "/animation-catalog/human/animations/pistol-aim-up.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-aim-up.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.125,
+   "frameCount": 3,
+   "size": 56324
+  },
+  {
+   "id": "human/pistol-fire",
+   "name": "Pistol Fire",
+   "rig": "human",
+   "file": "human/animations/pistol-fire.glb",
+   "url": "/animation-catalog/human/animations/pistol-fire.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-fire.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 57940
+  },
+  {
+   "id": "human/pistol-idle-aim",
+   "name": "Pistol_Idle_Aim",
+   "rig": "human",
+   "file": "human/animations/pistol-idle-aim.glb",
+   "url": "/animation-catalog/human/animations/pistol-idle-aim.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-idle-aim.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 58360
+  },
+  {
+   "id": "human/pistol-idle",
+   "name": "Pistol_Idle",
+   "rig": "human",
+   "file": "human/animations/pistol-idle.glb",
+   "url": "/animation-catalog/human/animations/pistol-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-idle.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 58964
+  },
+  {
+   "id": "human/pistol-prone",
+   "name": "Pistol_Prone",
+   "rig": "human",
+   "file": "human/animations/pistol-prone.glb",
+   "url": "/animation-catalog/human/animations/pistol-prone.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-prone.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 58564
+  },
+  {
+   "id": "human/pistol-reload-2",
+   "name": "Pistol_Reload_2",
+   "rig": "human",
+   "file": "human/animations/pistol-reload-2.glb",
+   "url": "/animation-catalog/human/animations/pistol-reload-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-reload-2.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 64476
+  },
+  {
+   "id": "human/pistol-reload",
+   "name": "Pistol_Reload",
+   "rig": "human",
+   "file": "human/animations/pistol-reload.glb",
+   "url": "/animation-catalog/human/animations/pistol-reload.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-reload.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 63188
+  },
+  {
+   "id": "human/pistol-shoot",
+   "name": "Pistol_Shoot",
+   "rig": "human",
+   "file": "human/animations/pistol-shoot.glb",
+   "url": "/animation-catalog/human/animations/pistol-shoot.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-shoot.svg",
+   "tags": [
+    "combat",
+    "ranged",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.75,
+   "frameCount": 18,
+   "size": 58668
+  },
+  {
+   "id": "human/pistol-walk",
+   "name": "Pistol Walk",
+   "rig": "human",
+   "file": "human/animations/pistol-walk.glb",
+   "url": "/animation-catalog/human/animations/pistol-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pistol-walk.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 61352
+  },
+  {
+   "id": "human/rifle-fire",
+   "name": "Rifle_Fire",
+   "rig": "human",
+   "file": "human/animations/rifle-fire.glb",
+   "url": "/animation-catalog/human/animations/rifle-fire.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rifle-fire.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 60656
+  },
+  {
+   "id": "human/rifle-idle",
+   "name": "Rifle_Idle",
+   "rig": "human",
+   "file": "human/animations/rifle-idle.glb",
+   "url": "/animation-catalog/human/animations/rifle-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rifle-idle.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 60136
+  },
+  {
+   "id": "human/rifle-reload",
+   "name": "Rifle_Reload",
+   "rig": "human",
+   "file": "human/animations/rifle-reload.glb",
+   "url": "/animation-catalog/human/animations/rifle-reload.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rifle-reload.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.7083,
+   "frameCount": 65,
+   "size": 64572
+  },
+  {
+   "id": "human/rifle-run",
+   "name": "Rifle_Run",
+   "rig": "human",
+   "file": "human/animations/rifle-run.glb",
+   "url": "/animation-catalog/human/animations/rifle-run.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rifle-run.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 59128
+  },
+  {
+   "id": "human/rifle-walk",
+   "name": "Rifle_Walk",
+   "rig": "human",
+   "file": "human/animations/rifle-walk.glb",
+   "url": "/animation-catalog/human/animations/rifle-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rifle-walk.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 60844
+  },
+  {
+   "id": "human/spear-throw",
+   "name": "Spear_Throw",
+   "rig": "human",
+   "file": "human/animations/spear-throw.glb",
+   "url": "/animation-catalog/human/animations/spear-throw.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/spear-throw.svg",
+   "tags": [
+    "combat",
+    "ranged"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 62856
+  },
+  {
+   "id": "human/death-a",
+   "name": "Death_A",
+   "rig": "human",
+   "file": "human/animations/death-a.glb",
+   "url": "/animation-catalog/human/animations/death-a.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/death-a.svg",
+   "tags": [
+    "combat",
+    "reactions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.5833,
+   "frameCount": 110,
+   "size": 72068
+  },
+  {
+   "id": "human/death-b",
+   "name": "Death_B",
+   "rig": "human",
+   "file": "human/animations/death-b.glb",
+   "url": "/animation-catalog/human/animations/death-b.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/death-b.svg",
+   "tags": [
+    "combat",
+    "reactions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2,
+   "frameCount": 48,
+   "size": 64888
+  },
+  {
+   "id": "human/death-c",
+   "name": "Death_C",
+   "rig": "human",
+   "file": "human/animations/death-c.glb",
+   "url": "/animation-catalog/human/animations/death-c.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/death-c.svg",
+   "tags": [
+    "combat",
+    "reactions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 68596
+  },
+  {
+   "id": "human/death-d",
+   "name": "Death_D",
+   "rig": "human",
+   "file": "human/animations/death-d.glb",
+   "url": "/animation-catalog/human/animations/death-d.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/death-d.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.1667,
+   "frameCount": 52,
+   "size": 77876
+  },
+  {
+   "id": "human/death-spin-rm",
+   "name": "Spin_Death",
+   "rig": "human",
+   "file": "human/animations/death-spin-rm.glb",
+   "url": "/animation-catalog/human/animations/death-spin-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/death-spin-rm.svg",
+   "tags": [
+    "combat",
+    "reactions"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 4.9167,
+   "frameCount": 118,
+   "size": 80848
+  },
+  {
+   "id": "human/dizzy",
+   "name": "Dizzy",
+   "rig": "human",
+   "file": "human/animations/dizzy.glb",
+   "url": "/animation-catalog/human/animations/dizzy.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dizzy.svg",
+   "tags": [
+    "combat",
+    "reactions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.375,
+   "frameCount": 57,
+   "size": 62984
+  },
+  {
+   "id": "human/hit-chest",
+   "name": "Hit_Chest",
+   "rig": "human",
+   "file": "human/animations/hit-chest.glb",
+   "url": "/animation-catalog/human/animations/hit-chest.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/hit-chest.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.375,
+   "frameCount": 9,
+   "size": 58792
+  },
+  {
+   "id": "human/hit-head",
+   "name": "Hit_Head",
+   "rig": "human",
+   "file": "human/animations/hit-head.glb",
+   "url": "/animation-catalog/human/animations/hit-head.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/hit-head.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5,
+   "frameCount": 12,
+   "size": 60372
+  },
+  {
+   "id": "human/hit-knockback",
+   "name": "Hit_Knockback",
+   "rig": "human",
+   "file": "human/animations/hit-knockback.glb",
+   "url": "/animation-catalog/human/animations/hit-knockback.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/hit-knockback.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 61760
+  },
+  {
+   "id": "human/hit-knockback-rm",
+   "name": "Hit_Knockback_RM",
+   "rig": "human",
+   "file": "human/animations/hit-knockback-rm.glb",
+   "url": "/animation-catalog/human/animations/hit-knockback-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/hit-knockback-rm.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 0.625,
+   "frameCount": 15,
+   "size": 60788
+  },
+  {
+   "id": "human/laytoidle",
+   "name": "LayToIdle",
+   "rig": "human",
+   "file": "human/animations/laytoidle.glb",
+   "url": "/animation-catalog/human/animations/laytoidle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/laytoidle.svg",
+   "tags": [
+    "combat",
+    "reactions",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5417,
+   "frameCount": 37,
+   "size": 67652
+  },
+  {
+   "id": "human/fighting-idle",
+   "name": "Fighting Idle",
+   "rig": "human",
+   "file": "human/animations/fighting-idle.glb",
+   "url": "/animation-catalog/human/animations/fighting-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fighting-idle.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 61296
+  },
+  {
+   "id": "human/fighting-left-jab",
+   "name": "Fighting Left Jab",
+   "rig": "human",
+   "file": "human/animations/fighting-left-jab.glb",
+   "url": "/animation-catalog/human/animations/fighting-left-jab.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fighting-left-jab.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.875,
+   "frameCount": 21,
+   "size": 61024
+  },
+  {
+   "id": "human/fighting-right-jab",
+   "name": "Fighting Right Jab",
+   "rig": "human",
+   "file": "human/animations/fighting-right-jab.glb",
+   "url": "/animation-catalog/human/animations/fighting-right-jab.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fighting-right-jab.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.8333,
+   "frameCount": 20,
+   "size": 58632
+  },
+  {
+   "id": "human/kick-front",
+   "name": "Kick Front",
+   "rig": "human",
+   "file": "human/animations/kick-front.glb",
+   "url": "/animation-catalog/human/animations/kick-front.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kick-front.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 60112
+  },
+  {
+   "id": "human/kick-roundhouse",
+   "name": "Kick Roundhouse",
+   "rig": "human",
+   "file": "human/animations/kick-roundhouse.glb",
+   "url": "/animation-catalog/human/animations/kick-roundhouse.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kick-roundhouse.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 61004
+  },
+  {
+   "id": "human/kick-side",
+   "name": "Kick Side",
+   "rig": "human",
+   "file": "human/animations/kick-side.glb",
+   "url": "/animation-catalog/human/animations/kick-side.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kick-side.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 61264
+  },
+  {
+   "id": "human/kick-spin",
+   "name": "Kick_Spin",
+   "rig": "human",
+   "file": "human/animations/kick-spin.glb",
+   "url": "/animation-catalog/human/animations/kick-spin.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kick-spin.svg",
+   "tags": [
+    "combat",
+    "unarmed"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.875,
+   "frameCount": 45,
+   "size": 65620
+  },
+  {
+   "id": "human/melee-hook-rec",
+   "name": "Melee_Hook_Rec",
+   "rig": "human",
+   "file": "human/animations/melee-hook-rec.glb",
+   "url": "/animation-catalog/human/animations/melee-hook-rec.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/melee-hook-rec.svg",
+   "tags": [
+    "combat",
+    "unarmed",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5833,
+   "frameCount": 14,
+   "size": 58244
+  },
+  {
+   "id": "human/melee-hook",
+   "name": "Melee_Hook",
+   "rig": "human",
+   "file": "human/animations/melee-hook.glb",
+   "url": "/animation-catalog/human/animations/melee-hook.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/melee-hook.svg",
+   "tags": [
+    "combat",
+    "unarmed",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.4583,
+   "frameCount": 11,
+   "size": 58356
+  },
+  {
+   "id": "human/punch-cross",
+   "name": "Punch_Cross",
+   "rig": "human",
+   "file": "human/animations/punch-cross.glb",
+   "url": "/animation-catalog/human/animations/punch-cross.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/punch-cross.svg",
+   "tags": [
+    "combat",
+    "unarmed",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 60808
+  },
+  {
+   "id": "human/punch-jab",
+   "name": "Punch_Jab",
+   "rig": "human",
+   "file": "human/animations/punch-jab.glb",
+   "url": "/animation-catalog/human/animations/punch-jab.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/punch-jab.svg",
+   "tags": [
+    "combat",
+    "unarmed",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.0417,
+   "frameCount": 25,
+   "size": 59828
+  },
+  {
+   "id": "human/clapping",
+   "name": "Clapping",
+   "rig": "human",
+   "file": "human/animations/clapping.glb",
+   "url": "/animation-catalog/human/animations/clapping.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/clapping.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 61608
+  },
+  {
+   "id": "human/dab",
+   "name": "Dab",
+   "rig": "human",
+   "file": "human/animations/dab.glb",
+   "url": "/animation-catalog/human/animations/dab.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dab.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9167,
+   "frameCount": 46,
+   "size": 65144
+  },
+  {
+   "id": "human/dance-arm-pump",
+   "name": "Dance_Arm_Pump",
+   "rig": "human",
+   "file": "human/animations/dance-arm-pump.glb",
+   "url": "/animation-catalog/human/animations/dance-arm-pump.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dance-arm-pump.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 63360
+  },
+  {
+   "id": "human/dance-body-roll",
+   "name": "Dance Body Roll",
+   "rig": "human",
+   "file": "human/animations/dance-body-roll.glb",
+   "url": "/animation-catalog/human/animations/dance-body-roll.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dance-body-roll.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 6.4167,
+   "frameCount": 154,
+   "size": 94392
+  },
+  {
+   "id": "human/dance-charleston",
+   "name": "Dance Charleston",
+   "rig": "human",
+   "file": "human/animations/dance-charleston.glb",
+   "url": "/animation-catalog/human/animations/dance-charleston.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dance-charleston.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.25,
+   "frameCount": 54,
+   "size": 63876
+  },
+  {
+   "id": "human/dance-reach-hip",
+   "name": "Dance Reach Hip",
+   "rig": "human",
+   "file": "human/animations/dance-reach-hip.glb",
+   "url": "/animation-catalog/human/animations/dance-reach-hip.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dance-reach-hip.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 74376
+  },
+  {
+   "id": "human/dance-simple",
+   "name": "Dance_Simple",
+   "rig": "human",
+   "file": "human/animations/dance-simple.glb",
+   "url": "/animation-catalog/human/animations/dance-simple.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/dance-simple.svg",
+   "tags": [
+    "emotes",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 60148
+  },
+  {
+   "id": "human/greeting",
+   "name": "Greeting",
+   "rig": "human",
+   "file": "human/animations/greeting.glb",
+   "url": "/animation-catalog/human/animations/greeting.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/greeting.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.9167,
+   "frameCount": 118,
+   "size": 74420
+  },
+  {
+   "id": "human/head-nod",
+   "name": "Head Nod",
+   "rig": "human",
+   "file": "human/animations/head-nod.glb",
+   "url": "/animation-catalog/human/animations/head-nod.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/head-nod.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 56680
+  },
+  {
+   "id": "human/moonwalk",
+   "name": "Moonwalk",
+   "rig": "human",
+   "file": "human/animations/moonwalk.glb",
+   "url": "/animation-catalog/human/animations/moonwalk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/moonwalk.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 60020
+  },
+  {
+   "id": "human/singing",
+   "name": "Singing",
+   "rig": "human",
+   "file": "human/animations/singing.glb",
+   "url": "/animation-catalog/human/animations/singing.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/singing.svg",
+   "tags": [
+    "emotes"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.9583,
+   "frameCount": 95,
+   "size": 70568
+  },
+  {
+   "id": "human/yes",
+   "name": "Yes",
+   "rig": "human",
+   "file": "human/animations/yes.glb",
+   "url": "/animation-catalog/human/animations/yes.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/yes.svg",
+   "tags": [
+    "emotes",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 63532
+  },
+  {
+   "id": "human/angry",
+   "name": "Angry",
+   "rig": "human",
+   "file": "human/animations/angry.glb",
+   "url": "/animation-catalog/human/animations/angry.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/angry.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.75,
+   "frameCount": 18,
+   "size": 59040
+  },
+  {
+   "id": "human/confused",
+   "name": "Confused",
+   "rig": "human",
+   "file": "human/animations/confused.glb",
+   "url": "/animation-catalog/human/animations/confused.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/confused.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.8333,
+   "frameCount": 68,
+   "size": 68444
+  },
+  {
+   "id": "human/reject",
+   "name": "Reject",
+   "rig": "human",
+   "file": "human/animations/reject.glb",
+   "url": "/animation-catalog/human/animations/reject.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/reject.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.7083,
+   "frameCount": 89,
+   "size": 69380
+  },
+  {
+   "id": "human/shiver",
+   "name": "Shivering",
+   "rig": "human",
+   "file": "human/animations/shiver.glb",
+   "url": "/animation-catalog/human/animations/shiver.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/shiver.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.1667,
+   "frameCount": 4,
+   "size": 56928
+  },
+  {
+   "id": "human/sit-ground-crying",
+   "name": "Sit_Ground_Crying",
+   "rig": "human",
+   "file": "human/animations/sit-ground-crying.glb",
+   "url": "/animation-catalog/human/animations/sit-ground-crying.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sit-ground-crying.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 60004
+  },
+  {
+   "id": "human/tired-hunched",
+   "name": "Tired Hunched",
+   "rig": "human",
+   "file": "human/animations/tired-hunched.glb",
+   "url": "/animation-catalog/human/animations/tired-hunched.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/tired-hunched.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 58672
+  },
+  {
+   "id": "human/tired-kneeling",
+   "name": "Kneeling Tired",
+   "rig": "human",
+   "file": "human/animations/tired-kneeling.glb",
+   "url": "/animation-catalog/human/animations/tired-kneeling.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/tired-kneeling.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.75,
+   "frameCount": 18,
+   "size": 59016
+  },
+  {
+   "id": "human/victory-fist-pump",
+   "name": "Victory Fist Pump",
+   "rig": "human",
+   "file": "human/animations/victory-fist-pump.glb",
+   "url": "/animation-catalog/human/animations/victory-fist-pump.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/victory-fist-pump.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 66484
+  },
+  {
+   "id": "human/victory",
+   "name": "Victory",
+   "rig": "human",
+   "file": "human/animations/victory.glb",
+   "url": "/animation-catalog/human/animations/victory.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/victory.svg",
+   "tags": [
+    "emotions"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 62560
+  },
+  {
+   "id": "human/crouch-idle",
+   "name": "Crouch_Idle",
+   "rig": "human",
+   "file": "human/animations/crouch-idle.glb",
+   "url": "/animation-catalog/human/animations/crouch-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/crouch-idle.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.625,
+   "frameCount": 87,
+   "size": 66396
+  },
+  {
+   "id": "human/driving",
+   "name": "Driving",
+   "rig": "human",
+   "file": "human/animations/driving.glb",
+   "url": "/animation-catalog/human/animations/driving.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/driving.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2,
+   "frameCount": 48,
+   "size": 58228
+  },
+  {
+   "id": "human/idle-a",
+   "name": "Idle_A",
+   "rig": "human",
+   "file": "human/animations/idle-a.glb",
+   "url": "/animation-catalog/human/animations/idle-a.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-a.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.0833,
+   "frameCount": 74,
+   "size": 61684
+  },
+  {
+   "id": "human/idle-foldarms",
+   "name": "Idle_FoldArms",
+   "rig": "human",
+   "file": "human/animations/idle-foldarms.glb",
+   "url": "/animation-catalog/human/animations/idle-foldarms.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-foldarms.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 60384
+  },
+  {
+   "id": "human/idle-hurt",
+   "name": "Idle Hurt",
+   "rig": "human",
+   "file": "human/animations/idle-hurt.glb",
+   "url": "/animation-catalog/human/animations/idle-hurt.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-hurt.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 62908
+  },
+  {
+   "id": "human/idle-lantern",
+   "name": "Idle_Lantern",
+   "rig": "human",
+   "file": "human/animations/idle-lantern.glb",
+   "url": "/animation-catalog/human/animations/idle-lantern.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-lantern.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 61264
+  },
+  {
+   "id": "human/idle-listening",
+   "name": "Idle Listening",
+   "rig": "human",
+   "file": "human/animations/idle-listening.glb",
+   "url": "/animation-catalog/human/animations/idle-listening.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-listening.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 60600
+  },
+  {
+   "id": "human/idle-rail-call",
+   "name": "Idle_Rail_Call",
+   "rig": "human",
+   "file": "human/animations/idle-rail-call.glb",
+   "url": "/animation-catalog/human/animations/idle-rail-call.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-rail-call.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 66612
+  },
+  {
+   "id": "human/idle-rail",
+   "name": "Idle_Rail",
+   "rig": "human",
+   "file": "human/animations/idle-rail.glb",
+   "url": "/animation-catalog/human/animations/idle-rail.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-rail.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 58228
+  },
+  {
+   "id": "human/idle-shakeoff",
+   "name": "Idle_ShakeOff",
+   "rig": "human",
+   "file": "human/animations/idle-shakeoff.glb",
+   "url": "/animation-catalog/human/animations/idle-shakeoff.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-shakeoff.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 62420
+  },
+  {
+   "id": "human/idle-subtle",
+   "name": "Idle_Subtle",
+   "rig": "human",
+   "file": "human/animations/idle-subtle.glb",
+   "url": "/animation-catalog/human/animations/idle-subtle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-subtle.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5417,
+   "frameCount": 61,
+   "size": 60440
+  },
+  {
+   "id": "human/idle-talking",
+   "name": "Idle_Talking",
+   "rig": "human",
+   "file": "human/animations/idle-talking.glb",
+   "url": "/animation-catalog/human/animations/idle-talking.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-talking.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.625,
+   "frameCount": 87,
+   "size": 69116
+  },
+  {
+   "id": "human/idle-talkingphone",
+   "name": "Idle_TalkingPhone",
+   "rig": "human",
+   "file": "human/animations/idle-talkingphone.glb",
+   "url": "/animation-catalog/human/animations/idle-talkingphone.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-talkingphone.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.875,
+   "frameCount": 69,
+   "size": 64392
+  },
+  {
+   "id": "human/idle-torch",
+   "name": "Idle_Torch",
+   "rig": "human",
+   "file": "human/animations/idle-torch.glb",
+   "url": "/animation-catalog/human/animations/idle-torch.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/idle-torch.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.5417,
+   "frameCount": 37,
+   "size": 61148
+  },
+  {
+   "id": "human/kneel",
+   "name": "Kneel",
+   "rig": "human",
+   "file": "human/animations/kneel.glb",
+   "url": "/animation-catalog/human/animations/kneel.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kneel.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9167,
+   "frameCount": 70,
+   "size": 64708
+  },
+  {
+   "id": "human/meditate",
+   "name": "Meditate",
+   "rig": "human",
+   "file": "human/animations/meditate.glb",
+   "url": "/animation-catalog/human/animations/meditate.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/meditate.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4167,
+   "frameCount": 34,
+   "size": 58416
+  },
+  {
+   "id": "human/mount-idle",
+   "name": "Mount_Idle",
+   "rig": "human",
+   "file": "human/animations/mount-idle.glb",
+   "url": "/animation-catalog/human/animations/mount-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/mount-idle.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.7083,
+   "frameCount": 89,
+   "size": 56324
+  },
+  {
+   "id": "human/pray",
+   "name": "Pray",
+   "rig": "human",
+   "file": "human/animations/pray.glb",
+   "url": "/animation-catalog/human/animations/pray.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/pray.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.9583,
+   "frameCount": 95,
+   "size": 58340
+  },
+  {
+   "id": "human/sit-ground-idle",
+   "name": "Sit_Ground_Idle",
+   "rig": "human",
+   "file": "human/animations/sit-ground-idle.glb",
+   "url": "/animation-catalog/human/animations/sit-ground-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sit-ground-idle.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 60444
+  },
+  {
+   "id": "human/sitting-enter",
+   "name": "Sitting_Enter",
+   "rig": "human",
+   "file": "human/animations/sitting-enter.glb",
+   "url": "/animation-catalog/human/animations/sitting-enter.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sitting-enter.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 69792
+  },
+  {
+   "id": "human/sitting-exit",
+   "name": "Sitting_Exit",
+   "rig": "human",
+   "file": "human/animations/sitting-exit.glb",
+   "url": "/animation-catalog/human/animations/sitting-exit.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sitting-exit.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 66940
+  },
+  {
+   "id": "human/sitting-idle",
+   "name": "Sitting_Idle",
+   "rig": "human",
+   "file": "human/animations/sitting-idle.glb",
+   "url": "/animation-catalog/human/animations/sitting-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sitting-idle.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 59580
+  },
+  {
+   "id": "human/sitting-talking",
+   "name": "Sitting_Talking",
+   "rig": "human",
+   "file": "human/animations/sitting-talking.glb",
+   "url": "/animation-catalog/human/animations/sitting-talking.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sitting-talking.svg",
+   "tags": [
+    "idles",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.625,
+   "frameCount": 87,
+   "size": 69964
+  },
+  {
+   "id": "human/sleeping",
+   "name": "Sleeping",
+   "rig": "human",
+   "file": "human/animations/sleeping.glb",
+   "url": "/animation-catalog/human/animations/sleeping.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sleeping.svg",
+   "tags": [
+    "idles"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.5833,
+   "frameCount": 38,
+   "size": 58340
+  },
+  {
+   "id": "human/backflip",
+   "name": "Backflip",
+   "rig": "human",
+   "file": "human/animations/backflip.glb",
+   "url": "/animation-catalog/human/animations/backflip.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/backflip.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 64276
+  },
+  {
+   "id": "human/climb-ladder",
+   "name": "Climb Ladder",
+   "rig": "human",
+   "file": "human/animations/climb-ladder.glb",
+   "url": "/animation-catalog/human/animations/climb-ladder.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/climb-ladder.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.5833,
+   "frameCount": 86,
+   "size": 82852
+  },
+  {
+   "id": "human/climb-pipe",
+   "name": "Pipe Climb",
+   "rig": "human",
+   "file": "human/animations/climb-pipe.glb",
+   "url": "/animation-catalog/human/animations/climb-pipe.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/climb-pipe.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 62920
+  },
+  {
+   "id": "human/climb-wall",
+   "name": "Climb Wall",
+   "rig": "human",
+   "file": "human/animations/climb-wall.glb",
+   "url": "/animation-catalog/human/animations/climb-wall.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/climb-wall.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 71096
+  },
+  {
+   "id": "human/climbup-1m-rm",
+   "name": "ClimbUp_1m_RM",
+   "rig": "human",
+   "file": "human/animations/climbup-1m-rm.glb",
+   "url": "/animation-catalog/human/animations/climbup-1m-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/climbup-1m-rm.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 0.625,
+   "frameCount": 15,
+   "size": 61572
+  },
+  {
+   "id": "human/crawl-rm",
+   "name": "Crawl RM",
+   "rig": "human",
+   "file": "human/animations/crawl-rm.glb",
+   "url": "/animation-catalog/human/animations/crawl-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/crawl-rm.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 64284
+  },
+  {
+   "id": "human/crawl",
+   "name": "Crawl",
+   "rig": "human",
+   "file": "human/animations/crawl.glb",
+   "url": "/animation-catalog/human/animations/crawl.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/crawl.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 63844
+  },
+  {
+   "id": "human/crouch-walk",
+   "name": "Crouch_Walk",
+   "rig": "human",
+   "file": "human/animations/crouch-walk.glb",
+   "url": "/animation-catalog/human/animations/crouch-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/crouch-walk.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 63560
+  },
+  {
+   "id": "human/drunk-walk",
+   "name": "Drunk Walk",
+   "rig": "human",
+   "file": "human/animations/drunk-walk.glb",
+   "url": "/animation-catalog/human/animations/drunk-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/drunk-walk.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 65896
+  },
+  {
+   "id": "human/freefall",
+   "name": "Freefall",
+   "rig": "human",
+   "file": "human/animations/freefall.glb",
+   "url": "/animation-catalog/human/animations/freefall.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/freefall.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 61552
+  },
+  {
+   "id": "human/jog",
+   "name": "Jog",
+   "rig": "human",
+   "file": "human/animations/jog.glb",
+   "url": "/animation-catalog/human/animations/jog.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jog.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.1667,
+   "frameCount": 28,
+   "size": 59744
+  },
+  {
+   "id": "human/jump-2",
+   "name": "Jump_2",
+   "rig": "human",
+   "file": "human/animations/jump-2.glb",
+   "url": "/animation-catalog/human/animations/jump-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-2.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 60588
+  },
+  {
+   "id": "human/jump-2-rm",
+   "name": "Jump_2_RM",
+   "rig": "human",
+   "file": "human/animations/jump-2-rm.glb",
+   "url": "/animation-catalog/human/animations/jump-2-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-2-rm.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 60936
+  },
+  {
+   "id": "human/jump-air",
+   "name": "Jump_air",
+   "rig": "human",
+   "file": "human/animations/jump-air.glb",
+   "url": "/animation-catalog/human/animations/jump-air.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-air.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.0833,
+   "frameCount": 74,
+   "size": 62592
+  },
+  {
+   "id": "human/jump-land",
+   "name": "Jump_Land",
+   "rig": "human",
+   "file": "human/animations/jump-land.glb",
+   "url": "/animation-catalog/human/animations/jump-land.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-land.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5833,
+   "frameCount": 38,
+   "size": 65496
+  },
+  {
+   "id": "human/jump-running",
+   "name": "Run Jump",
+   "rig": "human",
+   "file": "human/animations/jump-running.glb",
+   "url": "/animation-catalog/human/animations/jump-running.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-running.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 59928
+  },
+  {
+   "id": "human/jump-start",
+   "name": "Jump_Start",
+   "rig": "human",
+   "file": "human/animations/jump-start.glb",
+   "url": "/animation-catalog/human/animations/jump-start.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/jump-start.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.6667,
+   "frameCount": 40,
+   "size": 65416
+  },
+  {
+   "id": "human/ladder-idle",
+   "name": "Ladder_Idle",
+   "rig": "human",
+   "file": "human/animations/ladder-idle.glb",
+   "url": "/animation-catalog/human/animations/ladder-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ladder-idle.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4583,
+   "frameCount": 59,
+   "size": 61064
+  },
+  {
+   "id": "human/land-three-point",
+   "name": "Land_Three_Point",
+   "rig": "human",
+   "file": "human/animations/land-three-point.glb",
+   "url": "/animation-catalog/human/animations/land-three-point.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/land-three-point.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 64568
+  },
+  {
+   "id": "human/ledge-climb-up",
+   "name": "Ledge Climb Up",
+   "rig": "human",
+   "file": "human/animations/ledge-climb-up.glb",
+   "url": "/animation-catalog/human/animations/ledge-climb-up.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ledge-climb-up.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.4583,
+   "frameCount": 83,
+   "size": 72172
+  },
+  {
+   "id": "human/ledge-hang",
+   "name": "Ledge Hang",
+   "rig": "human",
+   "file": "human/animations/ledge-hang.glb",
+   "url": "/animation-catalog/human/animations/ledge-hang.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ledge-hang.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 64932
+  },
+  {
+   "id": "human/ninjajump-idle",
+   "name": "NinjaJump_Idle",
+   "rig": "human",
+   "file": "human/animations/ninjajump-idle.glb",
+   "url": "/animation-catalog/human/animations/ninjajump-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ninjajump-idle.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 62668
+  },
+  {
+   "id": "human/ninjajump-land",
+   "name": "NinjaJump_Land",
+   "rig": "human",
+   "file": "human/animations/ninjajump-land.glb",
+   "url": "/animation-catalog/human/animations/ninjajump-land.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ninjajump-land.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.25,
+   "frameCount": 30,
+   "size": 61700
+  },
+  {
+   "id": "human/ninjajump-start",
+   "name": "NinjaJump_Start",
+   "rig": "human",
+   "file": "human/animations/ninjajump-start.glb",
+   "url": "/animation-catalog/human/animations/ninjajump-start.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/ninjajump-start.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 61240
+  },
+  {
+   "id": "human/roll",
+   "name": "Roll",
+   "rig": "human",
+   "file": "human/animations/roll.glb",
+   "url": "/animation-catalog/human/animations/roll.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/roll.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 71752
+  },
+  {
+   "id": "human/roll-rm",
+   "name": "Roll_RM",
+   "rig": "human",
+   "file": "human/animations/roll-rm.glb",
+   "url": "/animation-catalog/human/animations/roll-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/roll-rm.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 71980
+  },
+  {
+   "id": "human/rope-hang",
+   "name": "Rope_Hang",
+   "rig": "human",
+   "file": "human/animations/rope-hang.glb",
+   "url": "/animation-catalog/human/animations/rope-hang.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rope-hang.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 62712
+  },
+  {
+   "id": "human/rope-swing",
+   "name": "Rope Swing",
+   "rig": "human",
+   "file": "human/animations/rope-swing.glb",
+   "url": "/animation-catalog/human/animations/rope-swing.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/rope-swing.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2,
+   "frameCount": 48,
+   "size": 62200
+  },
+  {
+   "id": "human/run-anime",
+   "name": "Run_Anime",
+   "rig": "human",
+   "file": "human/animations/run-anime.glb",
+   "url": "/animation-catalog/human/animations/run-anime.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/run-anime.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7083,
+   "frameCount": 17,
+   "size": 59432
+  },
+  {
+   "id": "human/run-female",
+   "name": "Run_Female",
+   "rig": "human",
+   "file": "human/animations/run-female.glb",
+   "url": "/animation-catalog/human/animations/run-female.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/run-female.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.8333,
+   "frameCount": 20,
+   "size": 58912
+  },
+  {
+   "id": "human/run-stealth",
+   "name": "Run_Stealth",
+   "rig": "human",
+   "file": "human/animations/run-stealth.glb",
+   "url": "/animation-catalog/human/animations/run-stealth.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/run-stealth.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5,
+   "frameCount": 12,
+   "size": 57960
+  },
+  {
+   "id": "human/slide-exit",
+   "name": "Slide_Exit",
+   "rig": "human",
+   "file": "human/animations/slide-exit.glb",
+   "url": "/animation-catalog/human/animations/slide-exit.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/slide-exit.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.5,
+   "frameCount": 12,
+   "size": 59644
+  },
+  {
+   "id": "human/slide-start",
+   "name": "Slide_Start",
+   "rig": "human",
+   "file": "human/animations/slide-start.glb",
+   "url": "/animation-catalog/human/animations/slide-start.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/slide-start.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 60212
+  },
+  {
+   "id": "human/slide",
+   "name": "Slide",
+   "rig": "human",
+   "file": "human/animations/slide.glb",
+   "url": "/animation-catalog/human/animations/slide.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/slide.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 66416
+  },
+  {
+   "id": "human/sprint",
+   "name": "Sprint",
+   "rig": "human",
+   "file": "human/animations/sprint.glb",
+   "url": "/animation-catalog/human/animations/sprint.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/sprint.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 59252
+  },
+  {
+   "id": "human/strafe-left",
+   "name": "Strafe_left",
+   "rig": "human",
+   "file": "human/animations/strafe-left.glb",
+   "url": "/animation-catalog/human/animations/strafe-left.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/strafe-left.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 60008
+  },
+  {
+   "id": "human/strafe-right",
+   "name": "Strafe_right",
+   "rig": "human",
+   "file": "human/animations/strafe-right.glb",
+   "url": "/animation-catalog/human/animations/strafe-right.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/strafe-right.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 59876
+  },
+  {
+   "id": "human/swim-2",
+   "name": "Swim_2",
+   "rig": "human",
+   "file": "human/animations/swim-2.glb",
+   "url": "/animation-catalog/human/animations/swim-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/swim-2.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2,
+   "frameCount": 48,
+   "size": 60576
+  },
+  {
+   "id": "human/swim-fwd",
+   "name": "Swim_Fwd",
+   "rig": "human",
+   "file": "human/animations/swim-fwd.glb",
+   "url": "/animation-catalog/human/animations/swim-fwd.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/swim-fwd.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 60836
+  },
+  {
+   "id": "human/swim-idle",
+   "name": "Swim_Idle",
+   "rig": "human",
+   "file": "human/animations/swim-idle.glb",
+   "url": "/animation-catalog/human/animations/swim-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/swim-idle.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 4.125,
+   "frameCount": 99,
+   "size": 73028
+  },
+  {
+   "id": "human/texting-walk",
+   "name": "Walk_Texting",
+   "rig": "human",
+   "file": "human/animations/texting-walk.glb",
+   "url": "/animation-catalog/human/animations/texting-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/texting-walk.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.125,
+   "frameCount": 27,
+   "size": 60968
+  },
+  {
+   "id": "human/tightrope-walk",
+   "name": "Walk_Tightrope",
+   "rig": "human",
+   "file": "human/animations/tightrope-walk.glb",
+   "url": "/animation-catalog/human/animations/tightrope-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/tightrope-walk.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 2.2917,
+   "frameCount": 55,
+   "size": 64984
+  },
+  {
+   "id": "human/tumbling",
+   "name": "Fall_Tumbling",
+   "rig": "human",
+   "file": "human/animations/tumbling.glb",
+   "url": "/animation-catalog/human/animations/tumbling.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/tumbling.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.5,
+   "frameCount": 36,
+   "size": 60968
+  },
+  {
+   "id": "human/walk-backwards",
+   "name": "Walk_Backwards",
+   "rig": "human",
+   "file": "human/animations/walk-backwards.glb",
+   "url": "/animation-catalog/human/animations/walk-backwards.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-backwards.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9583,
+   "frameCount": 23,
+   "size": 60316
+  },
+  {
+   "id": "human/walk-carry",
+   "name": "Walk_Carry",
+   "rig": "human",
+   "file": "human/animations/walk-carry.glb",
+   "url": "/animation-catalog/human/animations/walk-carry.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-carry.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 61472
+  },
+  {
+   "id": "human/walk-cautious",
+   "name": "Walk_Cautious",
+   "rig": "human",
+   "file": "human/animations/walk-cautious.glb",
+   "url": "/animation-catalog/human/animations/walk-cautious.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-cautious.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.7917,
+   "frameCount": 43,
+   "size": 70720
+  },
+  {
+   "id": "human/walk-female",
+   "name": "Walk_Female",
+   "rig": "human",
+   "file": "human/animations/walk-female.glb",
+   "url": "/animation-catalog/human/animations/walk-female.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-female.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 64944
+  },
+  {
+   "id": "human/walk-formal",
+   "name": "Walk_Formal",
+   "rig": "human",
+   "file": "human/animations/walk-formal.glb",
+   "url": "/animation-catalog/human/animations/walk-formal.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-formal.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 61740
+  },
+  {
+   "id": "human/walk-happy",
+   "name": "Walk_Happy",
+   "rig": "human",
+   "file": "human/animations/walk-happy.glb",
+   "url": "/animation-catalog/human/animations/walk-happy.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-happy.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.0417,
+   "frameCount": 25,
+   "size": 60012
+  },
+  {
+   "id": "human/walk-injured",
+   "name": "Walk Injured",
+   "rig": "human",
+   "file": "human/animations/walk-injured.glb",
+   "url": "/animation-catalog/human/animations/walk-injured.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-injured.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 65016
+  },
+  {
+   "id": "human/walk-large",
+   "name": "Walk_Large",
+   "rig": "human",
+   "file": "human/animations/walk-large.glb",
+   "url": "/animation-catalog/human/animations/walk-large.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-large.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4167,
+   "frameCount": 34,
+   "size": 61768
+  },
+  {
+   "id": "human/walk-relaxed",
+   "name": "Walk_Relaxed",
+   "rig": "human",
+   "file": "human/animations/walk-relaxed.glb",
+   "url": "/animation-catalog/human/animations/walk-relaxed.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-relaxed.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.375,
+   "frameCount": 33,
+   "size": 61260
+  },
+  {
+   "id": "human/walk-stealth",
+   "name": "Walk_Stealth",
+   "rig": "human",
+   "file": "human/animations/walk-stealth.glb",
+   "url": "/animation-catalog/human/animations/walk-stealth.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk-stealth.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 60724
+  },
+  {
+   "id": "human/walk",
+   "name": "Walk",
+   "rig": "human",
+   "file": "human/animations/walk.glb",
+   "url": "/animation-catalog/human/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/walk.svg",
+   "tags": [
+    "locomotion",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 62692
+  },
+  {
+   "id": "human/wall-run",
+   "name": "Wall_Run",
+   "rig": "human",
+   "file": "human/animations/wall-run.glb",
+   "url": "/animation-catalog/human/animations/wall-run.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/wall-run.svg",
+   "tags": [
+    "locomotion"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7083,
+   "frameCount": 17,
+   "size": 59404
+  },
+  {
+   "id": "human/zombie-idle-2",
+   "name": "Zombie_Idle",
+   "rig": "human",
+   "file": "human/animations/zombie-idle-2.glb",
+   "url": "/animation-catalog/human/animations/zombie-idle-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-idle-2.svg",
+   "tags": [
+    "zombie",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.2917,
+   "frameCount": 31,
+   "size": 68048
+  },
+  {
+   "id": "human/zombie-idle",
+   "name": "Zombie_Idle_Crouch",
+   "rig": "human",
+   "file": "human/animations/zombie-idle.glb",
+   "url": "/animation-catalog/human/animations/zombie-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-idle.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 63644
+  },
+  {
+   "id": "human/zombie-rise",
+   "name": "Zombie_Rise",
+   "rig": "human",
+   "file": "human/animations/zombie-rise.glb",
+   "url": "/animation-catalog/human/animations/zombie-rise.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-rise.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.75,
+   "frameCount": 90,
+   "size": 69740
+  },
+  {
+   "id": "human/zombie-run",
+   "name": "Zombie Run",
+   "rig": "human",
+   "file": "human/animations/zombie-run.glb",
+   "url": "/animation-catalog/human/animations/zombie-run.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-run.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 0.75,
+   "frameCount": 18,
+   "size": 61552
+  },
+  {
+   "id": "human/zombie-scratch",
+   "name": "Zombie_Scratch",
+   "rig": "human",
+   "file": "human/animations/zombie-scratch.glb",
+   "url": "/animation-catalog/human/animations/zombie-scratch.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-scratch.svg",
+   "tags": [
+    "zombie",
+    "quaternius"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.75,
+   "frameCount": 42,
+   "size": 67732
+  },
+  {
+   "id": "human/zombie-walk-2",
+   "name": "Zombie_Walk_2",
+   "rig": "human",
+   "file": "human/animations/zombie-walk-2.glb",
+   "url": "/animation-catalog/human/animations/zombie-walk-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-walk-2.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.875,
+   "frameCount": 69,
+   "size": 66840
+  },
+  {
+   "id": "human/zombie-walk-3",
+   "name": "Zombie_Walk_3",
+   "rig": "human",
+   "file": "human/animations/zombie-walk-3.glb",
+   "url": "/animation-catalog/human/animations/zombie-walk-3.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-walk-3.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.0417,
+   "frameCount": 49,
+   "size": 64200
+  },
+  {
+   "id": "human/zombie-walk",
+   "name": "Zombie_Walk",
+   "rig": "human",
+   "file": "human/animations/zombie-walk.glb",
+   "url": "/animation-catalog/human/animations/zombie-walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-walk.svg",
+   "tags": [
+    "zombie",
+    "quaternius"
+   ],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 61220
+  },
+  {
+   "id": "human/zombie-yell",
+   "name": "Zombie Yell",
+   "rig": "human",
+   "file": "human/animations/zombie-yell.glb",
+   "url": "/animation-catalog/human/animations/zombie-yell.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/zombie-yell.svg",
+   "tags": [
+    "zombie"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.6667,
+   "frameCount": 88,
+   "size": 82892
+  },
+  {
+   "id": "human/cheer-one-arms",
+   "name": "Cheer_One_arm",
+   "rig": "human",
+   "file": "human/animations/cheer-one-arms.glb",
+   "url": "/animation-catalog/human/animations/cheer-one-arms.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/cheer-one-arms.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.15,
+   "frameCount": 52,
+   "size": 68852
+  },
+  {
+   "id": "human/cheer-two-arms",
+   "name": "Cheering_Two_Hands",
+   "rig": "human",
+   "file": "human/animations/cheer-two-arms.glb",
+   "url": "/animation-catalog/human/animations/cheer-two-arms.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/cheer-two-arms.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5667,
+   "frameCount": 38,
+   "size": 65580
+  },
+  {
+   "id": "human/fishing-cast",
+   "name": "Fishing_Cast",
+   "rig": "human",
+   "file": "human/animations/fishing-cast.glb",
+   "url": "/animation-catalog/human/animations/fishing-cast.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fishing-cast.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9333,
+   "frameCount": 70,
+   "size": 70484
+  },
+  {
+   "id": "human/fishing-catch",
+   "name": "Fishing_Catch",
+   "rig": "human",
+   "file": "human/animations/fishing-catch.glb",
+   "url": "/animation-catalog/human/animations/fishing-catch.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fishing-catch.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.2667,
+   "frameCount": 54,
+   "size": 71512
+  },
+  {
+   "id": "human/fishing-reel",
+   "name": "Fishing_Reel",
+   "rig": "human",
+   "file": "human/animations/fishing-reel.glb",
+   "url": "/animation-catalog/human/animations/fishing-reel.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/fishing-reel.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4333,
+   "frameCount": 34,
+   "size": 66328
+  },
+  {
+   "id": "human/golf-drive",
+   "name": "Golf_Drive",
+   "rig": "human",
+   "file": "human/animations/golf-drive.glb",
+   "url": "/animation-catalog/human/animations/golf-drive.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/golf-drive.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.3167,
+   "frameCount": 80,
+   "size": 78336
+  },
+  {
+   "id": "human/golf-idle",
+   "name": "Golf_idle",
+   "rig": "human",
+   "file": "human/animations/golf-idle.glb",
+   "url": "/animation-catalog/human/animations/golf-idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/golf-idle.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.6333,
+   "frameCount": 87,
+   "size": 60456
+  },
+  {
+   "id": "human/help-one-arm",
+   "name": "Help_One_Arm",
+   "rig": "human",
+   "file": "human/animations/help-one-arm.glb",
+   "url": "/animation-catalog/human/animations/help-one-arm.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/help-one-arm.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.65,
+   "frameCount": 64,
+   "size": 67780
+  },
+  {
+   "id": "human/help-two-arms",
+   "name": "Help_Two_Arms",
+   "rig": "human",
+   "file": "human/animations/help-two-arms.glb",
+   "url": "/animation-catalog/human/animations/help-two-arms.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/help-two-arms.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.5667,
+   "frameCount": 38,
+   "size": 65204
+  },
+  {
+   "id": "human/insult",
+   "name": "Insult",
+   "rig": "human",
+   "file": "human/animations/insult.glb",
+   "url": "/animation-catalog/human/animations/insult.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/insult.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.7667,
+   "frameCount": 66,
+   "size": 83004
+  },
+  {
+   "id": "human/kick-breach",
+   "name": "Kick_Breach",
+   "rig": "human",
+   "file": "human/animations/kick-breach.glb",
+   "url": "/animation-catalog/human/animations/kick-breach.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/kick-breach.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9833,
+   "frameCount": 48,
+   "size": 71304
+  },
+  {
+   "id": "human/salute",
+   "name": "Salute",
+   "rig": "human",
+   "file": "human/animations/salute.glb",
+   "url": "/animation-catalog/human/animations/salute.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/salute.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.3667,
+   "frameCount": 105,
+   "size": 69384
+  },
+  {
+   "id": "human/turn-left-180",
+   "name": "Turn_Left_180",
+   "rig": "human",
+   "file": "human/animations/turn-left-180.glb",
+   "url": "/animation-catalog/human/animations/turn-left-180.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/turn-left-180.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.4833,
+   "frameCount": 60,
+   "size": 68508
+  },
+  {
+   "id": "human/turn-left-90",
+   "name": "Turn_Left_90",
+   "rig": "human",
+   "file": "human/animations/turn-left-90.glb",
+   "url": "/animation-catalog/human/animations/turn-left-90.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/turn-left-90.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9833,
+   "frameCount": 48,
+   "size": 69932
+  },
+  {
+   "id": "human/turn-right-180",
+   "name": "Turn_Right_180",
+   "rig": "human",
+   "file": "human/animations/turn-right-180.glb",
+   "url": "/animation-catalog/human/animations/turn-right-180.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/turn-right-180.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.9667,
+   "frameCount": 95,
+   "size": 71612
+  },
+  {
+   "id": "human/turn-right-90",
+   "name": "Turn_Right_90",
+   "rig": "human",
+   "file": "human/animations/turn-right-90.glb",
+   "url": "/animation-catalog/human/animations/turn-right-90.glb",
+   "thumbnail": "/animation-catalog/thumbs/human/turn-right-90.svg",
+   "tags": [
+    "motion-capture"
+   ],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9833,
+   "frameCount": 48,
+   "size": 68004
+  },
+  {
+   "id": "kaiju/attack",
+   "name": "Attack",
+   "rig": "kaiju",
+   "file": "kaiju/animations/attack.glb",
+   "url": "/animation-catalog/kaiju/animations/attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/attack.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.0333,
+   "frameCount": 31,
+   "size": 59140
+  },
+  {
+   "id": "kaiju/death",
+   "name": "Death",
+   "rig": "kaiju",
+   "file": "kaiju/animations/death.glb",
+   "url": "/animation-catalog/kaiju/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 4.5333,
+   "frameCount": 136,
+   "size": 71696
+  },
+  {
+   "id": "kaiju/hit",
+   "name": "Hit",
+   "rig": "kaiju",
+   "file": "kaiju/animations/hit.glb",
+   "url": "/animation-catalog/kaiju/animations/hit.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/hit.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.9667,
+   "frameCount": 29,
+   "size": 54872
+  },
+  {
+   "id": "kaiju/idle",
+   "name": "Idle",
+   "rig": "kaiju",
+   "file": "kaiju/animations/idle.glb",
+   "url": "/animation-catalog/kaiju/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.3667,
+   "frameCount": 71,
+   "size": 60540
+  },
+  {
+   "id": "kaiju/rest-pose",
+   "name": "Rest Pose",
+   "rig": "kaiju",
+   "file": "kaiju/animations/rest-pose.glb",
+   "url": "/animation-catalog/kaiju/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.4667,
+   "frameCount": 14,
+   "size": 49864
+  },
+  {
+   "id": "kaiju/roar",
+   "name": "Roar",
+   "rig": "kaiju",
+   "file": "kaiju/animations/roar.glb",
+   "url": "/animation-catalog/kaiju/animations/roar.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/roar.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 6,
+   "frameCount": 180,
+   "size": 78936
+  },
+  {
+   "id": "kaiju/swim",
+   "name": "Swim",
+   "rig": "kaiju",
+   "file": "kaiju/animations/swim.glb",
+   "url": "/animation-catalog/kaiju/animations/swim.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/swim.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.8,
+   "frameCount": 84,
+   "size": 64744
+  },
+  {
+   "id": "kaiju/tail-attack",
+   "name": "Tail Attack",
+   "rig": "kaiju",
+   "file": "kaiju/animations/tail-attack.glb",
+   "url": "/animation-catalog/kaiju/animations/tail-attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/tail-attack.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.7333,
+   "frameCount": 82,
+   "size": 66372
+  },
+  {
+   "id": "kaiju/walk-rm",
+   "name": "Walk RM",
+   "rig": "kaiju",
+   "file": "kaiju/animations/walk-rm.glb",
+   "url": "/animation-catalog/kaiju/animations/walk-rm.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/walk-rm.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": true,
+   "duration": 3.3667,
+   "frameCount": 101,
+   "size": 68480
+  },
+  {
+   "id": "kaiju/walk",
+   "name": "Walk",
+   "rig": "kaiju",
+   "file": "kaiju/animations/walk.glb",
+   "url": "/animation-catalog/kaiju/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/kaiju/walk.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.1,
+   "frameCount": 93,
+   "size": 68468
+  },
+  {
+   "id": "shark/bite",
+   "name": "Bite",
+   "rig": "shark",
+   "file": "shark/animations/bite.glb",
+   "url": "/animation-catalog/shark/animations/bite.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/bite.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 33288
+  },
+  {
+   "id": "shark/dead-floating",
+   "name": "Dead Floating",
+   "rig": "shark",
+   "file": "shark/animations/dead-floating.glb",
+   "url": "/animation-catalog/shark/animations/dead-floating.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/dead-floating.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.2917,
+   "frameCount": 79,
+   "size": 31428
+  },
+  {
+   "id": "shark/hit",
+   "name": "Hit",
+   "rig": "shark",
+   "file": "shark/animations/hit.glb",
+   "url": "/animation-catalog/shark/animations/hit.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/hit.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.7917,
+   "frameCount": 19,
+   "size": 29604
+  },
+  {
+   "id": "shark/idle",
+   "name": "Idle",
+   "rig": "shark",
+   "file": "shark/animations/idle.glb",
+   "url": "/animation-catalog/shark/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.5,
+   "frameCount": 60,
+   "size": 31548
+  },
+  {
+   "id": "shark/rest-pose",
+   "name": "Rest Pose",
+   "rig": "shark",
+   "file": "shark/animations/rest-pose.glb",
+   "url": "/animation-catalog/shark/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0,
+   "frameCount": 0,
+   "size": 28464
+  },
+  {
+   "id": "shark/swim-horizontal",
+   "name": "Swim Horizontal",
+   "rig": "shark",
+   "file": "shark/animations/swim-horizontal.glb",
+   "url": "/animation-catalog/shark/animations/swim-horizontal.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/swim-horizontal.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 32564
+  },
+  {
+   "id": "shark/swim-vertical",
+   "name": "Swim Vertical",
+   "rig": "shark",
+   "file": "shark/animations/swim-vertical.glb",
+   "url": "/animation-catalog/shark/animations/swim-vertical.glb",
+   "thumbnail": "/animation-catalog/thumbs/shark/swim-vertical.svg",
+   "tags": [],
+   "loop": true,
+   "rootMotion": false,
+   "duration": 3.3333,
+   "frameCount": 80,
+   "size": 33904
+  },
+  {
+   "id": "snake/bite",
+   "name": "Bite",
+   "rig": "snake",
+   "file": "snake/animations/bite.glb",
+   "url": "/animation-catalog/snake/animations/bite.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/bite.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 28320
+  },
+  {
+   "id": "snake/coiled",
+   "name": "Coiled",
+   "rig": "snake",
+   "file": "snake/animations/coiled.glb",
+   "url": "/animation-catalog/snake/animations/coiled.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/coiled.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.625,
+   "frameCount": 39,
+   "size": 30608
+  },
+  {
+   "id": "snake/dance",
+   "name": "Dance",
+   "rig": "snake",
+   "file": "snake/animations/dance.glb",
+   "url": "/animation-catalog/snake/animations/dance.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/dance.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.9583,
+   "frameCount": 47,
+   "size": 29320
+  },
+  {
+   "id": "snake/death",
+   "name": "Death",
+   "rig": "snake",
+   "file": "snake/animations/death.glb",
+   "url": "/animation-catalog/snake/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.25,
+   "frameCount": 54,
+   "size": 30140
+  },
+  {
+   "id": "snake/hit",
+   "name": "Hit",
+   "rig": "snake",
+   "file": "snake/animations/hit.glb",
+   "url": "/animation-catalog/snake/animations/hit.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/hit.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 27804
+  },
+  {
+   "id": "snake/idle",
+   "name": "Idle",
+   "rig": "snake",
+   "file": "snake/animations/idle.glb",
+   "url": "/animation-catalog/snake/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.25,
+   "frameCount": 54,
+   "size": 33272
+  },
+  {
+   "id": "snake/rest-pose",
+   "name": "Rest Pose",
+   "rig": "snake",
+   "file": "snake/animations/rest-pose.glb",
+   "url": "/animation-catalog/snake/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.1667,
+   "frameCount": 4,
+   "size": 24480
+  },
+  {
+   "id": "snake/sidewinding",
+   "name": "Side winding",
+   "rig": "snake",
+   "file": "snake/animations/sidewinding.glb",
+   "url": "/animation-catalog/snake/animations/sidewinding.glb",
+   "thumbnail": "/animation-catalog/thumbs/snake/sidewinding.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.8333,
+   "frameCount": 44,
+   "size": 31180
+  },
+  {
+   "id": "spider/attack",
+   "name": "Attack",
+   "rig": "spider",
+   "file": "spider/animations/attack.glb",
+   "url": "/animation-catalog/spider/animations/attack.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/attack.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 52420
+  },
+  {
+   "id": "spider/bite",
+   "name": "Bite",
+   "rig": "spider",
+   "file": "spider/animations/bite.glb",
+   "url": "/animation-catalog/spider/animations/bite.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/bite.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 51572
+  },
+  {
+   "id": "spider/death-2",
+   "name": "Death 2",
+   "rig": "spider",
+   "file": "spider/animations/death-2.glb",
+   "url": "/animation-catalog/spider/animations/death-2.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/death-2.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.2083,
+   "frameCount": 29,
+   "size": 51312
+  },
+  {
+   "id": "spider/death",
+   "name": "Death",
+   "rig": "spider",
+   "file": "spider/animations/death.glb",
+   "url": "/animation-catalog/spider/animations/death.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/death.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.4583,
+   "frameCount": 35,
+   "size": 53252
+  },
+  {
+   "id": "spider/eating",
+   "name": "Eating",
+   "rig": "spider",
+   "file": "spider/animations/eating.glb",
+   "url": "/animation-catalog/spider/animations/eating.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/eating.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.2083,
+   "frameCount": 53,
+   "size": 57576
+  },
+  {
+   "id": "spider/hit",
+   "name": "Hit",
+   "rig": "spider",
+   "file": "spider/animations/hit.glb",
+   "url": "/animation-catalog/spider/animations/hit.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/hit.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.6667,
+   "frameCount": 16,
+   "size": 49832
+  },
+  {
+   "id": "spider/idle",
+   "name": "Idle",
+   "rig": "spider",
+   "file": "spider/animations/idle.glb",
+   "url": "/animation-catalog/spider/animations/idle.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/idle.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 3.2083,
+   "frameCount": 77,
+   "size": 62652
+  },
+  {
+   "id": "spider/jump",
+   "name": "Jump",
+   "rig": "spider",
+   "file": "spider/animations/jump.glb",
+   "url": "/animation-catalog/spider/animations/jump.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/jump.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1.3333,
+   "frameCount": 32,
+   "size": 53976
+  },
+  {
+   "id": "spider/rest-pose",
+   "name": "Rest Pose",
+   "rig": "spider",
+   "file": "spider/animations/rest-pose.glb",
+   "url": "/animation-catalog/spider/animations/rest-pose.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/rest-pose.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 0.1667,
+   "frameCount": 4,
+   "size": 46884
+  },
+  {
+   "id": "spider/threat-display",
+   "name": "Threat",
+   "rig": "spider",
+   "file": "spider/animations/threat-display.glb",
+   "url": "/animation-catalog/spider/animations/threat-display.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/threat-display.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 2.9583,
+   "frameCount": 71,
+   "size": 62232
+  },
+  {
+   "id": "spider/walk",
+   "name": "Walk",
+   "rig": "spider",
+   "file": "spider/animations/walk.glb",
+   "url": "/animation-catalog/spider/animations/walk.glb",
+   "thumbnail": "/animation-catalog/thumbs/spider/walk.svg",
+   "tags": [],
+   "loop": false,
+   "rootMotion": false,
+   "duration": 1,
+   "frameCount": 24,
+   "size": 50704
+  }
+ ]
+}

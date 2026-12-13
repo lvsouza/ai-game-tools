@@ -10,6 +10,7 @@ import { AudioPlayer } from "./AudioPlayer";
 import { CompareSlider } from "./CompareSlider";
 import { ImageArtifact } from "./ImageViewer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
+import { AnimationWorkspace } from "./AnimationWorkspace";
 import { IconDownload, IconEye, IconFile, IconSparkles } from "./icons";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { visibleArtifacts } from "../tools/shared";
@@ -32,6 +33,10 @@ export function Viewport() {
   const viewedTool = useWorkspace().config?.tools?.[job?.tool || ""] || tool;
 
   const Icon = iconFor(toolId || "", tool?.ui?.icon);
+
+  if (toolId === "animation.create") {
+    return <AnimationWorkspace />;
+  }
 
   return (
     <section className="viewport">

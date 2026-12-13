@@ -58,3 +58,21 @@ está em [`build/vendor-commits.txt`](build/vendor-commits.txt):
 - `src/tools/piper-tts` — histórico local de desenvolvimento (sem remote).
 - `src/tools/skin-tokens/app` — upstream `VAST-AI-Research/SkinTokens`
   (mantém `app/LICENSE`).
+
+## Catálogo de animações da UI (Mesh2Motion)
+
+A aba **Animação** embute animações prontas do projeto Mesh2Motion. São dados
+(assets), não código; não usamos o código MIT do aplicativo.
+
+| Componente | Autores | Fonte | Versão/commit | Licença |
+|---|---|---|---|---|
+| Animações (GLB) do catálogo | Scott Petrovic / Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app | `342da14956893dab0d2a4687588c2ce09f423e01` | CC0 1.0 |
+
+- Fonte dos arquivos: `static/assets/<rig>/animations/*.glb` do commit acima,
+  vendorizados em `src/ui/web/public/animation-catalog/` com `catalog.json`,
+  thumbnails SVG (gerados a partir do esqueleto) e `LICENSE-CC0.MD`.
+- **Não** incluímos `static/test-files/` (contém rigs Mixamo de teste, fora do
+  acervo CC0) nem modelos/variantes do Mesh2Motion.
+- Script de vendorização: `build/vendor-mesh2motion-animations.py`; os
+  thumbnails usam o `GLTFLoader`/`MeshoptDecoder` do three.js (MIT) via
+  `src/ui/web/scripts/render-mesh2motion-thumbs.mjs`.

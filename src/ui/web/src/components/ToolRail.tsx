@@ -8,6 +8,7 @@ import {
   IconWand,
   IconCube,
   IconBone,
+  IconAnimation,
   IconFile,
 } from "./icons";
 import type { ComponentType } from "react";
@@ -22,6 +23,7 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   model3d: IconCube,
   texture: IconWand,
   rig: IconBone,
+  animation: IconAnimation,
 };
 
 export function iconFor(_toolId: string, iconName?: string): ComponentType<{ size?: number }> {
@@ -39,6 +41,7 @@ const SHORT_NAMES: Record<string, string> = {
   "model3d.shape": "Shape",
   "model3d.texture": "Textura",
   "rig.create": "Rig",
+  "animation.create": "Animação",
 };
 
 /** Narrow vertical tool bar à esquerda, à la Tripo — só as ferramentas, sem grupos. */

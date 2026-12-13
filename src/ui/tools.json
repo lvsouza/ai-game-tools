@@ -27,14 +27,21 @@
         "model3d.texture"
       ]
   },
-  {
-   "id": "rig",
-   "label": "Rigging",
-   "tools": [
-    "rig.create"
-   ]
-  }
- ],
+    {
+      "id": "rig",
+      "label": "Rigging",
+      "tools": [
+        "rig.create"
+      ]
+    },
+    {
+      "id": "animation",
+      "label": "Animação",
+      "tools": [
+        "animation.create"
+      ]
+    }
+  ],
  "tools": {
   "audio.speak": {
    "label": "Falar (TTS)",
@@ -2713,6 +2720,68 @@
    "ui": {
     "icon": "rig",
     "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens."
+   }
+  },
+  "animation.create": {
+   "label": "Animação",
+   "category": "animation",
+   "stage": "animation",
+   "description": "Aplique e combine clipes de animação em um rig existente, com mapeamento de ossos.",
+   "command": [],
+   "output": {
+    "arg": "-o",
+    "ext": "glb"
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*.glb"
+    }
+   ],
+   "advanced": false,
+   "fields": [
+    {
+     "name": "target",
+     "label": "Modelo rigado",
+     "type": "file",
+     "accept": ".glb,.gltf,.fbx",
+     "required": true,
+     "group": "primary",
+     "help": "Malha com esqueleto (saída do Rig ou upload)."
+    },
+    {
+     "name": "animation_source",
+     "label": "Animação de origem",
+     "type": "file",
+     "accept": ".glb,.gltf,.fbx",
+     "group": "primary",
+     "help": "Modelo com clipes de animação para retargetar. Opcional se o rig já tiver clipes."
+    },
+    {
+     "name": "retarget_mode",
+     "label": "Modo de retarget",
+     "type": "select",
+     "options": ["retarget", "simple"],
+     "optionLabels": {
+      "retarget": "Compensar rest-pose (recomendado)",
+      "simple": "Copiar rotações (rigs compatíveis)"
+     },
+     "default": "retarget",
+     "group": "primary"
+    },
+    {
+     "name": "root_motion",
+     "label": "Aplicar root motion (translação)",
+     "type": "checkbox",
+     "default": true,
+     "group": "primary",
+     "tooltip": "Copia também a translação do osso raiz da animação."
+    }
+   ],
+   "ui": {
+    "icon": "animation",
+    "tagline": "Relacione ossos e aplique clipes de animação ao seu rig.",
+    "client": true
    }
   }
  }

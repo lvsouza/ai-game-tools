@@ -51,6 +51,8 @@ DEDUPE=1
 DEDUPE_MODELS=1
 PRUNE_WEB=1
 PRUNE_GPU_KERNELS=0
+SKIP_ANIMATIONS=0
+REFRESH_ANIMATIONS=0
 MIN_FREE_GB="${AIGAMETOOLS_MIN_FREE_GB:-120}"
 COMP="zstd"
 ZSTD_LEVEL="${AIGAMETOOLS_ZSTD_LEVEL:-19}"
@@ -74,6 +76,8 @@ Opções:
   --cleanup-docker       remove imagens Docker de build após cada staging bem-sucedido
   --skip-build           não roda os builds; apenas monta/empacota o staging existente
   --skip-web             não recompila o frontend (usa src/ui/dist existente)
+  --skip-animations      não verifica/vendoriza o catálogo de animações
+  --refresh-animations   rebaixa/regenera o catálogo Mesh2Motion (rede)
   --clean                remove .build-aigametools e sai
   --no-dedupe            não hardlinka arquivos idênticos entre tools
   --no-dedupe-models     não hardlinka pesos/HF-cache byte-idênticos entre tools
@@ -101,6 +105,8 @@ while [ $# -gt 0 ]; do
     --prepare) PREPARE=1; shift ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --skip-web) SKIP_WEB=1; shift ;;
+    --skip-animations) SKIP_ANIMATIONS=1; shift ;;
+    --refresh-animations) REFRESH_ANIMATIONS=1; shift ;;
     --stage-only) STAGE_ONLY=1; shift ;;
     --cleanup-docker) CLEANUP_DOCKER=1; shift ;;
     --clean) CLEAN=1; shift ;;
@@ -283,6 +289,39 @@ build_tool() {
   fi
 }
 
+ensure_animations() {
+  local base="$SRC_DIR/ui/web/public/animation-catalog"
+  local catalog="$base/catalog.json"
+  local thumbs="$base/thumbs"
+
+  vendor_animations() {
+    if [ ! -d "$SRC_DIR/ui/web/node_modules" ] && check_cmd npm; then
+      ( cd "$SRC_DIR/ui/web" && npm ci --no-fund --no-audit )
+    fi
+    python3 "$ROOT_DIR/build/vendor-mesh2motion-animations.py" "$@"
+  }
+
+  if [ "$SKIP_ANIMATIONS" = "1" ]; then
+    log "pulando catálogo de animações (--skip-animations)"
+    return 0
+  fi
+  if [ "$REFRESH_ANIMATIONS" = "1" ]; then
+    log "atualizando catálogo de animações (Mesh2Motion)…"
+    vendor_animations --force || die "falha ao atualizar o catálogo de animações"
+    return 0
+  fi
+  if [ -f "$catalog" ] && [ -d "$thumbs" ]; then
+    local count
+    count="$(find "$thumbs" -name '*.svg' | wc -l | tr -d ' ')"
+    if [ "$count" -gt 0 ]; then
+      log "catálogo de animações: ok ($count thumbnails)"
+      return 0
+    fi
+  fi
+  log "catálogo de animações ausente; vendorizando (Mesh2Motion)…"
+  vendor_animations || die "falha ao vendorizar o catálogo de animações"
+}
+
 build_web() {
   log "build: frontend (React/Vite)"
   if ! check_cmd npm; then
@@ -432,6 +471,8 @@ main() {
   fi
 
   mkdir -p "$STAGE_DIR" "$BUILD_DIR/tmp" "$BUILD_DIR/cache" "$BUILD_DIR/hf-cache"
+
+  ensure_animations
 
   if [ "$SKIP_WEB" = "0" ]; then
     build_web
