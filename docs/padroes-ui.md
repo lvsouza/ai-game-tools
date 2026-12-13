@@ -178,12 +178,16 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 
 ### Aba Animação: duas fontes
 
-- **Abas `Upload` e `Catálogo`** dentro da ferramenta. O modelo rigado fica na
-  aba `Upload`, junto do upload de animação; a aba `Catálogo` aplica clipes ao
-  modelo já carregado (se faltar, mostra aviso + atalho para `Upload`).
+- **Modelo rigado** fica sempre visível, **acima das abas** (fora delas).
+- **Abas `Upload` e `Catálogo`**: `Upload` carrega um arquivo animado para uso
+  imediato (não persiste no catálogo); `Catálogo` aplica clipes prontos ao modelo
+  já carregado (se faltar, mostra aviso passivo).
 - Catálogo estático servido de `public/animation-catalog/` (GLBs CC0,
-  `catalog.json`, thumbnails SVG). Busca por nome/tag/rig, filtro por rig/tag e
-  toggles loop/root motion (`src/animation/catalog.ts`).
+  `catalog.json`, thumbnails SVG). Os cards são agrupados em **accordions por
+  rig** (`Collapsible`, abertos por padrão) e exibidos em **grade**
+  (`.asset-card`/`.asset-thumb`). Busca por nome/tag/rig + chips de loop/root
+  motion (`src/animation/catalog.ts`); sem filtro de tags/rig por enquanto.
+- Sem scroll interno: o `.config-scroll` rola os grupos e cards.
 - Estado da fonte no motor: `sourceKind: "upload" | "catalog"`, `sourceRig`,
   `catalogKey`. O efeito de limpeza só zera a fonte de **upload**; trocar para o
   catálogo não apaga a seleção de forma inesperada.

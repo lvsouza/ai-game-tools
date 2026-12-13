@@ -62,12 +62,15 @@ export function AnimationTool() {
 
   return (
     <>
+      <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
+      <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
+
       <div className="anim-tabs" role="tablist">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "upload"}
-          className={`anim-tab${tab === "upload" ? " active" : ""}`}
+          className={`assets-tab${tab === "upload" ? " active" : ""}`}
           onClick={() => setTab("upload")}
         >
           Upload
@@ -76,7 +79,7 @@ export function AnimationTool() {
           type="button"
           role="tab"
           aria-selected={tab === "catalog"}
-          className={`anim-tab${tab === "catalog" ? " active" : ""}`}
+          className={`assets-tab${tab === "catalog" ? " active" : ""}`}
           onClick={() => setTab("catalog")}
         >
           Catálogo
@@ -85,22 +88,24 @@ export function AnimationTool() {
 
       {tab === "upload" ? (
         <>
-          <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
-          <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
-
           <UploadArea
             toolId={tool.id}
             field={fields.animation_source}
-            label="Animação de origem"
+            label="Animação (GLB/GLTF/FBX)"
           />
           <CanvasSourceButton
             toolId={tool.id}
             field={fields.animation_source}
             types={["model"]}
           />
+          <p className="hint">
+            Envie um arquivo com clipes (inclusive rigs/arquivos animados feitos no
+            Mixamo) para aplicar ao modelo acima. A animação é usada na hora e não é
+            adicionada ao catálogo.
+          </p>
         </>
       ) : (
-        <AnimationCatalog onNeedTarget={() => setTab("upload")} />
+        <AnimationCatalog />
       )}
 
       {(state.status === "loading" || state.error) && (
@@ -172,13 +177,6 @@ export function AnimationTool() {
       )}
 
       <BoneMappingPanel />
-
-      {state.targetBones.length === 0 && (
-        <p className="hint">
-          Dica: na aba Upload, carregue um modelo rigado (ou use “Animar este modelo” no
-          resultado do Rig) para começar.
-        </p>
-      )}
     </>
   );
 }

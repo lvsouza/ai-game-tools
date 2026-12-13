@@ -34,10 +34,14 @@ export interface Catalog {
 
 export interface CatalogFilter {
   query?: string;
-  rig?: string;
-  tag?: string;
   loopOnly?: boolean;
   rootOnly?: boolean;
+}
+
+export interface CatalogGroup {
+  id: string;
+  label: string;
+  clips: CatalogClip[];
 }
 
 let cache: Catalog | null = null;
@@ -93,8 +97,6 @@ export function filterClips(
   const terms = query.split(/\s+/).filter(Boolean);
   const rigLabels = new Map(rigs.map((rig) => [rig.id, normalize(rig.label)]));
   return clips.filter((clip) => {
-    if (filter.rig && filter.rig !== "all" && clip.rig !== filter.rig) return false;
-    if (filter.tag && filter.tag !== "all" && !clip.tags.includes(filter.tag)) return false;
     if (filter.loopOnly && !clip.loop) return false;
     if (filter.rootOnly && !clip.rootMotion) return false;
     if (terms.length === 0) return true;
@@ -105,16 +107,34 @@ export function filterClips(
   });
 }
 
-export function catalogTags(clips: CatalogClip[]): { tag: string; count: number }[] {
-  const counts = new Map<string, number>();
+/** Agrupa por rig, com Humano primeiro e o restante por rótulo. */
+export function groupClipsByRig(clips: CatalogClip[], rigs: CatalogRig[]): CatalogGroup[] {
+  const labels = new Map(rigs.map((rig) => [rig.id, rig.label]));
+  const order = [...rigs].sort((a, b) => {
+    if (a.id === "human") return -1;
+    if (b.id === "human") return 1;
+    return a.label.localeCompare(b.label, "pt");
+  });
+  const byRig = new Map<string, CatalogClip[]>();
   for (const clip of clips) {
-    for (const tag of clip.tags) {
-      counts.set(tag, (counts.get(tag) || 0) + 1);
+    const list = byRig.get(clip.rig);
+    if (list) list.push(clip);
+    else byRig.set(clip.rig, [clip]);
+  }
+  const groups: CatalogGroup[] = [];
+  for (const rig of order) {
+    const list = byRig.get(rig.id);
+    if (list && list.length > 0) {
+      groups.push({ id: rig.id, label: rig.label, clips: list });
+      byRig.delete(rig.id);
     }
   }
-  return Array.from(counts.entries())
-    .map(([tag, count]) => ({ tag, count }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+  for (const [id, list] of byRig) {
+    if (list.length > 0) {
+      groups.push({ id, label: labels.get(id) || id, clips: list });
+    }
+  }
+  return groups;
 }
 
 export function durationLabel(clip: CatalogClip): string {

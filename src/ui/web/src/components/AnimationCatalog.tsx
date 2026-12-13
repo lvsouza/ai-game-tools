@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  catalogTags,
   durationLabel,
   filterClips,
+  groupClipsByRig,
   loadCatalog,
   prettyName,
   type Catalog,
@@ -11,32 +11,20 @@ import {
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
+import { Collapsible } from "./AdvancedSettings";
 import { IconSearch } from "./icons";
 
 const TOOL_ID = "animation.create";
-const PAGE_SIZE = 30;
-
-interface AnimationCatalogProps {
-  /** Chamado quando não há modelo rigado e o usuário quer ir para a aba Upload. */
-  onNeedTarget: () => void;
-}
 
 /** Catálogo pesquisável de animações prontas (Mesh2Motion, CC0). */
-export function AnimationCatalog({ onNeedTarget }: AnimationCatalogProps) {
+export function AnimationCatalog() {
   const { setFile, toast } = useWorkspace();
   const state = useAnimationState();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [rig, setRig] = useState("all");
-  const [tag, setTag] = useState("all");
   const [loopOnly, setLoopOnly] = useState(false);
   const [rootOnly, setRootOnly] = useState(false);
-  const [limit, setLimit] = useState(PAGE_SIZE);
-
-  useEffect(() => {
-    setLimit(PAGE_SIZE);
-  }, [query, rig, tag, loopOnly, rootOnly]);
 
   useEffect(() => {
     let alive = true;
@@ -52,23 +40,16 @@ export function AnimationCatalog({ onNeedTarget }: AnimationCatalogProps) {
     };
   }, []);
 
-  const rigLabels = useMemo(
-    () => new Map((catalog?.rigs || []).map((item) => [item.id, item.label])),
-    [catalog]
-  );
-  const tags = useMemo(() => (catalog ? catalogTags(catalog.clips) : []), [catalog]);
   const clips = useMemo(
     () =>
       catalog
-        ? filterClips(catalog.clips, catalog.rigs, {
-            query,
-            rig,
-            tag,
-            loopOnly,
-            rootOnly,
-          })
+        ? filterClips(catalog.clips, catalog.rigs, { query, loopOnly, rootOnly })
         : [],
-    [catalog, query, rig, tag, loopOnly, rootOnly]
+    [catalog, query, loopOnly, rootOnly]
+  );
+  const groups = useMemo(
+    () => (catalog ? groupClipsByRig(clips, catalog.rigs) : []),
+    [catalog, clips]
   );
 
   const select = (clip: CatalogClip) => {
@@ -102,10 +83,7 @@ export function AnimationCatalog({ onNeedTarget }: AnimationCatalogProps) {
     <div className="catalog">
       {!targetLoaded && (
         <div className="catalog-target-warning">
-          <span>Carregue um modelo rigado para aplicar as animações.</span>
-          <button type="button" className="btn subtle small" onClick={onNeedTarget}>
-            Ir para Upload
-          </button>
+          Carregue o modelo rigado acima para aplicar as animações.
         </div>
       )}
 
@@ -129,100 +107,76 @@ export function AnimationCatalog({ onNeedTarget }: AnimationCatalogProps) {
         )}
       </div>
 
-      <div className="catalog-filters">
-        <select value={rig} onChange={(event) => setRig(event.target.value)}>
-          <option value="all">Todos os rigs</option>
-          {catalog.rigs.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.label} ({item.count})
-            </option>
-          ))}
-        </select>
-        <select value={tag} onChange={(event) => setTag(event.target.value)}>
-          <option value="all">Todas as tags</option>
-          {tags.map((item) => (
-            <option key={item.tag} value={item.tag}>
-              {item.tag} ({item.count})
-            </option>
-          ))}
-        </select>
+      <div className="catalog-toolbar">
+        <button
+          type="button"
+          className={`chip${loopOnly ? " active" : ""}`}
+          aria-pressed={loopOnly}
+          onClick={() => setLoopOnly((value) => !value)}
+        >
+          Loop
+        </button>
+        <button
+          type="button"
+          className={`chip${rootOnly ? " active" : ""}`}
+          aria-pressed={rootOnly}
+          onClick={() => setRootOnly((value) => !value)}
+        >
+          Root motion
+        </button>
+        <span className="catalog-count">
+          {clips.length} de {catalog.clips.length}
+        </span>
       </div>
 
-      <div className="catalog-toggles">
-        <label>
-          <input
-            type="checkbox"
-            checked={loopOnly}
-            onChange={(event) => setLoopOnly(event.target.checked)}
-          />
-          só loop
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={rootOnly}
-            onChange={(event) => setRootOnly(event.target.checked)}
-          />
-          só root motion
-        </label>
-        <span className="catalog-count">{clips.length} de {catalog.clips.length}</span>
-      </div>
-
-      <div className="catalog-list">
-        {clips.slice(0, limit).map((clip) => {
-          const selected =
-            (state.sourceKind === "catalog" && state.catalogKey === clip.id) ||
-            state.sourceUrl === clip.url;
-          return (
-            <button
-              key={clip.id}
-              type="button"
-              className={`catalog-item${selected ? " active" : ""}`}
-              onClick={() => select(clip)}
-              title={`${prettyName(clip.name)} · ${rigLabels.get(clip.rig) || clip.rig}`}
-            >
-              <img
-                className="catalog-thumb"
-                src={clip.thumbnail}
-                alt=""
-                loading="lazy"
-                draggable={false}
-              />
-              <span className="catalog-body">
-                <span className="catalog-name">{prettyName(clip.name)}</span>
-                <span className="catalog-meta">
-                  {rigLabels.get(clip.rig) || clip.rig} · {durationLabel(clip)}
-                  {clip.loop ? " · loop" : ""}
-                  {clip.rootMotion ? " · root" : ""}
-                </span>
-                {clip.tags.length > 0 && (
-                  <span className="catalog-tags">
-                    {clip.tags.slice(0, 3).map((item) => (
-                      <span key={item} className="catalog-tag">
-                        {item}
-                      </span>
-                    ))}
+      {groups.map((group) => (
+        <Collapsible
+          key={group.id}
+          title={group.label}
+          badge={<span className="catalog-group-count">{group.clips.length}</span>}
+          defaultOpen
+        >
+          <div className="catalog-grid">
+            {group.clips.map((clip) => {
+              const selected =
+                (state.sourceKind === "catalog" && state.catalogKey === clip.id) ||
+                state.sourceUrl === clip.url;
+              return (
+                <button
+                  key={clip.id}
+                  type="button"
+                  className={`asset-card catalog-card${selected ? " active" : ""}`}
+                  onClick={() => select(clip)}
+                  title={`${prettyName(clip.name)} · ${durationLabel(clip)}`}
+                >
+                  <span className="asset-thumb media">
+                    <img
+                      src={clip.thumbnail}
+                      alt=""
+                      loading="lazy"
+                      draggable={false}
+                    />
                   </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-        {clips.length === 0 && (
-          <p className="hint" style={{ padding: "8px 4px" }}>
-            Nenhuma animação encontrada para “{query}”.
-          </p>
-        )}
-        {clips.length > limit && (
-          <button
-            type="button"
-            className="btn subtle small catalog-more"
-            onClick={() => setLimit((current) => current + PAGE_SIZE)}
-          >
-            Mostrar mais ({clips.length - limit})
-          </button>
-        )}
-      </div>
+                  <span className="catalog-card-name">{prettyName(clip.name)}</span>
+                  <span className="catalog-card-meta">
+                    {durationLabel(clip)}
+                    {clip.loop ? " · loop" : ""}
+                    {clip.rootMotion ? " · root" : ""}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </Collapsible>
+      ))}
+
+      {clips.length === 0 && (
+        <p className="hint" style={{ padding: "8px 4px" }}>
+          {query
+            ? `Nenhuma animação encontrada para “${query}”.`
+            : "Nenhuma animação encontrada com os filtros atuais."}
+        </p>
+      )}
     </div>
   );
 }
