@@ -56,6 +56,8 @@ COPY remove-gradio.py /work/remove-gradio.py
 RUN /opt/prefix/bin/python3.11 /work/remove-gradio.py /work/src
 
 # Project dependencies (pinned in the patched requirements.txt; no flash-attn).
+# Note: this runtime stays OUT of build/constraints-common.txt — it runs Python
+# 3.11 for bpy 4.2 (numpy 2.5.5 has no cp311 wheel), so its pins are local.
 RUN /opt/prefix/bin/python3.11 -m pip install --break-system-packages --no-cache-dir \
         -r /work/src/requirements.txt
 

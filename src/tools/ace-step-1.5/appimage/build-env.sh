@@ -30,7 +30,8 @@ pip_install() {
   "$PY" -m pip install --break-system-packages --no-cache-dir \
     --index-url https://pypi.org/simple \
     --extra-index-url https://download.pytorch.org/whl/cpu \
-    --constraint /tmp/acestep-constraints.txt "$@"
+    --constraint /tmp/acestep-constraints.txt \
+    --constraint /work/constraints-common.txt "$@"
 }
 
 log "python dependencies (torch pinned to CPU)"

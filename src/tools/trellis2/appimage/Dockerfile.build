@@ -55,6 +55,11 @@ RUN set -eu; \
 
 COPY patch-runs-dir.py /work/patch-runs-dir.py
 COPY build-env.sh /work/build-env.sh
+COPY constraints-common.txt /work/constraints-common.txt
+COPY apply-constraints.py /work/apply-constraints.py
+# Align the upstream lock with the pins shared across all aigametools runtimes
+# (prevents pip conflicts with the common constraints file).
+RUN python3 /work/apply-constraints.py /work/src/requirements-lock.txt /work/src/requirements.txt
 RUN PREFIX=/opt/prefix WORK=/work GPU_ARCH="${GPU_ARCH}" MAX_JOBS="${MAX_JOBS}" bash /work/build-env.sh
 
 # Remove the UI entry point and keep only what the AppImage needs.

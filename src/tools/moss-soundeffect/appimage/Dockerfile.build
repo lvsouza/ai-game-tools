@@ -42,6 +42,9 @@ RUN /opt/prefix/bin/python3.12 -m pip install --break-system-packages --no-cache
     && /opt/prefix/bin/python3.12 -c "import torch; print('torch', torch.__version__, '| hip', torch.version.hip); assert torch.version.hip"
 
 # Codigo upstream pinado + pacote moss_soundeffect_v2.
+# Nota: o moss NÃO usa build/constraints-common.txt — o pyproject upstream de
+# moss_soundeffect_v2 pin numpy==1.26.4, então o constraints.txt local é a fonte
+# da verdade das libs compartilhadas deste runtime.
 COPY constraints.txt /work/constraints.txt
 RUN git clone https://github.com/OpenMOSS/MOSS-TTS.git /work/MOSS-TTS \
     && git -C /work/MOSS-TTS checkout -q "${MOSS_COMMIT}" \

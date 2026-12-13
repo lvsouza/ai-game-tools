@@ -37,7 +37,7 @@ if [ -f /work/patch-runs-dir.py ]; then
   "$PY" /work/patch-runs-dir.py "$SRC"
 fi
 
-pip_install() { "$PY" -m pip install --break-system-packages --no-cache-dir "$@"; }
+pip_install() { "$PY" -m pip install --break-system-packages --no-cache-dir --constraint /work/constraints-common.txt "$@"; }
 
 log "python dependencies (locked)"
 pip_install -r "$SRC/requirements-lock.txt"
