@@ -53,6 +53,8 @@ PRUNE_WEB=1
 PRUNE_GPU_KERNELS=0
 MIN_FREE_GB="${AIGAMETOOLS_MIN_FREE_GB:-120}"
 COMP="zstd"
+ZSTD_LEVEL="${AIGAMETOOLS_ZSTD_LEVEL:-19}"
+SQUASHFS_BLOCK="${AIGAMETOOLS_SQUASHFS_BLOCK:-1M}"
 ONLY=""
 ONLY_SET=0
 
@@ -380,6 +382,9 @@ print(f"schema: {out} ({len(merged['tools'])} tools)")
 PY
 
   chmod +x "$FINAL_APPDIR/AppRun" "$FINAL_APPDIR/usr/bin/aigametools"
+  # AppImages can be run by users other than the packager; make every payload
+  # file at least a+rX (metadata-only, no content rewrite).
+  chmod -R a+rX "$FINAL_APPDIR"
   log "tamanho do AppDir: $(du -sh "$FINAL_APPDIR" | awk '{print $1}')"
 }
 
@@ -405,8 +410,15 @@ build_image() {
   fi
   log "gerando $OUTPUT"
   rm -f "$OUTPUT"
+  local -a comp_args=(--comp "$COMP")
+  case "$COMP" in
+    zstd)
+      comp_args+=(--mksquashfs-opt -Xcompression-level --mksquashfs-opt "$ZSTD_LEVEL")
+      comp_args+=(--mksquashfs-opt -b --mksquashfs-opt "$SQUASHFS_BLOCK")
+      ;;
+  esac
   ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream \
-    --comp "$COMP" "$FINAL_APPDIR" "$OUTPUT"
+    "${comp_args[@]}" "$FINAL_APPDIR" "$OUTPUT"
   chmod +x "$OUTPUT"
   printf 'pronto: %s (%s)\n' "$OUTPUT" "$(du -h "$OUTPUT" | awk '{print $1}')"
 }
