@@ -2,7 +2,9 @@
 """Hardlink identical files across staged tool payloads.
 
 Only files with duplicate sizes are hashed, which keeps the pass cheap even with
-large runtimes. Model weights, caches and obvious non-runtime trees are skipped.
+large runtimes. With --include-models, model weights and HF-cache files are
+eligible too (byte-identical files only — hardlinks never change content, and
+HF blobs are never written in place).
 """
 
 from __future__ import annotations
@@ -26,12 +28,13 @@ MODEL_EXTS = {
     ".npz",
     ".npy",
 }
-SKIP_PARTS = {".git", "__pycache__", "models", "huggingface", "hub", "node_modules"}
+SKIP_PARTS = {".git", "__pycache__", "node_modules"}
+MODEL_PARTS = {"models", "huggingface", "hub"}
 
 
-def should_skip(path: str) -> bool:
+def should_skip(path: str, skip_parts: set[str]) -> bool:
     parts = os.path.normpath(path).split(os.sep)
-    if any(part in SKIP_PARTS for part in parts):
+    if any(part in skip_parts for part in parts):
         return True
     ext = os.path.splitext(path)[1].lower()
     return ext in MODEL_EXTS
@@ -48,15 +51,15 @@ def sha256(path: str, chunk: int = 4 * 1024 * 1024) -> str:
     return digest.hexdigest()
 
 
-def collect(root: str, min_size: int) -> dict[int, list[str]]:
+def collect(root: str, min_size: int, skip_parts: set[str]) -> dict[int, list[str]]:
     by_size: dict[int, list[str]] = defaultdict(list)
     for base, dirs, files in os.walk(root):
-        dirs[:] = [d for d in dirs if d not in SKIP_PARTS]
+        dirs[:] = [d for d in dirs if d not in skip_parts]
         for name in files:
             path = os.path.join(base, name)
             if os.path.islink(path) or not os.path.isfile(path):
                 continue
-            if should_skip(path):
+            if should_skip(path, skip_parts):
                 continue
             try:
                 size = os.path.getsize(path)
@@ -72,6 +75,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Hardlink identical staged files")
     parser.add_argument("--root", required=True, help="staging tools directory")
     parser.add_argument("--min-size", type=int, default=4096)
+    parser.add_argument(
+        "--include-models",
+        action="store_true",
+        help="also hardlink model/HF-cache files (byte-identical only, safe by "
+        "construction: weights are never written in place)",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
@@ -80,7 +89,9 @@ def main() -> int:
         print(json.dumps({"ok": False, "error": f"missing root: {root}"}))
         return 1
 
-    groups = collect(root, args.min_size)
+    skip_parts = SKIP_PARTS if args.include_models else SKIP_PARTS | MODEL_PARTS
+
+    groups = collect(root, args.min_size, skip_parts)
     candidates = sum(len(paths) for paths in groups.values())
     linked = 0
     saved = 0
