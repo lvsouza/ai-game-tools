@@ -67,6 +67,17 @@ resolves paths canonically; if you script around it, pass absolute canonical pat
 Use `--timeout SECONDS` for automation. Timeout exits with code 4. Budget more time for
 large meshes or higher beam counts.
 
+## `bpy_server failed to start` / porta 59876 em uso
+
+- Cada rig escolhe uma **porta livre** (`SKINTOKENS_BPY_PORT`) e o `bpy_server`
+  é encerrado junto do processo pai (`PR_SET_PDEATHSIG` + SIGTERM/SIGKILL),
+  evitando órfãos.
+- Se restarem processos antigos `bpy_server.py`, encerre-os (ou reinicie o
+  container/instalação). O sintoma clássico é um servidor órfão preso na porta
+  59876: o novo filho falha com `OSError: [Errno 98] Address already in use` e o
+  pai espera até `bpy_server failed to start`.
+- Para fixar uma porta (debug): `SKINTOKENS_BPY_PORT=60000 skintokensrig rig ...`.
+
 ## It is very slow
 
 - You may be on the CPU fallback (check stderr for “CUDA OOM … switching to CPU”).

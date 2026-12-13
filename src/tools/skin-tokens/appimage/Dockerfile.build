@@ -61,6 +61,11 @@ RUN /opt/prefix/bin/python3.11 /work/remove-gradio.py /work/src
 RUN /opt/prefix/bin/python3.11 -m pip install --break-system-packages --no-cache-dir \
         -r /work/src/requirements.txt
 
+# Robust bpy_server lifecycle (ports/orphans/hangs). Applied after pip so the
+# heavy dependency layer stays cached when only this patch changes.
+COPY patch-bpy-lifecycle.py /work/patch-bpy-lifecycle.py
+RUN /opt/prefix/bin/python3.11 /work/patch-bpy-lifecycle.py /work/src
+
 # Smoke tests + bundle a few non-universal runtime libs into the prefix.
 COPY build-env.sh /work/build-env.sh
 RUN PREFIX=/opt/prefix WORK=/work GPU_ARCH="${GPU_ARCH}" bash /work/build-env.sh
