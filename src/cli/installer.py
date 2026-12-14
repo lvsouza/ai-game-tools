@@ -1,0 +1,624 @@
+#!/usr/bin/env python3
+"""On-demand runtime/model installer for the slim container.
+
+The AppImage embeds every runtime and weight and never uses this module. In the
+container, the web UI and the CLI call it to install only what the user chooses.
+
+Recipes are small shell scripts under ``recipes/``. They receive a normalized
+asset directory with the project wrappers/patches and write only inside the
+data dir passed by the caller.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any, Iterator
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_MANIFEST = HERE / "dependencies.json"
+DEFAULT_RECIPES = HERE / "recipes"
+PROJECT_ROOT = HERE.parent.parent
+PART_KEYS = ("runtime", "models")
+
+
+def log(text: str) -> None:
+    print(text, file=sys.stderr, flush=True)
+
+
+def human_size(value: int | float | None) -> str:
+    size = int(value or 0)
+    if size >= 1024**3:
+        return f"{size / 1024**3:.2f} GB"
+    if size >= 1024**2:
+        return f"{size / 1024**2:.1f} MB"
+    if size >= 1024:
+        return f"{size / 1024:.0f} KB"
+    return f"{size} B"
+
+
+def load_manifest(path: Path) -> dict[str, Any]:
+    with open(path, encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data.get("tools"), dict):
+        raise ValueError(f"manifesto inválido: {path}")
+    return data
+
+
+def tool_config(manifest: dict[str, Any], tool: str) -> dict[str, Any]:
+    cfg = manifest.get("tools", {}).get(tool)
+    if not isinstance(cfg, dict):
+        raise ValueError(f"ferramenta desconhecida: {tool}")
+    return cfg
+
+
+def resolve_target(data_dir: Path, target: str) -> Path:
+    path = Path(target)
+    if path.is_absolute():
+        return path.resolve()
+    return (data_dir / path).resolve()
+
+
+def resolve_part_target(data_dir: Path, runtimes_dir: Path, part: dict[str, Any]) -> Path:
+    target = str(part.get("target") or "")
+    if target.startswith("runtimes/"):
+        return (runtimes_dir / target[len("runtimes/"):]).resolve()
+    return resolve_target(data_dir, target)
+
+
+def is_within(base: Path, target: Path) -> bool:
+    try:
+        target.relative_to(base.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def part_status(part: dict[str, Any], target: Path) -> str:
+    if not target.exists():
+        return "missing"
+    required = [str(item) for item in part.get("required") or []]
+    if not required:
+        return "installed"
+    missing = [item for item in required if not (target / item).exists()]
+    return "installed" if not missing else "partial"
+
+
+def missing_paths(part: dict[str, Any], target: Path) -> list[str]:
+    required = [str(item) for item in part.get("required") or []]
+    return [item for item in required if not (target / item).exists()]
+
+
+def mode_from_env() -> str:
+    mode = os.environ.get("AIGAMETOOLS_MODE", "").strip()
+    if mode:
+        return mode
+    return "container"
+
+
+def status_payload(
+    manifest: dict[str, Any],
+    data_dir: Path,
+    runtimes_dir: Path,
+    mode: str,
+    only: list[str] | None = None,
+) -> dict[str, Any]:
+    tools = manifest.get("tools", {})
+    selected = only or list(tools.keys())
+    result: list[dict[str, Any]] = []
+    for tool in selected:
+        cfg = tools.get(tool)
+        if not isinstance(cfg, dict):
+            continue
+        entry: dict[str, Any] = {
+            "id": tool,
+            "label": cfg.get("label") or tool,
+            "description": cfg.get("description") or "",
+            "icon": cfg.get("icon") or "tool",
+            "category": cfg.get("category") or "",
+            "ui_tools": cfg.get("ui_tools") or [],
+            "model": cfg.get("model") or {},
+            "requires_token": bool(cfg.get("requires_token")),
+            "token_parts": cfg.get("token_parts") or [],
+            "token_hint": cfg.get("token_hint") or "",
+            "token_url": cfg.get("token_url") or "",
+            "allow_mirror": bool(cfg.get("allow_mirror")),
+            "mode": mode,
+            "parts": {},
+            "status": "missing",
+            "installed_size": 0,
+            "total_size": 0,
+            "embedded": mode == "appimage",
+        }
+        statuses: list[str] = []
+        for key in PART_KEYS:
+            part = cfg.get(key)
+            if not isinstance(part, dict):
+                entry["parts"][key] = {"required": False, "status": "not-required"}
+                continue
+            target = resolve_part_target(data_dir, runtimes_dir, part)
+            state = "embedded" if mode == "appimage" and target.exists() else part_status(part, target)
+            statuses.append(state)
+            size = int(part.get("size") or 0)
+            installed = target.exists()
+            entry["parts"][key] = {
+                "required": True,
+                "label": part.get("label") or key,
+                "target": str(target),
+                "size": size,
+                "status": state,
+                "missing": [] if state in ("installed", "embedded") else missing_paths(part, target),
+                "recipes": part.get("recipe") or "",
+                "installed": installed,
+            }
+            entry["total_size"] += size
+            if state in ("installed", "embedded"):
+                entry["installed_size"] += size
+                entry["parts"][key]["installed_size"] = size
+            else:
+                entry["parts"][key]["installed_size"] = 0
+
+        if not statuses:
+            entry["status"] = "not-required"
+        elif all(state in ("installed", "embedded") for state in statuses):
+            entry["status"] = "embedded" if mode == "appimage" else "installed"
+        elif any(state in ("installed", "embedded") for state in statuses):
+            entry["status"] = "partial"
+        else:
+            entry["status"] = "missing"
+        result.append(entry)
+    return {
+        "ok": True,
+        "mode": mode,
+        "data_dir": str(data_dir),
+        "runtimes_dir": str(runtimes_dir),
+        "tools": result,
+    }
+
+
+def requested_parts(cfg: dict[str, Any], parts: str | None) -> list[str]:
+    available = [key for key in PART_KEYS if isinstance(cfg.get(key), dict)]
+    if not parts or parts == "all":
+        return available
+    requested = [item.strip() for item in parts.split(",") if item.strip()]
+    unknown = [item for item in requested if item not in available]
+    if unknown:
+        raise ValueError(f"parte inválida: {', '.join(unknown)} (disponíveis: {', '.join(available) or 'nenhuma'})")
+    return requested
+
+
+def token_required(cfg: dict[str, Any], parts: list[str]) -> bool:
+    if not cfg.get("requires_token"):
+        return False
+    required = [str(item) for item in cfg.get("token_parts") or []]
+    return any(part in required for part in parts)
+
+
+@contextlib.contextmanager
+def install_lock(data_dir: Path) -> Iterator[None]:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    path = data_dir / "setup.lock"
+    with open(path, "w", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("já existe uma instalação de dependências em andamento") from exc
+        try:
+            handle.write(f"{os.getpid()}\n")
+            handle.flush()
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def copy_asset(source: Path, dest: Path) -> None:
+    if source.is_dir():
+        shutil.copytree(source, dest, dirs_exist_ok=True)
+    else:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, dest)
+        if os.access(source, os.X_OK):
+            dest.chmod(dest.stat().st_mode | 0o111)
+
+
+def prepare_assets(
+    tool: str,
+    cfg: dict[str, Any],
+    data_dir: Path,
+    assets_dir: Path | None,
+    source_root: Path | None,
+) -> tuple[Path, Path]:
+    """Return (tool_assets, common_assets).
+
+    A normalized assets dir (``<assets>/<tool>``) is used when present, which is
+    how the container image ships the small wrappers/patches. In a dev checkout
+    the assets are copied from the paths declared in the manifest.
+    """
+    if assets_dir is not None and (assets_dir / tool).is_dir():
+        tool_assets = (assets_dir / tool).resolve()
+        common = (assets_dir / "common").resolve()
+        common.mkdir(parents=True, exist_ok=True)
+        if not (common / "constraints-common.txt").is_file():
+            source = (source_root or PROJECT_ROOT) / "build" / "constraints-common.txt"
+            if source.is_file():
+                shutil.copy2(source, common / "constraints-common.txt")
+        return tool_assets, common
+
+    root = (source_root or PROJECT_ROOT).resolve()
+    cache = data_dir / "cache" / "installers" / tool
+    if cache.exists():
+        shutil.rmtree(cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    for spec in cfg.get("assets") or []:
+        if not isinstance(spec, dict):
+            continue
+        source = (root / str(spec.get("from") or "")).resolve()
+        dest = (cache / str(spec.get("to") or "")).resolve()
+        if not is_within(cache, dest):
+            raise RuntimeError(f"destino de asset inválido: {dest}")
+        if not source.exists():
+            raise RuntimeError(f"asset ausente no projeto: {source}")
+        copy_asset(source, dest)
+
+    common = data_dir / "cache" / "installers" / "common"
+    common.mkdir(parents=True, exist_ok=True)
+    constraints = root / "build" / "constraints-common.txt"
+    if constraints.is_file():
+        shutil.copy2(constraints, common / "constraints-common.txt")
+    return cache, common
+
+
+def recipe_env(
+    tool: str,
+    cfg: dict[str, Any],
+    part: str,
+    part_cfg: dict[str, Any],
+    data_dir: Path,
+    runtimes_dir: Path,
+    assets: Path,
+    common: Path,
+    token: str | None,
+    gpu_arch: str,
+    max_jobs: str,
+    use_mirror: bool,
+) -> dict[str, str]:
+    target = resolve_target(data_dir, str(part_cfg.get("target") or ""))
+    env = os.environ.copy()
+    env.update(
+        {
+            "PYTHONUNBUFFERED": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "AIGAMETOOLS_MODE": "container",
+            "AIGAMETOOLS_DATA_DIR": str(data_dir),
+            "AIGAMETOOLS_RUNTIMES_DIR": str(runtimes_dir),
+            "AIGAMETOOLS_INSTALL_ASSETS": str(assets),
+            "AIGAMETOOLS_COMMON_ASSETS": str(common),
+            "TOOL_ID": tool,
+            "TOOL_LABEL": str(cfg.get("label") or tool),
+            "PART": part,
+            "TARGET": str(target),
+            "DATA": str(data_dir),
+            "MODELS": str(resolve_target(data_dir, str((cfg.get("models") or {}).get("target") or "")))
+            if isinstance(cfg.get("models"), dict)
+            else "",
+            "ROOT": str(resolve_part_target(data_dir, runtimes_dir, cfg["runtime"]))
+            if isinstance(cfg.get("runtime"), dict)
+            else "",
+            "ASSETS": str(assets),
+            "COMMON_ASSETS": str(common),
+            "CACHE": str(data_dir / "cache"),
+            "GPU_ARCH": gpu_arch,
+            "MAX_JOBS": max_jobs,
+            "AIGAMETOOLS_USE_MIRROR": "1" if use_mirror else "0",
+        }
+    )
+    env.pop("HF_TOKEN", None)
+    if token:
+        env["HF_TOKEN"] = token
+    return env
+
+
+class EventWriter:
+    def __init__(self, enabled: bool) -> None:
+        self.enabled = enabled
+        self.started = time.time()
+
+    def emit(self, event: str, **payload: Any) -> None:
+        if self.enabled:
+            data = {"event": event, **payload}
+            print(json.dumps(data, ensure_ascii=False), flush=True)
+        elif event == "log":
+            print(payload.get("text", ""), flush=True)
+        elif event == "step":
+            print(f"==> {payload.get('name', '')}", flush=True)
+
+    def log(self, text: str) -> None:
+        if not text:
+            return
+        self.emit("log", text=text)
+
+
+def stream_process(
+    cmd: list[str],
+    env: dict[str, str],
+    writer: EventWriter,
+    cancel_file: Path | None = None,
+) -> int:
+    proc = subprocess.Popen(
+        cmd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+        start_new_session=True,
+    )
+    assert proc.stdout is not None
+    try:
+        for line in proc.stdout:
+            text = line.rstrip("\n")
+            if text.startswith("@@STEP "):
+                writer.emit("step", name=text[7:].strip())
+            elif text.startswith("@@PROGRESS "):
+                rest = text[11:].strip()
+                value, _, message = rest.partition(" ")
+                try:
+                    percent = max(0.0, min(100.0, float(value)))
+                except ValueError:
+                    percent = None
+                writer.emit("progress", percent=percent, message=message.strip())
+            else:
+                writer.log(text)
+            if cancel_file is not None and cancel_file.exists():
+                try:
+                    os.killpg(proc.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+        return proc.wait()
+    finally:
+        if proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+
+
+def install_part(
+    tool: str,
+    cfg: dict[str, Any],
+    part: str,
+    part_cfg: dict[str, Any],
+    recipes_dir: Path,
+    data_dir: Path,
+    runtimes_dir: Path,
+    assets: Path,
+    common: Path,
+    token: str | None,
+    gpu_arch: str,
+    max_jobs: str,
+    use_mirror: bool,
+    writer: EventWriter,
+    cancel_file: Path | None,
+) -> dict[str, Any]:
+    recipe_name = str(part_cfg.get("recipe") or "")
+    recipe = (recipes_dir / recipe_name).resolve()
+    if not recipe_name or not is_within(recipes_dir, recipe) or not recipe.is_file():
+        raise RuntimeError(f"receita ausente para {tool}/{part}: {recipe_name}")
+    target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
+    if not is_within(data_dir, target) and not is_within(runtimes_dir, target):
+        raise RuntimeError(f"destino fora do data dir: {target}")
+    current = part_status(part_cfg, target)
+    if current == "installed":
+        writer.emit("step", name=f"{tool}/{part} já instalado")
+        return {"part": part, "status": "already-installed", "target": str(target)}
+
+    writer.emit(
+        "step",
+        name=f"instalando {tool}/{part} ({human_size(part_cfg.get('size'))})",
+        part=part,
+    )
+    target.mkdir(parents=True, exist_ok=True)
+    env = recipe_env(
+        tool, cfg, part, part_cfg, data_dir, runtimes_dir, assets, common,
+        token, gpu_arch, max_jobs, use_mirror,
+    )
+    rc = stream_process(["bash", str(recipe)], env, writer, cancel_file)
+    if rc != 0:
+        raise RuntimeError(f"{tool}/{part}: receita terminou com código {rc}")
+    state = part_status(part_cfg, target)
+    if state != "installed":
+        missing = missing_paths(part_cfg, target)
+        raise RuntimeError(
+            f"{tool}/{part}: download incompleto; ausente(s): {', '.join(missing[:6]) or 'arquivos esperados'}"
+        )
+    marker = {
+        "tool": tool,
+        "part": part,
+        "target": str(target),
+        "size": int(part_cfg.get("size") or 0),
+        "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    }
+    with open(target / ".installed.json", "w", encoding="utf-8") as handle:
+        json.dump(marker, handle, indent=1, ensure_ascii=False)
+    writer.emit("step", name=f"{tool}/{part} instalado")
+    return {"part": part, "status": "installed", "target": str(target)}
+
+
+def install(
+    manifest: dict[str, Any],
+    tool: str,
+    parts_arg: str | None,
+    data_dir: Path,
+    runtimes_dir: Path,
+    recipes_dir: Path,
+    assets_dir: Path | None,
+    source_root: Path | None,
+    token: str | None,
+    gpu_arch: str,
+    max_jobs: str,
+    use_mirror: bool,
+    writer: EventWriter,
+    cancel_file: Path | None,
+) -> dict[str, Any]:
+    cfg = tool_config(manifest, tool)
+    parts = requested_parts(cfg, parts_arg)
+    if not parts:
+        raise RuntimeError(f"{tool} não possui partes instaláveis")
+    if token_required(cfg, parts) and not token and not use_mirror:
+        raise RuntimeError(
+            f"{tool} requer token ({cfg.get('token_hint') or 'token externo'})"
+        )
+    assets, common = prepare_assets(tool, cfg, data_dir, assets_dir, source_root)
+    with install_lock(data_dir):
+        results = []
+        for part in parts:
+            part_cfg = cfg.get(part)
+            if not isinstance(part_cfg, dict):
+                continue
+            results.append(
+                install_part(
+                    tool, cfg, part, part_cfg, recipes_dir, data_dir,
+                    runtimes_dir, assets, common, token, gpu_arch,
+                    max_jobs, use_mirror, writer, cancel_file,
+                )
+            )
+    return {"tool": tool, "parts": results, "status": "installed"}
+
+
+def remove(
+    manifest: dict[str, Any],
+    tool: str,
+    parts_arg: str | None,
+    data_dir: Path,
+    runtimes_dir: Path,
+    writer: EventWriter,
+) -> dict[str, Any]:
+    cfg = tool_config(manifest, tool)
+    parts = requested_parts(cfg, parts_arg)
+    removed = []
+    with install_lock(data_dir):
+        for part in parts:
+            part_cfg = cfg.get(part)
+            if not isinstance(part_cfg, dict):
+                continue
+            target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
+            if not is_within(data_dir, target) and not is_within(runtimes_dir, target):
+                raise RuntimeError(f"recusando remover fora do data dir: {target}")
+            if target.exists():
+                writer.emit("step", name=f"removendo {tool}/{part}: {target}")
+                shutil.rmtree(target)
+            removed.append({"part": part, "target": str(target)})
+    return {"tool": tool, "parts": removed, "status": "removed"}
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="aigametools deps", description="Instala runtimes e pesos sob demanda")
+    parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
+    parser.add_argument("--recipes-dir", default=str(DEFAULT_RECIPES))
+    parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
+    parser.add_argument("--runtimes-dir", default=os.environ.get("AIGAMETOOLS_RUNTIMES_DIR"))
+    parser.add_argument("--assets-dir", default=os.environ.get("AIGAMETOOLS_INSTALL_ASSETS"))
+    parser.add_argument("--source-root", default=os.environ.get("AIGAMETOOLS_SOURCE_ROOT"))
+    parser.add_argument("--events", action="store_true", help="progresso em JSON-lines")
+    parser.add_argument("--json", action="store_true", help="saída JSON (status/remove)")
+    parser.add_argument("--token", default=None, help="token HF (não persistido)")
+    parser.add_argument("--mirror", action="store_true", help="usar espelho público quando houver")
+    parser.add_argument("--gpu-arch", default=os.environ.get("GPU_ARCH", "gfx1102"))
+    parser.add_argument("--max-jobs", default=os.environ.get("MAX_JOBS", str(min(os.cpu_count() or 4, 8))))
+    parser.add_argument("--cancel-file", default=None)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    status = sub.add_parser("status")
+    status.add_argument("tools", nargs="*")
+    status.add_argument("--json", action="store_true")
+
+    inst = sub.add_parser("install")
+    inst.add_argument("tool")
+    inst.add_argument("--parts", default="all", help="runtime,models ou all")
+    inst.add_argument("--token", default=None, help="token HF (não persistido)")
+    inst.add_argument("--mirror", action="store_true", help="usar espelho público quando houver")
+    inst.add_argument("--json", action="store_true")
+
+    rem = sub.add_parser("remove")
+    rem.add_argument("tool")
+    rem.add_argument("--parts", default="all")
+    rem.add_argument("--json", action="store_true")
+
+    return parser.parse_args(argv)
+
+
+def default_data_dir() -> Path:
+    return Path(
+        os.environ.get(
+            "AIGAMETOOLS_DATA_DIR",
+            os.path.join(os.path.expanduser("~"), ".local", "share", "aigametools"),
+        )
+    ).resolve()
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    manifest = load_manifest(Path(args.manifest))
+    data_dir = Path(args.data_dir).resolve() if args.data_dir else default_data_dir()
+    runtimes_dir = (
+        Path(args.runtimes_dir).resolve()
+        if args.runtimes_dir
+        else data_dir / "runtimes"
+    )
+    mode = mode_from_env()
+    writer = EventWriter(bool(args.events))
+    cancel_file = Path(args.cancel_file).resolve() if args.cancel_file else None
+
+    try:
+        if args.command == "status":
+            payload = status_payload(manifest, data_dir, runtimes_dir, mode, list(args.tools) or None)
+            print(json.dumps(payload, indent=1 if not args.json else None, ensure_ascii=False))
+            return 0
+        if mode == "appimage":
+            raise RuntimeError("o AppImage é offline e já inclui todas as dependências")
+        if args.command == "install":
+            writer.emit("start", tool=args.tool, data_dir=str(data_dir))
+            token = args.token or os.environ.get("HF_TOKEN") or None
+            result = install(
+                manifest, args.tool, args.parts, data_dir, runtimes_dir,
+                Path(args.recipes_dir).resolve(), Path(args.assets_dir).resolve() if args.assets_dir else None,
+                Path(args.source_root).resolve() if args.source_root else None,
+                token, args.gpu_arch, str(args.max_jobs), bool(args.mirror),
+                writer, cancel_file,
+            )
+            writer.emit("done", **result)
+            return 0
+        if args.command == "remove":
+            result = remove(manifest, args.tool, args.parts, data_dir, runtimes_dir, writer)
+            if args.json and not args.events:
+                print(json.dumps(result, indent=1, ensure_ascii=False))
+            writer.emit("done", **result)
+            return 0
+        raise RuntimeError(f"comando desconhecido: {args.command}")
+    except Exception as exc:
+        if args.events:
+            writer.emit("error", error=str(exc))
+        else:
+            log(f"error: {exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

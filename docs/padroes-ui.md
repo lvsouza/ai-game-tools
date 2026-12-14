@@ -223,6 +223,30 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 - `server.py` serve `.glb`/`.gltf`/`.bin` estáticos com MIME próprio; o
   catálogo é gerado por `build/vendor-mesh2motion-animations.py` (commit pinado).
 
+## Configurações (modal) e dependências externas
+
+A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
+
+- Overlay com `role="dialog"`, `aria-modal`, foco no fechar, `Esc` e clique no
+  backdrop; body com scroll, header/tabs fixos.
+- Abas **Geral** e **Ferramentas**.
+- **Geral** lê `/api/health`: modo, versão, endpoint, workspace, uploads,
+  saídas, data dir, runtimes dir, disco, GPU/ROCm e arquitetura.
+- **Ferramentas** lê `/api/dependencies` e mostra um card por pacote do
+  `src/cli/dependencies.json`: modelo/licença/origem, partes `runtime` e
+  `models`, tamanho, status, progresso e log.
+- Ações por card: baixar runtime/modelos/tudo, reinstalar, remover (confirmação)
+  e cancelar. Enquanto uma operação está ativa, as demais ficam desabilitadas.
+- Token externo (TRELLIS.2/DINOv3) é pedido **no card** ao iniciar o download,
+  em campo `password`; não é persistido. Espelho público é opcional.
+- No AppImage as ações somem e o status é “Incluído”.
+- Status é polling leve (`/api/dependencies`, ~2 s) e o backend serializa
+  instalações com lock próprio; jobs não instalam runtimes silenciosamente
+  (`AIGAMETOOLS_FETCH_ON_JOB=0` no container slim).
+- Receitas novas: adicionar entrada no manifesto, script em
+  `src/cli/recipes/`, assets pequenos no manifesto e testar status/instalação
+  sem commitar pesos.
+
 ## Ambientes de execução
 
 - **Dev**: `./build-container.sh --dev` — backend real em :7860 (runtimes e

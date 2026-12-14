@@ -118,6 +118,90 @@ export interface ToolsConfig {
   outputs_dir?: string;
 }
 
+export type DependencyPartStatus =
+  | "missing"
+  | "partial"
+  | "installed"
+  | "embedded"
+  | "not-required";
+
+export type DependencyStatus = DependencyPartStatus | "removed";
+
+export interface DependencyPart {
+  required: boolean;
+  label?: string;
+  target?: string;
+  size?: number;
+  status: DependencyPartStatus;
+  missing?: string[];
+  recipes?: string;
+  installed?: boolean;
+  installed_size?: number;
+}
+
+export interface DependencyTool {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  category: string;
+  ui_tools: string[];
+  model: { name?: string; repo?: string; license?: string };
+  requires_token: boolean;
+  token_parts: string[];
+  token_hint?: string;
+  token_url?: string;
+  allow_mirror?: boolean;
+  mode?: string;
+  embedded?: boolean;
+  status: DependencyStatus;
+  installed_size: number;
+  total_size: number;
+  parts: { runtime?: DependencyPart; models?: DependencyPart };
+}
+
+export interface DependencyOperation {
+  id: string;
+  kind: "install" | "remove" | string;
+  tool: string;
+  parts: string[];
+  status: "queued" | "running" | "done" | "error" | "canceled";
+  progress: number;
+  step: string;
+  logs: string[];
+  error: string | null;
+  started: string;
+  finished: string | null;
+  cancel_requested?: boolean;
+  log_path?: string;
+}
+
+export interface DependenciesStatus {
+  ok: boolean;
+  mode: "container" | "appimage" | string;
+  data_dir: string;
+  runtimes_dir: string;
+  tools: DependencyTool[];
+  active: DependencyOperation | null;
+  canceled?: boolean;
+}
+
+export interface HealthInfo {
+  ok: boolean;
+  time: string;
+  mode?: string;
+  version?: string;
+  workspace?: string;
+  uploads_dir?: string;
+  outputs_dir?: string;
+  data_dir?: string;
+  runtimes_dir?: string;
+  tools_count?: number;
+  dependencies?: { total: number; installed: number; missing: number; active: number };
+  disk?: { total: number; used: number; free: number } | null;
+  device?: { gpu: boolean; kfd: boolean; dri: boolean; gpu_arch: string };
+}
+
 export type ArtifactType = "audio" | "image" | "model" | "file";
 
 export interface Artifact {

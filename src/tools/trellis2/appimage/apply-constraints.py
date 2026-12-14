@@ -7,10 +7,11 @@ Entries that the shared file does not pin are left untouched.
 """
 from __future__ import annotations
 
+import os
 import re
 import sys
 
-CONS = "/work/constraints-common.txt"
+CONS = os.environ.get("AIGAMETOOLS_CONSTRAINTS", "/work/constraints-common.txt")
 
 
 def normalize(name: str) -> str:

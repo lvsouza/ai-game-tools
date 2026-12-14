@@ -378,6 +378,9 @@ assemble() {
   # frontend. Sources (web/), tests and mocks never enter the package.
   local ui_dest="$FINAL_APPDIR/usr/share/aigametools/ui"
   install -m 644 "$SRC_DIR/ui/server.py" "$SRC_DIR/ui/tools.json" "$ui_dest/"
+  # Metadados da aba Configurações → Ferramentas (o AppImage marca tudo como
+  # embutido; o instalador não é incluído porque é 100% offline).
+  install -m 644 "$SRC_DIR/cli/dependencies.json" "$ui_dest/dependencies.json"
   cp -a "$SRC_DIR/ui/dist" "$ui_dest/dist"
   log "ui no pacote: $(du -sh "$ui_dest" | awk '{print $1}')"
   ln -sfn aigametools.png "$FINAL_APPDIR/.DirIcon"

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, formatDateTime } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
 import { statusLabel, categoryAccent, visibleArtifacts } from "../tools/shared";
@@ -15,6 +15,7 @@ import {
   IconRefresh,
 } from "./icons";
 import { isTerminal, type JobSummary } from "../types";
+import { SettingsModal } from "./SettingsModal";
 
 /** Top bar: brand, workspace, fila+histórico (popover único), assets, settings. */
 export function Topbar() {
@@ -28,7 +29,6 @@ export function Topbar() {
     uploads_dir?: string;
     outputs_dir?: string;
   } | null>(null);
-  const settingsRef = useRef<HTMLDivElement | null>(null);
 
   const running = useMemo(() => jobs.filter((job) => job.status === "running"), [jobs]);
   const queued = useMemo(
@@ -52,16 +52,6 @@ export function Topbar() {
   }, []);
 
   useEffect(() => {
-    const handler = (event: MouseEvent) => {
-      if (settingsRef.current && !settingsRef.current.contains(event.target as Node)) {
-        setSettingsOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
-
-  useEffect(() => {
     if (!historyOpen) return;
     const onMouseDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
@@ -81,20 +71,13 @@ export function Topbar() {
     };
   }, [historyOpen, setHistoryOpen]);
 
-  const openSettings = async () => {
-    const next = !settingsOpen;
-    setSettingsOpen(next);
-    if (next) {
-      try {
-        setHealth(await api.getHealth());
-      } catch {
-        setHealth(null);
-      }
-    }
+  const openSettings = () => {
+    setSettingsOpen(true);
   };
 
   return (
-    <header className="topbar">
+    <>
+      <header className="topbar">
       <button
         type="button"
         className="btn ghost icon hamburger"
@@ -129,58 +112,14 @@ export function Topbar() {
           {activeCount > 0 && <span className="count">{activeCount}</span>}
         </button>
 
-        <div style={{ position: "relative" }} ref={settingsRef}>
-          <button
-            type="button"
-            className={`topbar-btn${settingsOpen ? " open" : ""}`}
-            onClick={openSettings}
-            title="Configurações"
-          >
-            <IconSettings size={16} />
-          </button>
-          {settingsOpen && (
-            <div className="popover settings-popover">
-              <div className="settings-row">
-                <span>Catálogo</span>
-                <b>{config ? `v${config.version}` : "—"}</b>
-              </div>
-              <div className="settings-row">
-                <span>Ferramentas</span>
-                <b>{config ? Object.keys(config.tools).length : "—"}</b>
-              </div>
-              <div className="settings-sep" />
-              <div className="settings-row">
-                <span>Servidor</span>
-                <b>{health?.ok ? "online" : "indisponível"}</b>
-              </div>
-              <div className="settings-row">
-                <span>Endpoint</span>
-                <b>{window.location.origin}</b>
-              </div>
-              <div className="settings-row">
-                <span>Workspace</span>
-                <b>{health?.workspace || config?.workspace || "—"}</b>
-              </div>
-              <div className="settings-row">
-                <span>Saídas</span>
-                <b>{health?.outputs_dir || config?.outputs_dir || "—"}</b>
-              </div>
-              <div className="settings-row">
-                <span>Uploads</span>
-                <b>{health?.uploads_dir || config?.uploads_dir || "—"}</b>
-              </div>
-              <div className="settings-row">
-                <span>Última verificação</span>
-                <b>{health ? formatDateTime(health.time) : "—"}</b>
-              </div>
-              <div className="settings-sep" />
-              <div style={{ fontSize: 11.5, color: "var(--text-3)", lineHeight: 1.5 }}>
-                Todos os jobs passam por uma fila única — nunca há duas ferramentas rodando ao
-                mesmo tempo.
-              </div>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          className={`topbar-btn${settingsOpen ? " open" : ""}`}
+          onClick={openSettings}
+          title="Configurações"
+        >
+          <IconSettings size={16} />
+        </button>
 
         <button
           type="button"
@@ -193,7 +132,10 @@ export function Topbar() {
       </div>
 
       {historyOpen && <HistoryPopover />}
-    </header>
+      </header>
+
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+    </>
   );
 }
 

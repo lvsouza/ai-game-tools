@@ -1,9 +1,15 @@
 # AIGameTools
 
 Suíte local de geração de mídia com sete ferramentas de IA, uma CLI unificada
-(`aigametools`) e uma única interface web. O artefato principal é um AppImage
-offline (`AIGameTools-x86_64.AppImage`): runtimes e pesos ficam embutidos, sem
-download em tempo de execução.
+(`aigametools`) e uma única interface web.
+
+Há dois artefatos:
+
+- **AppImage completo/offline** (`AIGameTools-x86_64.AppImage`): runtimes, pesos
+  e catálogo embutidos, sem download em tempo de execução.
+- **Container slim**: somente nosso código (server/UI/CLI/instalador). O usuário
+  escolhe, em **Configurações → Ferramentas**, quais runtimes, pesos e animações
+  baixar dos repositórios upstream.
 
 ## Ferramentas
 
@@ -53,11 +59,13 @@ aigametools mesh inspect modelo.glb --json
 ├── appimage/            # AppRun, .desktop e ícone do AppImage unificado
 ├── build/               # download/verificação de pesos, manifesto e testes
 ├── build-appimage.sh    # build principal (staging + frontend + squashfs)
-├── build-container.sh   # container placeholder (apenas CLI/UI)
-├── download-weights.sh  # baixa/verifica os pesos via Docker
-├── src/cli/             # dispatcher unificado (aigametools) + fetch do container
+├── build-container.sh   # builda a imagem slim (contexto montado + Dockerfile)
+├── download-weights.sh  # baixa/verifica os pesos via Docker (build do AppImage)
+├── src/cli/             # dispatcher, fetch e instalador de dependências
+│   ├── dependencies.json  # catálogo de runtimes/pesos/animações e receitas
+│   └── recipes/           # receitas shell por ferramenta
 ├── src/ui/              # backend Python (server.py, tools.json) + dist compilado
-├── frontend/            # SPA React/Vite (compila para src/ui/dist)
+├── src/ui/web/          # SPA React/Vite (compila para src/ui/dist)
 └── src/tools/<tool>/    # fontes de empacotamento, Dockerfiles, patches e .env.example
     # ex.: mesh-tools = Blender headless (cleanup/watertight e LODs)
 ```
@@ -76,11 +84,15 @@ do zero.
 - Blender headless usa as bibliotecas X11/OpenGL do host (presentes em desktops
   Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102, alvo
   `gfx1100`).
-- Espaço em disco: pesos (~65 GB), staging e AppImage (~55 GB); o build exige no
-  mínimo 120 GB livres por padrão (`--min-free-gb`).
-- Rede no build (imagens base, pacotes Python e clones upstream fixados por commit).
-- Opcional: `HF_TOKEN` para repositórios gated. O downloader lê o token de
-  `src/tools/trellis2/.env` (ignorado pelo git).
+- Espaço em disco: o build do AppImage exige no mínimo 120 GB livres por padrão
+  (`--min-free-gb`); pesos ~65 GB + staging/AppImage ~55 GB.
+- Rede no build (imagens base, pacotes Python e clones upstream fixados por commit)
+  e também na instalação sob demanda do container.
+- No container slim, instalar tudo pode ocupar ~80 GB em `/data/state`; baixe só
+  o que for usar.
+- Opcional: `HF_TOKEN` para repositórios gated. O downloader do build lê o token
+  de `src/tools/trellis2/.env` (ignorado pelo git). No container, o token é
+  solicitado na hora do download do TRELLIS.2 e não é persistido.
 
 ## Rebuild em uma máquina nova
 
@@ -163,6 +175,21 @@ O downloader é idempotente:
 ./download-weights.sh --verify
 ```
 
+## Configurações → Ferramentas
+
+A engrenagem da topbar abre um **modal** com duas abas:
+
+- **Geral**: versão do catálogo, modo (AppImage/container), endpoint, workspace,
+  uploads/saídas, diretório de estado, espaço em disco, GPU/ROCm e arquitetura.
+- **Ferramentas**: um card por dependência, com modelo, licença, origem, status
+  de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. O progresso e
+  o log aparecem no próprio card; downloads são canceláveis.
+
+O catálogo fica em `src/cli/dependencies.json` e as receitas em
+`src/cli/recipes/`. Cada receita baixa dos repositórios upstream fixados por
+commit e aplica apenas nossos wrappers/patches. Ferramentas com token externo
+(TRELLIS.2/DINOv3) pedem o token ao iniciar o download.
+
 ## Testes
 
 `build/test_appimage.sh` roda todos os testes em sequência, monitora
@@ -175,27 +202,55 @@ build/test_appimage.sh --only trellis,ui
 build/test_appimage.sh --skip-gpu
 ```
 
-## Container
+## Container slim (downloads sob demanda)
 
-O `Dockerfile` entrega CLI/UI sem runtimes ou pesos (placeholder). Para buildar,
-compile o frontend antes (o `dist` não é versionado):
-
-```bash
-cd frontend && npm ci && npm run build && cd ..
-./build-container.sh
-```
-
-A imagem completa, com os runtimes das seis ferramentas embutidos (mesmo layout
-do AppImage, já dedupado) e pesos baixados em runtime para `/data/state`, sai
-do staging do AppImage:
+O container entrega apenas o nosso código: CLI, server, UI compilada, manifesto e
+receitas de instalação. **Nenhum** runtime, peso ou animação de terceiros é
+embutido. Para buildar, compile o frontend antes (o `dist` não é versionado):
 
 ```bash
-./build-container.sh --runtimes   # gera aigametools:full (~23 GiB)
+cd src/ui/web && npm ci && npm run build && cd ../../..
+./build-container.sh                 # gera aigametools:slim
 ```
 
-Libs Python compartilhadas entre runtimes são fixadas em
-`build/constraints-common.txt` para manter o dedupe de arquivos idênticos; as
-exceções (mosssfx, skintokensrig) estão documentadas nesse arquivo.
+O `build-container.sh` monta um contexto enxuto em
+`.build-aigametools/slim-context` e copia, via
+`build/stage-installer-assets.py`, só wrappers/patches/docs nossos.
+
+Rodando com GPU AMD/ROCm + Vulkan:
+
+```bash
+docker run --rm -p 7860:7860 \
+  --device=/dev/kfd --device=/dev/dri --group-add video --group-add render \
+  -v aigametools-data:/data aigametools:slim
+```
+
+Abra a UI, vá em **Configurações → Ferramentas** e baixe runtime e/ou pesos da
+ferramenta desejada. Os arquivos vão para `/data/state` (persistente no volume):
+
+- runtimes: `/data/state/runtimes/<tool>`
+- pesos/vozes: `/data/state/tools/<tool>`
+- catálogo de animações: `/data/state/animation-catalog`
+
+Pela CLI, os mesmos comandos existem no container:
+
+```bash
+docker run --rm -v aigametools-data:/data aigametools:slim deps status
+docker run --rm -v aigametools-data:/data aigametools:slim deps install pipertts
+docker run --rm -v aigametools-data:/data aigametools:slim deps install trellis2model --parts runtime
+docker run --rm -v aigametools-data:/data aigametools:slim deps install trellis2model --parts models --token hf_...
+docker run --rm -v aigametools-data:/data aigametools:slim deps remove fluximage
+```
+
+O token do Hugging Face (DINOv3 gated) é pedido no início do download e vale
+apenas para aquela execução; há também a opção de usar o espelho público. O
+`AIGAMETOOLS_FETCH_ON_JOB` fica `0` no container slim: jobs de uma ferramenta
+sem runtime falham com uma mensagem apontando para Configurações → Ferramentas.
+
+O **AppImage** continua sendo o artefato completo/offline (`./build-appimage.sh`).
+Libs Python compartilhadas entre os runtimes do AppImage são fixadas em
+`build/constraints-common.txt`; as exceções (mosssfx, skintokensrig) estão
+documentadas nesse arquivo.
 
 ## Desenvolvimento da UI (container dev)
 
@@ -236,9 +291,10 @@ backend e o empacotamento do AppImage).
 
 O projeto separa estado interno de arquivos gerados:
 
-- **Estado de execução** (fila, metadados de jobs, logs e caches dos runtimes):
-  `~/.local/share/aigametools` (respeita `XDG_DATA_HOME`), configurável por
-  `AIGAMETOOLS_DATA_DIR`.
+- **Estado de execução** (fila, metadados de jobs, logs, caches e dependências
+  baixadas no container): `~/.local/share/aigametools` (respeita
+  `XDG_DATA_HOME`), configurável por `AIGAMETOOLS_DATA_DIR`. No container slim:
+  `/data/state`, com `runtimes/<tool>`, `tools/<tool>` e `animation-catalog/`.
 - **Conteúdo da UI** (uploads, resultados e previews/artefatos):
   `<workspace>/.aigametools/`. O workspace é a pasta onde `aigametools ui` foi
   chamado (cwd), ou `--workspace`/`AIGAMETOOLS_WORKSPACE`. Um `.gitignore` com

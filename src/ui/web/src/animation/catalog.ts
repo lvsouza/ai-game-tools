@@ -54,7 +54,7 @@ export async function loadCatalog(): Promise<Catalog> {
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(
-            `Catálogo não disponível (${response.status}). Rode build/vendor-mesh2motion-animations.py.`
+            `Catálogo não disponível (${response.status}). Instale em Configurações → Ferramentas (ou rode build/vendor-mesh2motion-animations.py no checkout).`
           );
         }
         const data = (await response.json()) as Catalog;

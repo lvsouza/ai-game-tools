@@ -179,6 +179,7 @@ class JobManager:
         self.worker.start()
         self.heartbeat = threading.Thread(target=self._heartbeat_loop, name="aigametools-heartbeat", daemon=True)
         self.heartbeat.start()
+        self.dependencies = DependencyManager(self)
 
     def _seed_tools(self) -> list[str]:
         tools: list[str] = []
@@ -1217,6 +1218,8 @@ class JobManager:
             return "trellis2model"
         if tool_id.startswith("rig."):
             return "skintokensrig"
+        if tool_id.startswith("mesh."):
+            return "meshtools"
         return None
 
     @staticmethod
@@ -1369,6 +1372,13 @@ class JobManager:
             err = str(exc)
             rc = rc or 1
 
+        # Container mode: a ferramenta precisa do runtime escolhido na tela de
+        # configurações. Nunca instalamos runtimes silenciosamente num job.
+        if not self.mock and err is None and not self.dependencies.runtime_ready(job["tool"]):
+            err = self.dependencies.missing_runtime_error(job["tool"])
+            rc = rc or 1
+            self._append_log(job, "stderr", err)
+
         # Container mode: download missing weights before running the tool.
         if not self.mock and self.fetch_on_job and err is None:
             fetch_tool = self._fetch_tool_for(job["tool"])
@@ -1437,12 +1447,507 @@ class JobManager:
             self._save_meta(job)
 
     def stop(self) -> None:
+        deps = getattr(self, "dependencies", None)
+        if deps is not None:
+            deps.stop()
         proc = None
         with self.lock:
             proc = self.current_proc
         if proc is not None:
             self._terminate(proc)
         self.work.put(None)
+
+
+_INSTALLER_MODULES: dict[str, Any] = {}
+
+
+def load_installer_module(cli_dir: str) -> Any | None:
+    """Import cli/installer.py without requiring it on sys.path."""
+    path = os.path.join(cli_dir, "installer.py")
+    if not os.path.isfile(path):
+        return None
+    cached = _INSTALLER_MODULES.get(path)
+    if cached is not None:
+        return cached
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("aigametools_installer", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    _INSTALLER_MODULES[path] = module
+    return module
+
+
+class DependencyManager:
+    """Owns on-demand runtime/model installs for the slim container."""
+
+    def __init__(self, manager: "JobManager") -> None:
+        self.manager = manager
+        self.mode = manager.mode or "container"
+        self.data_dir = manager.data_dir
+        base_cli_dir = os.path.dirname(manager.cli_path)
+        cli_candidates = [
+            base_cli_dir,
+            os.path.abspath(os.path.join(manager.ui_dir, "..", "cli")),
+        ]
+        self.cli_dir = next(
+            (path for path in cli_candidates if os.path.isfile(os.path.join(path, "installer.py"))),
+            base_cli_dir,
+        )
+        self.runtimes_dir = os.environ.get("AIGAMETOOLS_RUNTIMES_DIR") or os.path.join(
+            self.data_dir, "runtimes"
+        )
+        self.assets_dir = os.environ.get("AIGAMETOOLS_INSTALL_ASSETS") or os.path.join(
+            self.cli_dir, "installers"
+        )
+        manifest_candidates = [
+            os.path.join(self.cli_dir, "dependencies.json"),
+            os.path.join(manager.ui_dir, "dependencies.json"),
+        ]
+        self.manifest_path = next(
+            (path for path in manifest_candidates if os.path.isfile(path)),
+            manifest_candidates[0],
+        )
+        self.installer_path = os.path.join(self.cli_dir, "installer.py")
+        self.recipes_dir = os.path.join(self.cli_dir, "recipes")
+        self.log_dir = os.path.join(self.data_dir, "setup", "logs")
+        self.cancel_file = os.path.join(self.data_dir, "setup", "cancel")
+        os.makedirs(self.log_dir, exist_ok=True)
+        self.lock = threading.RLock()
+        self.active: dict[str, Any] | None = None
+        self.proc: subprocess.Popen[str] | None = None
+        self._manifest: dict[str, Any] | None = None
+
+    # ------------------------------------------------------------ manifest/status
+    def module(self) -> Any | None:
+        return load_installer_module(self.cli_dir)
+
+    def manifest(self) -> dict[str, Any]:
+        with self.lock:
+            if self._manifest is not None:
+                return self._manifest
+        module = self.module()
+        if module is None:
+            if not os.path.isfile(self.manifest_path):
+                raise RuntimeError("manifesto de dependências não encontrado")
+            with open(self.manifest_path, encoding="utf-8") as handle:
+                loaded = json.load(handle)
+        else:
+            loaded = module.load_manifest(Path(self.manifest_path))
+        self._manifest = loaded
+        return loaded
+
+    def _embedded_status(self, manifest: dict[str, Any]) -> dict[str, Any]:
+        tools = []
+        for tool_id, cfg in manifest.get("tools", {}).items():
+            entry: dict[str, Any] = {
+                "id": tool_id,
+                "label": cfg.get("label") or tool_id,
+                "description": cfg.get("description") or "",
+                "icon": cfg.get("icon") or "tool",
+                "category": cfg.get("category") or "",
+                "ui_tools": cfg.get("ui_tools") or [],
+                "model": cfg.get("model") or {},
+                "requires_token": bool(cfg.get("requires_token")),
+                "token_parts": cfg.get("token_parts") or [],
+                "token_hint": cfg.get("token_hint") or "",
+                "token_url": cfg.get("token_url") or "",
+                "allow_mirror": bool(cfg.get("allow_mirror")),
+                "mode": "appimage",
+                "parts": {},
+                "status": "embedded",
+                "installed_size": 0,
+                "total_size": 0,
+                "embedded": True,
+            }
+            for key in ("runtime", "models"):
+                part = cfg.get(key)
+                if not isinstance(part, dict):
+                    entry["parts"][key] = {"required": False, "status": "not-required"}
+                    continue
+                size = int(part.get("size") or 0)
+                entry["parts"][key] = {
+                    "required": True,
+                    "label": part.get("label") or key,
+                    "target": "(embutido no AppImage)",
+                    "size": size,
+                    "status": "embedded",
+                    "missing": [],
+                    "recipes": part.get("recipe") or "",
+                    "installed": True,
+                    "installed_size": size,
+                }
+                entry["installed_size"] += size
+                entry["total_size"] += size
+            tools.append(entry)
+        return {
+            "ok": True,
+            "mode": "appimage",
+            "data_dir": self.data_dir,
+            "runtimes_dir": self.runtimes_dir,
+            "tools": tools,
+        }
+
+    def status(self) -> dict[str, Any]:
+        manifest = self.manifest()
+        if self.mode == "appimage":
+            payload = self._embedded_status(manifest)
+        else:
+            module = self.module()
+            if module is None:
+                raise RuntimeError("instalador de dependências não encontrado")
+            payload = module.status_payload(
+                manifest,
+                Path(self.data_dir),
+                Path(self.runtimes_dir),
+                self.mode,
+            )
+        with self.lock:
+            active = json.loads(json.dumps(self.active)) if self.active else None
+        payload["active"] = active
+        payload["canceled"] = bool(active and active.get("status") == "canceled")
+        return payload
+
+    def tool_metadata(self, tool_id: str) -> dict[str, Any] | None:
+        cfg = self.manifest().get("tools", {}).get(tool_id)
+        if not isinstance(cfg, dict):
+            return None
+        return cfg
+
+    def summary(self) -> dict[str, int]:
+        try:
+            payload = self.status()
+        except Exception:
+            return {"total": 0, "installed": 0, "missing": 0, "active": 0}
+        tools = payload.get("tools", [])
+        installed = sum(1 for item in tools if item.get("status") in ("installed", "embedded"))
+        missing = sum(1 for item in tools if item.get("status") in ("missing", "partial"))
+        active = 1 if payload.get("active") and payload["active"].get("status") in ("running", "queued") else 0
+        return {"total": len(tools), "installed": installed, "missing": missing, "active": active}
+
+    # ------------------------------------------------------------ runtime readiness
+    def runtime_tool_for(self, ui_tool: str) -> str | None:
+        return self.manager._fetch_tool_for(ui_tool)
+
+    def missing_dependencies(self, ui_tool: str) -> list[str]:
+        if self.mode == "appimage":
+            return []
+        tool_id = self.runtime_tool_for(ui_tool)
+        if not tool_id:
+            return []
+        cfg = self.tool_metadata(tool_id)
+        if not cfg:
+            return []
+        module = self.module()
+        if module is None:
+            return []
+        missing: list[str] = []
+        for key in ("runtime", "models"):
+            part = cfg.get(key)
+            if not isinstance(part, dict):
+                continue
+            # Com AIGAMETOOLS_FETCH_ON_JOB=1 o fetch legado ainda baixa pesos
+            # automaticamente; o padrão do container slim é exigir a escolha
+            # explícita na tela de configurações.
+            if key == "models" and self.manager.fetch_on_job:
+                continue
+            target = module.resolve_part_target(
+                Path(self.data_dir), Path(self.runtimes_dir), part
+            )
+            if module.part_status(part, target) != "installed":
+                missing.append(key)
+        return missing
+
+    def runtime_ready(self, ui_tool: str) -> bool:
+        return not self.missing_dependencies(ui_tool)
+
+    def missing_runtime_error(self, ui_tool: str) -> str:
+        tool_id = self.runtime_tool_for(ui_tool)
+        cfg = self.tool_metadata(tool_id or "") or {}
+        label = cfg.get("label") or tool_id or ui_tool
+        missing = self.missing_dependencies(ui_tool)
+        parts = "runtime e pesos" if len(missing) > 1 else ("runtime" if "runtime" in missing else "pesos")
+        return (
+            f"Dependência '{label}' não instalada ({parts}). "
+            "Abra Configurações → Ferramentas e baixe antes de gerar."
+        )
+
+    # ------------------------------------------------------------ install/remove
+    def _validate(self, tool_id: str, parts: Any, token: str | None, mirror: bool) -> tuple[list[str], bool]:
+        module = self.module()
+        cfg = self.tool_metadata(tool_id)
+        if module is None or cfg is None:
+            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+        if isinstance(parts, list):
+            parts_arg = ",".join(str(item) for item in parts)
+        else:
+            parts_arg = str(parts or "all")
+        requested = module.requested_parts(cfg, parts_arg)
+        if not requested:
+            raise ValueError(f"{tool_id} não possui dependências instaláveis")
+        needs_token = module.token_required(cfg, requested)
+        if needs_token and not token and not mirror:
+            raise ValueError(cfg.get("token_hint") or f"{tool_id} requer um token externo")
+        return requested, needs_token
+
+    def start_install(
+        self, tool_id: str, parts: Any, token: str | None, mirror: bool
+    ) -> dict[str, Any]:
+        if self.mode == "appimage":
+            raise ValueError("o AppImage já inclui todas as dependências")
+        requested, _ = self._validate(tool_id, parts, token, mirror)
+        with self.lock:
+            if self.active and self.active.get("status") in ("queued", "running"):
+                raise ValueError("já existe uma instalação em andamento")
+            os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
+            try:
+                os.unlink(self.cancel_file)
+            except FileNotFoundError:
+                pass
+            self.active = {
+                "id": uuid.uuid4().hex,
+                "kind": "install",
+                "tool": tool_id,
+                "parts": requested,
+                "status": "queued",
+                "progress": 0.0,
+                "step": "preparando",
+                "logs": [],
+                "error": None,
+                "started": now_iso(),
+                "finished": None,
+                "cancel_requested": False,
+            }
+            log_path = os.path.join(
+                self.log_dir, f"{tool_id}-{time.strftime('%Y%m%d-%H%M%S')}.log"
+            )
+            self.active["log_path"] = log_path
+        args = ["install", tool_id, "--parts", ",".join(requested)]
+        if mirror:
+            args.append("--mirror")
+        threading.Thread(
+            target=self._run,
+            args=(args, token),
+            name="aigametools-deps",
+            daemon=True,
+        ).start()
+        return self.status()
+
+    def start_remove(self, tool_id: str, parts: Any) -> dict[str, Any]:
+        if self.mode == "appimage":
+            raise ValueError("o AppImage é imutável e não permite remover dependências")
+        module = self.module()
+        cfg = self.tool_metadata(tool_id)
+        if module is None or cfg is None:
+            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+        if isinstance(parts, list):
+            parts_arg = ",".join(str(item) for item in parts)
+        else:
+            parts_arg = str(parts or "all")
+        requested = module.requested_parts(cfg, parts_arg)
+        with self.lock:
+            if self.active and self.active.get("status") in ("queued", "running"):
+                raise ValueError("já existe uma instalação em andamento")
+            self.active = {
+                "id": uuid.uuid4().hex,
+                "kind": "remove",
+                "tool": tool_id,
+                "parts": requested,
+                "status": "queued",
+                "progress": 0.0,
+                "step": "preparando remoção",
+                "logs": [],
+                "error": None,
+                "started": now_iso(),
+                "finished": None,
+                "cancel_requested": False,
+            }
+        threading.Thread(
+            target=self._run,
+            args=(["remove", tool_id, "--parts", ",".join(requested)], None),
+            name="aigametools-deps",
+            daemon=True,
+        ).start()
+        return self.status()
+
+    def _append_log(self, text: str) -> None:
+        with self.lock:
+            if not self.active:
+                return
+            logs = self.active.setdefault("logs", [])
+            logs.append(text[:4000])
+            if len(logs) > 400:
+                del logs[:100]
+            path = self.active.get("log_path")
+        if path:
+            try:
+                with open(path, "a", encoding="utf-8") as handle:
+                    handle.write(text + "\n")
+            except OSError:
+                pass
+
+    def _handle_event(self, event: dict[str, Any]) -> None:
+        name = event.get("event")
+        log_text: str | None = None
+        with self.lock:
+            if not self.active:
+                return
+            if name == "step":
+                self.active["step"] = str(event.get("name") or "")
+                self.active["status"] = "running"
+                log_text = f"==> {self.active['step']}"
+            elif name == "progress":
+                value = event.get("percent")
+                if isinstance(value, (int, float)):
+                    self.active["progress"] = max(0.0, min(100.0, float(value)))
+                if event.get("message"):
+                    self.active["step"] = str(event["message"])
+                    log_text = f"==> {self.active['step']}"
+            elif name == "log":
+                text = str(event.get("text") or "")
+                if text:
+                    self._append_log(text)
+                return
+            elif name == "done":
+                self.active["status"] = "done"
+                self.active["progress"] = 100.0
+                self.active["result"] = event
+            elif name == "error":
+                self.active["status"] = "error"
+                self.active["error"] = str(event.get("error") or "falha na instalação")
+                log_text = f"[error] {self.active['error']}"
+        if log_text:
+            self._append_log(log_text)
+
+    def _run(self, args: list[str], token: str | None) -> None:
+        module = self.module()
+        if module is None:
+            with self.lock:
+                if self.active:
+                    self.active["status"] = "error"
+                    self.active["error"] = "instalador não encontrado"
+                    self.active["finished"] = now_iso()
+            return
+        cmd = [
+            sys.executable,
+            self.installer_path,
+            "--data-dir",
+            self.data_dir,
+            "--runtimes-dir",
+            self.runtimes_dir,
+            "--assets-dir",
+            self.assets_dir,
+            "--manifest",
+            self.manifest_path,
+            "--recipes-dir",
+            self.recipes_dir,
+            "--cancel-file",
+            self.cancel_file,
+            "--events",
+            *args,
+        ]
+        env = os.environ.copy()
+        env["AIGAMETOOLS_MODE"] = self.mode
+        env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
+        env["AIGAMETOOLS_RUNTIMES_DIR"] = self.runtimes_dir
+        env["AIGAMETOOLS_INSTALL_ASSETS"] = self.assets_dir
+        env["PYTHONUNBUFFERED"] = "1"
+        env.pop("HF_TOKEN", None)
+        if token:
+            env["HF_TOKEN"] = token
+        with self.lock:
+            if self.active:
+                self.active["status"] = "running"
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+                start_new_session=True,
+            )
+            with self.lock:
+                self.proc = proc
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                text = line.rstrip("\n")
+                if not text:
+                    continue
+                if text.startswith("{"):
+                    try:
+                        self._handle_event(json.loads(text))
+                        continue
+                    except json.JSONDecodeError:
+                        pass
+                self._append_log(text)
+            rc = proc.wait()
+            with self.lock:
+                if self.active:
+                    if self.active.get("cancel_requested"):
+                        self.active["status"] = "canceled"
+                    elif rc != 0 and self.active.get("status") not in ("error",):
+                        self.active["status"] = "error"
+                        self.active["error"] = self.active.get("error") or f"instalador terminou com código {rc}"
+                    elif rc == 0 and self.active.get("status") not in ("error",):
+                        self.active["status"] = "done"
+                        self.active["progress"] = 100.0
+                    self.active["finished"] = now_iso()
+        except Exception as exc:
+            with self.lock:
+                if self.active:
+                    self.active["status"] = "error"
+                    self.active["error"] = str(exc)
+                    self.active["finished"] = now_iso()
+        finally:
+            with self.lock:
+                self.proc = None
+            try:
+                os.unlink(self.cancel_file)
+            except FileNotFoundError:
+                pass
+
+    def cancel(self) -> dict[str, Any]:
+        with self.lock:
+            if not self.active or self.active.get("status") not in ("queued", "running"):
+                raise ValueError("nenhuma instalação em andamento")
+            self.active["cancel_requested"] = True
+            self.active["step"] = "cancelando"
+            proc = self.proc
+        os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
+        try:
+            Path(self.cancel_file).touch()
+        except OSError:
+            pass
+        if proc is not None and proc.poll() is None:
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+            def force() -> None:
+                time.sleep(15)
+                with self.lock:
+                    current = self.proc
+                if current is not None and current.poll() is None:
+                    try:
+                        os.killpg(current.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+
+            threading.Thread(target=force, name="aigametools-deps-kill", daemon=True).start()
+        return self.status()
+
+    def stop(self) -> None:
+        try:
+            if self.active and self.active.get("status") in ("queued", "running"):
+                self.cancel()
+        except Exception:
+            pass
 
 
 class UIHandler(BaseHTTPRequestHandler):
@@ -1461,8 +1966,36 @@ class UIHandler(BaseHTTPRequestHandler):
     def web_dir(self) -> str:
         return self.server.web_dir  # type: ignore[attr-defined]
 
+    def _serve_animation_catalog(self, path: str) -> bool:
+        rel = urllib.parse.urlparse(path).path.lstrip("/")
+        prefix = "animation-catalog/"
+        if not rel.startswith(prefix):
+            return False
+        sub = rel[len(prefix):]
+        base = os.environ.get("AIGAMETOOLS_ANIMATION_CATALOG_DIR") or os.path.join(
+            self.manager.data_dir, "animation-catalog"
+        )
+        target = os.path.join(base, sub)
+        if not is_within(base, target) or not os.path.isfile(target):
+            return False
+        ext = os.path.splitext(target)[1].lower()
+        if ext not in WEB_STATIC_EXTS:
+            self._send_error_json("arquivo não permitido", 403)
+            return True
+        ctype = None
+        if ext == ".glb":
+            ctype = "model/gltf-binary"
+        elif ext == ".gltf":
+            ctype = "model/gltf+json"
+        elif ext == ".svg":
+            ctype = "image/svg+xml"
+        self._send_file(target, ctype, max_age=3600)
+        return True
+
     def _serve_web(self, path: str) -> None:
         """Serve files from the compiled frontend directory (dist)."""
+        if self._serve_animation_catalog(path):
+            return
         rel = urllib.parse.urlparse(path).path.lstrip("/")
         if not rel or rel.endswith("/"):
             rel += "index.html"
@@ -1518,7 +2051,13 @@ class UIHandler(BaseHTTPRequestHandler):
     def _send_error_json(self, message: str, status: int = 400) -> None:
         self._send_json({"ok": False, "error": message}, status)
 
-    def _send_file(self, path: str, content_type: str | None = None, download: bool = False) -> None:
+    def _send_file(
+        self,
+        path: str,
+        content_type: str | None = None,
+        download: bool = False,
+        max_age: int | None = None,
+    ) -> None:
         if not os.path.isfile(path):
             self._send_error_json("arquivo não encontrado", 404)
             return
@@ -1527,7 +2066,10 @@ class UIHandler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(size))
-        self.send_header("Cache-Control", "no-store")
+        if max_age is not None:
+            self.send_header("Cache-Control", f"public, max-age={int(max_age)}")
+        else:
+            self.send_header("Cache-Control", "no-store")
         if download:
             self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
         self.end_headers()
@@ -1567,15 +2109,51 @@ class UIHandler(BaseHTTPRequestHandler):
                 return
             if path.startswith("/api/"):
                 if path == "/api/health":
+                    try:
+                        disk = shutil.disk_usage(self.manager.data_dir)
+                        disk_payload = {
+                            "total": disk.total,
+                            "used": disk.used,
+                            "free": disk.free,
+                        }
+                    except OSError:
+                        disk_payload = None
                     self._send_json(
                         {
                             "ok": True,
                             "time": now_iso(),
+                            "mode": self.manager.mode or "container",
+                            "version": self.manager.config.get("version"),
                             "workspace": self.manager.workspace_dir,
                             "uploads_dir": self.manager.uploads_dir,
                             "outputs_dir": self.manager.outputs_dir,
+                            "data_dir": self.manager.data_dir,
+                            "runtimes_dir": self.manager.dependencies.runtimes_dir,
+                            "tools_count": len(self.manager.tools),
+                            "dependencies": self.manager.dependencies.summary(),
+                            "disk": disk_payload,
+                            "device": {
+                                "gpu": os.path.exists("/dev/kfd") and os.path.isdir("/dev/dri"),
+                                "kfd": os.path.exists("/dev/kfd"),
+                                "dri": os.path.isdir("/dev/dri"),
+                                "gpu_arch": os.environ.get("GPU_ARCH", "gfx1102"),
+                            },
                         }
                     )
+                    return
+                if path == "/api/dependencies":
+                    self._send_json(self.manager.dependencies.status())
+                    return
+                match = re.fullmatch(r"/api/dependencies/([^/]+)", path)
+                if match:
+                    tool_id = urllib.parse.unquote(match.group(1))
+                    payload = self.manager.dependencies.status()
+                    tools = [item for item in payload.get("tools", []) if item.get("id") == tool_id]
+                    if not tools:
+                        self._send_error_json("dependência não encontrada", 404)
+                    else:
+                        payload["tools"] = tools
+                        self._send_json(payload)
                     return
                 if path == "/api/tools":
                     payload = dict(self.manager.config)
@@ -1691,6 +2269,35 @@ class UIHandler(BaseHTTPRequestHandler):
                     self._send_error_json("job não encontrado", 404)
                 else:
                     self._send_json(snapshot)
+                return
+            match = re.fullmatch(r"/api/dependencies/([^/]+)/install", path)
+            if match:
+                payload = self._read_json()
+                tool_id = urllib.parse.unquote(match.group(1))
+                token = payload.get("token")
+                if token is not None and not isinstance(token, str):
+                    raise ValueError("token inválido")
+                parts = payload.get("parts", "all")
+                mirror = bool(payload.get("mirror"))
+                self._send_json(
+                    self.manager.dependencies.start_install(
+                        tool_id, parts, token or None, mirror
+                    ),
+                    202,
+                )
+                return
+            match = re.fullmatch(r"/api/dependencies/([^/]+)/remove", path)
+            if match:
+                payload = self._read_json()
+                tool_id = urllib.parse.unquote(match.group(1))
+                self._send_json(
+                    self.manager.dependencies.start_remove(tool_id, payload.get("parts", "all")),
+                    202,
+                )
+                return
+            match = re.fullmatch(r"/api/dependencies/([^/]+)/cancel", path)
+            if match:
+                self._send_json(self.manager.dependencies.cancel(), 202)
                 return
             self._send_error_json("rota não encontrada", 404)
         except ValueError as exc:

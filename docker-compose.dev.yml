@@ -18,6 +18,9 @@ services:
       # mesmas envs do Dockerfile de produção
       AIGAMETOOLS_HOME: /opt/aigametools
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
+      # No dev os runtimes vêm do staging do AppImage (volume abaixo); a tela
+      # de configurações lê o mesmo diretório para mostrar “instalado”.
+      AIGAMETOOLS_RUNTIMES_DIR: /opt/aigametools/tools
       AIGAMETOOLS_DATA_DIR: /data/state
       AIGAMETOOLS_WORKSPACE: /data/workspace
       AIGAMETOOLS_MODE: container

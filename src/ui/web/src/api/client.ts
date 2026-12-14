@@ -1,4 +1,12 @@
-import type { JobSnapshot, JobSummary, ToolsConfig, UiState, UploadResult } from "../types";
+import type {
+  DependenciesStatus,
+  HealthInfo,
+  JobSnapshot,
+  JobSummary,
+  ToolsConfig,
+  UiState,
+  UploadResult,
+} from "../types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
@@ -45,14 +53,27 @@ export const api = {
     viewer?: Partial<UiState["viewer"]>;
   }) => post<UiState>("/api/ui-state", patch),
 
-  getHealth: () =>
-    request<{
-      ok: boolean;
-      time: string;
-      workspace?: string;
-      uploads_dir?: string;
-      outputs_dir?: string;
-    }>("/api/health"),
+  getHealth: () => request<HealthInfo>("/api/health"),
+
+  listDependencies: () => request<DependenciesStatus>("/api/dependencies"),
+
+  installDependency: (
+    id: string,
+    opts: { parts?: string | string[]; token?: string; mirror?: boolean } = {}
+  ) =>
+    post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/install`, {
+      parts: opts.parts ?? "all",
+      token: opts.token || undefined,
+      mirror: Boolean(opts.mirror),
+    }),
+
+  removeDependency: (id: string, parts: string | string[] = "all") =>
+    post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/remove`, {
+      parts,
+    }),
+
+  cancelDependency: (id: string) =>
+    post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/cancel`, {}),
 
   listJobs: () =>
     request<{ jobs: JobSummary[] }>("/api/jobs").then((data) => data.jobs),

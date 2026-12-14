@@ -19,6 +19,8 @@ TP="$SRC/third_party"
 PY="$PREFIX/bin/python3.12"
 SP="$PREFIX/lib/python3.12/site-packages"
 ROCM_DEVEL="$SP/_rocm_sdk_devel"
+CONSTRAINTS="${AIGAMETOOLS_CONSTRAINTS:-/work/constraints-common.txt}"
+PATCH_RUNS="${AIGAMETOOLS_PATCH_RUNS:-/work/patch-runs-dir.py}"
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -33,11 +35,11 @@ export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGE
 export GPU_ARCHS="$GPU_ARCH" FORCE_CUDA=1 BUILD_TARGET=rocm MAX_JOBS
 export TORCH_BLAS_PREFER_HIPBLASLT=0 TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
 
-if [ -f /work/patch-runs-dir.py ]; then
-  "$PY" /work/patch-runs-dir.py "$SRC"
+if [ -f "$PATCH_RUNS" ]; then
+  "$PY" "$PATCH_RUNS" "$SRC"
 fi
 
-pip_install() { "$PY" -m pip install --break-system-packages --no-cache-dir --constraint /work/constraints-common.txt "$@"; }
+pip_install() { "$PY" -m pip install --break-system-packages --no-cache-dir --constraint "$CONSTRAINTS" "$@"; }
 
 log "python dependencies (locked)"
 pip_install -r "$SRC/requirements-lock.txt"

@@ -57,6 +57,13 @@ else
   MODE="container"
 fi
 
+# Runtimes instalados sob demanda (container). Mantidos separados do bundle
+# para que o AppImage continue 100% offline e imutável.
+RUNTIMES_DIR="${AIGAMETOOLS_RUNTIMES_DIR:-}"
+if [ -z "$RUNTIMES_DIR" ] && [ "$MODE" = "container" ]; then
+  RUNTIMES_DIR="$DATA_DIR/runtimes"
+fi
+
 EXIT_USAGE=2
 EXIT_NOT_FOUND=3
 EXIT_RUNTIME=4
@@ -77,25 +84,23 @@ json_escape() {
   printf '%s' "$s"
 }
 
-tool_file() {
+tool_root() {
   case "$1" in
-    acestepmusic) printf '%s\n' "$TOOLS_DIR/acestepmusic/usr/bin/acestepmusic" ;;
-    fluximage) printf '%s\n' "$TOOLS_DIR/fluximage/usr/bin/fluximage" ;;
-    mosssfx) printf '%s\n' "$TOOLS_DIR/mosssfx/usr/bin/mosssfx" ;;
-    pipertts) printf '%s\n' "$TOOLS_DIR/pipertts/usr/bin/pipertts" ;;
-    skintokensrig) printf '%s\n' "$TOOLS_DIR/skintokensrig/usr/bin/skintokensrig" ;;
-    trellis2model) printf '%s\n' "$TOOLS_DIR/trellis2model/usr/bin/trellis2model" ;;
-    meshtools) printf '%s\n' "$TOOLS_DIR/meshtools/usr/bin/meshtools" ;;
+    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
+      if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR/$1" ]; then
+        printf '%s\n' "$RUNTIMES_DIR/$1"
+      else
+        printf '%s\n' "$TOOLS_DIR/$1"
+      fi
+      ;;
     *) return 1 ;;
   esac
 }
 
-tool_root() {
-  case "$1" in
-    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
-      printf '%s\n' "$TOOLS_DIR/$1" ;;
-    *) return 1 ;;
-  esac
+tool_file() {
+  local root
+  root="$(tool_root "$1")" || return 1
+  printf '%s\n' "$root/usr/bin/$1"
 }
 
 tool_label() {
@@ -125,6 +130,7 @@ setup_env() {
   export AIGAMETOOLS_ROOT="$BUNDLE"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_MODE="$MODE"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
   export PYTHONDONTWRITEBYTECODE=1
@@ -397,6 +403,7 @@ ui_main() {
   export AIGAMETOOLS_BUNDLE="$BUNDLE"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_MODE="$MODE"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
   export AIGAMETOOLS_WORKSPACE="${AIGAMETOOLS_WORKSPACE:-$PWD}"
@@ -424,8 +431,35 @@ fetch_main() {
     args=(--all "${args[@]:1}")
   fi
   export AIGAMETOOLS_HOME="$HOME_DIR" AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR" AIGAMETOOLS_MODE="$MODE"
   exec "$py" "$HOME_DIR/cli/fetch.py" --data-dir "$DATA_DIR" --tools-dir "$TOOLS_DIR" "${args[@]}"
+}
+
+# ---------------------------------------------------------------------------
+# deps (container mode): runtimes, pesos e catálogo sob demanda
+# ---------------------------------------------------------------------------
+deps_main() {
+  if [ "$MODE" = "appimage" ]; then
+    printf 'dependências já embutidas no AppImage (offline).\n' >&2
+    return "$EXIT_USAGE"
+  fi
+  local py="${AIGAMETOOLS_UI_PYTHON:-}"
+  if [ -z "$py" ] || [ ! -x "$py" ]; then
+    if command -v python3 >/dev/null 2>&1; then
+      py="python3"
+    else
+      die "python3 não encontrado para instalar dependências" "$EXIT_NOT_FOUND"
+    fi
+  fi
+  local installer="$HOME_DIR/cli/installer.py"
+  [ -f "$installer" ] || die "instalador não encontrado: $installer" "$EXIT_NOT_FOUND"
+  export AIGAMETOOLS_HOME="$HOME_DIR"
+  export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
+  export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
+  export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
+  exec "$py" "$installer" --data-dir "$DATA_DIR" --runtimes-dir "$RUNTIMES_DIR" "$@"
 }
 
 # ---------------------------------------------------------------------------
@@ -471,7 +505,10 @@ OUTROS
   aigametools devices        disponibilidade de GPU/ROCm no host
   aigametools schema [grupo] schema JSON (quando disponível)
   aigametools run <tool> ... executa um binário interno diretamente
-  aigametools fetch [tool|all] baixa pesos sob demanda (modo container)
+  aigametools deps status    lista runtimes/pesos e o que falta baixar
+  aigametools deps install <tool> [--parts runtime,models] [--token TOKEN]
+  aigametools deps remove <tool> [--parts runtime,models]
+  aigametools fetch [tool|all] baixa somente pesos (modo container)
   aigametools setup          cria o wrapper no PATH (sem copiar payloads)
   aigametools unsetup        remove o wrapper do PATH
   aigametools version        versão do dispatcher
@@ -918,7 +955,8 @@ Comandos:
   mesh cleanup|lod|inspect
   rig create
   ui
-  fetch [tool|all]   (somente no container)
+  deps status|install|remove   (somente no container)
+  fetch [tool|all]   (somente no container; apenas pesos)
 EOF
 }
 
@@ -1013,6 +1051,7 @@ case "$cmd" in
   mesh|meshtools) cmd_mesh "$@" ;;
   rig|rigging) cmd_rig "$@" ;;
   ui|web) ui_main "$@" ;;
+  deps|dependencies) deps_main "$@" ;;
   fetch) fetch_main "$@" ;;
   serve|server|--serve|--server) serve_guard ;;
   info) info_main "$@" ;;

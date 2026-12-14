@@ -107,6 +107,43 @@ class UITestCase(unittest.TestCase):
         self.fail(f"job {job_id} não chegou a {statuses}; último={last.get('status')}")
 
     # --------------------------------------------------------------- tests
+    def test_dependencies_status(self) -> None:
+        status, data = self.request_json("GET", "/api/dependencies")
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertGreaterEqual(len(data["tools"]), 8)
+        ids = {item["id"] for item in data["tools"]}
+        self.assertIn("pipertts", ids)
+        self.assertIn("trellis2model", ids)
+        self.assertIn("animationcatalog", ids)
+        self.assertIsNone(data.get("active"))
+
+    def test_dependencies_unknown(self) -> None:
+        status, data = self.request_json("GET", "/api/dependencies/nao-existe")
+        self.assertEqual(status, 404, data)
+
+    def test_dependencies_appimage_embedded(self) -> None:
+        deps = self.manager.dependencies
+        old_mode = deps.mode
+        deps.mode = "appimage"
+        try:
+            status, data = self.request_json("GET", "/api/dependencies")
+        finally:
+            deps.mode = old_mode
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["mode"], "appimage")
+        self.assertTrue(all(item["status"] == "embedded" for item in data["tools"]))
+
+    def test_dependencies_token_required(self) -> None:
+        status, data = self.request_json(
+            "POST",
+            "/api/dependencies/trellis2model/install",
+            payload={"parts": ["models"]},
+        )
+        self.assertEqual(status, 400, data)
+        self.assertIn("token", str(data.get("error", "")).lower())
+
     def test_static_and_tools(self) -> None:
         status, body, headers = self.request("GET", "/")
         self.assertEqual(status, 200)

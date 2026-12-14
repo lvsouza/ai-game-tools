@@ -1,0 +1,442 @@
+{
+  "schema_version": 1,
+  "description": "Dependências externas instaladas sob demanda no modo container. O AppImage embute tudo e ignora este arquivo.",
+  "tools": {
+    "pipertts": {
+      "label": "Piper TTS",
+      "description": "Síntese de fala em CPU com Piper.",
+      "icon": "speak",
+      "category": "audio",
+      "ui_tools": [
+        "audio.speak"
+      ],
+      "model": {
+        "name": "Piper voices (pt_BR / en_US)",
+        "repo": "https://huggingface.co/rhasspy/piper-voices",
+        "license": "piper-tts (MIT); vozes conforme o repositório de origem"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime Piper",
+        "size": 160000000,
+        "recipe": "pipertts-runtime.sh",
+        "target": "runtimes/pipertts",
+        "required": [
+          "usr/bin/pipertts",
+          "usr/python/bin/python3",
+          "usr/pylib/piper_tts"
+        ]
+      },
+      "models": {
+        "label": "Vozes Piper",
+        "size": 127000000,
+        "recipe": "pipertts-models.sh",
+        "target": "tools/pipertts",
+        "required": [
+          "voices/pt_BR-cadu-medium.onnx",
+          "voices/en_US-hfc_female-medium.onnx"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/piper-tts/appimage/pipertts",
+          "to": "pipertts/pipertts"
+        }
+      ]
+    },
+    "acestepmusic": {
+      "label": "ACE-Step 1.5",
+      "description": "Música a partir de texto/letra; PyTorch CPU.",
+      "icon": "music",
+      "category": "audio",
+      "ui_tools": [
+        "audio.music"
+      ],
+      "model": {
+        "name": "ACE-Step 1.5",
+        "repo": "https://github.com/ACE-Music/ACE-Step-1.5",
+        "license": "Consulte o repositório e os cards dos pesos (uso comercial conforme a licença do modelo)"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime ACE-Step",
+        "size": 2800000000,
+        "recipe": "acestepmusic-runtime.sh",
+        "target": "runtimes/acestepmusic",
+        "required": [
+          "usr/bin/acestepmusic",
+          "usr/share/acestepmusic/python",
+          "usr/share/acestepmusic/src/cli_generate.py"
+        ]
+      },
+      "models": {
+        "label": "Pesos ACE-Step",
+        "size": 17450000000,
+        "recipe": "acestepmusic-models.sh",
+        "target": "tools/acestepmusic",
+        "required": [
+          "models/acestep-v15-turbo",
+          "models/acestep-v15-base",
+          "models/vae",
+          "models/Qwen3-Embedding-0.6B",
+          "models/acestep-5Hz-lm-0.6B"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/ace-step-1.5/appimage/acestepmusic",
+          "to": "acestepmusic/acestepmusic"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/cli_generate.py",
+          "to": "acestepmusic/cli_generate.py"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/cli_analyze.py",
+          "to": "acestepmusic/cli_analyze.py"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/patch_source.py",
+          "to": "acestepmusic/patch_source.py"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/shims",
+          "to": "acestepmusic/shims"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/schema.json",
+          "to": "acestepmusic/schema.json"
+        },
+        {
+          "from": "src/tools/ace-step-1.5/appimage/docs",
+          "to": "acestepmusic/docs"
+        }
+      ]
+    },
+    "mosssfx": {
+      "label": "MOSS SoundEffect v2",
+      "description": "Efeitos sonoros com MOSS; PyTorch ROCm.",
+      "icon": "sfx",
+      "category": "audio",
+      "ui_tools": [
+        "audio.effect"
+      ],
+      "model": {
+        "name": "MOSS-SoundEffect-v2.0",
+        "repo": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
+        "license": "Consulte o repositório e o card do modelo"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime MOSS",
+        "size": 7900000000,
+        "recipe": "mosssfx-runtime.sh",
+        "target": "runtimes/mosssfx",
+        "required": [
+          "usr/bin/mosssfx",
+          "usr/share/mosssfx/python/bin/python3",
+          "usr/share/mosssfx/src/generate.py"
+        ]
+      },
+      "models": {
+        "label": "Pesos MOSS",
+        "size": 12060000000,
+        "recipe": "mosssfx-models.sh",
+        "target": "tools/mosssfx",
+        "required": [
+          "models/MOSS-SoundEffect-v2.0/model_index.json",
+          "models/MOSS-SoundEffect-v2.0/transformer/diffusion_pytorch_model.safetensors",
+          "models/MOSS-SoundEffect-v2.0/vae/vae_128d_48k.pth"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/moss-soundeffect/appimage/mosssfx",
+          "to": "mosssfx/mosssfx"
+        },
+        {
+          "from": "src/tools/moss-soundeffect/backend.py",
+          "to": "mosssfx/backend.py"
+        },
+        {
+          "from": "src/tools/moss-soundeffect/generate.py",
+          "to": "mosssfx/generate.py"
+        },
+        {
+          "from": "src/tools/moss-soundeffect/docs/schema.json",
+          "to": "mosssfx/schema.json"
+        },
+        {
+          "from": "src/tools/moss-soundeffect/docs",
+          "to": "mosssfx/docs"
+        }
+      ]
+    },
+    "fluximage": {
+      "label": "FLUX.2 Klein 4B",
+      "description": "Imagem texto→imagem e edição com stable-diffusion.cpp/Vulkan.",
+      "icon": "image",
+      "category": "image",
+      "ui_tools": [
+        "image.create",
+        "image.edit"
+      ],
+      "model": {
+        "name": "FLUX.2 Klein 4B (Q8) + Qwen3-4B",
+        "repo": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF",
+        "license": "FLUX.2 Klein (Apache-2.0); componentes conforme os repositórios"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime FLUX",
+        "size": 150000000,
+        "recipe": "fluximage-runtime.sh",
+        "target": "runtimes/fluximage",
+        "required": [
+          "usr/bin/fluximage",
+          "usr/bin/sd-cli"
+        ]
+      },
+      "models": {
+        "label": "Pesos FLUX",
+        "size": 13217878228,
+        "recipe": "fluximage-models.sh",
+        "target": "tools/fluximage",
+        "required": [
+          "models/flux-2-klein-4b-Q8_0.gguf",
+          "models/flux-2-klein-base-4b-Q8_0.gguf",
+          "models/Qwen3-4B-Q8_0.gguf",
+          "models/flux2-vae.safetensors"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/flux2-klein-4b/appimage/fluximage",
+          "to": "fluximage/fluximage"
+        },
+        {
+          "from": "src/tools/flux2-klein-4b/appimage/schema.json",
+          "to": "fluximage/schema.json"
+        }
+      ]
+    },
+    "trellis2model": {
+      "label": "TRELLIS.2",
+      "description": "Imagem→3D texturizado; PyTorch ROCm e extensões HIP.",
+      "icon": "model3d",
+      "category": "model3d",
+      "ui_tools": [
+        "model3d.create",
+        "model3d.shape",
+        "model3d.texture",
+        "model3d.background"
+      ],
+      "model": {
+        "name": "TRELLIS.2-4B + DINOv3 + BiRefNet",
+        "repo": "https://huggingface.co/microsoft/TRELLIS.2-4B",
+        "license": "Consulte os cards (DINOv3 é gated; BiRefNet MIT)"
+      },
+      "requires_token": true,
+      "token_parts": [
+        "models"
+      ],
+      "token_hint": "O DINOv3 é gated no Hugging Face. Aceite a licença e informe um token de leitura.",
+      "token_url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m",
+      "allow_mirror": true,
+      "runtime": {
+        "label": "Runtime TRELLIS.2",
+        "size": 8500000000,
+        "recipe": "trellis2model-runtime.sh",
+        "target": "runtimes/trellis2model",
+        "required": [
+          "usr/bin/trellis2model",
+          "usr/share/trellis2model/python/bin/python3.12",
+          "usr/share/trellis2model/src/generate.py"
+        ]
+      },
+      "models": {
+        "label": "Pesos TRELLIS.2",
+        "size": 18250000000,
+        "recipe": "trellis2model-models.sh",
+        "target": "tools/trellis2model",
+        "required": [
+          "models/hf/hub/models--microsoft--TRELLIS.2-4B",
+          "models/hf/hub/models--microsoft--TRELLIS-image-large",
+          "models/hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m",
+          "models/hf/hub/models--ZhengPeng7--BiRefNet"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/trellis2/appimage/trellis2model",
+          "to": "trellis2model/trellis2model"
+        },
+        {
+          "from": "src/tools/trellis2/appimage/patch-runs-dir.py",
+          "to": "trellis2model/patch-runs-dir.py"
+        },
+        {
+          "from": "src/tools/trellis2/appimage/apply-constraints.py",
+          "to": "trellis2model/apply-constraints.py"
+        },
+        {
+          "from": "src/tools/trellis2/appimage/build-env.sh",
+          "to": "trellis2model/build-env.sh"
+        },
+        {
+          "from": "src/tools/trellis2/appimage/schema.json",
+          "to": "trellis2model/schema.json"
+        },
+        {
+          "from": "src/tools/trellis2/appimage/docs",
+          "to": "trellis2model/docs"
+        }
+      ]
+    },
+    "skintokensrig": {
+      "label": "SkinTokens",
+      "description": "Rigging automático de malhas; PyTorch ROCm + bpy.",
+      "icon": "rig",
+      "category": "rig",
+      "ui_tools": [
+        "rig.create"
+      ],
+      "model": {
+        "name": "SkinTokens + Qwen3-0.6B (config/tokenizer)",
+        "repo": "https://huggingface.co/VAST-AI/SkinTokens",
+        "license": "Consulte o repositório e os cards dos pesos"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime SkinTokens",
+        "size": 10400000000,
+        "recipe": "skintokensrig-runtime.sh",
+        "target": "runtimes/skintokensrig",
+        "required": [
+          "usr/bin/skintokensrig",
+          "usr/share/skintokensrig/python/bin/python3.11",
+          "usr/share/skintokensrig/src/demo.py"
+        ]
+      },
+      "models": {
+        "label": "Pesos SkinTokens",
+        "size": 1700000000,
+        "recipe": "skintokensrig-models.sh",
+        "target": "tools/skintokensrig",
+        "required": [
+          "src/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+          "src/experiments/skin_vae_2_10_32768/last.ckpt",
+          "src/models/Qwen3-0.6B/config.json"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/skin-tokens/appimage/skintokensrig",
+          "to": "skintokensrig/skintokensrig"
+        },
+        {
+          "from": "src/tools/skin-tokens/appimage/patches/skintokens-rocm.patch",
+          "to": "skintokensrig/skintokens-rocm.patch"
+        },
+        {
+          "from": "src/tools/skin-tokens/appimage/patch-bpy-lifecycle.py",
+          "to": "skintokensrig/patch-bpy-lifecycle.py"
+        },
+        {
+          "from": "src/tools/skin-tokens/appimage/remove-gradio.py",
+          "to": "skintokensrig/remove-gradio.py"
+        },
+        {
+          "from": "src/tools/skin-tokens/appimage/schema.json",
+          "to": "skintokensrig/schema.json"
+        },
+        {
+          "from": "src/tools/skin-tokens/appimage/docs",
+          "to": "skintokensrig/docs"
+        }
+      ]
+    },
+    "meshtools": {
+      "label": "Blender headless",
+      "description": "Limpeza/watertight e LODs de malha em CPU.",
+      "icon": "model3d",
+      "category": "mesh",
+      "ui_tools": [
+        "mesh.cleanup",
+        "mesh.lod"
+      ],
+      "model": {
+        "name": "Blender 4.5.9 LTS (sem modelo de IA)",
+        "repo": "https://www.blender.org",
+        "license": "GPL-3.0; scripts de malha GPL-3.0-or-later"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime Blender",
+        "size": 1200000000,
+        "recipe": "meshtools-runtime.sh",
+        "target": "runtimes/meshtools",
+        "required": [
+          "usr/bin/meshtools",
+          "usr/share/meshtools/blender/blender",
+          "usr/share/meshtools/scripts/cleanup.py"
+        ]
+      },
+      "models": null,
+      "assets": [
+        {
+          "from": "src/tools/mesh-tools/appimage/meshtools",
+          "to": "meshtools/meshtools"
+        },
+        {
+          "from": "src/tools/mesh-tools/appimage/scripts",
+          "to": "meshtools/scripts"
+        },
+        {
+          "from": "src/tools/mesh-tools/appimage/schema.json",
+          "to": "meshtools/schema.json"
+        },
+        {
+          "from": "src/tools/mesh-tools/appimage/docs",
+          "to": "meshtools/docs"
+        }
+      ]
+    },
+    "animationcatalog": {
+      "label": "Catálogo de animações",
+      "description": "Clipes CC0 do Mesh2Motion usados na aba Animação (client-side).",
+      "icon": "animation",
+      "category": "animation",
+      "ui_tools": [
+        "animation.create"
+      ],
+      "model": {
+        "name": "Mesh2Motion (GLB CC0)",
+        "repo": "https://github.com/Mesh2Motion/mesh2motion-app",
+        "license": "CC0-1.0"
+      },
+      "requires_token": false,
+      "runtime": null,
+      "models": {
+        "label": "Clipes de animação",
+        "size": 24000000,
+        "recipe": "animationcatalog-models.sh",
+        "target": "animation-catalog",
+        "required": [
+          "catalog.json",
+          "LICENSE-CC0.MD"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/ui/web/public/animation-catalog/catalog.json",
+          "to": "animationcatalog/catalog.json"
+        },
+        {
+          "from": "src/ui/web/public/animation-catalog/LICENSE-CC0.MD",
+          "to": "animationcatalog/LICENSE-CC0.MD"
+        }
+      ]
+    }
+  }
+}
