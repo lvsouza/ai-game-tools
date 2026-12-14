@@ -13,6 +13,7 @@ import type {
   FileMeta,
   JobSummary,
   ToolsConfig,
+  ViewerPrefs,
 } from "../types";
 
 export interface ToastItem {
@@ -40,6 +41,9 @@ interface WorkspaceContextValue {
   setFile: (toolId: string, field: string, meta: FileMeta | null) => void;
   getRandomSeed: (toolId: string) => boolean;
   setRandomSeed: (toolId: string, value: boolean) => void;
+
+  viewerPrefs: ViewerPrefs;
+  setViewerPref: (key: keyof ViewerPrefs, value: boolean) => void;
 
   jobs: JobSummary[];
   refreshJobs: () => Promise<void>;
@@ -74,6 +78,12 @@ const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 const TOOL_KEY = "aigametools.tool";
 
+const DEFAULT_VIEWER_PREFS: ViewerPrefs = {
+  auto_rotate: true,
+  wireframe: false,
+  skeleton: false,
+};
+
 function readStorage(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -99,6 +109,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [valuesRef, setValuesRef] = useState<ValuesMap>({});
   const [filesRef, setFilesRef] = useState<FilesMap>({});
   const [randomSeeds, setRandomSeeds] = useState<Record<string, boolean>>({});
+  const [viewerPrefs, setViewerPrefs] = useState<ViewerPrefs>(DEFAULT_VIEWER_PREFS);
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -163,6 +174,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setConfigOpen(uiState.sidebars.config);
           setAssetsOpen(uiState.sidebars.assets);
           setRandomSeeds(uiState.random_seed || {});
+          setViewerPrefs({ ...DEFAULT_VIEWER_PREFS, ...(uiState.viewer || {}) });
         }
       } catch (error) {
         if (!alive) return;
@@ -212,6 +224,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const setRandomSeed = useCallback((id: string, value: boolean) => {
     setRandomSeeds((current) => ({ ...current, [id]: value }));
     void api.updateUiState({ random_seed: { [id]: value } }).catch(() => undefined);
+  }, []);
+
+  const setViewerPref = useCallback((key: keyof ViewerPrefs, value: boolean) => {
+    setViewerPrefs((current) => ({ ...current, [key]: value }));
+    void api.updateUiState({ viewer: { [key]: value } }).catch(() => undefined);
   }, []);
 
   const getFile = useCallback((id: string, field: string) => filesRef[id]?.[field], [filesRef]);
@@ -293,6 +310,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setFile,
       getRandomSeed,
       setRandomSeed,
+      viewerPrefs,
+      setViewerPref,
       jobs,
       refreshJobs,
       selectedJobId,
@@ -325,6 +344,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setFile,
       getRandomSeed,
       setRandomSeed,
+      viewerPrefs,
+      setViewerPref,
       jobs,
       refreshJobs,
       selectedJobId,

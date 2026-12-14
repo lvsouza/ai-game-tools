@@ -288,7 +288,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
 }
 
 /** Non-image artifacts rendered as rows (viewers/downloads). */
-export function FallbackArtifacts({ artifacts, skeleton }: { artifacts: Artifact[]; skeleton?: boolean }) {
+export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
   return (
     <div className="audio-list">
       {artifacts.map((artifact) => {
@@ -296,7 +296,7 @@ export function FallbackArtifacts({ artifacts, skeleton }: { artifacts: Artifact
         if (artifact.type === "model") {
           return (
             <div key={artifact.url} className="audio-list">
-              <LazyModel3DViewer url={artifact.url} name={artifact.name} skeleton={skeleton} />
+              <LazyModel3DViewer url={artifact.url} name={artifact.name} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
                 <IconDownload size={14} /> Baixar {artifact.name} ({formatSize(artifact.size)})
               </a>

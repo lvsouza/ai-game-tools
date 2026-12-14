@@ -193,6 +193,7 @@ class JobManager:
         return {
             "sidebars": {"config": True, "assets": True},
             "random_seed": {tool_id: True for tool_id in self._seed_tools()},
+            "viewer": {"auto_rotate": True, "wireframe": False, "skeleton": False},
         }
 
     def _load_ui_state(self) -> dict[str, Any]:
@@ -213,6 +214,11 @@ class JobManager:
                 for tool_id in self._seed_tools():
                     if isinstance(random_seed.get(tool_id), bool):
                         state["random_seed"][tool_id] = random_seed[tool_id]
+            viewer = loaded.get("viewer")
+            if isinstance(viewer, dict):
+                for key in ("auto_rotate", "wireframe", "skeleton"):
+                    if isinstance(viewer.get(key), bool):
+                        state["viewer"][key] = viewer[key]
         return state
 
     def _save_ui_state(self) -> None:
@@ -239,6 +245,11 @@ class JobManager:
                 for tool_id, value in random_seed.items():
                     if tool_id in known and isinstance(value, bool):
                         self.ui_state["random_seed"][tool_id] = value
+            viewer = payload.get("viewer")
+            if isinstance(viewer, dict):
+                for key in ("auto_rotate", "wireframe", "skeleton"):
+                    if isinstance(viewer.get(key), bool):
+                        self.ui_state["viewer"][key] = viewer[key]
             self._save_ui_state()
             return json.loads(json.dumps(self.ui_state))
 

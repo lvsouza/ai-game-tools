@@ -94,9 +94,16 @@ export interface ToolCategory {
   tools: string[];
 }
 
+export interface ViewerPrefs {
+  auto_rotate: boolean;
+  wireframe: boolean;
+  skeleton: boolean;
+}
+
 export interface UiState {
   sidebars: { config: boolean; assets: boolean };
   random_seed: Record<string, boolean>;
+  viewer: ViewerPrefs;
 }
 
 export interface ToolsConfig {

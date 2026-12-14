@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { useWorkspace } from "../state/store";
 import { IconRotate, IconBone, IconCube } from "./icons";
 
 /**
@@ -31,70 +32,64 @@ function prepareMesh(object: THREE.Object3D) {
   }
 }
 
+function applyWireframe(root: THREE.Object3D | null, enabled: boolean) {
+  root?.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    const material = mesh.material as
+      | (THREE.Material & { wireframe?: boolean })
+      | (THREE.Material & { wireframe?: boolean })[]
+      | undefined;
+    if (Array.isArray(material)) {
+      material.forEach((m) => {
+        if (m.wireframe !== undefined) m.wireframe = enabled;
+      });
+    } else if (material?.wireframe !== undefined) {
+      material.wireframe = enabled;
+    }
+  });
+}
+
 export interface Model3DViewerProps {
   url: string;
   name: string;
-  /** Offer the skeleton overlay (rig results). */
-  skeleton?: boolean;
 }
 
 /** three.js GLB viewer: orbit/zoom, grid, auto-rotate and skeleton overlay. */
-export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
+export function Model3DViewer({ url, name }: Model3DViewerProps) {
+  const { viewerPrefs, setViewerPref } = useWorkspace();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const rootRef = useRef<THREE.Object3D | null>(null);
   const helpersRef = useRef<THREE.SkeletonHelper[]>([]);
+  const prefsRef = useRef(viewerPrefs);
+  prefsRef.current = viewerPrefs;
 
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [errorText, setErrorText] = useState("");
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [showSkeleton, setShowSkeleton] = useState(false);
-  const [showWire, setShowWire] = useState(false);
   const [triangles, setTriangles] = useState<number | null>(null);
   const [hasSkin, setHasSkin] = useState(false);
 
-  const toggleAutoRotate = useCallback(() => {
-    setAutoRotate((value) => {
-      const next = !value;
-      if (controlsRef.current) controlsRef.current.autoRotate = next;
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    if (controlsRef.current) controlsRef.current.autoRotate = viewerPrefs.auto_rotate;
+  }, [viewerPrefs.auto_rotate]);
 
-  const toggleWire = useCallback(() => {
-    setShowWire((value) => {
-      const next = !value;
-      rootRef.current?.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        const material = mesh.material as
-          | (THREE.Material & { wireframe?: boolean })
-          | (THREE.Material & { wireframe?: boolean })[]
-          | undefined;
-        if (Array.isArray(material)) {
-          material.forEach((m) => {
-            if (m.wireframe !== undefined) m.wireframe = next;
-          });
-        } else if (material?.wireframe !== undefined) {
-          material.wireframe = next;
-        }
-      });
-      return next;
-    });
-  }, []);
+  useEffect(() => {
+    applyWireframe(rootRef.current, viewerPrefs.wireframe);
+  }, [viewerPrefs.wireframe]);
 
-  const toggleSkeleton = useCallback(() => {
-    setShowSkeleton((value) => {
-      const next = !value;
-      helpersRef.current.forEach((helper) => {
-        helper.visible = next;
-      });
-      return next;
+  useEffect(() => {
+    helpersRef.current.forEach((helper) => {
+      helper.visible = viewerPrefs.skeleton && hasSkin;
     });
-  }, []);
+  }, [viewerPrefs.skeleton, hasSkin]);
 
   useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
+
+    setStatus("loading");
+    setHasSkin(false);
+    setTriangles(null);
 
     const width = mount.clientWidth || 600;
     const height = mount.clientHeight || 400;
@@ -131,7 +126,7 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.autoRotate = true;
+    controls.autoRotate = prefsRef.current.auto_rotate;
     controls.autoRotateSpeed = 1.6;
     controlsRef.current = controls;
 
@@ -158,19 +153,24 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
         rootRef.current = root;
         root.traverse(prepareMesh);
         scene.add(root);
+        applyWireframe(root, prefsRef.current.wireframe);
 
-        // Skeleton helpers (kept invisible until toggled).
+        // Skeleton helpers (kept invisible until toggled). Os ossos de um GLB
+        // rigado ficam sob a armature, como irmãos da malha — por isso o helper
+        // é criado a partir do root (não do SkinnedMesh), que não os enxergaria.
+        // Também cobre shapes com ossos anexados, mesmo sem skin.
         const helpers: THREE.SkeletonHelper[] = [];
-        root.traverse((object) => {
-          const skinned = object as THREE.SkinnedMesh;
-          if (skinned.isSkinnedMesh && skinned.skeleton) {
-            const helper = new THREE.SkeletonHelper(skinned);
-            helper.visible = false;
-            (helper.material as THREE.LineBasicMaterial).linewidth = 2;
-            helpers.push(helper);
-            scene.add(helper);
-          }
-        });
+        const helper = new THREE.SkeletonHelper(root);
+        if (helper.bones.length > 0) {
+          helper.visible = prefsRef.current.skeleton;
+          helper.renderOrder = 999;
+          (helper.material as THREE.LineBasicMaterial).linewidth = 2;
+          helpers.push(helper);
+          scene.add(helper);
+        } else {
+          helper.geometry.dispose();
+          (helper.material as THREE.Material).dispose();
+        }
         helpersRef.current = helpers;
         setHasSkin(helpers.length > 0);
 
@@ -278,26 +278,26 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
           <div className="viewer3d-toolbar">
             <button
               type="button"
-              className={`icon-btn${autoRotate ? " active" : ""}`}
+              className={`icon-btn${viewerPrefs.auto_rotate ? " active" : ""}`}
               title="Rotação automática"
-              onClick={toggleAutoRotate}
+              onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
             >
               <IconRotate size={15} />
             </button>
             <button
               type="button"
-              className={`icon-btn${showWire ? " active" : ""}`}
+              className={`icon-btn${viewerPrefs.wireframe ? " active" : ""}`}
               title="Malha (wireframe)"
-              onClick={toggleWire}
+              onClick={() => setViewerPref("wireframe", !viewerPrefs.wireframe)}
             >
               <IconCube size={15} />
             </button>
-            {skeleton && hasSkin && (
+            {hasSkin && (
               <button
                 type="button"
-                className={`icon-btn${showSkeleton ? " active" : ""}`}
+                className={`icon-btn${viewerPrefs.skeleton ? " active" : ""}`}
                 title="Mostrar esqueleto"
-                onClick={toggleSkeleton}
+                onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
               >
                 <IconBone size={15} />
               </button>
@@ -311,7 +311,7 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
                 <span>{triangles.toLocaleString("pt-BR")} faces</span>
               </>
             )}
-            {skeleton && hasSkin && showSkeleton && (
+            {hasSkin && viewerPrefs.skeleton && (
               <>
                 <span style={{ opacity: 0.5 }}>·</span>
                 <span>esqueleto visível</span>

@@ -42,6 +42,7 @@ export const api = {
   updateUiState: (patch: {
     sidebars?: Partial<UiState["sidebars"]>;
     random_seed?: Record<string, boolean>;
+    viewer?: Partial<UiState["viewer"]>;
   }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () =>

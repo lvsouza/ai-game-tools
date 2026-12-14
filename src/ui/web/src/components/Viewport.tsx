@@ -254,7 +254,7 @@ function ToolViewport({ job, toolId, selectedArtifact }: ToolViewportProps) {
       <div className="viewport-body">
         <div className="viewport-stage">
           {model ? (
-            <LazyModel3DViewer url={model.url} name={model.name} skeleton />
+            <LazyModel3DViewer url={model.url} name={model.name} />
           ) : (
             <FallbackArtifacts artifacts={artifacts} />
           )}

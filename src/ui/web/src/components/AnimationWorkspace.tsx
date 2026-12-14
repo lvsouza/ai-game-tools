@@ -4,7 +4,25 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
-import { IconAnimation, IconPause, IconPlay } from "./icons";
+import { useWorkspace } from "../state/store";
+import { IconAnimation, IconBone, IconCube, IconPause, IconPlay, IconRotate } from "./icons";
+
+function applyWireframe(root: THREE.Object3D | null, enabled: boolean) {
+  root?.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    const material = mesh.material as
+      | (THREE.Material & { wireframe?: boolean })
+      | (THREE.Material & { wireframe?: boolean })[]
+      | undefined;
+    if (Array.isArray(material)) {
+      material.forEach((m) => {
+        if (m.wireframe !== undefined) m.wireframe = enabled;
+      });
+    } else if (material?.wireframe !== undefined) {
+      material.wireframe = enabled;
+    }
+  });
+}
 
 /**
  * Viewport da ferramenta Animação: renderiza a cena do motor (clone do rig +
@@ -12,13 +30,18 @@ import { IconAnimation, IconPause, IconPlay } from "./icons";
  */
 export function AnimationWorkspace() {
   const state = useAnimationState();
+  const { viewerPrefs, setViewerPref } = useWorkspace();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const helperRef = useRef<THREE.SkeletonHelper | null>(null);
+  const prefsRef = useRef(viewerPrefs);
+  prefsRef.current = viewerPrefs;
   const scrubbingRef = useRef(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [hasBones, setHasBones] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -51,7 +74,7 @@ export function AnimationWorkspace() {
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.autoRotate = false;
+    controls.autoRotate = prefsRef.current.auto_rotate;
     controlsRef.current = controls;
 
     const resize = () => {
@@ -126,6 +149,44 @@ export function AnimationWorkspace() {
     setPlaying(animationEngine.playing);
   }, [state.version]);
 
+  useEffect(() => {
+    if (controlsRef.current) controlsRef.current.autoRotate = viewerPrefs.auto_rotate;
+  }, [viewerPrefs.auto_rotate]);
+
+  useEffect(() => {
+    applyWireframe(animationEngine.previewRoot, viewerPrefs.wireframe);
+  }, [viewerPrefs.wireframe, state.previewVersion]);
+
+  useEffect(() => {
+    const root = animationEngine.previewRoot;
+    if (!root) {
+      setHasBones(false);
+      return;
+    }
+    const helper = new THREE.SkeletonHelper(root);
+    if (helper.bones.length === 0) {
+      helper.geometry.dispose();
+      (helper.material as THREE.Material).dispose();
+      setHasBones(false);
+      return;
+    }
+    helper.visible = prefsRef.current.skeleton;
+    helper.renderOrder = 999;
+    animationEngine.scene.add(helper);
+    helperRef.current = helper;
+    setHasBones(true);
+    return () => {
+      animationEngine.scene.remove(helper);
+      helper.geometry.dispose();
+      (helper.material as THREE.Material).dispose();
+      if (helperRef.current === helper) helperRef.current = null;
+    };
+  }, [state.previewVersion]);
+
+  useEffect(() => {
+    if (helperRef.current) helperRef.current.visible = viewerPrefs.skeleton && hasBones;
+  }, [viewerPrefs.skeleton, hasBones]);
+
   const activeClip = state.clips.find((clip) => clip.key === state.activeClip);
   const selected = state.clips.filter((clip) => clip.selected).length;
   const duration = state.duration || 0;
@@ -157,6 +218,37 @@ export function AnimationWorkspace() {
       {webglError && (
         <div className="anim-overlay">
           <p className="anim-error">{webglError}</p>
+        </div>
+      )}
+
+      {state.targetBones.length > 0 && state.status !== "loading" && !webglError && (
+        <div className="viewer3d-toolbar" style={{ zIndex: 5 }}>
+          <button
+            type="button"
+            className={`icon-btn${viewerPrefs.auto_rotate ? " active" : ""}`}
+            title="Rotação automática"
+            onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
+          >
+            <IconRotate size={15} />
+          </button>
+          <button
+            type="button"
+            className={`icon-btn${viewerPrefs.wireframe ? " active" : ""}`}
+            title="Malha (wireframe)"
+            onClick={() => setViewerPref("wireframe", !viewerPrefs.wireframe)}
+          >
+            <IconCube size={15} />
+          </button>
+          {hasBones && (
+            <button
+              type="button"
+              className={`icon-btn${viewerPrefs.skeleton ? " active" : ""}`}
+              title="Mostrar esqueleto"
+              onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
+            >
+              <IconBone size={15} />
+            </button>
+          )}
         </div>
       )}
 

@@ -128,21 +128,34 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["sidebars"]["config"])
         self.assertTrue(data["sidebars"]["assets"])
         self.assertTrue(data["random_seed"]["model3d.shape"])
+        self.assertTrue(data["viewer"]["auto_rotate"])
+        self.assertFalse(data["viewer"]["wireframe"])
+        self.assertFalse(data["viewer"]["skeleton"])
 
         status, data = self.request_json(
             "POST",
             "/api/ui-state",
-            payload={"sidebars": {"assets": False}, "random_seed": {"model3d.shape": False}},
+            payload={
+                "sidebars": {"assets": False},
+                "random_seed": {"model3d.shape": False},
+                "viewer": {"auto_rotate": False, "wireframe": True, "skeleton": True},
+            },
         )
         self.assertEqual(status, 200, data)
         data = cast(dict[str, Any], data)
         self.assertFalse(data["sidebars"]["assets"])
         self.assertFalse(data["random_seed"]["model3d.shape"])
+        self.assertFalse(data["viewer"]["auto_rotate"])
+        self.assertTrue(data["viewer"]["wireframe"])
+        self.assertTrue(data["viewer"]["skeleton"])
 
         status, data = self.request_json("GET", "/api/ui-state")
         data = cast(dict[str, Any], data)
         self.assertFalse(data["sidebars"]["assets"])
         self.assertFalse(data["random_seed"]["model3d.shape"])
+        self.assertFalse(data["viewer"]["auto_rotate"])
+        self.assertTrue(data["viewer"]["wireframe"])
+        self.assertTrue(data["viewer"]["skeleton"])
 
     def test_preprocessed_flags_skip_background(self) -> None:
         shape_tool = self.manager.tools["model3d.shape"]

@@ -173,6 +173,11 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 - Presets auxiliares (ex.: mapeamento de ossos) podem ser persistidos no
   workspace em `.aigametools/presets/<tipo>` via endpoints dedicados
   (`/api/presets/bonemap`).
+- **Preferências do viewport 3D** (`auto_rotate`, `wireframe`, `skeleton`) ficam
+  no user state (`ui-state.json`, seção `viewer`) e valem para todos os previews.
+  Os botões só aparecem quando a capacidade existe: rotação/malha com modelo
+  carregado e ossos só quando o GLB tem esqueleto (shape com bones anexados
+  também mostra).
 - Passos 2–5 e 7 do checklist continuam valendo; o passo 6 (mock) não se
   aplica (não há runtime/processo).
 
