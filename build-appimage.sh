@@ -401,6 +401,7 @@ sources = {
     "mosssfx": "tools/moss-soundeffect/docs/schema.json",
     "skintokensrig": "tools/skin-tokens/appimage/schema.json",
     "trellis2model": "tools/trellis2/appimage/schema.json",
+    "meshtools": "tools/mesh-tools/appimage/schema.json",
 }
 merged = {
     "schema_version": "1.0",
