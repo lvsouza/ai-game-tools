@@ -228,6 +228,15 @@ run_tool() {
     return 0
   fi
 
+  local help_arg=""
+  local arg
+  for arg in "$@"; do
+    case "$arg" in -h|--help) help_arg=1 ;; esac
+  done
+  if [ -n "$help_arg" ]; then
+    exec "$bin" "$@"
+  fi
+
   # registro no histórico compartilhado CLI↔UI (desligável com
   # AIGAMETOOLS_RECORD_JOBS=0 ou --no-record)
   if [ "${AIGAMETOOLS_RECORD_JOBS:-1}" != "0" ]; then

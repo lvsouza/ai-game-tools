@@ -884,8 +884,26 @@ class JobManager:
             except Exception:
                 pass
 
+    def _job_cwd(self, job: dict[str, Any]) -> str:
+        if job.get("origin") == "cli":
+            workspace = str(job.get("workspace") or "")
+            if workspace and os.path.isdir(workspace):
+                return workspace
+        return str(job["job_dir"])
+
+    def _resolve_job_output(self, job: dict[str, Any]) -> str:
+        output = str(job.get("output") or "")
+        if not output:
+            return ""
+        if not os.path.isabs(output) and job.get("origin") == "cli":
+            workspace = str(job.get("workspace") or "")
+            if workspace:
+                return os.path.abspath(os.path.join(workspace, output))
+        return os.path.abspath(output)
+
     def _run_process(
-        self, job: dict[str, Any], cmd: list[str], env: dict[str, str], label: str = ""
+        self, job: dict[str, Any], cmd: list[str], env: dict[str, str], label: str = "",
+        cwd: str | None = None,
     ) -> tuple[int, str | None]:
         proc: subprocess.Popen[str] | None = None
         rc = 1
@@ -893,7 +911,7 @@ class JobManager:
         try:
             proc = subprocess.Popen(
                 cmd,
-                cwd=job["job_dir"],
+                cwd=cwd or job["job_dir"],
                 env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
@@ -975,7 +993,7 @@ class JobManager:
         primary_globs = list(output_cfg.get("globs") or [])
         if output_cfg.get("glob"):
             primary_globs.append(str(output_cfg["glob"]))
-        primary_source = os.path.abspath(job.get("output") or "")
+        primary_source = self._resolve_job_output(job)
         primary_rel = None
         # Respeita a ordem de `output.globs`: o primeiro padrão que casar vence.
         # Isso evita que um shape cru (`shape/*/mesh.glb`) ofusque o modelo
@@ -1112,7 +1130,7 @@ class JobManager:
         """Job originado na CLI (adotado): o `-o` do usuário fica fora do
         job_dir — copia o resultado (e auxiliares vizinhos que casem com os
         globs do tools.json) para dentro do job_dir antes da publicação."""
-        output = os.path.abspath(job.get("output") or "")
+        output = self._resolve_job_output(job)
         if not output or not os.path.isfile(output):
             return
         job_dir = os.path.abspath(job["job_dir"])
@@ -1323,6 +1341,12 @@ class JobManager:
                 for key, value in (job.get("cli_env") or {}).items():
                     env[key] = str(value)
 
+        job_cwd = self._job_cwd(job)
+        if job.get("origin") == "cli":
+            resolved_output = self._resolve_job_output(job)
+            if resolved_output:
+                job["output"] = resolved_output
+
         stdout_path = os.path.join(job["job_dir"], "stdout.log")
         stderr_path = os.path.join(job["job_dir"], "stderr.log")
         rc = 0
@@ -1352,7 +1376,7 @@ class JobManager:
                         break
                     if not command:
                         continue
-                    rc, err = self._run_process(job, command, env)
+                    rc, err = self._run_process(job, command, env, cwd=job_cwd)
                     if err or rc != 0:
                         break
 

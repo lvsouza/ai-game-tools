@@ -309,6 +309,58 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreater(len(body), 100)
 
+    def test_cli_job_cwd_and_output_resolution(self) -> None:
+        job_dir = os.path.join(self.workspace_dir, "job-cli")
+        cli_job = {
+            "origin": "cli",
+            "job_dir": job_dir,
+            "workspace": self.workspace_dir,
+            "output": ".aigametools/outputs/out.png",
+        }
+        self.assertEqual(self.manager._job_cwd(cli_job), self.workspace_dir)
+        self.assertEqual(
+            self.manager._resolve_job_output(cli_job),
+            os.path.join(self.workspace_dir, ".aigametools/outputs/out.png"),
+        )
+
+        ui_job = {
+            "origin": "ui",
+            "job_dir": job_dir,
+            "workspace": self.workspace_dir,
+            "output": os.path.join(job_dir, "output.png"),
+        }
+        self.assertEqual(self.manager._job_cwd(ui_job), job_dir)
+        self.assertEqual(
+            self.manager._resolve_job_output(ui_job),
+            os.path.abspath(ui_job["output"]),
+        )
+
+        missing = {
+            "origin": "cli",
+            "job_dir": job_dir,
+            "workspace": "/nonexistent-meshtools-test",
+            "output": "relative.png",
+        }
+        self.assertEqual(self.manager._job_cwd(missing), job_dir)
+        self.assertEqual(
+            self.manager._resolve_job_output(missing),
+            os.path.abspath("/nonexistent-meshtools-test/relative.png"),
+        )
+
+    def test_run_process_cwd_override(self) -> None:
+        job: dict[str, Any] = {
+            "job_dir": self.data_dir,
+            "log": [],
+            "log_version": 0,
+            "log_start": 0,
+        }
+        rc, err = self.manager._run_process(
+            job, ["/bin/pwd"], os.environ.copy(), cwd=self.workspace_dir
+        )
+        self.assertEqual(rc, 0, err)
+        texts = [entry.get("text", "") for entry in job["log"]]
+        self.assertTrue(any(self.workspace_dir in text for text in texts), texts)
+
     def test_jobs_pagination(self) -> None:
         # cria 3 jobs concluídos (mock rápido)
         ids = [
