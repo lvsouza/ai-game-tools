@@ -8,6 +8,7 @@ tools (and therefore no two models) run at the same time.
 from __future__ import annotations
 
 import argparse
+import calendar
 import contextlib
 import fcntl
 import fnmatch
@@ -970,6 +971,7 @@ class JobManager:
         keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
         ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
         job_dir = job["job_dir"]
+        primary_basename = os.path.basename(self._resolve_job_output(job))
         sources: list[tuple[str, str]] = []
         for root, _dirs, names in os.walk(job_dir):
             for name in names:
@@ -979,7 +981,7 @@ class JobManager:
                 rel = os.path.relpath(path, job_dir)
                 if rel in ignored or os.path.basename(rel) in ignored:
                     continue
-                if keep_job_dir and not any(
+                if keep_job_dir and name != primary_basename and not any(
                     fnmatch.fnmatch(rel, str(spec.get("glob") or ""))
                     or fnmatch.fnmatch(name, str(spec.get("glob") or ""))
                     for spec in patterns
@@ -1021,6 +1023,15 @@ class JobManager:
         errors: list[str] = []
         for rel, path in sources:
             is_primary = rel == primary_rel
+            artifact_type = self._artifact_type_for(rel, patterns)
+            if is_primary and artifact_type == "file":
+                out_ext = "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
+                if out_ext in {".glb", ".gltf", ".obj", ".fbx"}:
+                    artifact_type = "model"
+                elif out_ext in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"}:
+                    artifact_type = "image"
+                elif out_ext in {".wav", ".mp3", ".flac", ".opus", ".aac"}:
+                    artifact_type = "audio"
             ext = os.path.splitext(path)[1]
             if is_primary:
                 final_name = f"{slug}-{job['id']}{ext}" if ext else f"{slug}-{job['id']}"
@@ -1045,7 +1056,7 @@ class JobManager:
                 {
                     "name": final_name,
                     "path": os.path.abspath(target),
-                    "type": self._artifact_type_for(rel, patterns),
+                    "type": artifact_type,
                     "size": file_size(target),
                     "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
                     "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
@@ -1151,7 +1162,7 @@ class JobManager:
         start_epoch = 0.0
         if started:
             try:
-                start_epoch = time.mktime(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
+                start_epoch = calendar.timegm(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
             except ValueError:
                 start_epoch = 0.0
         out_dir = os.path.dirname(output)

@@ -361,6 +361,50 @@ class UITestCase(unittest.TestCase):
         texts = [entry.get("text", "") for entry in job["log"]]
         self.assertTrue(any(self.workspace_dir in text for text in texts), texts)
 
+    def test_cli_auxiliary_artifacts_copy_with_utc_mtime(self) -> None:
+        ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
+        job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
+        output = os.path.join(ws, "cleaned.glb")
+        report = os.path.join(ws, "cleaned.report.json")
+        with open(output, "wb") as handle:
+            handle.write(b"glb")
+        with open(report, "w", encoding="utf-8") as handle:
+            handle.write("{}")
+        job = {
+            "tool": "mesh.cleanup",
+            "origin": "cli",
+            "workspace": ws,
+            "job_dir": job_dir,
+            "output": "cleaned.glb",
+            "started": server.now_iso(),
+            "log": [],
+        }
+        self.manager._collect_cli_output(job)
+        self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.glb")))
+        self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.report.json")))
+
+    def test_cli_primary_with_arbitrary_name_is_published(self) -> None:
+        ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
+        job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
+        for name, payload in (("cleaned.glb", b"glb"), ("cleaned.report.json", b"{}")):
+            with open(os.path.join(job_dir, name), "wb") as handle:
+                handle.write(payload)
+        job = {
+            "id": "test-cli-primary",
+            "tool": "mesh.cleanup",
+            "origin": "cli",
+            "workspace": ws,
+            "job_dir": job_dir,
+            "output": os.path.join(ws, "cleaned.glb"),
+            "artifacts": [],
+        }
+        tool_cfg = self.manager.tools["mesh.cleanup"]
+        artifacts, errors = self.manager._publish_artifacts(job, tool_cfg)
+        self.assertEqual(errors, [])
+        models = [artifact for artifact in artifacts if artifact["type"] == "model"]
+        self.assertEqual(len(models), 1, artifacts)
+        self.assertTrue(models[0]["primary"])
+
     def test_jobs_pagination(self) -> None:
         # cria 3 jobs concluídos (mock rápido)
         ids = [
