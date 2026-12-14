@@ -4,6 +4,7 @@ import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
+import type { SkeletonKind } from "./kinds";
 
 /**
  * Motor de animação do estúdio (client-side).
@@ -21,7 +22,10 @@ export interface LoadedModel {
   bones: THREE.Bone[];
   restQuat: Map<string, THREE.Quaternion>;
   restPos: Map<string, THREE.Vector3>;
+  restWorld: Map<string, THREE.Vector3>;
+  parentOf: Map<string, string | null>;
   rootBone: string | null;
+  kind: SkeletonKind;
 }
 
 export interface ClipInfo {
@@ -31,6 +35,8 @@ export interface ClipInfo {
   origin: "source" | "target";
   selected: boolean;
 }
+
+export type MappingSource = "name" | "position" | "manual";
 
 export interface AnimationState {
   version: number;
@@ -44,10 +50,14 @@ export interface AnimationState {
   sourceKind: "upload" | "catalog" | null;
   sourceRig: string | null;
   catalogKey: string | null;
+  targetKind: SkeletonKind | null;
   targetBones: string[];
   sourceBones: string[];
   sourceMoments: string[];
   mapping: Record<string, string>;
+  mappingSource: MappingSource | null;
+  mappedBones: number;
+  usableClips: number;
   clips: ClipInfo[];
   selectedClips: string[];
   activeClip: string | null;
@@ -170,6 +180,276 @@ function splitTrackName(trackName: string): { node: string; property: string } {
   return { node: trackName.slice(0, dot), property: trackName.slice(dot + 1) };
 }
 
+function boneChildren(model: LoadedModel): Map<string, string[]> {
+  const map = new Map<string, string[]>();
+  for (const bone of model.bones) {
+    const parent = model.parentOf.get(bone.name);
+    if (!parent) continue;
+    const list = map.get(parent);
+    if (list) list.push(bone.name);
+    else map.set(parent, [bone.name]);
+  }
+  return map;
+}
+
+/** "Hips" de um rig: desce enquanto o nó tiver um único filho-osso. */
+export function pickHips(model: LoadedModel): string | null {
+  let current = model.rootBone ?? model.bones[0]?.name ?? null;
+  if (!current) return null;
+  const children = boneChildren(model);
+  const guard = new Set<string>();
+  while (current && !guard.has(current)) {
+    guard.add(current);
+    const kids = children.get(current) ?? [];
+    if (kids.length !== 1) break;
+    current = kids[0];
+  }
+  return current;
+}
+
+/**
+ * Classificação grosseira do esqueleto por geometria/hierarquia. Serve para
+ * recomendar (ou avisar sobre a ausência de) animações compatíveis.
+ */
+export function classifySkeleton(model: LoadedModel): SkeletonKind {
+  const bones = model.bones;
+  if (bones.length < 6) return "other";
+  const hipsName = pickHips(model);
+  const hips = hipsName ? model.restWorld.get(hipsName) : undefined;
+  if (!hips) return "other";
+
+  let head: THREE.Vector3 | null = null;
+  for (const bone of bones) {
+    const point = model.restWorld.get(bone.name);
+    if (point && (!head || point.y > head.y)) head = point;
+  }
+  if (!head) return "other";
+  const height = hips.distanceTo(head);
+  if (height < 1e-6) return "other";
+
+  const up = head.y - hips.y;
+  const horizontal = Math.hypot(head.x - hips.x, head.z - hips.z);
+  const upright = up > Math.max(horizontal * 0.8, height * 0.35);
+
+  const children = boneChildren(model);
+  const leaves = bones.filter((bone) => (children.get(bone.name)?.length ?? 0) === 0);
+  const seen = new Set<string>();
+  let legs = 0;
+  let arms = 0;
+  let downChains = 0;
+
+  for (const leafBone of leaves) {
+    const chain: string[] = [leafBone.name];
+    let current = leafBone.name;
+    let branch: string | null = null;
+    while (true) {
+      const parent = model.parentOf.get(current);
+      if (!parent) break;
+      const siblings = children.get(parent) ?? [];
+      if (siblings.length > 1) {
+        branch = parent;
+        break;
+      }
+      current = parent;
+      chain.push(current);
+    }
+    if (!branch) continue;
+    const start = chain[chain.length - 1];
+    const key = `${branch}>${start}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (chain.length < 2) continue;
+    const startPos = model.restWorld.get(start);
+    const endPos = model.restWorld.get(leafBone.name);
+    const branchPos = model.restWorld.get(branch);
+    if (!startPos || !endPos || !branchPos) continue;
+    const down = endPos.y < startPos.y - height * 0.08;
+    const lateral =
+      Math.abs(endPos.x - startPos.x) > height * 0.15 ||
+      Math.abs(endPos.z - startPos.z) > height * 0.15;
+    if (down) downChains += 1;
+    const attachAboveHips = branchPos.y > hips.y + height * 0.08;
+    if (down && !attachAboveHips) legs += 1;
+    else if ((down || lateral) && attachAboveHips) arms += 1;
+  }
+
+  if (upright && legs >= 2 && arms >= 2) return "humanoid";
+  if (!upright && downChains >= 4 && downChains <= 5) return "quadruped";
+  if (!upright && legs === 2 && arms === 2) return "bird";
+  return "other";
+}
+
+interface PositionEntry {
+  name: string;
+  pos: THREE.Vector3;
+  parent: string | null;
+  leaf: boolean;
+}
+
+interface SourceEntry {
+  name: string;
+  slot: string;
+  pos: THREE.Vector3;
+  depth: number;
+  parent: string | null;
+}
+
+/**
+ * Auto-mapeamento por posição de repouso + hierarquia. Casa ossos semânticos
+ * da origem (pelvis/spine/upperarm...) com ossos genéricos do alvo (bone_N),
+ * mantendo consistência pai→filho e lado esquerdo/direito.
+ */
+export function mapBonesByPosition(
+  source: LoadedModel,
+  target: LoadedModel
+): Record<string, string> {
+  const sourceHipsName =
+    source.bones.find((bone) => slotForBone(bone.name) === "hips")?.name ??
+    source.rootBone;
+  const targetHipsName = pickHips(target);
+  const sourceHips = sourceHipsName ? source.restWorld.get(sourceHipsName) : undefined;
+  const targetHips = targetHipsName ? target.restWorld.get(targetHipsName) : undefined;
+  if (!sourceHips || !targetHips) return {};
+
+  let sourceHead: THREE.Vector3 | null = null;
+  for (const bone of source.bones) {
+    if (slotForBone(bone.name) !== "head") continue;
+    sourceHead = source.restWorld.get(bone.name) ?? null;
+    break;
+  }
+  if (!sourceHead) {
+    for (const bone of source.bones) {
+      const point = source.restWorld.get(bone.name);
+      if (point && (!sourceHead || point.y > sourceHead.y)) sourceHead = point;
+    }
+  }
+  let targetHead: THREE.Vector3 | null = null;
+  for (const bone of target.bones) {
+    const point = target.restWorld.get(bone.name);
+    if (point && (!targetHead || point.y > targetHead.y)) targetHead = point;
+  }
+  if (!sourceHead || !targetHead) return {};
+
+  const sourceScale = Math.max(sourceHips.distanceTo(sourceHead), 1e-6);
+  const targetScale = Math.max(targetHips.distanceTo(targetHead), 1e-6);
+
+  const leftBone = source.bones.find((bone) => {
+    const slot = slotForBone(bone.name);
+    return !!slot && slot.startsWith("left_");
+  });
+  const leftPos = leftBone ? source.restWorld.get(leftBone.name) : undefined;
+  const leftSign = leftPos ? Math.sign(leftPos.x - sourceHips.x) || 1 : 1;
+
+  const targetChildren = boneChildren(target);
+  const targetEntries: PositionEntry[] = [];
+  for (const bone of target.bones) {
+    const point = target.restWorld.get(bone.name);
+    if (!point) continue;
+    targetEntries.push({
+      name: bone.name,
+      pos: point.clone().sub(targetHips).divideScalar(targetScale),
+      parent: target.parentOf.get(bone.name) ?? null,
+      leaf: (targetChildren.get(bone.name)?.length ?? 0) === 0,
+    });
+  }
+
+  const sourceEntries: SourceEntry[] = [];
+  for (const bone of source.bones) {
+    if (isLeafBone(bone.name)) continue;
+    const slot = slotForBone(bone.name);
+    const point = source.restWorld.get(bone.name);
+    if (!slot || !point) continue;
+    let depth = 0;
+    let parent = source.parentOf.get(bone.name) ?? null;
+    while (parent) {
+      depth += 1;
+      parent = source.parentOf.get(parent) ?? null;
+    }
+    sourceEntries.push({
+      name: bone.name,
+      slot,
+      pos: point.clone().sub(sourceHips).divideScalar(sourceScale),
+      depth,
+      parent: source.parentOf.get(bone.name) ?? null,
+    });
+  }
+
+  const priority = (slot: string): number => {
+    if (slot === "hips") return 0;
+    if (slot.startsWith("spine")) return 1;
+    if (slot === "neck" || slot === "head") return 2;
+    if (slot.includes("upperarm") || slot.includes("thigh")) return 3;
+    if (slot.includes("lowerarm") || slot.includes("calf")) return 4;
+    return 5;
+  };
+  sourceEntries.sort(
+    (a, b) => a.depth - b.depth || priority(a.slot) - priority(b.slot)
+  );
+
+  const used = new Set<string>();
+  const mapping: Record<string, string> = {};
+  for (const entry of sourceEntries) {
+    let candidates = targetEntries.filter((candidate) => !used.has(candidate.name));
+    if (entry.slot.startsWith("left_")) {
+      candidates = candidates.filter(
+        (candidate) => Math.sign(candidate.pos.x) === leftSign
+      );
+    } else if (entry.slot.startsWith("right_")) {
+      candidates = candidates.filter(
+        (candidate) => Math.sign(candidate.pos.x) === -leftSign
+      );
+    }
+    const mappedParent = entry.parent ? mapping[entry.parent] : undefined;
+    if (mappedParent) {
+      const strict = candidates.filter((candidate) => candidate.parent === mappedParent);
+      if (strict.length > 0) candidates = strict;
+    }
+    const nonLeaf = candidates.filter((candidate) => !candidate.leaf);
+    if (nonLeaf.length > 0) candidates = nonLeaf;
+    if (candidates.length === 0) continue;
+    let best: PositionEntry | null = null;
+    let bestDistance = Infinity;
+    for (const candidate of candidates) {
+      const distance = entry.pos.distanceTo(candidate.pos);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = candidate;
+      }
+    }
+    if (best) {
+      mapping[entry.name] = best.name;
+      used.add(best.name);
+    }
+  }
+
+  return Object.keys(mapping).length >= 4 ? mapping : {};
+}
+
+/** Malhas de shape chegam sem normais e sem material: sem isso o template
+ * default do glTF (metalness=1) fica preto/vazado no three.js. */
+function prepareMeshes(root: THREE.Object3D) {
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+
+    if (!mesh.geometry.attributes.normal) {
+      mesh.geometry.computeVertexNormals();
+    }
+
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) {
+      const standard = material as THREE.MeshStandardMaterial | undefined;
+      if (!standard || standard.map) continue;
+      if (standard.metalness !== undefined) {
+        standard.metalness = 0;
+        standard.roughness = 0.9;
+        standard.side = THREE.DoubleSide;
+        standard.needsUpdate = true;
+      }
+    }
+  });
+}
+
 async function loadModel(url: string, filename: string): Promise<LoadedModel> {
   const lower = filename.toLowerCase();
   let root: THREE.Object3D;
@@ -186,6 +466,8 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
     animations = gltf.animations || [];
   }
 
+  prepareMeshes(root);
+
   const bones: THREE.Bone[] = [];
   root.traverse((object) => {
     const bone = object as THREE.Bone;
@@ -193,16 +475,39 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
   });
   const restQuat = new Map<string, THREE.Quaternion>();
   const restPos = new Map<string, THREE.Vector3>();
+  const restWorld = new Map<string, THREE.Vector3>();
+  const parentOf = new Map<string, string | null>();
   for (const bone of bones) {
     restQuat.set(bone.name, bone.quaternion.clone());
     restPos.set(bone.name, bone.position.clone());
+    let parent = bone.parent;
+    while (parent && !(parent as THREE.Bone).isBone) parent = parent.parent;
+    parentOf.set(bone.name, parent ? parent.name : null);
+  }
+  root.updateMatrixWorld(true);
+  for (const bone of bones) {
+    const point = new THREE.Vector3();
+    bone.getWorldPosition(point);
+    restWorld.set(bone.name, point);
   }
   const rootBone =
     bones.find((bone) => !bone.parent || !(bone.parent as THREE.Bone).isBone)?.name ??
     bones[0]?.name ??
     null;
 
-  return { root, animations, bones, restQuat, restPos, rootBone };
+  const model: LoadedModel = {
+    root,
+    animations,
+    bones,
+    restQuat,
+    restPos,
+    restWorld,
+    parentOf,
+    rootBone,
+    kind: "other",
+  };
+  model.kind = classifySkeleton(model);
+  return model;
 }
 
 function quaternionTrack(
@@ -267,10 +572,14 @@ const initialState: AnimationState = {
   sourceKind: null,
   sourceRig: null,
   catalogKey: null,
+  targetKind: null,
   targetBones: [],
   sourceBones: [],
   sourceMoments: [],
   mapping: {},
+  mappingSource: null,
+  mappedBones: 0,
+  usableClips: 0,
   clips: [],
   selectedClips: [],
   activeClip: null,
@@ -293,6 +602,9 @@ class AnimationEngine {
   private clipByKey = new Map<string, THREE.AnimationClip>();
   private targetSeq = 0;
   private sourceSeq = 0;
+  private highlightedBone: string | null = null;
+  private highlightMesh: THREE.Mesh | null = null;
+  private highlightRadius = 0.02;
 
   constructor() {
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.75));
@@ -358,6 +670,7 @@ class AnimationEngine {
         this.mixer.setTime(0);
       }
     }
+    if (this.highlightedBone) this.updateHighlightPosition();
   }
 
   async loadTarget(url: string, filename: string) {
@@ -370,6 +683,7 @@ class AnimationEngine {
       this.patch({
         targetUrl: url,
         targetName: filename,
+        targetKind: model.kind,
         targetBones: model.bones.map((bone) => bone.name),
       });
       // Preserva clipes já existentes no modelo (ex.: "adicionar mais animações").
@@ -381,14 +695,20 @@ class AnimationEngine {
         });
       }
       if (this.sourceModel) {
-        const sourceBones = this.sourceModel.bones.map((bone) => bone.name);
-        const targetBones = model.bones.map((bone) => bone.name);
-        const base =
-          Object.keys(this.state.mapping).length === 0
-            ? autoMapBones(sourceBones, targetBones, this.state.mapping)
-            : this.state.mapping;
-        const mapping = this.withRootMapping(base, this.sourceModel, model);
-        if (mapping !== this.state.mapping) this.patch({ mapping });
+        let mapping = this.state.mapping;
+        let mappingSource = this.state.mappingSource;
+        if (Object.keys(mapping).length === 0) {
+          const sourceBones = this.sourceModel.bones.map((bone) => bone.name);
+          const targetBones = model.bones.map((bone) => bone.name);
+          mapping = autoMapBones(sourceBones, targetBones, {});
+          mappingSource = Object.keys(mapping).length > 0 ? "name" : null;
+          if (Object.keys(mapping).length === 0) {
+            mapping = mapBonesByPosition(this.sourceModel, model);
+            mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+          }
+        }
+        mapping = this.withRootMapping(mapping, this.sourceModel, model);
+        this.patch({ mapping, mappingSource });
       }
       this.rebuild();
       this.patch({ status: "ready", message: null });
@@ -413,11 +733,14 @@ class AnimationEngine {
       if (seq !== this.sourceSeq) return;
       this.sourceModel = model;
       const sourceBones = model.bones.map((bone) => bone.name);
-      const mapping = this.withRootMapping(
-        autoMapBones(sourceBones, this.state.targetBones),
-        model,
-        this.targetModel
-      );
+      let mapping = autoMapBones(sourceBones, this.state.targetBones);
+      let mappingSource: MappingSource | null =
+        Object.keys(mapping).length > 0 ? "name" : null;
+      if (Object.keys(mapping).length === 0 && this.targetModel) {
+        mapping = mapBonesByPosition(model, this.targetModel);
+        mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+      }
+      mapping = this.withRootMapping(mapping, model, this.targetModel);
       const sourceClips = model.animations.map((clip) => `source:${clip.name}`);
       // Seleciona só o primeiro clipe por padrão; o usuário escolhe os demais.
       const preselected = sourceClips.slice(0, 1);
@@ -431,6 +754,7 @@ class AnimationEngine {
         sourceBones,
         sourceMoments: model.animations.map((clip) => clip.name),
         mapping,
+        mappingSource,
         selectedClips: selected,
         activeClip: this.state.activeClip || sourceClips[0] || null,
       });
@@ -456,10 +780,16 @@ class AnimationEngine {
 
   clearTarget() {
     this.targetModel = null;
+    this.highlightTargetBone(null);
     this.patch({
       targetUrl: null,
       targetName: null,
+      targetKind: null,
       targetBones: [],
+      mapping: {},
+      mappingSource: null,
+      mappedBones: 0,
+      usableClips: 0,
       clips: [],
       duration: 0,
       activeClip: null,
@@ -478,6 +808,7 @@ class AnimationEngine {
       sourceBones: [],
       sourceMoments: [],
       mapping: {},
+      mappingSource: null,
       selectedClips: this.state.selectedClips.filter((key) => key.startsWith("target:")),
     });
     this.rebuild();
@@ -487,8 +818,9 @@ class AnimationEngine {
     const mapping = { ...this.state.mapping };
     if (targetBone) mapping[sourceBone] = targetBone;
     else delete mapping[sourceBone];
-    this.patch({ mapping });
+    this.patch({ mapping, mappingSource: "manual" });
     this.rebuild();
+    this.highlightTargetBone(targetBone || null);
   }
 
   private withRootMapping(
@@ -506,17 +838,35 @@ class AnimationEngine {
   }
 
   applyAutoMap() {
+    let mapping = autoMapBones(this.state.sourceBones, this.state.targetBones);
+    let mappingSource: MappingSource | null =
+      Object.keys(mapping).length > 0 ? "name" : null;
+    if (Object.keys(mapping).length === 0 && this.sourceModel && this.targetModel) {
+      mapping = mapBonesByPosition(this.sourceModel, this.targetModel);
+      mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+    }
+    mapping = this.withRootMapping(mapping, this.sourceModel, this.targetModel);
+    this.patch({ mapping, mappingSource });
+    this.rebuild();
+  }
+
+  /** Força o mapeamento por posição/hierarquia (rigs sem nomes semânticos). */
+  applyPositionMap() {
+    if (!this.sourceModel || !this.targetModel) return;
     const mapping = this.withRootMapping(
-      autoMapBones(this.state.sourceBones, this.state.targetBones),
+      mapBonesByPosition(this.sourceModel, this.targetModel),
       this.sourceModel,
       this.targetModel
     );
-    this.patch({ mapping });
+    this.patch({
+      mapping,
+      mappingSource: Object.keys(mapping).length > 0 ? "position" : null,
+    });
     this.rebuild();
   }
 
   setMappingPreset(mapping: Record<string, string>) {
-    this.patch({ mapping: { ...mapping } });
+    this.patch({ mapping: { ...mapping }, mappingSource: "manual" });
     this.rebuild();
   }
 
@@ -625,7 +975,13 @@ class AnimationEngine {
     const activeClip = active && this.clipByKey.has(active)
       ? active
       : this.clipByKey.keys().next().value ?? null;
-    this.patch({ clips, activeClip });
+    const mappedBones = new Set(Object.values(this.state.mapping)).size;
+    this.patch({
+      clips,
+      activeClip,
+      mappedBones,
+      usableClips: this.clipByKey.size,
+    });
   }
 
   private rebuildMixer() {
@@ -674,7 +1030,57 @@ class AnimationEngine {
     this.previewRoot = preview;
     this.patch({ previewVersion: this.state.previewVersion + 1 });
     this.rebuildMixer();
+    if (this.highlightedBone) this.updateHighlightPosition();
   }
+
+  /** Marca um osso do alvo no viewport (facilita o mapeamento manual). */
+  highlightTargetBone(name: string | null) {
+    this.highlightedBone = name;
+    if (!name) {
+      if (this.highlightMesh) this.highlightMesh.visible = false;
+      return;
+    }
+    if (!this.highlightMesh) {
+      const material = new THREE.MeshBasicMaterial({
+        color: 0xff4fd8,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        opacity: 0.9,
+      });
+      const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), material);
+      mesh.renderOrder = 999;
+      mesh.visible = false;
+      this.highlightMesh = mesh;
+      this.scene.add(mesh);
+    }
+    if (this.targetModel) {
+      const box = new THREE.Box3().setFromObject(this.targetModel.root);
+      const size = box.getSize(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      this.highlightRadius = Math.max(maxDim * 0.018, 0.005);
+      this.highlightMesh.scale.setScalar(this.highlightRadius);
+    }
+    this.updateHighlightPosition();
+  }
+
+  private updateHighlightPosition() {
+    if (!this.highlightMesh) return;
+    if (!this.highlightedBone || !this.previewRoot) {
+      this.highlightMesh.visible = false;
+      return;
+    }
+    const bone = this.previewRoot.getObjectByName(this.highlightedBone);
+    if (!bone) {
+      this.highlightMesh.visible = false;
+      return;
+    }
+    const point = new THREE.Vector3();
+    bone.getWorldPosition(point);
+    this.highlightMesh.position.copy(point);
+    this.highlightMesh.visible = true;
+  }
+
 
   async exportGlb(): Promise<Blob> {
     if (!this.targetModel) throw new Error("carregue um modelo rigado primeiro");

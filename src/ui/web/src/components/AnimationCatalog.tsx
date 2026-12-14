@@ -11,6 +11,7 @@ import {
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
+import { compatibleRigs, KIND_LABEL, RIG_KIND } from "../animation/kinds";
 import { Collapsible } from "./AdvancedSettings";
 import { IconSearch } from "./icons";
 
@@ -78,12 +79,30 @@ export function AnimationCatalog() {
   }
 
   const targetLoaded = state.targetBones.length > 0;
+  const kind = state.targetKind;
+  const compatible =
+    kind && kind !== "other" ? compatibleRigs(catalog.rigs, kind) : [];
 
   return (
     <div className="catalog">
       {!targetLoaded && (
         <div className="catalog-target-warning">
           Carregue o modelo rigado acima para aplicar as animações.
+        </div>
+      )}
+
+      {kind && compatible.length > 0 && (
+        <div className="catalog-compat-hint">
+          Modelo detectado: <b>{KIND_LABEL[kind]}</b> — recomendado:{" "}
+          {compatible.map((rig) => rig.label).join(", ")}.
+        </div>
+      )}
+
+      {kind && compatible.length === 0 && (
+        <div className="catalog-compat-warning">
+          Nenhuma animação do catálogo é compatível com este rig (detectado:{" "}
+          <b>{KIND_LABEL[kind]}</b>). Envie uma animação própria na aba Upload ou
+          tente mapear manualmente outro tipo.
         </div>
       )}
 
@@ -129,10 +148,12 @@ export function AnimationCatalog() {
         </span>
       </div>
 
-      {groups.map((group) => (
+      {groups.map((group) => {
+        const recommended = !!kind && RIG_KIND[group.id] === kind;
+        return (
         <Collapsible
           key={group.id}
-          title={group.label}
+          title={recommended ? `${group.label} · recomendado` : group.label}
           badge={<span className="catalog-group-count">{group.clips.length}</span>}
           defaultOpen
         >
@@ -168,7 +189,8 @@ export function AnimationCatalog() {
             })}
           </div>
         </Collapsible>
-      ))}
+        );
+      })}
 
       {clips.length === 0 && (
         <p className="hint" style={{ padding: "8px 4px" }}>

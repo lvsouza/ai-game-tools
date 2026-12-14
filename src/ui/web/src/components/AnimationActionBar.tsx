@@ -12,13 +12,15 @@ export function AnimationActionBar() {
   const [busy, setBusy] = useState(false);
 
   const selected = state.clips.filter((clip) => clip.selected).length;
-  const ready = state.targetBones.length > 0 && selected > 0;
+  const ready = state.targetBones.length > 0 && state.usableClips > 0;
   const hint =
     state.targetBones.length === 0
-      ? "Envie um modelo rigado"
+      ? "Carregue um modelo rigado"
       : selected === 0
         ? "Selecione ao menos uma animação"
-        : null;
+        : state.usableClips === 0
+          ? "Mapeie os ossos para gerar tracks"
+          : null;
 
   const handleExport = async () => {
     setBusy(true);

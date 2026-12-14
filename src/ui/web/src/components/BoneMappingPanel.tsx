@@ -4,7 +4,7 @@ import { useAnimationState } from "../animation/useAnimation";
 import { slotForBone } from "../animation/engine";
 import { api, type BonePreset } from "../api/client";
 import { useWorkspace } from "../state/store";
-import { IconRefresh, IconTrash } from "./icons";
+import { IconEye, IconRefresh, IconTrash } from "./icons";
 
 /**
  * Correlação de ossos (source→target). Auto-mapeamento por nome/categoria e
@@ -29,6 +29,8 @@ export function BoneMappingPanel() {
   useEffect(() => {
     void loadPresets();
   }, []);
+
+  useEffect(() => () => animationEngine.highlightTargetBone(null), []);
 
   const mappedCount = Object.keys(state.mapping).length;
   const sourceBones = useMemo(() => {
@@ -102,16 +104,34 @@ export function BoneMappingPanel() {
           onClick={() => animationEngine.applyAutoMap()}
           title="Sugere correspondências por nome/categoria"
         >
-          <IconRefresh size={13} /> Auto-mapear
+          <IconRefresh size={13} /> Nomes
         </button>
         <button
           type="button"
           className="btn subtle small"
-          onClick={() => animationEngine.setMappingPreset({})}
+          onClick={() => animationEngine.applyPositionMap()}
+          title="Sugere correspondências por posição/hierarquia (rigs genéricos)"
+        >
+          <IconRefresh size={13} /> Posição
+        </button>
+        <button
+          type="button"
+          className="btn subtle small"
+          onClick={() => {
+            animationEngine.setMappingPreset({});
+            animationEngine.highlightTargetBone(null);
+          }}
         >
           Limpar
         </button>
       </div>
+
+      {state.mappingSource === "position" && (
+        <p className="hint">
+          Mapeamento automático por posição aplicado. Revise os ossos e use o olho
+          para destacar o destino no viewport.
+        </p>
+      )}
 
       <input
         type="text"
@@ -124,6 +144,7 @@ export function BoneMappingPanel() {
       <div className="bone-map-list">
         {sourceBones.map((bone) => {
           const slot = slotForBone(bone);
+          const mapped = state.mapping[bone];
           return (
             <div key={bone} className="bone-map-row">
               <div className="bone-map-source" title={bone}>
@@ -131,7 +152,7 @@ export function BoneMappingPanel() {
                 {slot && <span className="bone-map-slot">{slot}</span>}
               </div>
               <select
-                value={state.mapping[bone] || ""}
+                value={mapped || ""}
                 onChange={(event) =>
                   animationEngine.setMapping(bone, event.target.value)
                 }
@@ -143,6 +164,15 @@ export function BoneMappingPanel() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                className="icon-btn bone-map-eye"
+                title="Destacar osso alvo no viewport"
+                disabled={!mapped}
+                onClick={() => animationEngine.highlightTargetBone(mapped || null)}
+              >
+                <IconEye size={13} />
+              </button>
             </div>
           );
         })}

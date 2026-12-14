@@ -191,6 +191,16 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 - Estado da fonte no motor: `sourceKind: "upload" | "catalog"`, `sourceRig`,
   `catalogKey`. O efeito de limpeza só zera a fonte de **upload**; trocar para o
   catálogo não apaga a seleção de forma inesperada.
+- **Mapeamento/alvo**: o rig do SkinTokens sai com ossos genéricos (`bone_N`).
+  Quando o auto-map por nome falha, o motor aplica automaticamente o
+  **auto-map por posição/hierarquia** (`mapBonesByPosition`) e marca
+  `mappingSource: "position"`; o botão **Posição** refaz e o **Nomes** tenta por
+  nomes. O painel mostra a contagem e o botão de olho destaca o osso-alvo no
+  viewport (`highlightTargetBone`).
+- **Compatibilidade**: o alvo é classificado (`humanoid`/`quadruped`/`bird`/
+  `other`). O catálogo recomenda os grupos compatíveis e mostra um **aviso**
+  quando nenhum grupo serve (`src/animation/kinds.ts`). Se não houver tracks,
+  o rodapé desabilita o export com dica.
 - `server.py` serve `.glb`/`.gltf`/`.bin` estáticos com MIME próprio; o
   catálogo é gerado por `build/vendor-mesh2motion-animations.py` (commit pinado).
 

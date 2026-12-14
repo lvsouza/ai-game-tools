@@ -2162,9 +2162,19 @@ img {
 
 .bone-map-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
+}
+
+.bone-map-eye {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.bone-map-eye:disabled {
+  opacity: 0.35;
 }
 
 .bone-map-source {
@@ -2348,4 +2358,26 @@ img {
   padding: 10px;
   color: var(--text-2);
   font-size: 12px;
+}
+
+
+/* Compatibilidade do catálogo com o tipo de rig detectado */
+.catalog-compat-hint,
+.catalog-compat-warning {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.catalog-compat-hint {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+
+.catalog-compat-warning {
+  border: 1px solid rgba(255, 159, 67, 0.45);
+  background: rgba(255, 159, 67, 0.08);
+  color: #ffb070;
 }

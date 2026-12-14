@@ -121,6 +121,19 @@ export function AnimationTool() {
         </p>
       )}
 
+      {state.targetBones.length > 0 && state.sourceBones.length > 0 && (
+        <p className={`hint${state.usableClips === 0 ? " anim-error" : ""}`}>
+          Mapeamento: {state.mappedBones} ossos · {state.usableClips} clipe
+          {state.usableClips === 1 ? "" : "s"} com tracks.
+          {state.mappingSource === "position"
+            ? " Auto-mapeamento por posição aplicado — revise no painel."
+            : ""}
+          {state.usableClips === 0
+            ? " Nenhum track gerado: use Auto-mapear (posição) ou mapeie manualmente."
+            : ""}
+        </p>
+      )}
+
       {state.targetBones.length > 0 && (
         <SettingsCard title="Retarget">
           <FieldRenderer
