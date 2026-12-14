@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:catalog-cli": "node scripts/decompress-animation-catalog.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

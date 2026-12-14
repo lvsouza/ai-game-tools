@@ -220,7 +220,12 @@ function ToolViewport({ job, toolId, selectedArtifact }: ToolViewportProps) {
     );
   }
 
-  if (toolId === "model3d.create" || toolId === "model3d.shape" || toolId === "model3d.texture") {
+  if (
+    toolId === "model3d.create" ||
+    toolId === "model3d.shape" ||
+    toolId === "model3d.texture" ||
+    toolId === "animation.retarget"
+  ) {
     const previews = images;
     const model =
       selectedArtifact?.type === "model" ? selectedArtifact : models[0];

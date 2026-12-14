@@ -111,7 +111,7 @@ tool_label() {
     pipertts) printf '%s\n' "Fala (Piper TTS)" ;;
     skintokensrig) printf '%s\n' "Rig (SkinTokens)" ;;
     trellis2model) printf '%s\n' "3D (TRELLIS.2)" ;;
-    meshtools) printf '%s\n' "Malha (Blender)" ;;
+    meshtools) printf '%s\n' "Blender (malha/animação)" ;;
     *) printf '%s\n' "$1" ;;
   esac
 }
@@ -199,6 +199,7 @@ ui_tool_for() {
     trellis2model:create|trellis2model:generate) printf '%s\n' "model3d.create" ;;
     meshtools:cleanup|meshtools:clean) printf '%s\n' "mesh.cleanup" ;;
     meshtools:lod|meshtools:levels) printf '%s\n' "mesh.lod" ;;
+    meshtools:animation|meshtools:anim|meshtools:retarget) printf '%s\n' "animation.retarget" ;;
     skintokensrig:rig) printf '%s\n' "rig.create" ;;
     *) return 1 ;;
   esac
@@ -348,6 +349,8 @@ cmd_model3d() {
     serve|server|--serve|--server) serve_guard ;;
     ""|help|-h|--help) help_model3d ;;
     -*) run_tool trellis2model generate "$@" ;;
+    cleanup|clean|watertight|water-tight) run_tool meshtools cleanup "$@" ;;
+    lod|levels) run_tool meshtools lod "$@" ;;
     shape|texture|texture-mesh|texture_mesh|background|post|preview|artifacts|jobs|models|model|devices|list-devices|info|inspect|metadata|schema|docs|version)
       run_tool trellis2model "$sub" "$@" ;;
     *) run_tool trellis2model generate "$sub" "$@" ;;
@@ -364,6 +367,19 @@ cmd_mesh() {
     schema) run_tool meshtools schema "$@" ;;
     ""|help|-h|--help) help_mesh ;;
     *) die "comando de malha desconhecido: $sub (use: cleanup, lod, inspect)" ;;
+  esac
+}
+
+cmd_animation() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    create|retarget|anim) run_tool meshtools animation create "$@" ;;
+    catalog|clips|list|search) run_tool meshtools animation catalog "$@" ;;
+    inspect|info) run_tool meshtools animation inspect "$@" ;;
+    schema) run_tool meshtools schema "$@" ;;
+    ""|help|-h|--help) help_animation ;;
+    *) die "comando de animação desconhecido: $sub (use: create, catalog, inspect)" ;;
   esac
 }
 
@@ -480,12 +496,13 @@ GRUPOS
   image create    texto -> imagem (FLUX.2, Vulkan)
   image edit      imagem + prompt -> imagem editada
   model3d create  imagem -> GLB texturizado (TRELLIS.2, ROCm)
+  animation create rig + clipes -> GLB animado (Blender, CPU)
   mesh cleanup    malha -> watertight/limpa (Blender, CPU)
   mesh lod        malha -> LODs GLB + lods.json (Blender, CPU)
   rig create      malha -> esqueleto + skin (SkinTokens, ROCm)
 
 AJUDA POR FERRAMENTA
-  aigametools help audio|image|model3d|mesh|rig   opções completas de cada grupo
+  aigametools help audio|image|model3d|mesh|rig|animation   opções completas de cada grupo
   aigametools <grupo> <ação> --help          referência do motor (sd-cli etc.)
 
 REGISTRO E HISTÓRICO (CLI <-> UI)
@@ -736,6 +753,11 @@ Imagem para 3D:
     --texture-fill gpu|telea
     --alpha-mask
 
+Pós-processamento de malha (Blender, CPU):
+    model3d cleanup|watertight MALHA -o SAIDA.glb [--mode preserve|solid] [--target-faces N]
+    model3d lod MALHA -o SAIDA_lod0.glb [--preset desktop] [--levels N]
+    (equivalentes a: aigametools mesh cleanup|lod; use 'aigametools help mesh')
+
 REGISTRO E HISTÓRICO (CLI <-> UI)
   Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
   nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
@@ -792,6 +814,42 @@ REGISTRO E HISTÓRICO (CLI <-> UI)
 
   No LOD, o -o é o LOD0 e os demais níveis ficam ao lado (_lod1, _lod2…),
   junto de lods.json e dos normal maps.
+
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
+help_animation() {
+  cat <<'EOF'
+aigametools animation — retarget de animações (Blender headless)
+
+Criar animação:
+    TARGET_(GLB/.GLTF/.FBX)  *
+    -o SAIDA.glb
+    --source ANIM.glb                 arquivo com um ou mais clipes
+    --catalog ID[,ID...]              clipes do catálogo Mesh2Motion
+    --catalog-dir DIR                 catálogo descomprimido (opcional)
+    --mode retarget|simple
+    --map auto|names|position
+    --bone-map ORIGEM=ALVO[,ORIGEM=ALVO...]
+    --mapping-file JSON
+    --clips all|first|NOME[,NOME...]
+    --target-clips all|none|NOME[,NOME...]
+    --root-motion / --no-root-motion
+
+Catálogo:
+    aigametools animation catalog list   [--rig human] [--query walk] [--json]
+    aigametools animation catalog search walk
+
+Inspecionar GLB:
+    aigametools animation inspect SAIDA.glb --json
+
+Notas:
+  * A animação roda no Blender embutido; não usa GPU.
+  * O catálogo é descomprimido em build time (animation-catalog-cli).
+  * Fonte .glb com EXT_meshopt_compression não é importável pelo Blender; use
+    o catálogo CLI ou um GLB sem essa extensão.
+  * Toda criação com -o é registrada no histórico/Assets da UI.
 
 A UI única com todos os formulários: aigametools ui
 EOF
@@ -946,13 +1004,14 @@ Ferramentas:
   pipertts        fala (Piper)
   skintokensrig   rigging (SkinTokens)
   trellis2model   3D (TRELLIS.2)
-  meshtools       pós-processamento de malha (Blender)
+  meshtools       pós-processamento e animação (Blender)
 
 Comandos:
   audio speak|music|effect
   image create|edit
-  model3d create|shape|texture|texture-mesh|preview|artifacts
+  model3d create|shape|texture|texture-mesh|preview|artifacts|cleanup|watertight|lod
   mesh cleanup|lod|inspect
+  animation create|catalog|inspect
   rig create
   ui
   deps status|install|remove   (somente no container)
@@ -1002,6 +1061,7 @@ schema_main() {
     model3d|3d) run_tool trellis2model schema "$@" ;;
     rig) run_tool skintokensrig schema "$@" ;;
     mesh) run_tool meshtools schema "$@" ;;
+    animation) run_tool meshtools schema "$@" ;;
     acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
       run_tool "$group" schema "$@" ;;
     *) die "grupo desconhecido: $group" ;;
@@ -1049,6 +1109,7 @@ case "$cmd" in
   image) cmd_image "$@" ;;
   model3d|3d) cmd_model3d "$@" ;;
   mesh|meshtools) cmd_mesh "$@" ;;
+  animation|anim) cmd_animation "$@" ;;
   rig|rigging) cmd_rig "$@" ;;
   ui|web) ui_main "$@" ;;
   deps|dependencies) deps_main "$@" ;;
@@ -1066,6 +1127,7 @@ case "$cmd" in
       image) help_image ;;
       model3d) help_model3d ;;
       mesh) help_mesh ;;
+      animation) help_animation ;;
       rig) help_rig ;;
       ""|-h|--help) help_main ;;
       *) help_main ;;

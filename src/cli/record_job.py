@@ -207,11 +207,12 @@ class JobRecorder:
         started = self._start_epoch
         slug = self.ui_tool.replace(".", "-")
         paths: list[str] = []
-        primary = os.path.abspath(meta.get("output") or "")
+        primary = os.path.abspath(meta.get("output") or "") if meta.get("output") else ""
+        out_dir = os.path.dirname(primary) if primary else ""
         sources: list[tuple[str, str, bool]] = []
-        if primary and os.path.isfile(primary):
-            sources.append((os.path.basename(primary), primary, True))
-            out_dir = os.path.dirname(primary)
+        if out_dir and os.path.isdir(out_dir):
+            if primary and os.path.isfile(primary):
+                sources.append((os.path.basename(primary), primary, True))
             for name in sorted(os.listdir(out_dir)):
                 candidate = os.path.join(out_dir, name)
                 if candidate == primary or not os.path.isfile(candidate):
@@ -221,6 +222,9 @@ class JobRecorder:
                 if os.path.getmtime(candidate) < started - 5:
                     continue
                 sources.append((name, candidate, False))
+            if sources and not any(item[2] for item in sources):
+                name, src, _ = sources[0]
+                sources[0] = (name, src, True)
         for index, (name, src, is_primary) in enumerate(sources):
             ext = os.path.splitext(src)[1]
             if is_primary:

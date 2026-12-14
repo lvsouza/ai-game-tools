@@ -22,10 +22,16 @@ Há dois artefatos:
 | `aigametools rig create` | SkinTokens | rigging de malhas (ROCm) |
 | `aigametools model3d create` | TRELLIS.2 | imagem → 3D (ROCm) |
 | `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
+| `aigametools animation create` | Blender headless | retarget de animações (CPU) |
 
 As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) aparecem no rodapé do
 viewport do Shape (e de qualquer GLB), ao lado de *Rigar/Animar*: limpam o modelo
 e geram LODs com `lods.json` e normal maps. Não ocupam a barra lateral.
+
+A mesma capacidade de animação da aba do navegador está disponível na CLI via
+`aigametools animation create`, com clipes de arquivo ou do catálogo Mesh2Motion.
+Os aliases `model3d cleanup|watertight|lod` também apontam para as ferramentas
+de malha.
 
 A aba **Animação** (`animation.create`) roda inteiramente no navegador: carregue
 um modelo rigado (ex.: saída do `rig create`), envie um GLB/GLTF/FBX com clipes
@@ -50,6 +56,10 @@ aigametools mesh cleanup modelo.glb -o modelo_clean.glb            # watertight/
 aigametools mesh cleanup modelo.glb -o modelo_solid.glb --mode solid
 aigametools mesh lod modelo.glb -o modelo_lod0.glb --preset mobile  # LOD0..N + lods.json
 aigametools mesh inspect modelo.glb --json
+
+aigametools animation create modelo_rigado.glb --catalog horse/walk -o animado.glb
+aigametools animation create modelo_rigado.glb --source clipes.glb -o animado.glb
+aigametools animation catalog list --rig human --query walk
 ```
 
 ## Layout

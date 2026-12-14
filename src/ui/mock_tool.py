@@ -165,6 +165,13 @@ def main(argv: list[str]) -> int:
         log("mock: wrote texture artifacts")
         return 0
 
+    if tool == "animation.retarget":
+        write_glb(os.path.join(job_dir, "animation.glb"))
+        with open(os.path.join(job_dir, "animation.report.json"), "w", encoding="utf-8") as handle:
+            json.dump({"clips": [{"name": "mock"}]}, handle)
+        log("mock: wrote animation artifact")
+        return 0
+
     if tool.startswith("mesh."):
         if tool == "mesh.cleanup":
             write_glb(os.path.join(job_dir, "model_clean.glb"))

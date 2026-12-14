@@ -3028,6 +3028,158 @@
     "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens."
    }
   },
+  "animation.retarget":   {
+   "label": "Animação (retarget)",
+   "category": "animation",
+   "stage": "animation",
+   "description": "Aplica clipes em um rig com Blender headless (arquivo ou catálogo Mesh2Motion).",
+   "command": [
+    "animation",
+    "create"
+   ],
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
+    "glob": "*.glb"
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*.glb"
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json"
+    }
+   ],
+   "fields": [
+    {
+     "name": "target",
+     "label": "Modelo rigado (.glb/.gltf/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.gltf,.fbx",
+     "required": true,
+     "group": "primary",
+     "tooltip": "Malha com esqueleto (saída do Rig)."
+    },
+    {
+     "name": "source",
+     "label": "Animação de origem (.glb/.gltf/.fbx)",
+     "type": "file",
+     "arg": "--source",
+     "accept": ".glb,.gltf,.fbx",
+     "group": "primary",
+     "tooltip": "Arquivo com um ou mais clipes. Alternativa ao catálogo."
+    },
+    {
+     "name": "catalog",
+     "label": "Clipes do catálogo",
+     "type": "text",
+     "arg": "--catalog",
+     "placeholder": "horse/walk,human/idle",
+     "group": "primary",
+     "tooltip": "IDs separados por vírgula (use animation catalog list para ver)."
+    },
+    {
+     "name": "mode",
+     "label": "Modo de retarget",
+     "type": "select",
+     "arg": "--mode",
+     "options": [
+      "retarget",
+      "simple"
+     ],
+     "default": "retarget",
+     "optionLabels": {
+      "retarget": "Compensar rest-pose (recomendado)",
+      "simple": "Copiar rotações"
+     },
+     "group": "primary"
+    },
+    {
+     "name": "map",
+     "label": "Mapeamento de ossos",
+     "type": "select",
+     "arg": "--map",
+     "options": [
+      "auto",
+      "names",
+      "position"
+     ],
+     "default": "auto",
+     "optionLabels": {
+      "auto": "Automático",
+      "names": "Por nome",
+      "position": "Por posição"
+     },
+     "group": "primary"
+    },
+    {
+     "name": "root_motion",
+     "label": "Aplicar root motion",
+     "type": "checkbox",
+     "arg": "--root-motion",
+     "false_arg": "--no-root-motion",
+     "default": true,
+     "omit_true": true,
+     "group": "primary"
+    },
+    {
+     "name": "clips",
+     "label": "Clipes de origem",
+     "type": "text",
+     "arg": "--clips",
+     "default": "all",
+     "placeholder": "all | first | Walk,Run",
+     "group": "advanced",
+     "tooltip": "Quais clipes do arquivo fonte retargetar."
+    },
+    {
+     "name": "target_clips",
+     "label": "Clipes já no alvo",
+     "type": "text",
+     "arg": "--target-clips",
+     "default": "all",
+     "placeholder": "all | none | Idle",
+     "group": "advanced",
+     "tooltip": "Preserva clipes existentes no modelo alvo."
+    },
+    {
+     "name": "bone_map",
+     "label": "Mapa manual de ossos",
+     "type": "text",
+     "arg": "--bone-map",
+     "placeholder": "Hips=bone_0,Spine=bone_1",
+     "group": "advanced",
+     "tooltip": "Pares origem=alvo separados por vírgula."
+    },
+    {
+     "name": "mapping_file",
+     "label": "Arquivo de mapeamento JSON",
+     "type": "file",
+     "arg": "--mapping-file",
+     "accept": ".json",
+     "group": "advanced"
+    },
+    {
+     "name": "catalog_dir",
+     "label": "Diretório do catálogo",
+     "type": "text",
+     "arg": "--catalog-dir",
+     "placeholder": "animation-catalog-cli",
+     "group": "advanced",
+     "tooltip": "Vazio usa o catálogo descomprimido embutido."
+    }
+   ],
+   "ui": {
+    "icon": "animation",
+    "tagline": "Retarget de animações no Blender, com catálogo Mesh2Motion.",
+    "hidden": true
+   }
+  },
   "animation.create": {
    "label": "Animação",
    "category": "animation",

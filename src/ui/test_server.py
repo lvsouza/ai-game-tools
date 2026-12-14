@@ -420,6 +420,34 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.glb")))
         self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.report.json")))
 
+    def test_cli_batch_outputs_publish_without_base_file(self) -> None:
+        ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
+        job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
+        for name in ("lanca_0.png", "lanca_1.png"):
+            with open(os.path.join(ws, name), "wb") as handle:
+                handle.write(b"png")
+        job = {
+            "id": "test-cli-batch",
+            "tool": "image.create",
+            "origin": "cli",
+            "workspace": ws,
+            "job_dir": job_dir,
+            "output": "lanca.png",
+            "started": server.now_iso(),
+            "artifacts": [],
+            "log": [],
+        }
+        self.manager._collect_cli_output(job)
+        self.assertTrue(os.path.isfile(os.path.join(job_dir, "lanca_0.png")))
+        self.assertTrue(os.path.isfile(os.path.join(job_dir, "lanca_1.png")))
+
+        tool_cfg = self.manager.tools["image.create"]
+        artifacts, errors = self.manager._publish_artifacts(job, tool_cfg)
+        self.assertEqual(errors, [])
+        images = [artifact for artifact in artifacts if artifact["type"] == "image"]
+        self.assertEqual(len(images), 2, artifacts)
+        self.assertEqual(sum(1 for artifact in images if artifact["primary"]), 1)
+
     def test_cli_primary_with_arbitrary_name_is_published(self) -> None:
         ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
         job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
@@ -550,6 +578,7 @@ class UITestCase(unittest.TestCase):
             "model3d.background": {"image": path},
             "mesh.cleanup": {"mesh": path},
             "mesh.lod": {"mesh": path},
+            "animation.retarget": {"target": path, "catalog": "horse/walk"},
             "rig.create": {"input": path},
         }
         for tool, values in cases.items():

@@ -76,6 +76,7 @@ USO
 COMANDOS
   cleanup   limpa a malha (merge, buracos, degenerados, faces internas, decimação)
   lod       gera níveis LOD (GLB + lods.json), com bake de normal map opcional
+  animation retarget de animações para um rig (arquivo ou catálogo Mesh2Motion)
   inspect   relatório de qualidade (watertight, non-manifold, componentes)
   schema    schema JSON dos comandos
   help      esta ajuda
@@ -95,6 +96,7 @@ cmd="${1:-help}"; [ $# -gt 0 ] && shift || true
 case "$cmd" in
   cleanup|clean) run_script cleanup.py "$@" ;;
   lod|levels) run_script lod.py "$@" ;;
+  animation|anim|retarget) run_script animation.py "$@" ;;
   inspect|info|metadata) run_script inspect.py "$@" ;;
   schema)
     [ -f "$SCHEMA" ] || die "schema.json not found in the payload"

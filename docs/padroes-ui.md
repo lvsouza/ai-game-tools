@@ -65,6 +65,7 @@ Fonte única de verdade: `useArtifactActions(artifact, sourceToolId)` em
 | GLB do Rig | "Animar este modelo" | `animation.create` → `target` |
 | GLB (Shape/Textura/Rig/Animação) | "Deixar watertight" | `mesh.cleanup` → `mesh` |
 | GLB (Shape/Textura/Rig/Animação) | "Gerar LODs" | `mesh.lod` → `mesh` |
+| GLB rigado (CLI/Assets) | (histórico) | `animation.retarget` (oculto, server-side) |
 | GLB da Animação | "Adicionar mais animações" | `animation.create` → `target` |
 | Fala / Sound Effect | "Usar como referência musical" | `audio.music` → `reference_audio` |
 | GLB do Rig / WAV da Música | (endpoint — só download) | — |
@@ -97,6 +98,11 @@ sem item no ToolRail: cadastre a tool em `tools.json` (fora de `categories`) com
 `ui.hidden: true`, uma tela em `tools/<Tool>Tool.tsx` e a cadeia em
 `useArtifactActions`. O clique navega para a tela de configuração, como
 "Animar este modelo". O `ToolRail` ignora `ui.hidden`.
+
+Ferramentas server-side ocultas também podem existir só para o histórico da CLI
+(ex.: `animation.retarget`, que roda o retarget no Blender e publica o GLB). A
+aba **Animação** client-side continua separada; o tool oculto não aparece no rail
+e o viewport mostra o GLB como modelo 3D.
 
 ## Viewport
 

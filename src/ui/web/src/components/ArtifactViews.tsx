@@ -166,6 +166,8 @@ export function useArtifactActions(
         "model3d.texture",
         "mesh.cleanup",
         "mesh.lod",
+        "animation.retarget",
+        "animation.create",
       ];
       if (sourceToolId && meshSources.includes(sourceToolId)) {
         // Pós-processamento no rodapé do viewport, junto de Rigar/Animar.
@@ -177,7 +179,9 @@ export function useArtifactActions(
         sourceToolId === "model3d.shape" ||
         sourceToolId === "model3d.texture" ||
         sourceToolId === "mesh.cleanup" ||
-        sourceToolId === "mesh.lod"
+        sourceToolId === "mesh.lod" ||
+        sourceToolId === "animation.retarget" ||
+        sourceToolId === "animation.create"
       ) {
         // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
         chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");

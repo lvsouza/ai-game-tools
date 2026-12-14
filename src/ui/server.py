@@ -1143,16 +1143,18 @@ class JobManager:
         job_dir — copia o resultado (e auxiliares vizinhos que casem com os
         globs do tools.json) para dentro do job_dir antes da publicação."""
         output = self._resolve_job_output(job)
-        if not output or not os.path.isfile(output):
-            return
         job_dir = os.path.abspath(job["job_dir"])
-        if os.path.dirname(output) == job_dir:
+        out_dir = os.path.dirname(output) if output else ""
+        if not out_dir or not os.path.isdir(out_dir):
             return
-        try:
-            shutil.copy2(output, os.path.join(job_dir, os.path.basename(output)))
-        except OSError as exc:
-            print(f"aigametools: falha ao copiar saída CLI: {exc}", file=sys.stderr, flush=True)
+        if os.path.abspath(out_dir) == job_dir:
             return
+        output_abs = os.path.abspath(output) if output else ""
+        if output_abs and os.path.isfile(output_abs):
+            try:
+                shutil.copy2(output_abs, os.path.join(job_dir, os.path.basename(output_abs)))
+            except OSError as exc:
+                print(f"aigametools: falha ao copiar saída CLI: {exc}", file=sys.stderr, flush=True)
         tool_cfg = self.tools.get(str(job.get("tool") or ""), {})
         patterns = [str(spec.get("glob") or "") for spec in (tool_cfg.get("artifacts") or []) if spec.get("glob")]
         if not patterns:
@@ -1166,10 +1168,9 @@ class JobManager:
                 start_epoch = calendar.timegm(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
             except ValueError:
                 start_epoch = 0.0
-        out_dir = os.path.dirname(output)
         for name in os.listdir(out_dir):
             path = os.path.join(out_dir, name)
-            if not os.path.isfile(path) or os.path.abspath(path) == output:
+            if not os.path.isfile(path) or os.path.abspath(path) == output_abs:
                 continue
             if not any(fnmatch.fnmatch(name, pattern) for pattern in patterns):
                 continue

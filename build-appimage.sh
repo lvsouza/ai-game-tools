@@ -242,6 +242,22 @@ print_plan() {
   printf '\n  (modo --prepare: nada será buildado)\n'
 }
 
+build_animation_catalog_cli() {
+  local web="$SRC_DIR/ui/web"
+  [ -f "$web/scripts/decompress-animation-catalog.mjs" ] || return 0
+  if ! check_cmd node; then
+    warn "node ausente; catálogo de animação da CLI não será gerado"
+    return 0
+  fi
+  if [ ! -d "$web/node_modules" ]; then
+    warn "node_modules ausente; pulei a descompressão do catálogo de animação"
+    return 0
+  fi
+  log "catálogo de animação (CLI, sem meshopt)"
+  ( cd "$web" && node scripts/decompress-animation-catalog.mjs ) \
+    || warn "falha ao descomprimir o catálogo de animação"
+}
+
 build_tool() {
   local tool="$1"
   local src="$SRC_DIR/${TOOL_SRC[$tool]}"
@@ -492,6 +508,7 @@ main() {
     log "pulando build do frontend (--skip-web)"
     [ -f "$SRC_DIR/ui/dist/index.html" ] || die "src/ui/dist ausente; rode sem --skip-web"
   fi
+  build_animation_catalog_cli
 
   if [ "$SKIP_BUILD" = "0" ]; then
     local tool

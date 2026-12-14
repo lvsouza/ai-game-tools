@@ -46,3 +46,17 @@ sem reescala automática.
 
 - `MESHTOOLS_BLENDER`: caminho explícito do binário do Blender.
 - `MESHTOOLS_DATA_DIR`: config/scripts/temp do Blender (padrão no data dir).
+
+## Animação (retarget)
+
+O comando `meshtools animation create TARGET.glb` aplica clipes em um rig
+usando o mesmo Blender embutido. Fontes aceitas: arquivo `.glb/.gltf/.fbx` com
+clipes ou o catálogo Mesh2Motion (`--catalog human/walk`).
+
+- `--map auto|names|position` e `--bone-map origem=alvo` controlam o mapeamento.
+- `--mode retarget` compensa a rest-pose; `simple` copia as rotações locais.
+- `--root-motion/--no-root-motion` controla a translação do osso raiz.
+- `animation catalog list|search` lê o catálogo; `animation inspect` resume um GLB.
+- O catálogo original usa `EXT_meshopt_compression`, que o Blender não importa.
+  A build gera `ui/dist/animation-catalog-cli` descomprimido com
+  `src/ui/web/scripts/decompress-animation-catalog.mjs`.
