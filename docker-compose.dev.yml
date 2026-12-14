@@ -45,7 +45,7 @@ services:
       - ./.dev-workspace:/data/workspace
       - aigametools-dev-state:/data/state
       # runtimes por ferramenta (sd-cli, venvs, CLIs) do staging do AppImage
-      - ./.build-aigametools/AppDir/usr/share/aigametools/tools:/opt/aigametools/tools
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools:/opt/aigametools/tools:ro
       # pesos: o dispatcher (modo container) procura em /data/state/tools/<tool>/
       # models (piper: voices) — montamos o staging direto nesses caminhos,
       # sem copiar nada
