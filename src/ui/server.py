@@ -966,19 +966,21 @@ class JobManager:
             primary_globs.append(str(output_cfg["glob"]))
         primary_source = os.path.abspath(job.get("output") or "")
         primary_rel = None
-        if primary_globs:
+        # Respeita a ordem de `output.globs`: o primeiro padrão que casar vence.
+        # Isso evita que um shape cru (`shape/*/mesh.glb`) ofusque o modelo
+        # texturizado (`texture/*/model.glb`) só por ordem alfabética.
+        for pattern in primary_globs:
             primary_rel = next(
                 (
                     rel
                     for rel, _path in sources
-                    if any(
-                        fnmatch.fnmatch(rel, str(pattern))
-                        or fnmatch.fnmatch(os.path.basename(rel), str(pattern))
-                        for pattern in primary_globs
-                    )
+                    if fnmatch.fnmatch(rel, str(pattern))
+                    or fnmatch.fnmatch(os.path.basename(rel), str(pattern))
                 ),
                 None,
             )
+            if primary_rel is not None:
+                break
         if primary_rel is None:
             primary_rel = next(
                 (rel for rel, path in sources if os.path.abspath(path) == primary_source),

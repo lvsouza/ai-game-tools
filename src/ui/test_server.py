@@ -542,6 +542,32 @@ class UITestCase(unittest.TestCase):
             os.path.isfile(os.path.join(texture_job["job_dir"], "background", "mock", "rgba.png"))
         )
 
+    def test_staged_shape_prefers_textured_model_as_primary(self) -> None:
+        job_dir = tempfile.mkdtemp(prefix="ui-shape-", dir=self.data_dir)
+        shape_dir = os.path.join(job_dir, "shape", "mock")
+        texture_dir = os.path.join(job_dir, "texture", "mock")
+        os.makedirs(shape_dir)
+        os.makedirs(texture_dir)
+        with open(os.path.join(shape_dir, "mesh.glb"), "wb") as handle:
+            handle.write(b"raw-shape")
+        with open(os.path.join(texture_dir, "model.glb"), "wb") as handle:
+            handle.write(b"textured-model")
+
+        job = {
+            "id": "shape-test",
+            "tool": "model3d.shape",
+            "job_dir": job_dir,
+            "output": None,
+        }
+        artifacts, errors = self.manager._publish_artifacts(
+            job, self.manager.tools["model3d.shape"]
+        )
+        self.assertEqual(errors, [])
+        primary = next(a for a in artifacts if a.get("primary"))
+        with open(primary["path"], "rb") as handle:
+            self.assertEqual(handle.read(), b"textured-model")
+        self.assertTrue(any(a["path"].endswith("-shape-mock-mesh.glb") for a in artifacts))
+
     def test_invalid_workspace_is_rejected(self) -> None:
         data_dir = tempfile.mkdtemp(prefix="ui-invalid-", dir=BASE_TMP)
         try:

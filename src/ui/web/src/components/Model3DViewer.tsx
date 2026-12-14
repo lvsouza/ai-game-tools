@@ -2,7 +2,34 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { IconRotate, IconBone, IconCube } from "./icons";
+
+/**
+ * Malhas de shape exportadas só com POSITION chegam sem normais e sem
+ * material. Sem isso o material default do glTF (metalness=1) renderiza
+ * preto/vazado no three.js — enquanto no Blender aparece normal.
+ */
+function prepareMesh(object: THREE.Object3D) {
+  const mesh = object as THREE.Mesh;
+  if (!mesh.isMesh || !mesh.geometry) return;
+
+  if (!mesh.geometry.attributes.normal) {
+    mesh.geometry.computeVertexNormals();
+  }
+
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  for (const material of materials) {
+    const standard = material as THREE.MeshStandardMaterial | undefined;
+    if (!standard || standard.map) continue;
+    if (standard.metalness !== undefined) {
+      standard.metalness = 0;
+      standard.roughness = 0.9;
+      standard.side = THREE.DoubleSide;
+      standard.needsUpdate = true;
+    }
+  }
+}
 
 export interface Model3DViewerProps {
   url: string;
@@ -95,6 +122,13 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
+    // Ambiente neutro: evita que materiais metálicos/default (metalness=1)
+    // fiquem pretos por falta de reflexos, como ocorria com os shapes crus.
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const environmentTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = environmentTarget.texture;
+    scene.environmentIntensity = 0.6;
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.autoRotate = true;
@@ -122,6 +156,7 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
         if (disposed) return;
         const root = gltf.scene;
         rootRef.current = root;
+        root.traverse(prepareMesh);
         scene.add(root);
 
         // Skeleton helpers (kept invisible until toggled).
@@ -199,6 +234,8 @@ export function Model3DViewer({ url, name, skeleton }: Model3DViewerProps) {
       cancelAnimationFrame(raf);
       observer.disconnect();
       controls.dispose();
+      environmentTarget.dispose();
+      pmrem.dispose();
       renderer.dispose();
       rootRef.current?.traverse((object) => {
         const mesh = object as THREE.Mesh;
