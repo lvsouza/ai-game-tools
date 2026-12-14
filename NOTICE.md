@@ -18,9 +18,18 @@ pertencem aos seus respectivos donos.
 | MOSS-TTS / MOSS SoundEffect v2 | OpenMOSS | https://github.com/OpenMOSS/MOSS-TTS | `6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0` | efeitos sonoros |
 | SkinTokens | VAST-AI-Research | https://github.com/VAST-AI-Research/SkinTokens | `273b691d35989d71cd17ff2895fdc735097b92d1` | rigging de malhas |
 | TRELLIS.2 (consumer fork) | Microsoft / 4lbi3 | https://github.com/4lbi3/trellis2-consumer | `577fb7c8f57be2202d149188059ed5f76610f1a9` | imagem → 3D |
+| Blender (headless, 4.5 LTS) | Blender Foundation | https://www.blender.org | `4.5.9` | limpeza/watertight e LODs |
 | stable-diffusion.cpp | leejet | https://github.com/leejet/stable-diffusion.cpp | `da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723` | inferência FLUX |
 | Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | síntese de fala |
 | piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | — | vozes ONNX |
+
+### Blender (GPL-3.0)
+
+O runtime `meshtools` embute o Blender 4.5 LTS oficial. O Blender é distribuído
+sob **GPL-3.0**; os scripts em `src/tools/mesh-tools/appimage/scripts/` usam a
+API Python (`bpy`) e são disponibilizados sob **GPL-3.0-or-later** para manter a
+compatibilidade. O conteúdo gerado pelos scripts (GLBs, relatórios, normal maps)
+não é afetado pela licença do Blender.
 
 ## Pesos e modelos
 

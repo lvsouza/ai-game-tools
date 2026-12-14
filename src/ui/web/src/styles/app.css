@@ -368,6 +368,7 @@
   min-height: 0;
   background: var(--viewport);
   position: relative;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
 }
@@ -541,12 +542,16 @@
 .viewport-actions {
   position: absolute;
   bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 7px 10px;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
   border-radius: 999px;
   background: rgba(15, 17, 23, 0.82);
   border: 1px solid var(--border-strong);
@@ -554,6 +559,9 @@
   box-shadow: var(--shadow-1);
   z-index: 10;
   animation: fade-up var(--t-fast) var(--ease) both;
+}
+.viewport-actions > *:not(.va-name) {
+  flex: none;
 }
 .viewport-actions .icon-btn {
   width: 32px;
@@ -571,10 +579,82 @@
   align-items: center;
   gap: 6px;
   padding-right: 6px;
-  max-width: 260px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(200px, 22vw);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.va-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.va-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  min-width: 210px;
+  max-width: min(280px, calc(100vw - 40px));
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(15, 17, 23, 0.96);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 20;
+  animation: fade-up var(--t-fast) var(--ease) both;
+}
+.va-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.va-menu-item span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.va-menu-item svg {
+  flex: none;
+  color: var(--text-2);
+}
+.va-menu-item:hover {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.va-menu-item:hover svg {
+  color: var(--accent-2);
+}
+
+/* O viewport pode ficar estreito com os painéis abertos: some com os rótulos
+   e o nome do arquivo antes que a barra passe da tela. */
+@container (max-width: 520px) {
+  .viewport-actions .va-chain {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .viewport-actions .va-chain span {
+    display: none;
+  }
+  .viewport-actions .va-name {
+    display: none;
+  }
 }
 
 /* ação de encadeamento entre ferramentas (viewport + detalhes) */
@@ -1952,6 +2032,9 @@ img {
   .viewport-actions {
     bottom: 12px;
   }
+  .viewport-actions .va-name {
+    display: none;
+  }
   .topbar .brand-ws,
   .topbar .topbar-btn .label-text {
     display: none;
@@ -1959,6 +2042,22 @@ img {
 }
 
 @media (max-width: 640px) {
+  .viewport-actions {
+    max-width: calc(100% - 16px);
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .viewport-actions .va-chain {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .viewport-actions .va-chain span {
+    display: none;
+  }
+  .viewport-actions .va-name {
+    display: none;
+  }
   .topbar {
     padding: 0 10px;
     gap: 8px;

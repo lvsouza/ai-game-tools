@@ -85,13 +85,14 @@ tool_file() {
     pipertts) printf '%s\n' "$TOOLS_DIR/pipertts/usr/bin/pipertts" ;;
     skintokensrig) printf '%s\n' "$TOOLS_DIR/skintokensrig/usr/bin/skintokensrig" ;;
     trellis2model) printf '%s\n' "$TOOLS_DIR/trellis2model/usr/bin/trellis2model" ;;
+    meshtools) printf '%s\n' "$TOOLS_DIR/meshtools/usr/bin/meshtools" ;;
     *) return 1 ;;
   esac
 }
 
 tool_root() {
   case "$1" in
-    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
       printf '%s\n' "$TOOLS_DIR/$1" ;;
     *) return 1 ;;
   esac
@@ -105,6 +106,7 @@ tool_label() {
     pipertts) printf '%s\n' "Fala (Piper TTS)" ;;
     skintokensrig) printf '%s\n' "Rig (SkinTokens)" ;;
     trellis2model) printf '%s\n' "3D (TRELLIS.2)" ;;
+    meshtools) printf '%s\n' "Malha (Blender)" ;;
     *) printf '%s\n' "$1" ;;
   esac
 }
@@ -151,6 +153,7 @@ setup_env() {
     pipertts) export PIPERTTS_ROOT="$root" PIPERTTS_DATA_DIR="$data" ;;
     skintokensrig) export SKINTOKENS_ROOT="$root" SKINTOKENS_DATA_DIR="$data" ;;
     trellis2model) export TRELLIS2MODEL_ROOT="$root" TRELLIS2MODEL_DATA_DIR="$data" ;;
+    meshtools) export MESHTOOLS_ROOT="$root" MESHTOOLS_DATA_DIR="$data" ;;
     *) return 1 ;;
   esac
   if [ "$MODE" = "container" ]; then
@@ -188,6 +191,8 @@ ui_tool_for() {
     fluximage:generate) printf '%s\n' "image.create" ;;
     fluximage:edit) printf '%s\n' "image.edit" ;;
     trellis2model:create|trellis2model:generate) printf '%s\n' "model3d.create" ;;
+    meshtools:cleanup|meshtools:clean) printf '%s\n' "mesh.cleanup" ;;
+    meshtools:lod|meshtools:levels) printf '%s\n' "mesh.lod" ;;
     skintokensrig:rig) printf '%s\n' "rig.create" ;;
     *) return 1 ;;
   esac
@@ -334,6 +339,19 @@ cmd_model3d() {
   esac
 }
 
+cmd_mesh() {
+  local sub="${1:-}"
+  [ $# -gt 0 ] && shift || true
+  case "$sub" in
+    cleanup|clean) run_tool meshtools cleanup "$@" ;;
+    lod|levels) run_tool meshtools lod "$@" ;;
+    inspect|info|metadata) run_tool meshtools inspect "$@" ;;
+    schema) run_tool meshtools schema "$@" ;;
+    ""|help|-h|--help) help_mesh ;;
+    *) die "comando de malha desconhecido: $sub (use: cleanup, lod, inspect)" ;;
+  esac
+}
+
 cmd_rig() {
   local sub="${1:-}"
   [ $# -gt 0 ] && shift || true
@@ -419,10 +437,12 @@ GRUPOS
   image create    texto -> imagem (FLUX.2, Vulkan)
   image edit      imagem + prompt -> imagem editada
   model3d create  imagem -> GLB texturizado (TRELLIS.2, ROCm)
+  mesh cleanup    malha -> watertight/limpa (Blender, CPU)
+  mesh lod        malha -> LODs GLB + lods.json (Blender, CPU)
   rig create      malha -> esqueleto + skin (SkinTokens, ROCm)
 
 AJUDA POR FERRAMENTA
-  aigametools help audio|image|model3d|rig   opções completas de cada grupo
+  aigametools help audio|image|model3d|mesh|rig   opções completas de cada grupo
   aigametools <grupo> <ação> --help          referência do motor (sd-cli etc.)
 
 REGISTRO E HISTÓRICO (CLI <-> UI)
@@ -685,6 +705,52 @@ A UI única com todos os formulários: aigametools ui
 EOF
 }
 
+help_mesh() {
+  cat <<'EOF'
+aigametools mesh — pós-processamento de malhas (Blender headless)
+
+Limpar / deixar watertight:
+    MALHA_(.GLB/.GLTF/.OBJ/.FBX)  *
+    -o SAIDA.glb
+    --mode preserve|solid      preserve = mantém rig/UV/animação; solid = voxel remesh
+    --target-faces N           decima para N faces (0 = sem decimação)
+    avançados:
+    --merge-distance NÚMERO
+    --voxel-size NÚMERO        modo solid (0 = automático)
+    --no-fill-holes
+    --no-remove-interior
+    --no-remove-degenerate
+    --no-remove-loose
+    --no-recalc-normals
+    --no-apply-transforms
+
+Gerar LODs:
+    MALHA_(.GLB/.GLTF/.OBJ/.FBX)  *
+    -o SAIDA_lod0.glb
+    --levels N                 total de níveis, incluindo LOD0 (2-6)
+    --preset mobile|desktop|hero|custom
+    --method ratio|faces
+    --ratios 0.5,0.25,0.125
+    --faces 50000,15000,5000
+    --bake-normals / --no-bake-normals
+    --normal-resolution 512|1024|2048
+    --cleanup / --no-cleanup
+
+Inspecionar:
+    MALHA_...  [--json]
+
+REGISTRO E HISTÓRICO (CLI <-> UI)
+  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
+  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
+  compartilham a MESMA FILA.
+
+  No LOD, o -o é o LOD0 e os demais níveis ficam ao lado (_lod1, _lod2…),
+  junto de lods.json e dos normal maps.
+
+A UI única com todos os formulários: aigametools ui
+EOF
+}
+
 help_rig() {
   cat <<'EOF'
 aigametools rig — malha para esqueleto + skin (SkinTokens, ROCm/gfx1102)
@@ -731,6 +797,7 @@ tool_models_dir() {
       pipertts) printf '%s\n' "$root/usr/share/pipertts" ;;
       skintokensrig) printf '%s\n' "$root/usr/share/skintokensrig/src" ;;
       trellis2model) printf '%s\n' "$root/usr/share/trellis2model/models/hf" ;;
+      meshtools) printf '%s\n' "$root/usr/share/meshtools" ;;
       *) return 1 ;;
     esac
   fi
@@ -775,6 +842,7 @@ tool_models_present() {
       base="$(tool_models_dir "$tool")"
       [ -d "$base/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
       ;;
+    meshtools) return 0 ;;
     *) return 1 ;;
   esac
   return 0
@@ -783,7 +851,7 @@ tool_models_present() {
 info_main() {
   local json=0
   [ "${1:-}" = "--json" ] && json=1
-  local tools=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model)
+  local tools=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model meshtools)
   if [ $json -eq 1 ]; then
     printf '{"version":"%s","mode":"%s","bundle":"%s","home":"%s","tools_dir":"%s","data_dir":"%s","tools":[' \
       "$(json_escape "$AIGAMETOOLS_VERSION")" "$(json_escape "$MODE")" "$(json_escape "$BUNDLE")" \
@@ -832,11 +900,13 @@ Ferramentas:
   pipertts        fala (Piper)
   skintokensrig   rigging (SkinTokens)
   trellis2model   3D (TRELLIS.2)
+  meshtools       pós-processamento de malha (Blender)
 
 Comandos:
   audio speak|music|effect
   image create|edit
   model3d create|shape|texture|texture-mesh|preview|artifacts
+  mesh cleanup|lod|inspect
   rig create
   ui
   fetch [tool|all]   (somente no container)
@@ -884,7 +954,8 @@ schema_main() {
     image) run_tool fluximage schema "$@" ;;
     model3d|3d) run_tool trellis2model schema "$@" ;;
     rig) run_tool skintokensrig schema "$@" ;;
-    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+    mesh) run_tool meshtools schema "$@" ;;
+    acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
       run_tool "$group" schema "$@" ;;
     *) die "grupo desconhecido: $group" ;;
   esac
@@ -929,7 +1000,8 @@ cmd="${1:-help}"
 case "$cmd" in
   audio) cmd_audio "$@" ;;
   image) cmd_image "$@" ;;
-  model3d|3d|mesh) cmd_model3d "$@" ;;
+  model3d|3d) cmd_model3d "$@" ;;
+  mesh|meshtools) cmd_mesh "$@" ;;
   rig|rigging) cmd_rig "$@" ;;
   ui|web) ui_main "$@" ;;
   fetch) fetch_main "$@" ;;
@@ -945,6 +1017,7 @@ case "$cmd" in
       audio) help_audio ;;
       image) help_image ;;
       model3d) help_model3d ;;
+      mesh) help_mesh ;;
       rig) help_rig ;;
       ""|-h|--help) help_main ;;
       *) help_main ;;
@@ -955,7 +1028,7 @@ case "$cmd" in
     [ $# -gt 0 ] || die "uso: aigametools run <tool> ..."
     tool="$1"; shift
     run_tool "$tool" "$@" ;;
-  acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model)
+  acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
     run_tool "$cmd" "$@" ;;
   *) die "comando desconhecido: $cmd (use: aigametools help)" ;;
 esac

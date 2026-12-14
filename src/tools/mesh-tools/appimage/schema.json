@@ -1,0 +1,62 @@
+{
+  "name": "meshtools",
+  "version": "1.0.0",
+  "description": "Post-processing of generated 3D meshes with Blender headless: cleanup/watertight and LOD generation.",
+  "runtime": {
+    "engine": "Blender",
+    "version": "4.5.9",
+    "mode": "background"
+  },
+  "commands": {
+    "cleanup": {
+      "usage": "meshtools cleanup INPUT.glb [-o OUT.glb] [--mode preserve|solid] [options]",
+      "description": "Merge duplicate vertices, fill holes, remove interior/degenerate/loose geometry, recalc normals and optionally decimate. preserve keeps rig/UV/animation; solid runs a voxel remesh (destructive).",
+      "options": {
+        "input": {"type": "file", "required": true, "accept": [".glb", ".gltf", ".obj", ".fbx"]},
+        "-o, --output": {"type": "file", "description": "output GLB"},
+        "--job, --out-dir": {"type": "dir", "description": "job/output directory"},
+        "--mode": {"type": "enum", "values": ["preserve", "solid"], "default": "preserve"},
+        "--target-faces": {"type": "integer", "default": 0},
+        "--merge-distance": {"type": "number", "default": 0.0001},
+        "--voxel-size": {"type": "number", "default": 0.0, "description": "solid mode; 0 = auto"},
+        "--fill-holes": {"type": "boolean", "default": true},
+        "--remove-interior": {"type": "boolean", "default": true},
+        "--remove-degenerate": {"type": "boolean", "default": true},
+        "--remove-loose": {"type": "boolean", "default": true},
+        "--recalc-normals": {"type": "boolean", "default": true},
+        "--apply-transforms": {"type": "boolean", "default": true},
+        "--json": {"type": "boolean"}
+      },
+      "outputs": ["<name>_clean.glb", "<name>_clean.report.json"]
+    },
+    "lod": {
+      "usage": "meshtools lod INPUT.glb [-o LOD0.glb] [--preset desktop] [--levels 3] [options]",
+      "description": "Generate LOD0..N as GLB files plus lods.json, with optional normal-map baking from LOD0 into lower levels.",
+      "options": {
+        "input": {"type": "file", "required": true, "accept": [".glb", ".gltf", ".obj", ".fbx"]},
+        "-o, --output": {"type": "file", "description": "LOD0 output (siblings <base>_lodN.glb)"},
+        "--job, --out-dir": {"type": "dir"},
+        "--levels": {"type": "integer", "min": 2, "max": 6, "default": 3},
+        "--preset": {"type": "enum", "values": ["mobile", "desktop", "hero", "custom"], "default": "desktop"},
+        "--method": {"type": "enum", "values": ["ratio", "faces"], "default": "ratio"},
+        "--ratios": {"type": "string", "description": "comma-separated ratios for LOD1..N"},
+        "--faces": {"type": "string", "description": "comma-separated face targets for LOD1..N"},
+        "--bake-normals": {"type": "boolean", "default": true},
+        "--normal-resolution": {"type": "integer", "values": [512, 1024, 2048], "default": 1024},
+        "--cleanup": {"type": "boolean", "default": true},
+        "--json": {"type": "boolean"}
+      },
+      "outputs": ["<base>_lod0.glb", "<base>_lodN.glb", "lods.json", "<base>_lodN_normal.png"]
+    },
+    "inspect": {
+      "usage": "meshtools inspect INPUT.glb [--json] [-o report.json]",
+      "description": "Report faces, vertices, watertight, boundary/non-manifold edges, components and rig/animation counts.",
+      "options": {
+        "input": {"type": "file", "required": true, "accept": [".glb", ".gltf", ".obj", ".fbx"]},
+        "-o, --output": {"type": "file"},
+        "--job, --out-dir": {"type": "dir"},
+        "--json": {"type": "boolean"}
+      }
+    }
+  }
+}

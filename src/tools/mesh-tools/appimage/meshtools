@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+#
+# meshtools - Blender headless post-processing for generated 3D models.
+#
+# Runs Blender in background mode with the bundled scripts. Works from the
+# AppImage bundle or an installed layout:
+#
+#   meshtools cleanup model.glb -o model_clean.glb
+#   meshtools lod model.glb -o model_lod0.glb --preset desktop
+#   meshtools inspect model.glb --json
+#
+set -euo pipefail
+
+MESHTOOLS_VERSION="1.0.0"
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+BIN_DIR="$(dirname "$SELF")"
+ROOT="${MESHTOOLS_ROOT:-$(cd "$BIN_DIR/../.." && pwd)}"
+
+DATA_DIR="${MESHTOOLS_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/meshtools}"
+DATA_DIR="$(realpath -m "$DATA_DIR")"
+
+die() { printf 'error: %s\n' "$1" >&2; exit "${2:-2}"; }
+
+find_payload_dir() {
+  local d
+  for d in "$ROOT/usr/share/meshtools" "$ROOT/share/meshtools" "$ROOT"; do
+    [ -d "$d/scripts" ] && { printf '%s\n' "$d"; return 0; }
+  done
+  return 1
+}
+
+PAYLOAD="$(find_payload_dir || true)"
+[ -n "$PAYLOAD" ] || die "payload not found (looked for usr/share/meshtools/scripts)"
+
+BLENDER="${MESHTOOLS_BLENDER:-}"
+if [ -z "$BLENDER" ]; then
+  for candidate in \
+    "$PAYLOAD/blender/blender" \
+    "$PAYLOAD/blender/blender-bin" \
+    "$PAYLOAD/../blender/blender"; do
+    [ -x "$candidate" ] && { BLENDER="$candidate"; break; }
+  done
+fi
+[ -n "$BLENDER" ] || die "Blender runtime not found (set MESHTOOLS_BLENDER)"
+[ -x "$BLENDER" ] || die "Blender is not executable: $BLENDER"
+
+SCRIPTS="$PAYLOAD/scripts"
+SCHEMA="$PAYLOAD/schema.json"
+DOCS="$PAYLOAD/docs"
+
+export PYTHONDONTWRITEBYTECODE=1
+export BLENDER_USER_CONFIG="$DATA_DIR/blender/config"
+export BLENDER_USER_SCRIPTS="$DATA_DIR/blender/scripts"
+export BLENDER_USER_DATAFILES="$DATA_DIR/blender/datafiles"
+export TMPDIR="${TMPDIR:-$DATA_DIR/tmp}"
+mkdir -p "$BLENDER_USER_CONFIG" "$BLENDER_USER_SCRIPTS" "$BLENDER_USER_DATAFILES" "$TMPDIR"
+
+run_script() {
+  local script="$1"; shift
+  [ -f "$SCRIPTS/$script" ] || die "script not found: $SCRIPTS/$script" 3
+  exec "$BLENDER" --background --factory-startup --python-exit-code 1 \
+    --python "$SCRIPTS/$script" -- "$@"
+}
+
+usage() {
+  cat <<'EOF'
+meshtools - pós-processamento de malhas 3D com Blender headless
+
+USO
+  meshtools cleanup MALHA.glb [-o SAIDA.glb] [opções]
+  meshtools lod MALHA.glb [-o SAIDA_lod0.glb] [opções]
+  meshtools inspect MALHA.glb [--json]
+
+COMANDOS
+  cleanup   limpa a malha (merge, buracos, degenerados, faces internas, decimação)
+  lod       gera níveis LOD (GLB + lods.json), com bake de normal map opcional
+  inspect   relatório de qualidade (watertight, non-manifold, componentes)
+  schema    schema JSON dos comandos
+  help      esta ajuda
+
+OPÇÕES GERAIS
+  -o, --output ARQUIVO     saída (cleanup) ou LOD0 (lod, os demais níveis ficam ao lado)
+  --job DIR                diretório de saída de um job da UI (equivale a --out-dir)
+  --out-dir DIR            diretório de saída
+  --json                   imprime o resultado em JSON
+  -h, --help               ajuda do comando
+
+O runtime do Blender e os scripts ficam em $ROOT/usr/share/meshtools.
+EOF
+}
+
+cmd="${1:-help}"; [ $# -gt 0 ] && shift || true
+case "$cmd" in
+  cleanup|clean) run_script cleanup.py "$@" ;;
+  lod|levels) run_script lod.py "$@" ;;
+  inspect|info|metadata) run_script inspect.py "$@" ;;
+  schema)
+    [ -f "$SCHEMA" ] || die "schema.json not found in the payload"
+    if [ "${1:-}" = "--json" ]; then cat "$SCHEMA"; else
+      py="${MESHTOOLS_PYTHON:-python3}"
+      if command -v "$py" >/dev/null 2>&1; then
+        "$py" - "$SCHEMA" "${1:-}" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+cmd = sys.argv[2] if len(sys.argv) > 2 else ""
+if cmd:
+    print(json.dumps(data.get("commands", {}).get(cmd, data), indent=1))
+else:
+    print(json.dumps(data, indent=1))
+PY
+      else
+        cat "$SCHEMA"
+      fi
+    fi ;;
+  help|docs|-h|--help)
+    topic="${1:-}"
+    if [ -n "$topic" ] && [ -f "$DOCS/$topic.md" ]; then cat "$DOCS/$topic.md"; else usage; fi ;;
+  version|--version|-V) printf 'meshtools %s\n' "$MESHTOOLS_VERSION" ;;
+  *) die "comando desconhecido: $cmd (use: meshtools help)" ;;
+esac

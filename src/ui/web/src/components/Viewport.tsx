@@ -1,17 +1,17 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobDetail } from "../hooks/useJobDetail";
 import { useWorkspace } from "../state/store";
 import { formatDateTime } from "../api/client";
 import { iconFor } from "./ToolRail";
 import { ImageResultView, FallbackArtifacts } from "./ArtifactViews";
-import { useArtifactActions } from "./ArtifactViews";
+import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { WaveformPlayer } from "./WaveformPlayer";
 import { AudioPlayer } from "./AudioPlayer";
 import { CompareSlider } from "./CompareSlider";
 import { ImageArtifact } from "./ImageViewer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { AnimationWorkspace } from "./AnimationWorkspace";
-import { IconDownload, IconEye, IconFile, IconSparkles } from "./icons";
+import { IconDownload, IconEye, IconFile, IconMenu, IconSparkles } from "./icons";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { visibleArtifacts } from "../tools/shared";
 
@@ -325,10 +325,39 @@ function FloatingActions({
     artifacts.find((item) => item.primary) ||
     artifacts[0];
   const actions = useArtifactActions(primary || null, job.tool, job);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [primary?.url]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
   if (!primary) return null;
+
+  const visibleActions: ArtifactAction[] = actions.length > 2 ? actions.slice(0, 2) : actions;
+  const overflowActions: ArtifactAction[] = actions.length > 2 ? actions.slice(2) : [];
+
   return (
     <div className="viewport-actions">
-      {actions.map((action) => {
+      {visibleActions.map((action) => {
         const Icon = action.icon;
         return (
           <button
@@ -343,6 +372,44 @@ function FloatingActions({
           </button>
         );
       })}
+      {overflowActions.length > 0 && (
+        <div className="va-more-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="icon-btn va-more"
+            title="Mais ações"
+            aria-label="Mais ações"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <IconMenu size={16} />
+          </button>
+          {menuOpen && (
+            <div className="va-menu" role="menu">
+              {overflowActions.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <button
+                    key={action.id}
+                    type="button"
+                    role="menuitem"
+                    className="va-menu-item"
+                    title={action.label}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      action.run();
+                    }}
+                  >
+                    <Icon size={14} />
+                    <span>{action.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
       {primary.type === "image" && (
         <button type="button" className="icon-btn" title="Visualizar ampliado" onClick={() => openLightbox(primary.url, primary.name)}>
           <IconEye size={15} />

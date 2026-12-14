@@ -165,6 +165,24 @@ def main(argv: list[str]) -> int:
         log("mock: wrote texture artifacts")
         return 0
 
+    if tool.startswith("mesh."):
+        if tool == "mesh.cleanup":
+            write_glb(os.path.join(job_dir, "model_clean.glb"))
+            with open(os.path.join(job_dir, "model_clean.report.json"), "w", encoding="utf-8") as handle:
+                json.dump({"watertight": True, "warnings": []}, handle)
+            log("mock: wrote cleanup artifacts")
+            return 0
+        if tool == "mesh.lod":
+            for index in range(2):
+                write_glb(os.path.join(job_dir, f"model_lod{index}.glb"))
+            write_png(os.path.join(job_dir, "model_lod1_normal.png"), width=64, height=64)
+            with open(os.path.join(job_dir, "lods.json"), "w", encoding="utf-8") as handle:
+                json.dump({"levels": [{"index": 0}, {"index": 1}]}, handle)
+            log("mock: wrote lod artifacts")
+            return 0
+        warn(f"mock: ferramenta de malha desconhecida: {tool}")
+        return 2
+
     if tool.startswith("model3d.") or tool.startswith("rig."):
         target = os.path.join(job_dir, "output.glb")
         write_glb(target)

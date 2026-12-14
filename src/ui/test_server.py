@@ -415,6 +415,8 @@ class UITestCase(unittest.TestCase):
                 "reference_image": path,
             },
             "model3d.background": {"image": path},
+            "mesh.cleanup": {"mesh": path},
+            "mesh.lod": {"mesh": path},
             "rig.create": {"input": path},
         }
         for tool, values in cases.items():
@@ -424,6 +426,30 @@ class UITestCase(unittest.TestCase):
             job = self.wait_status(job, {"done", "error", "canceled"})
             self.assertEqual(job["status"], "done", f"{tool}: {job.get('error')} {job.get('log')}")
             self.assertTrue(job["artifacts"], tool)
+
+    def test_mesh_tools_publish_lods_and_reports(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"glb", headers={"X-Filename": "input.glb"}
+        )
+        self.assertEqual(status, 200, upload)
+        path = cast(dict[str, Any], upload)["path"]
+
+        cleanup = self.submit("mesh.cleanup", {"mesh": path, "mock_sleep": 0.05})
+        cleanup = self.wait_status(cleanup, {"done", "error", "canceled"})
+        self.assertEqual(cleanup["status"], "done", cleanup.get("error"))
+        primary = next(a for a in cleanup["artifacts"] if a["primary"])
+        self.assertTrue(primary["name"].endswith(".glb"), primary)
+        self.assertTrue(any(a["name"].endswith(".report.json") for a in cleanup["artifacts"]))
+
+        lod = self.submit("mesh.lod", {"mesh": path, "mock_sleep": 0.05})
+        lod = self.wait_status(lod, {"done", "error", "canceled"})
+        self.assertEqual(lod["status"], "done", lod.get("error"))
+        primary = next(a for a in lod["artifacts"] if a["primary"])
+        self.assertTrue(primary["name"].endswith(".glb"), primary)
+        names = [a["name"] for a in lod["artifacts"]]
+        self.assertGreaterEqual(sum(1 for n in names if n.endswith(".glb")), 2, names)
+        self.assertTrue(any(n.endswith("lods.json") for n in names), names)
+        self.assertTrue(any(n.endswith("_normal.png") for n in names), names)
 
     def test_client_artifact_import_and_bone_presets(self) -> None:
         status, preset = self.request_json(

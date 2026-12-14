@@ -160,10 +160,24 @@ export function useArtifactActions(
           },
         });
       }
+      const meshSources = [
+        "model3d.create",
+        "model3d.shape",
+        "model3d.texture",
+        "mesh.cleanup",
+        "mesh.lod",
+      ];
+      if (sourceToolId && meshSources.includes(sourceToolId)) {
+        // Pós-processamento no rodapé do viewport, junto de Rigar/Animar.
+        chain("mesh.cleanup", "mesh", "Deixar watertight", IconCube, "toCleanup");
+        chain("mesh.lod", "mesh", "Gerar LODs", IconWand, "toLod");
+      }
       if (
         sourceToolId === "model3d.create" ||
         sourceToolId === "model3d.shape" ||
-        sourceToolId === "model3d.texture"
+        sourceToolId === "model3d.texture" ||
+        sourceToolId === "mesh.cleanup" ||
+        sourceToolId === "mesh.lod"
       ) {
         // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
         chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");

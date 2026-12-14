@@ -63,6 +63,8 @@ Fonte única de verdade: `useArtifactActions(artifact, sourceToolId)` em
 | Imagem (criar/editar/prévia do 3D) | "Imagem para 3D" | `model3d.create` → `image` |
 | GLB do 3D | "Rigar esta malha" | `rig.create` → `input` |
 | GLB do Rig | "Animar este modelo" | `animation.create` → `target` |
+| GLB (Shape/Textura/Rig/Animação) | "Deixar watertight" | `mesh.cleanup` → `mesh` |
+| GLB (Shape/Textura/Rig/Animação) | "Gerar LODs" | `mesh.lod` → `mesh` |
 | GLB da Animação | "Adicionar mais animações" | `animation.create` → `target` |
 | Fala / Sound Effect | "Usar como referência musical" | `audio.music` → `reference_audio` |
 | GLB do Rig / WAV da Música | (endpoint — só download) | — |
@@ -88,6 +90,14 @@ Regras:
   `UploadArea` aceita o drop (baixa → upload → setFile) **sem quebrar** o
   drop de arquivos comuns.
 
+## Ferramentas ocultas do rodapé de artifacts
+
+Ferramentas de pós-processamento podem existir só como **ações de artifact**,
+sem item no ToolRail: cadastre a tool em `tools.json` (fora de `categories`) com
+`ui.hidden: true`, uma tela em `tools/<Tool>Tool.tsx` e a cadeia em
+`useArtifactActions`. O clique navega para a tela de configuração, como
+"Animar este modelo". O `ToolRail` ignora `ui.hidden`.
+
 ## Viewport
 
 - Fundo escuro full-bleed (`--viewport`), sem cards — é a área principal.
@@ -98,6 +108,10 @@ Regras:
 - Alturas: canvas sempre com **cap** (`max-height: calc(100vh - 300px)`) e
   `.viewport-body` com `padding-bottom: 88px` — a barra flutuante nunca
   sobrepõe o conteúdo.
+- **Barra flutuante de ações**: no máximo **2 ações** visíveis; as demais ficam
+  no botão **Mais** (ícone, dropdown acima da barra). Em viewports estreitos os
+  botões viram somente ícone e o nome do arquivo some, para a barra nunca sair
+  da tela (container query em `.viewport`).
 - Empty state contextual por ferramenta, citando as cadeias possíveis.
 
 ## Fila e histórico (CLI ↔ UI)

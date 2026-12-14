@@ -46,6 +46,8 @@ export interface ToolUI {
   tagline?: string;
   /** Ferramenta executada no navegador; não gera job de CLI. */
   client?: boolean;
+  /** Não aparece no ToolRail (entrada só por ações de outro artifact). */
+  hidden?: boolean;
 }
 
 export interface ToolPipelineStep {

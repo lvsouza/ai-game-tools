@@ -28,7 +28,7 @@ usage() {
 Uso: build/test_appimage.sh [opções]
 
   --appimage PATH   AppImage a testar (default: AIGameTools-x86_64.AppImage)
-  --only LIST       piper,flux,ace,moss,skin,trellis,ui
+  --only LIST       piper,flux,ace,moss,skin,trellis,mesh,ui
   --no-ui           não roda o teste da UI
   --skip-gpu        não roda flux/moss/skin/trellis
   -h, --help        esta ajuda
@@ -249,6 +249,35 @@ run_trellis() {
   wait_after_job
 }
 
+run_mesh() {
+  selected mesh || return 0
+  local dir="$OUT/mesh" data="$DATA/mesh" input
+  mkdir -p "$dir"
+  input="$OUT/trellis/cow.glb"
+  [ -f "$input" ] || input="$ROOT_DIR/src/tools/trellis2/data/outputs/cozy_cow_left.glb"
+  [ -f "$input" ] || die "input de malha ausente (rode o teste trellis ou use um GLB de exemplo)"
+  host_snapshot "mesh antes"
+
+  AIGAMETOOLS_DATA_DIR="$data" run_timed mesh-cleanup 600 \
+    "$APPIMAGE" mesh cleanup "$input" -o "$dir/cow_clean.glb" --target-faces 20000 \
+    || die "mesh cleanup falhou (ver $LOGS/mesh-cleanup.log)"
+  [ -s "$dir/cow_clean.glb" ] || die "mesh cleanup não gerou GLB"
+  [ -s "$dir/cow_clean.report.json" ] || die "mesh cleanup não gerou report"
+
+  AIGAMETOOLS_DATA_DIR="$data" run_timed mesh-lod 900 \
+    "$APPIMAGE" mesh lod "$dir/cow_clean.glb" -o "$dir/cow_lod0.glb" --levels 2 --no-bake-normals \
+    || die "mesh lod falhou (ver $LOGS/mesh-lod.log)"
+  [ -s "$dir/lods.json" ] || die "mesh lod não gerou lods.json"
+  "$PYTHON" - "$dir/lods.json" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1]))
+assert len(data.get("levels", [])) >= 2, data
+print("mesh: LODs OK")
+PY
+
+  summary_line "mesh OK $(stat -c %s "$dir/cow_clean.glb") bytes $(cat "$TESTS/.last" | cut -f3)s"
+}
+
 run_ui() {
   selected ui || return 0
   [ "$WITH_UI" = "1" ] || return 0
@@ -328,7 +357,7 @@ if bad:
 print("info: todas as ferramentas e pesos OK")
 PY
 
-  for tool in acestepmusic fluximage mosssfx skintokensrig trellis2model; do
+  for tool in acestepmusic fluximage mosssfx skintokensrig trellis2model meshtools; do
     if "$APPIMAGE" run "$tool" schema >/dev/null 2>&1; then :; else
       printf 'warning: schema de %s falhou\n' "$tool" >&2
     fi
@@ -340,6 +369,7 @@ PY
   run_moss
   run_skin
   run_trellis
+  run_mesh
   run_ui
   log "resumo"
   cat "$TESTS/summary.txt"

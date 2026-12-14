@@ -18,7 +18,7 @@ interface UploadAreaProps {
 }
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
-const MODEL_EXT = /\.(glb|gltf|fbx)$/i;
+const MODEL_EXT = /\.(glb|gltf|fbx|obj)$/i;
 
 /** Payload customizado de um asset arrastado do painel de Assets. */
 export const ASSET_DRAG_TYPE = "application/x-aigametools-asset";

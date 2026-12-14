@@ -2572,7 +2572,313 @@
         "tagline": "Remove o fundo e cria uma imagem RGBA."
       }
     },
-    "rig.create": {
+    "mesh.cleanup":   {
+   "label": "Limpar malha",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Limpa o GLB e deixa watertight quando possível com Blender. Preserva rig/UV/animação por padrão.",
+   "command": [
+    "mesh",
+    "cleanup"
+   ],
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
+    "glob": "*_clean.glb"
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*_clean.glb"
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json"
+    }
+   ],
+   "fields": [
+    {
+     "name": "mesh",
+     "label": "Malha (.glb/.obj/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.obj,.fbx",
+     "required": true,
+     "group": "primary",
+     "tooltip": "Modelo de entrada. Pode vir do Shape, Textura, Rig ou Animação."
+    },
+    {
+     "name": "mode",
+     "label": "Modo de limpeza",
+     "type": "select",
+     "arg": "--mode",
+     "options": [
+      "preserve",
+      "solid"
+     ],
+     "default": "preserve",
+     "optionLabels": {
+      "preserve": "Preservar rig/UV/animação",
+      "solid": "Sólido (voxel remesh, destrutivo)"
+     },
+     "group": "primary",
+     "tooltip": "preserve mantém UV, materiais, pesos e animações. solid garante um sólido fechado, mas descarta UV/rig/animação."
+    },
+    {
+     "name": "target_faces",
+     "label": "Faces alvo",
+     "type": "integer",
+     "arg": "--target-faces",
+     "default": 0,
+     "min": 0,
+     "max": 5000000,
+     "step": 1000,
+     "group": "primary",
+     "tooltip": "Decima a malha para este total de faces. 0 = não decimar."
+    },
+    {
+     "name": "merge_distance",
+     "label": "Distância de merge",
+     "type": "number",
+     "arg": "--merge-distance",
+     "default": 0.0001,
+     "min": 0,
+     "max": 1,
+     "step": 0.0001,
+     "group": "advanced",
+     "tooltip": "Junta vértices mais próximos que este valor (em unidades do modelo)."
+    },
+    {
+     "name": "voxel_size",
+     "label": "Voxel (modo sólido)",
+     "type": "number",
+     "arg": "--voxel-size",
+     "default": 0,
+     "min": 0,
+     "step": 0.001,
+     "group": "advanced",
+     "tooltip": "Tamanho do voxel do remesh no modo solid. 0 = automático pelo bounding box."
+    },
+    {
+     "name": "fill_holes",
+     "label": "Preencher buracos",
+     "type": "checkbox",
+     "arg": "--fill-holes",
+     "false_arg": "--no-fill-holes",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "remove_interior",
+     "label": "Remover faces internas",
+     "type": "checkbox",
+     "arg": "--remove-interior",
+     "false_arg": "--no-remove-interior",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "remove_degenerate",
+     "label": "Remover degenerados",
+     "type": "checkbox",
+     "arg": "--remove-degenerate",
+     "false_arg": "--no-remove-degenerate",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "remove_loose",
+     "label": "Remover loose",
+     "type": "checkbox",
+     "arg": "--remove-loose",
+     "false_arg": "--no-remove-loose",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "recalc_normals",
+     "label": "Recalcular normais",
+     "type": "checkbox",
+     "arg": "--recalc-normals",
+     "false_arg": "--no-recalc-normals",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "apply_transforms",
+     "label": "Aplicar transformações",
+     "type": "checkbox",
+     "arg": "--apply-transforms",
+     "false_arg": "--no-apply-transforms",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Aplica escala/rotação no mesh. Ignorado automaticamente quando há rig no modo preserve."
+    }
+   ],
+   "ui": {
+    "icon": "model3d",
+    "tagline": "Deixe o GLB limpo e watertight sem perder rig, UV ou animação.",
+    "hidden": true
+   }
+  },
+  "mesh.lod":   {
+   "label": "Gerar LODs",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Gera níveis LOD em GLB (com normal map opcional) e um lods.json para uso no jogo.",
+   "command": [
+    "mesh",
+    "lod"
+   ],
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
+    "glob": "*_lod0.glb"
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*_lod*.glb"
+    },
+    {
+     "type": "file",
+     "glob": "lods.json"
+    },
+    {
+     "type": "image",
+     "glob": "*_normal.png"
+    }
+   ],
+   "fields": [
+    {
+     "name": "mesh",
+     "label": "Malha (.glb/.obj/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.obj,.fbx",
+     "required": true,
+     "group": "primary",
+     "tooltip": "Modelo de entrada. Pode vir do Shape, Textura, Rig ou Animação."
+    },
+    {
+     "name": "levels",
+     "label": "Níveis (incluindo LOD0)",
+     "type": "integer",
+     "arg": "--levels",
+     "default": 3,
+     "min": 2,
+     "max": 6,
+     "group": "primary",
+     "tooltip": "Quantidade total de LODs: LOD0 (original limpo) + N-1 reduzidos."
+    },
+    {
+     "name": "preset",
+     "label": "Preset",
+     "type": "select",
+     "arg": "--preset",
+     "options": [
+      "mobile",
+      "desktop",
+      "hero",
+      "custom"
+     ],
+     "default": "desktop",
+     "optionLabels": {
+      "mobile": "Mobile",
+      "desktop": "Desktop",
+      "hero": "Hero",
+      "custom": "Custom"
+     },
+     "group": "primary",
+     "tooltip": "mobile = mais agressivo; desktop = equilíbrio; hero = preserva mais detalhe; custom usa ratios/faces."
+    },
+    {
+     "name": "method",
+     "label": "Método",
+     "type": "select",
+     "arg": "--method",
+     "options": [
+      "ratio",
+      "faces"
+     ],
+     "default": "ratio",
+     "optionLabels": {
+      "ratio": "Por proporção",
+      "faces": "Por faces alvo"
+     },
+     "group": "primary"
+    },
+    {
+     "name": "ratios",
+     "label": "Ratios (LOD1..N)",
+     "type": "text",
+     "arg": "--ratios",
+     "placeholder": "0.5,0.25,0.125",
+     "group": "primary",
+     "tooltip": "Proporções de faces para cada LOD reduzido. Vazio usa o preset."
+    },
+    {
+     "name": "faces",
+     "label": "Faces alvo (LOD1..N)",
+     "type": "text",
+     "arg": "--faces",
+     "placeholder": "50000,15000,5000",
+     "group": "primary",
+     "tooltip": "Lista de faces alvo para cada LOD reduzido (método faces). Vazio usa o preset."
+    },
+    {
+     "name": "bake_normals",
+     "label": "Bake de normal map",
+     "type": "checkbox",
+     "arg": "--bake-normals",
+     "false_arg": "--no-bake-normals",
+     "default": true,
+     "omit_true": true,
+     "group": "primary",
+     "tooltip": "Assa o detalhe do LOD0 nos LODs menores (Cycles CPU). Pode demorar."
+    },
+    {
+     "name": "normal_resolution",
+     "label": "Resolução do normal map",
+     "type": "select",
+     "arg": "--normal-resolution",
+     "options": [
+      "512",
+      "1024",
+      "2048"
+     ],
+     "default": "1024",
+     "group": "advanced"
+    },
+    {
+     "name": "cleanup",
+     "label": "Limpar antes dos LODs",
+     "type": "checkbox",
+     "arg": "--cleanup",
+     "false_arg": "--no-cleanup",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Roda merge/buracos/faces internas/normais no LOD0 antes de reduzir."
+    }
+   ],
+   "ui": {
+    "icon": "texture",
+    "tagline": "Gere LODs prontos para o jogo com normal map e lods.json.",
+    "hidden": true
+   }
+  },
+  "rig.create": {
       "label": "Rig de malha",
       "category": "rig",
       "stage": "rig",

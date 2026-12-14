@@ -62,7 +62,7 @@ export function ToolRail() {
         {(config?.categories || []).flatMap((category: ToolCategory) =>
           category.tools.map((toolIdItem) => {
             const tool = config?.tools?.[toolIdItem];
-            if (!tool) return null;
+            if (!tool || tool.ui?.hidden) return null;
             const Icon = iconFor(toolIdItem, tool.ui?.icon);
             const active = toolId === toolIdItem;
             return (

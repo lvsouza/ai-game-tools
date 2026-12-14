@@ -1,0 +1,187 @@
+"""Generate level-of-detail GLBs (with optional normal-map baking).
+
+Usage:
+    meshtools lod INPUT.glb [-o LOD0.glb] [--preset desktop] [--levels 3] [options]
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import bpy
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import common as mt  # noqa: E402
+
+PRESETS = {
+    "mobile": [0.15, 0.05, 0.02],
+    "desktop": [0.5, 0.25, 0.125],
+    "hero": [0.75, 0.5, 0.3],
+}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="meshtools lod", description=__doc__)
+    ap.add_argument("input", help="mesh to process (.glb/.gltf/.obj/.fbx)")
+    ap.add_argument("-o", "--output", help="LOD0 output GLB (siblings <base>_lodN.glb)")
+    ap.add_argument("--job", help="job directory (UI); alias for --out-dir")
+    ap.add_argument("--out-dir", help="output directory")
+    ap.add_argument("--levels", type=int, default=3, help="total levels including LOD0 (2-6)")
+    ap.add_argument("--preset", choices=["mobile", "desktop", "hero", "custom"], default="desktop")
+    ap.add_argument("--method", choices=["ratio", "faces"], default="ratio")
+    ap.add_argument("--ratios", help="comma-separated ratios for LOD1..N (custom)")
+    ap.add_argument("--faces", help="comma-separated face targets for LOD1..N (custom)")
+    ap.add_argument("--bake-normals", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--normal-resolution", type=int, default=1024, choices=[512, 1024, 2048])
+    ap.add_argument("--cleanup", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--json", action="store_true", help="print the manifest as JSON")
+    return ap
+
+
+def parse_list(text: str) -> list[float]:
+    return [float(part.strip()) for part in text.split(",") if part.strip()]
+
+
+def level_ratios(args, base_faces: int) -> list[float]:
+    count = max(0, args.levels - 1)
+    if args.method == "faces":
+        targets = parse_list(args.faces or "")
+        if len(targets) < count:
+            targets = PRESETS.get(args.preset, PRESETS["desktop"])[:count]
+            targets = [base_faces * ratio for ratio in targets]
+        return [max(0.0001, min(1.0, target / max(base_faces, 1))) for target in targets[:count]]
+
+    if args.ratios:
+        ratios = parse_list(args.ratios)
+    else:
+        ratios = list(PRESETS.get(args.preset, PRESETS["desktop"]))
+    if len(ratios) < count:
+        ratios += [ratios[-1] * 0.5 if ratios else 0.1] * (count - len(ratios))
+    return [max(0.0001, min(1.0, ratio)) for ratio in ratios[:count]]
+
+
+def duplicate_meshes(sources: list, index: int) -> list:
+    copies = []
+    for src in sources:
+        dup = src.copy()
+        dup.data = src.data.copy()
+        dup.name = f"{src.name}_lod{index}"
+        collections = list(src.users_collection) or [bpy.context.scene.collection]
+        for coll in collections:
+            coll.objects.link(dup)
+        copies.append(dup)
+    return copies
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    args.levels = max(2, min(6, args.levels))
+
+    mt.reset_scene()
+    mt.import_mesh(args.input)
+    max_dim = mt.scene_max_dimension()
+
+    out_dir = mt.resolve_output_dir(args.job, args.out_dir, args.output).resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    base = mt.output_stem(args.output, args.input)
+    if args.output:
+        lod0_path = Path(args.output).resolve()
+    else:
+        lod0_path = out_dir / f"{base}_lod0.glb"
+
+    if args.cleanup:
+        for obj in mt.mesh_objects():
+            mt.log(f"cleanup before LOD: {obj.name}")
+            mt.cleanup_mesh(
+                obj,
+                merge_distance=1e-4,
+                fill_holes=True,
+                remove_interior=True,
+                remove_degenerate=True,
+                remove_loose=True,
+                recalc_normals=True,
+            )
+
+    high = mt.mesh_objects()
+    base_stats = mt.aggregate_stats(high)
+    base_faces = base_stats["faces"]
+    ratios = level_ratios(args, base_faces)
+    total_levels = len(ratios) + 1
+
+    manifest: dict = {
+        "source": str(Path(args.input).resolve()),
+        "preset": args.preset,
+        "method": args.method,
+        "levels": [],
+        "warnings": [],
+        "lods": [],
+    }
+    manifest["levels"].append(
+        {"index": 0, "file": str(lod0_path), "ratio": 1.0, **base_stats}
+    )
+
+    mt.export_glb(lod0_path, objects=high, animations=True)
+    manifest["lods"].append(str(lod0_path))
+
+    has_rig = mt.has_rig()
+    for index, ratio in enumerate(ratios, start=1):
+        low = duplicate_meshes(high, index)
+        mt.log(f"LOD{index}: ratio {ratio:.4f} (~{int(base_faces * ratio)} faces)")
+        for obj in low:
+            mt.decimate_to_ratio(obj, ratio)
+
+        normal_map = False
+        if args.bake_normals:
+            for src, dst in zip(high, low):
+                image_path = out_dir / f"{base}_lod{index}_normal.png"
+                normal_map = mt.bake_normal_pair(
+                    src, dst,
+                    resolution=args.normal_resolution,
+                    max_dim=max_dim,
+                    image_path=image_path,
+                ) or normal_map
+            if not normal_map:
+                manifest["warnings"].append(f"LOD{index}: normal bake skipped")
+
+        lod_path = lod0_path.with_name(f"{base}_lod{index}.glb")
+        stats = mt.aggregate_stats(low)
+        mt.export_glb(lod_path, objects=low, animations=True)
+        manifest["levels"].append(
+            {
+                "index": index,
+                "file": str(lod_path),
+                "ratio": ratio,
+                "normal_map": normal_map,
+                "rig": has_rig,
+                "faces": stats["faces"],
+                "vertices": stats["vertices"],
+                "triangles": stats["triangles"],
+                "watertight": stats["watertight"],
+            }
+        )
+        manifest["lods"].append(str(lod_path))
+
+        for obj in low:
+            bpy.data.objects.remove(obj, do_unlink=True)
+
+    manifest["levels_total"] = total_levels
+    manifest_path = out_dir / "lods.json"
+    mt.write_json(manifest_path, manifest)
+
+    if args.json:
+        import json
+        print(json.dumps(manifest, indent=1, default=str))
+    else:
+        mt.log(f"done: {total_levels} levels -> {out_dir}")
+        print(str(manifest_path))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(mt.script_args()))
+    except mt.MeshToolsError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(2)

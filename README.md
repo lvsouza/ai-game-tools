@@ -1,6 +1,6 @@
 # AIGameTools
 
-Suíte local de geração de mídia com seis ferramentas de IA, uma CLI unificada
+Suíte local de geração de mídia com sete ferramentas de IA, uma CLI unificada
 (`aigametools`) e uma única interface web. O artefato principal é um AppImage
 offline (`AIGameTools-x86_64.AppImage`): runtimes e pesos ficam embutidos, sem
 download em tempo de execução.
@@ -15,6 +15,11 @@ download em tempo de execução.
 | `aigametools image create/edit` | FLUX.2 Klein 4B | imagens (Vulkan/RDNA3) |
 | `aigametools rig create` | SkinTokens | rigging de malhas (ROCm) |
 | `aigametools model3d create` | TRELLIS.2 | imagem → 3D (ROCm) |
+| `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
+
+As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) aparecem no rodapé do
+viewport do Shape (e de qualquer GLB), ao lado de *Rigar/Animar*: limpam o modelo
+e geram LODs com `lods.json` e normal maps. Não ocupam a barra lateral.
 
 A aba **Animação** (`animation.create`) roda inteiramente no navegador: carregue
 um modelo rigado (ex.: saída do `rig create`), envie um GLB/GLTF/FBX com clipes
@@ -32,6 +37,15 @@ python3 build/vendor-mesh2motion-animations.py --verify  # valida os arquivos
 
 `aigametools ui` sobe a interface web única (fila serializada, um job por vez).
 
+Para pós-processar uma malha pela CLI:
+
+```bash
+aigametools mesh cleanup modelo.glb -o modelo_clean.glb            # watertight/limpo
+aigametools mesh cleanup modelo.glb -o modelo_solid.glb --mode solid
+aigametools mesh lod modelo.glb -o modelo_lod0.glb --preset mobile  # LOD0..N + lods.json
+aigametools mesh inspect modelo.glb --json
+```
+
 ## Layout
 
 ```
@@ -45,6 +59,7 @@ python3 build/vendor-mesh2motion-animations.py --verify  # valida os arquivos
 ├── src/ui/              # backend Python (server.py, tools.json) + dist compilado
 ├── frontend/            # SPA React/Vite (compila para src/ui/dist)
 └── src/tools/<tool>/    # fontes de empacotamento, Dockerfiles, patches e .env.example
+    # ex.: mesh-tools = Blender headless (cleanup/watertight e LODs)
 ```
 
 Pesos, stages de build, `node_modules` e artefatos são ignorados pelo git — veja
@@ -56,8 +71,10 @@ do zero.
 - Linux x86_64.
 - **Docker** para construir os runtimes e baixar/verificar pesos.
 - **Node.js 20+ / npm** para compilar o frontend.
-- **GPU AMD com ROCm** para FLUX, MOSS, SkinTokens e TRELLIS.2; Piper e ACE-Step
-  rodam em CPU. O host usado no desenvolvimento é uma RX 7600 (gfx1102, alvo
+- **GPU AMD com ROCm** para FLUX, MOSS, SkinTokens e TRELLIS.2; Piper, ACE-Step e
+  Blender (malha/LOD) rodam em CPU.
+- Blender headless usa as bibliotecas X11/OpenGL do host (presentes em desktops
+  Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102, alvo
   `gfx1100`).
 - Espaço em disco: pesos (~65 GB), staging e AppImage (~55 GB); o build exige no
   mínimo 120 GB livres por padrão (`--min-free-gb`).
@@ -105,6 +122,8 @@ necessário) e grava o AppImage na raiz. Todo o resto é gerado em
 ./AIGameTools-x86_64.AppImage ui                # resultados em ./.aigametools/
 ./AIGameTools-x86_64.AppImage ui --workspace ~/projetos/jogo
 ./AIGameTools-x86_64.AppImage model3d create foto.jpg -o modelo.glb
+./AIGameTools-x86_64.AppImage mesh cleanup modelo.glb -o modelo_clean.glb
+./AIGameTools-x86_64.AppImage mesh lod modelo.glb -o modelo_lod0.glb --preset desktop
 ./AIGameTools-x86_64.AppImage audio speak "texto" -o fala.wav
 ```
 

@@ -7,6 +7,8 @@ import { ImageEditTool } from "./ImageEditTool";
 import { Model3DTool } from "./Model3DTool";
 import { Model3DShapeTool } from "./Model3DShapeTool";
 import { Model3DTextureTool } from "./Model3DTextureTool";
+import { MeshCleanupTool } from "./MeshCleanupTool";
+import { MeshLodTool } from "./MeshLodTool";
 import { RigTool } from "./RigTool";
 import { AnimationTool } from "./AnimationTool";
 
@@ -20,6 +22,8 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "model3d.create": Model3DTool,
   "model3d.shape": Model3DShapeTool,
   "model3d.texture": Model3DTextureTool,
+  "mesh.cleanup": MeshCleanupTool,
+  "mesh.lod": MeshLodTool,
   "rig.create": RigTool,
   "animation.create": AnimationTool,
 };

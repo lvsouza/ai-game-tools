@@ -23,7 +23,7 @@ OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/AIGameTools-x86_64.AppImage}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage}"
 APPIMAGETOOL="$BUILD_DIR/appimagetool-x86_64.AppImage"
 
-TOOL_KEYS=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model)
+TOOL_KEYS=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model meshtools)
 declare -A TOOL_SRC=(
   [acestepmusic]="tools/ace-step-1.5"
   [fluximage]="tools/flux2-klein-4b"
@@ -31,6 +31,7 @@ declare -A TOOL_SRC=(
   [pipertts]="tools/piper-tts"
   [skintokensrig]="tools/skin-tokens"
   [trellis2model]="tools/trellis2"
+  [meshtools]="tools/mesh-tools"
 )
 declare -A TOOL_LABEL=(
   [acestepmusic]="ACE-Step (música, CPU)"
@@ -39,6 +40,7 @@ declare -A TOOL_LABEL=(
   [pipertts]="Piper TTS (CPU)"
   [skintokensrig]="SkinTokens Rig (ROCm)"
   [trellis2model]="TRELLIS.2 (3D, ROCm)"
+  [meshtools]="Blender (malha/LOD, CPU)"
 )
 
 PREPARE=0
@@ -278,6 +280,11 @@ build_tool() {
       extra_env+=("SOURCE_HF=${TRELLIS_SOURCE_HF:-$SRC_DIR/tools/trellis2/data/huggingface}")
       [ -n "${HF_TOKEN:-}" ] && extra_env+=("HF_TOKEN=$HF_TOKEN")
       ;;
+    meshtools)
+      [ -n "${BLENDER_VERSION:-}" ] && extra_env+=("BLENDER_VERSION=$BLENDER_VERSION")
+      [ -n "${BLENDER_SHA256:-}" ] && extra_env+=("BLENDER_SHA256=$BLENDER_SHA256")
+      [ -n "${MESHTOOLS_BLENDER_SRC:-}" ] && extra_env+=("MESHTOOLS_BLENDER_SRC=$MESHTOOLS_BLENDER_SRC")
+      ;;
     *) die "tool desconhecida: $tool" ;;
   esac
 
@@ -346,6 +353,7 @@ cleanup_tool_image() {
     mosssfx) image="mosssfx-env" ;;
     skintokensrig) image="skintokensrig-env" ;;
     trellis2model) image="trellis2model-env" ;;
+    meshtools) image="meshtools-env" ;;
     *) return 0 ;;
   esac
   if docker image inspect "$image" >/dev/null 2>&1; then
