@@ -26,7 +26,7 @@ export default defineConfig({
     },
   },
   server: {
-    port: 5173,
+    port: 7860,
     proxy: {
       "/api": backend,
       "/tools.json": backend,

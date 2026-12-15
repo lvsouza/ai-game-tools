@@ -278,8 +278,8 @@ viewport, assets e checklist para ferramentas novas): veja
 Ambiente dev com o código montado por bind mount, recarga em tempo real e
 **geração real** (GPU RX 7600):
 
-- **Frontend**: Vite com HMR em <http://localhost:5173>
-- **Backend**: `server.py` reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
+- **Frontend**: Vite com HMR em <http://localhost:7860>
+- **Backend**: `server.py` em <http://localhost:7861>, reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
 - **Runtimes e pesos reais**: montados do staging do AppImage
   (`.build-aigametools/AppDir/usr/share/aigametools/tools/`) — sem mock
   (`AIGAMETOOLS_UI_MOCK=0`); as 6 ferramentas geram de verdade no container
@@ -296,8 +296,8 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
 ./build-container.sh --dev-down   # derrubar
 ```
 
-O navegador usa o Vite (5173); `/api` e `/tools.json` vão por proxy para o
-backend em `7860` (o alvo é configurável via `VITE_BACKEND_URL` no
+O navegador usa o Vite (7860); `/api` e `/tools.json` vão por proxy para o
+backend em `7861` (o alvo é configurável via `VITE_BACKEND_URL` no
 `vite.config.ts`). Edite `src/ui/web/src/**` (HMR instantâneo) e
 `src/ui/server.py` (reload automático) direto no host. `node_modules` do
 container fica em volume próprio, com `npm ci` no primeiro boot; `npm run

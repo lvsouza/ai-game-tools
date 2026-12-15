@@ -76,8 +76,8 @@ if [ -n "$DEV_MODE" ]; then
       mkdir -p "$ROOT_DIR/.dev-workspace"
       compose up --build -d
       printf '\ndev no ar:\n'
-      printf '  UI (HMR):   http://localhost:5173\n'
-      printf '  API direto: http://localhost:7860\n'
+      printf '  UI (HMR):   http://localhost:7860\n'
+      printf '  API direto: http://localhost:7861\n'
       printf '  logs:       %s --dev-logs\n' "$0"
       ;;
     build)

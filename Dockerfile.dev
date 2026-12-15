@@ -4,7 +4,7 @@
 # bind-mounted by docker-compose.dev.yml so edits on the host show up live.
 #
 #   - backend service: server.py under watchfiles (auto-restart on change)
-#   - frontend service: Vite dev server (HMR) proxying /api -> backend:7860
+#   - frontend service: Vite dev server (HMR) proxying /api -> backend:7861
 #
 # Layout mirrors production:
 #   /opt/aigametools/cli       bind-mounted from src/cli
@@ -45,4 +45,4 @@ WORKDIR /opt/aigametools
 RUN mkdir -p /opt/aigametools/tools /data/state /data/workspace /app
 
 VOLUME ["/data"]
-EXPOSE 7860 5173
+EXPOSE 7860 7861

@@ -1,6 +1,6 @@
 # aigametools - desenvolvimento da UI/servers em tempo real.
 #
-#   ./build-container.sh --dev        # build + subir (HMR em :5173)
+#   ./build-container.sh --dev        # build + subir (HMR em :7860)
 #   ./build-container.sh --dev-logs   # acompanhar logs
 #   ./build-container.sh --dev-down   # derrubar
 #
@@ -58,12 +58,12 @@ services:
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools/trellis2model/usr/share/trellis2model/models:/data/state/tools/trellis2model/models
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools/pipertts/usr/share/pipertts/voices:/data/state/tools/pipertts/voices
     ports:
-      - "7860:7860"
+      - "7861:7861"
     command:
       - watchfiles
       - --ignore-paths
       - /opt/aigametools/ui/web,/opt/aigametools/ui/.aigametools
-      - python3 /opt/aigametools/ui/server.py --host 0.0.0.0 --port 7860
+      - python3 /opt/aigametools/ui/server.py --host 0.0.0.0 --port 7861
       - /opt/aigametools/ui
 
   frontend:
@@ -73,7 +73,7 @@ services:
     depends_on:
       - backend
     environment:
-      VITE_BACKEND_URL: http://backend:7860
+      VITE_BACKEND_URL: http://backend:7861
     volumes:
       - ./src/ui/web:/opt/aigametools/ui/web
       # dist compartilhado com o backend/AppImage (npm run build grava aqui)
@@ -81,7 +81,7 @@ services:
       # node_modules isolado do host: o volume ganha um npm ci no 1º boot
       - aigametools-dev-node-modules:/opt/aigametools/ui/web/node_modules
     ports:
-      - "5173:5173"
+      - "7860:7860"
     command:
       - sh
       - -c
@@ -89,7 +89,7 @@ services:
         if [ ! -x node_modules/.bin/vite ]; then
           npm ci --no-audit --no-fund
         fi
-        exec npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+        exec npm run dev -- --host 0.0.0.0 --port 7860 --strictPort
 
 volumes:
   aigametools-dev-state:
