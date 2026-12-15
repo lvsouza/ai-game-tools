@@ -156,7 +156,8 @@
    ],
    "ui": {
     "icon": "speak",
-    "tagline": "Transforme texto em fala com Piper — pequeno estúdio de voz."
+    "tagline": "Transforme texto em fala com Piper — pequeno estúdio de voz.",
+    "generateAgain": "outro"
    }
   },
   "audio.music": {
@@ -428,7 +429,8 @@
    ],
    "ui": {
     "icon": "music",
-    "tagline": "Componha músicas a partir de uma descrição com ACE-Step."
+    "tagline": "Componha músicas a partir de uma descrição com ACE-Step.",
+    "generateAgain": "outra"
    }
   },
   "audio.effect": {
@@ -573,7 +575,8 @@
    ],
    "ui": {
     "icon": "sfx",
-    "tagline": "Descreva um efeito e gere o som com MOSS SoundEffect."
+    "tagline": "Descreva um efeito e gere o som com MOSS SoundEffect.",
+    "generateAgain": "outro"
    }
   },
   "image.create": {
@@ -1161,7 +1164,8 @@
    ],
    "ui": {
     "icon": "image",
-    "tagline": "Texto em imagem com FLUX.2 Klein 4B."
+    "tagline": "Texto em imagem com FLUX.2 Klein 4B.",
+    "generateAgain": "outra"
    }
   },
   "image.edit": {
@@ -1739,7 +1743,8 @@
    ],
    "ui": {
     "icon": "imageEdit",
-    "tagline": "Edite e compare imagens com FLUX.2 Klein 4B."
+    "tagline": "Edite e compare imagens com FLUX.2 Klein 4B.",
+    "generateAgain": "outra"
    }
   },
   "model3d.create": {
@@ -2012,7 +2017,8 @@
    ],
    "ui": {
     "icon": "model3d",
-    "tagline": "Rápido: imagem em GLB texturizado, sem preservar shape/state."
+    "tagline": "Rápido: imagem em GLB texturizado, sem preservar shape/state.",
+    "generateAgain": "outro"
    }
   },
   "model3d.shape": {
@@ -2283,7 +2289,8 @@
    ],
    "ui": {
     "icon": "model3d",
-    "tagline": "Shape 3D: escolha apenas shape, shape + textura ou shape + textura integrada."
+    "tagline": "Shape 3D: escolha apenas shape, shape + textura ou shape + textura integrada.",
+    "generateAgain": "outro"
    }
   },
   "model3d.texture": {
@@ -2532,7 +2539,8 @@
    ],
    "ui": {
     "icon": "texture",
-    "tagline": "Textura 3D: use o state de um shape ou texturize uma malha externa."
+    "tagline": "Textura 3D: use o state de um shape ou texturize uma malha externa.",
+    "generateAgain": "outro"
    }
   },
   "model3d.background": {
@@ -2570,7 +2578,8 @@
    ],
    "ui": {
     "icon": "image",
-    "tagline": "Remove o fundo e cria uma imagem RGBA."
+    "tagline": "Remove o fundo e cria uma imagem RGBA.",
+    "generateAgain": "outra"
    }
   },
   "mesh.cleanup": {
@@ -2727,7 +2736,8 @@
    "ui": {
     "icon": "model3d",
     "tagline": "Deixe o GLB limpo e watertight sem perder rig, UV ou animação.",
-    "hidden": true
+    "hidden": true,
+    "generateAgain": "outra"
    }
   },
   "mesh.lod": {
@@ -2876,7 +2886,8 @@
    "ui": {
     "icon": "texture",
     "tagline": "Gere LODs prontos para o jogo com normal map e lods.json.",
-    "hidden": true
+    "hidden": true,
+    "generateAgain": "outro"
    }
   },
   "rig.create": {
@@ -3026,7 +3037,8 @@
    ],
    "ui": {
     "icon": "rig",
-    "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens."
+    "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens.",
+    "generateAgain": "outro"
    }
   },
   "rig.manual": {
@@ -3312,7 +3324,8 @@
    "ui": {
     "icon": "animation",
     "tagline": "Retarget de animações no Blender, com catálogo Mesh2Motion.",
-    "hidden": true
+    "hidden": true,
+    "generateAgain": "outra"
    }
   },
   "animation.create": {

@@ -48,6 +48,8 @@ export interface ToolUI {
   client?: boolean;
   /** Não aparece no ToolRail (entrada só por ações de outro artifact). */
   hidden?: boolean;
+  /** Gênero do rótulo "Gerar outro/outra" ao reexecutar um asset selecionado. */
+  generateAgain?: "outro" | "outra";
 }
 
 export interface ToolPipelineStep {

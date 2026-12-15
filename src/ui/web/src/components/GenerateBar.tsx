@@ -17,10 +17,13 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
 
   if (!tool) return null;
 
-  const locked = formLocked || formRestoring;
+  const linked = formLocked && !formRestoring;
+  const label = linked
+    ? `Gerar ${tool.ui?.generateAgain === "outra" ? "outra" : "outro"}`
+    : "Gerar";
 
   const handleClick = async () => {
-    if (locked || sending) return;
+    if (formRestoring || sending) return;
     setSending(true);
     try {
       await submit();
@@ -35,8 +38,14 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
         type="button"
         className="btn primary generate-btn"
         onClick={handleClick}
-        disabled={sending || locked}
-        title={locked ? "Campos vinculados a uma geração; clique em Limpar para editar" : "Gerar"}
+        disabled={sending || formRestoring}
+        title={
+          formRestoring
+            ? "Carregando os parâmetros do asset selecionado…"
+            : linked
+              ? "Gerar novamente com os mesmos campos do asset selecionado; use Limpar para editar"
+              : "Gerar"
+        }
       >
         {sending ? (
           <>
@@ -44,7 +53,7 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
           </>
         ) : (
           <>
-            <IconSparkles size={17} /> Gerar
+            <IconSparkles size={17} /> {label}
           </>
         )}
       </button>
