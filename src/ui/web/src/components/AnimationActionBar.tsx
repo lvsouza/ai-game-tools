@@ -8,7 +8,7 @@ import { IconDownload, IconLoader } from "./icons";
 /** Rodapé fixo da ferramenta Animação: exporta o GLB e salva no histórico. */
 export function AnimationActionBar() {
   const state = useAnimationState();
-  const { toast, refreshJobs, selectJob, setToolId, getFile } = useWorkspace();
+  const { toast, refreshJobs, selectJob, getFile } = useWorkspace();
   const [busy, setBusy] = useState(false);
 
   const selected = state.clips.filter((clip) => clip.selected).length;
@@ -45,7 +45,6 @@ export function AnimationActionBar() {
       });
       await refreshJobs();
       selectJob(job.id);
-      setToolId("animation.create");
       toast("Animação exportada e salva no histórico/assets.", "ok");
     } catch (error) {
       toast(

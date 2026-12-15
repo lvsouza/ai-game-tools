@@ -470,6 +470,104 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(body, audio_bytes[:4])
         self.assertEqual(headers.get("Content-Range"), f"bytes 0-3/{len(audio_bytes)}")
 
+    def test_legacy_cli_job_backfills_values_and_inputs(self) -> None:
+        ref_path = os.path.join(self.workspace_dir, "legacy-ref.wav")
+        with open(ref_path, "wb") as handle:
+            handle.write(b"RIFF-legacy-ref")
+        job_dir = tempfile.mkdtemp(prefix="legacy-cli-ref-", dir=self.data_dir)
+        meta = {
+            "id": "test-legacy-cli-ref",
+            "tool": "audio.music",
+            "label": "Música",
+            "origin": "cli",
+            "status": "done",
+            "title": "generate",
+            "workspace": self.workspace_dir,
+            "job_dir": job_dir,
+            "command": [
+                "/nonexistent/aigametools",
+                "generate",
+                "--prompt",
+                "rock legado",
+                "--reference-audio",
+                "legacy-ref.wav",
+                "-o",
+                "out.wav",
+            ],
+            "values": {},
+            "artifacts": [],
+            "log": [],
+            "log_version": 0,
+        }
+        normalized = self.manager._normalize_meta(meta, os.path.join(job_dir, "meta.json"))
+        self.assertIsNotNone(normalized)
+        normalized = cast(dict[str, Any], normalized)
+        self.assertEqual(normalized["values"]["prompt"], "rock legado")
+        self.assertEqual(normalized["values"]["reference_audio"], "legacy-ref.wav")
+        self.assertEqual(normalized["title"], "rock legado")
+
+        job_id = "test-legacy-cli-ref"
+        with self.manager.lock:
+            self.manager.jobs[job_id] = normalized
+        try:
+            resolved = self.manager.input_file(job_id, "reference_audio")
+            self.assertIsNotNone(resolved, resolved)
+            path, mime = cast(tuple[str, str], resolved)
+            self.assertEqual(path, os.path.abspath(ref_path))
+            self.assertEqual(mime, "audio/x-wav")
+        finally:
+            with self.manager.lock:
+                self.manager.jobs.pop(job_id, None)
+            shutil.rmtree(job_dir, ignore_errors=True)
+            os.unlink(ref_path)
+
+    def test_cli_record_job_parses_positional_and_title(self) -> None:
+        import importlib.util
+
+        record_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "record_job.py"))
+        spec = importlib.util.spec_from_file_location("record_job_test_module", record_path)
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(module)
+
+        tools = self.manager.tools
+        self.assertEqual(
+            module.values_from_args(
+                tools["model3d.create"], ["generate", "/tmp/foto.png", "-o", "out.glb"]
+            ),
+            {"image": "/tmp/foto.png"},
+        )
+        self.assertEqual(
+            module.values_from_args(
+                tools["animation.retarget"],
+                ["animation", "create", "/tmp/model.glb", "--source", "/tmp/anim.glb"],
+            ),
+            {"target": "/tmp/model.glb", "source": "/tmp/anim.glb"},
+        )
+        self.assertEqual(
+            module.derive_job_title(tools["audio.effect"], ["generate", "dog barking", "-o", "d.wav"], "fallback"),
+            "dog barking",
+        )
+        self.assertEqual(
+            module.derive_job_title(tools["model3d.create"], ["generate", "/tmp/foto.png", "-o", "m.glb"], "fallback"),
+            "foto",
+        )
+
+    def test_missing_reference_file_rejected(self) -> None:
+        status, data = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "audio.music",
+                "values": {
+                    "prompt": "rock",
+                    "reference_audio": os.path.join(self.uploads_dir, "nao-existe.wav"),
+                },
+            },
+        )
+        self.assertEqual(status, 400, data)
+        self.assertIn("não encontrado", str(data.get("error", "")).lower())
+
     def test_cli_reference_input_resolves_from_workspace(self) -> None:
         ref_path = os.path.join(self.workspace_dir, "cli-ref.wav")
         with open(ref_path, "wb") as handle:

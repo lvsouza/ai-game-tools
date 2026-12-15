@@ -112,6 +112,69 @@ def flatten_rel(rel: str) -> str:
     return SAFE_NAME_RE.sub("-", flat).strip("-") or "file"
 
 
+CLI_ACTION_TOKENS = {
+    "generate", "gen", "create", "cleanup", "clean", "lod", "levels",
+    "retarget", "anim", "animation", "rig", "speak", "music", "effect",
+    "shape", "texture", "background", "edit", "cover", "repaint",
+}
+
+
+def _coerce_cli_value(field: dict[str, Any], raw: str) -> Any:
+    kind = field.get("type")
+    if kind in ("number", "integer"):
+        try:
+            return int(raw) if kind == "integer" else float(raw)
+        except ValueError:
+            return raw
+    return raw
+
+
+def values_from_cli_command(tool_cfg: dict[str, Any], command: list[str]) -> dict[str, Any]:
+    """Reconstrói `values` de jobs CLI antigos a partir do comando salvo."""
+    fields = list(tool_cfg.get("fields") or [])
+    by_flag = {str(field.get("arg")): field for field in fields if field.get("arg")}
+    output_cfg = tool_cfg.get("output") or {}
+    output_flags = {str(output_cfg.get("arg") or "-o"), "--output", "--output-file"}
+    tokens = [str(item) for item in command]
+    if tokens:
+        tokens = tokens[1:]
+    while tokens and not tokens[0].startswith("-") and tokens[0] in CLI_ACTION_TOKENS:
+        tokens = tokens[1:]
+    values: dict[str, Any] = {}
+    positional: list[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            positional.extend(tokens[index + 1 :])
+            break
+        if token.startswith("-"):
+            flag, sep, inline = token.partition("=")
+            field = by_flag.get(flag)
+            if field is not None:
+                name = str(field.get("name"))
+                if field.get("type") == "checkbox":
+                    values[name] = True
+                elif sep:
+                    values[name] = _coerce_cli_value(field, inline)
+                elif index + 1 < len(tokens):
+                    index += 1
+                    values[name] = _coerce_cli_value(field, tokens[index])
+            elif flag in output_flags:
+                if not sep and index + 1 < len(tokens):
+                    index += 1
+            elif not sep and index + 1 < len(tokens) and not tokens[index + 1].startswith("-"):
+                index += 1
+            index += 1
+            continue
+        positional.append(token)
+        index += 1
+    positional_fields = [field for field in fields if field.get("positional")]
+    for field, raw in zip(positional_fields, positional):
+        values[str(field.get("name"))] = _coerce_cli_value(field, raw)
+    return values
+
+
 def prepare_workspace(path: str | None) -> tuple[str, str, str]:
     workspace = os.path.abspath(os.path.expanduser(path or os.getcwd()))
     if not os.path.isdir(workspace):
@@ -320,9 +383,22 @@ class JobManager:
             job_dir = os.path.dirname(meta_path)
         job_dir = os.path.abspath(job_dir)
         meta["job_dir"] = job_dir
-        if not meta.get("title"):
+        tool_id = str(meta.get("tool") or "")
+        if meta.get("origin") == "cli" and not meta.get("values"):
+            command = meta.get("command") or []
+            tool_cfg = self.tools.get(tool_id, {})
+            if tool_cfg and isinstance(command, list) and command:
+                parsed = values_from_cli_command(tool_cfg, [str(item) for item in command])
+                if parsed:
+                    meta["values"] = parsed
+        if meta.get("origin") == "cli" and (
+            not meta.get("title")
+            or str(meta.get("title") or "").strip().lower() in CLI_ACTION_TOKENS
+        ):
+            meta["title"] = self._derive_job_title(tool_id, meta.get("values") or {})
+        elif not meta.get("title"):
             meta["title"] = self._derive_job_title(
-                str(meta.get("tool") or ""), meta.get("values") or {}
+                tool_id, meta.get("values") or {}
             )
         for artifact in meta["artifacts"]:
             if not isinstance(artifact, dict):
@@ -542,6 +618,7 @@ class JobManager:
                     "queue_position": self._queue_position(job["id"]),
                     "workspace": job.get("workspace"),
                     "outputs_dir": job.get("outputs_dir"),
+                    "values": job.get("values", {}),
                     "artifacts": self._public_artifacts(job),
                     "error": job.get("error"),
                 }
@@ -702,6 +779,8 @@ class JobManager:
             if field.get("type") == "file" and value:
                 if not is_within(self.uploads_dir, str(value)):
                     raise ValueError(f"arquivo não enviado pela UI: {name}")
+                if not os.path.isfile(str(value)):
+                    raise ValueError(f"arquivo de entrada não encontrado: {name}")
             if field.get("type") == "job" and value:
                 job_id = str(value)
                 if job_id not in self.jobs:
@@ -1415,7 +1494,9 @@ class JobManager:
             source_dir = str(source["job_dir"])
             shape_dir = self._newest_shape_dir(source_dir)
             if not shape_dir:
-                raise ValueError("o job de origem não contém um shape")
+                raise ValueError(
+                    "o job de origem não contém um shape reutilizável (jobs no modo integrado não preservam shape)"
+                )
             input_png = os.path.join(source_dir, "input.png")
             if os.path.isfile(input_png):
                 self._link_or_copy(input_png, os.path.join(job_dir, "input.png"))

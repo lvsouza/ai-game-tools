@@ -149,6 +149,13 @@ ACTION_TOKENS = {
 }
 
 
+def strip_action_tokens(args: list[str]) -> list[str]:
+    tokens = list(args)
+    while tokens and not tokens[0].startswith("-") and tokens[0] in ACTION_TOKENS:
+        tokens = tokens[1:]
+    return tokens
+
+
 def values_from_args(tool_cfg: dict, args: list[str]) -> dict:
     """Reconstrói os campos usados a partir dos argumentos da CLI.
 
@@ -163,9 +170,7 @@ def values_from_args(tool_cfg: dict, args: list[str]) -> dict:
         if field.get("arg")
     }
     output_flags = set(output_flags_for(tool_cfg))
-    tokens = list(args)
-    while tokens and not tokens[0].startswith("-") and tokens[0] in ACTION_TOKENS:
-        tokens = tokens[1:]
+    tokens = strip_action_tokens(args)
     values: dict = {}
     positional: list[str] = []
     index = 0
@@ -204,12 +209,13 @@ def values_from_args(tool_cfg: dict, args: list[str]) -> dict:
 def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
     fields = tool_cfg.get("fields") or []
     field_by_name = {str(item.get("name") or ""): item for item in fields}
+    tokens = strip_action_tokens(args)
     for name in ("prompt", "text", "sample_query", "lyrics"):
         field = field_by_name.get(name)
         if not field:
             continue
         flag = field.get("arg") or f"--{name.replace('_', '-')}"
-        value = _arg_value(args, str(flag))
+        value = _arg_value(tokens, str(flag))
         if value:
             title = clean_job_title(value)
             if title:
@@ -221,7 +227,7 @@ def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
     } | set(output_flags_for(tool_cfg))
     positional: list[str] = []
     skip_next = False
-    for token in args:
+    for token in tokens:
         if skip_next:
             skip_next = False
             continue
@@ -247,7 +253,7 @@ def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
         if not any(key in name.lower() or key in label for key in keywords):
             continue
         flag = field.get("arg") or f"--{name.replace('_', '-')}"
-        value = _arg_value(args, str(flag))
+        value = _arg_value(tokens, str(flag))
         if value:
             title = clean_job_title(value)
             if title:
@@ -256,7 +262,7 @@ def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
         if field.get("type") != "file":
             continue
         flag = field.get("arg")
-        value = _arg_value(args, str(flag)) if flag else (positional[0] if positional else None)
+        value = _arg_value(tokens, str(flag)) if flag else (positional[0] if positional else None)
         if value:
             base = UUID_PREFIX_RE.sub("", os.path.basename(value))
             stem = os.path.splitext(base)[0] or base

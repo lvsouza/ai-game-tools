@@ -21,6 +21,7 @@ export function useArtifactAsReference() {
     try {
       toast("Preparando referência…", "info");
       const response = await fetch(artifact.url);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const upload = await api.upload(blob, artifact.name);
       const blobUrl = URL.createObjectURL(blob);

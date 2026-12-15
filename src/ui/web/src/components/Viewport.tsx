@@ -286,7 +286,13 @@ function ArtifactViewport({
 
   if (selected.type === "image") {
     const isEdit = job.tool === "image.edit";
-    const original = isEdit ? getFile("image.edit", "ref_image")?.blobUrl : undefined;
+    const jobReference = isEdit ? job.values?.ref_image : undefined;
+    const original =
+      typeof jobReference === "string" && jobReference.trim()
+        ? `/api/jobs/${encodeURIComponent(job.id)}/inputs/ref_image`
+        : isEdit
+          ? getFile("image.edit", "ref_image")?.blobUrl
+          : undefined;
     return (
       <div className="viewport-body">
         {original ? (

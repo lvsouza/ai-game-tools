@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { api, elapsedSeconds, formatDateTime, formatSize } from "../api/client";
 import { pickArtifact, jobTitle } from "../tools/shared";
 import { useWorkspace, useTool } from "../state/store";
@@ -7,7 +7,7 @@ import { useArtifactActions } from "./ArtifactViews";
 import { ArtifactThumb } from "./AssetThumb";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconCube, IconDownload, IconFile, IconRefresh, IconX } from "./icons";
-import type { Artifact, JobSnapshot, ToolField } from "../types";
+import type { Artifact, FileMeta, JobSnapshot, ToolField } from "../types";
 
 interface JobDetailsPopoverProps {
   job: JobSnapshot;
@@ -59,8 +59,9 @@ function formatRawValue(value: unknown): string {
 
 /** Conteúdo completo de detalhes do job (usado no popover da barra inferior). */
 export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverProps) {
-  const { selectJob, refreshJobs, toast, setValue } = useWorkspace();
+  const { selectJob, refreshJobs, toast, setValue, setFile, setToolId } = useWorkspace();
   const tool = useTool(job.tool);
+  const [restoring, setRestoring] = useState(false);
   const actions = useArtifactActions(artifact, job.tool, job);
   const fields = useMemo(() => tool?.fields || [], [tool]);
   const knownNames = useMemo(() => new Set(fields.map((field) => field.name)), [fields]);
@@ -76,13 +77,58 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
   );
   const duration = elapsedSeconds(job.started, job.finished);
 
-  const restoreParams = () => {
-    if (!job.values || !tool) return;
-    for (const field of tool.fields || []) {
-      const value = job.values[field.name];
-      if (value !== undefined) setValue(tool.id, field.name, value);
+  const restoreParams = async () => {
+    if (!job.values || !tool || restoring) return;
+    setRestoring(true);
+    try {
+      const restoredFiles = new Map<string, FileMeta | null>();
+      for (const field of tool.fields || []) {
+        if (field.type !== "file") continue;
+        const raw = job.values[field.name];
+        if (typeof raw !== "string" || !raw.trim()) {
+          restoredFiles.set(field.name, null);
+          continue;
+        }
+        const url = `/api/jobs/${encodeURIComponent(job.id)}/inputs/${encodeURIComponent(field.name)}`;
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(
+            `falha ao carregar ${field.label || field.name} (HTTP ${response.status})`
+          );
+        }
+        const blob = await response.blob();
+        const rawName = raw.split("/").pop() || field.name;
+        const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
+        const upload = await api.upload(blob, filename);
+        restoredFiles.set(field.name, {
+          path: upload.path,
+          name: upload.name,
+          size: upload.size,
+          blobUrl: URL.createObjectURL(blob),
+        });
+      }
+      for (const field of tool.fields || []) {
+        if (field.type === "file") {
+          setFile(tool.id, field.name, restoredFiles.get(field.name) ?? null);
+          continue;
+        }
+        const value = job.values[field.name];
+        if (value !== undefined) setValue(tool.id, field.name, value);
+        else if (field.type === "checkbox") setValue(tool.id, field.name, field.default === true);
+        else if (field.default !== undefined) setValue(tool.id, field.name, field.default);
+        else setValue(tool.id, field.name, "");
+      }
+      setToolId(tool.id);
+      toast("Parâmetros restaurados no formulário.", "ok");
+      onClose();
+    } catch (error) {
+      toast(
+        `Falha ao restaurar parâmetros: ${error instanceof Error ? error.message : error}`,
+        "error"
+      );
+    } finally {
+      setRestoring(false);
     }
-    toast("Parâmetros restaurados no formulário.", "ok");
   };
 
   const cancelJob = async () => {
@@ -194,8 +240,13 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
           </a>
         )}
         {tool && job.values && Object.keys(job.values).length > 0 && (
-          <button type="button" className="btn subtle small" onClick={restoreParams}>
-            <IconRefresh size={14} /> Restaurar parâmetros
+          <button
+            type="button"
+            className="btn subtle small"
+            onClick={() => void restoreParams()}
+            disabled={restoring}
+          >
+            <IconRefresh size={14} /> {restoring ? "Restaurando…" : "Restaurar parâmetros"}
           </button>
         )}
         {!isTerminalStatus(job.status) && (

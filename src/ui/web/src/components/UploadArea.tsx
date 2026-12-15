@@ -110,6 +110,12 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       thumbnailUrl?: string,
       preprocessed = false
     ) => {
+      if (
+        meta?.blobUrl?.startsWith("blob:") &&
+        meta.blobUrl !== blobUrl
+      ) {
+        URL.revokeObjectURL(meta.blobUrl);
+      }
       setFile(toolId, field.name, {
         path: result.path,
         name: result.name,
@@ -119,7 +125,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       });
       applyPreprocessFlags(preprocessed);
     },
-    [applyPreprocessFlags, toolId, field.name, setFile]
+    [applyPreprocessFlags, toolId, field.name, setFile, meta?.blobUrl]
   );
 
   const finishUpload = useCallback(

@@ -231,6 +231,7 @@ export interface JobSummary {
   queue_position: number;
   artifacts: Artifact[];
   error: string | null;
+  values?: Record<string, unknown>;
   workspace?: string | null;
   outputs_dir?: string | null;
 }

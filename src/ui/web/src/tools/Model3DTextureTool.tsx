@@ -14,13 +14,14 @@ export function Model3DTextureTool() {
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const mode = String(getValue(tool.id, "texture_mode") || "shape");
 
-  const shapeJobs = jobs.filter(
-    (job) => job.tool === "model3d.shape" && job.status === "done"
-  );
+  const reusableShape = (job: JobSummary) =>
+    job.tool === "model3d.shape" &&
+    String(job.values?.mode || "staged") !== "integrated";
+  const shapeJobs = jobs.filter((job) => job.status === "done" && reusableShape(job));
   const referenceJobs = jobs.filter(
     (job) =>
       job.status === "done" &&
-      (job.tool === "model3d.shape" || job.tool === "model3d.texture")
+      (reusableShape(job) || job.tool === "model3d.texture")
   );
 
   return (
