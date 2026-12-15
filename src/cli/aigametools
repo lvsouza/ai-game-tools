@@ -200,6 +200,7 @@ ui_tool_for() {
     meshtools:cleanup|meshtools:clean) printf '%s\n' "mesh.cleanup" ;;
     meshtools:lod|meshtools:levels) printf '%s\n' "mesh.lod" ;;
     meshtools:animation|meshtools:anim|meshtools:retarget) printf '%s\n' "animation.retarget" ;;
+    meshtools:rig|meshtools:rigmanual) printf '%s\n' "rig.manual" ;;
     skintokensrig:rig) printf '%s\n' "rig.create" ;;
     *) return 1 ;;
   esac
@@ -387,6 +388,7 @@ cmd_rig() {
   local sub="${1:-}"
   [ $# -gt 0 ] && shift || true
   case "$sub" in
+    manual|preset|presets) run_tool meshtools rig "$@" ;;
     create|generate|gen|run|rig) run_tool skintokensrig rig "$@" ;;
     serve|server|--serve|--server) serve_guard ;;
     ""|help|-h|--help) help_rig ;;
@@ -857,9 +859,29 @@ EOF
 
 help_rig() {
   cat <<'EOF'
-aigametools rig — malha para esqueleto + skin (SkinTokens, ROCm/gfx1102)
+aigametools rig — rigging 3D (manual com presets Mesh2Motion ou IA SkinTokens)
 
-Rig de malha:
+Rig manual (presets Mesh2Motion, Blender headless/CPU):
+    MODELO_(.GLB/.GLTF/.FBX)  *
+    --preset human|fox|bird|dragon|kaiju|spider|snake|shark|horse
+    --hand all-fingers|thumb-and-index|simplified-hand|single-bone
+    --scale auto|NÚMERO
+    --layout rig-layout.json          (layout exportado da UI ou feito à mão)
+    --weights weights.json            (overrides de weight painting)
+    --paint-script paint.json         (operações add/subtract/smooth)
+    --head-correction / --no-head-correction
+    --head-plane NÚMERO
+    --clips all|none|ID[,ID...]       (clipes do catálogo no GLB exportado)
+    --catalog-dir DIR
+    --preset-dir DIR
+    --skeleton-offset X,Y,Z  --skeleton-rotation RX,RY,RZ
+    --bone-pos OSSO=x,y,z  --bone-rot OSSO=rx,ry,rz  --bone-quat OSSO=x,y,z,w
+    -o SAIDA.glb
+
+    aigametools rig manual list-presets [--json]
+    aigametools rig manual create MODELO.glb --preset human --scale auto -o rigged.glb
+
+Rig de malha (IA SkinTokens, ROCm/gfx1102):
     MALHA_(.GLB/.OBJ/.FBX)  *
     --use-skeleton
     avançados:

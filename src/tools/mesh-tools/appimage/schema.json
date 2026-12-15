@@ -1,7 +1,7 @@
 {
  "name": "meshtools",
  "version": "1.0.0",
- "description": "Post-processing of generated 3D meshes with Blender headless: cleanup/watertight and LOD generation.",
+ "description": "Post-processing and rigging of 3D meshes with Blender headless: cleanup/watertight, LODs, animation retargeting and manual rig presets with skinning/weight painting.",
  "runtime": {
   "engine": "Blender",
   "version": "4.5.9",
@@ -284,6 +284,110 @@
     },
     "--json": {
      "type": "boolean"
+    }
+   }
+  },
+  "rig": {
+   "usage": "meshtools rig <list-presets|create> ...",
+   "description": "Manual rig with Mesh2Motion skeleton presets: fit/edit skeleton, auto skinning, weight painting overrides/paint script and optional catalog clips.",
+   "subcommands": {
+    "list-presets": {
+     "usage": "meshtools rig list-presets [--preset-dir DIR] [--json]"
+    },
+    "create": {
+     "usage": "meshtools rig create INPUT.glb --preset human [options] -o OUT.glb",
+     "options": {
+      "--preset": {
+       "type": "enum",
+       "values": [
+        "human",
+        "fox",
+        "bird",
+        "dragon",
+        "kaiju",
+        "spider",
+        "snake",
+        "shark",
+        "horse"
+       ]
+      },
+      "--hand": {
+       "type": "enum",
+       "values": [
+        "all-fingers",
+        "thumb-and-index",
+        "simplified-hand",
+        "single-bone"
+       ]
+      },
+      "--scale": {
+       "type": "string",
+       "description": "auto or number"
+      },
+      "--layout": {
+       "type": "file",
+       "accept": [
+        ".json"
+       ]
+      },
+      "--weights": {
+       "type": "file",
+       "accept": [
+        ".json"
+       ]
+      },
+      "--paint-script": {
+       "type": "file",
+       "accept": [
+        ".json"
+       ]
+      },
+      "--head-correction": {
+       "type": "boolean",
+       "default": false
+      },
+      "--head-plane": {
+       "type": "number",
+       "default": 1.4
+      },
+      "--auto-weights": {
+       "type": "boolean",
+       "default": true
+      },
+      "--skeleton-offset": {
+       "type": "string",
+       "description": "x,y,z in glTF Y-up coords"
+      },
+      "--skeleton-rotation": {
+       "type": "string",
+       "description": "rx,ry,rz degrees"
+      },
+      "--bone-pos": {
+       "type": "string",
+       "repeatable": true
+      },
+      "--bone-rot": {
+       "type": "string",
+       "repeatable": true
+      },
+      "--bone-quat": {
+       "type": "string",
+       "repeatable": true
+      },
+      "--clips": {
+       "type": "string",
+       "description": "all|none|id,id"
+      },
+      "--catalog-dir": {
+       "type": "dir"
+      },
+      "--preset-dir": {
+       "type": "dir"
+      },
+      "--json": {
+       "type": "boolean"
+      }
+     }
     }
    }
   }

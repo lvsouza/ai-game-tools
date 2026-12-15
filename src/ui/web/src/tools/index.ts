@@ -12,6 +12,7 @@ import { MeshLodTool } from "./MeshLodTool";
 import { AnimationRetargetTool } from "./AnimationRetargetTool";
 import { RigTool } from "./RigTool";
 import { AnimationTool } from "./AnimationTool";
+import { ManualRigTool } from "./ManualRigTool";
 
 /** Maps tool ids (tools.json) to their dedicated screen component. */
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
@@ -28,4 +29,5 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "animation.retarget": AnimationRetargetTool,
   "rig.create": RigTool,
   "animation.create": AnimationTool,
+  "rig.manual": ManualRigTool,
 };

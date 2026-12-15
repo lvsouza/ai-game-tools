@@ -1,0 +1,94 @@
+{
+ "version": 1,
+ "source": "https://github.com/Mesh2Motion/mesh2motion-app",
+ "commit": "342da14956893dab0d2a4687588c2ce09f423e01",
+ "license": "CC0-1.0",
+ "rigs": [
+  {
+   "id": "human",
+   "label": "Humano",
+   "kind": "humanoid",
+   "position_bone": "pelvis",
+   "skeleton": "/rig-presets/human/skeleton.glb",
+   "reference": "/rig-presets/human/reference.png",
+   "hand_variants": [
+    "all-fingers",
+    "thumb-and-index",
+    "simplified-hand",
+    "single-bone"
+   ]
+  },
+  {
+   "id": "fox",
+   "label": "Raposa / Canino",
+   "kind": "quadruped",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/fox/skeleton.glb",
+   "reference": "/rig-presets/fox/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "bird",
+   "label": "Pássaro",
+   "kind": "bird",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/bird/skeleton.glb",
+   "reference": "/rig-presets/bird/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "dragon",
+   "label": "Dragão",
+   "kind": "other",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/dragon/skeleton.glb",
+   "reference": "/rig-presets/dragon/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "kaiju",
+   "label": "Kaiju",
+   "kind": "quadruped",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/kaiju/skeleton.glb",
+   "reference": "/rig-presets/kaiju/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "spider",
+   "label": "Aranha",
+   "kind": "other",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/spider/skeleton.glb",
+   "reference": "/rig-presets/spider/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "snake",
+   "label": "Cobra",
+   "kind": "other",
+   "position_bone": "head",
+   "skeleton": "/rig-presets/snake/skeleton.glb",
+   "reference": "/rig-presets/snake/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "shark",
+   "label": "Peixe / Tubarão",
+   "kind": "other",
+   "position_bone": "pelvis",
+   "skeleton": "/rig-presets/shark/skeleton.glb",
+   "reference": "/rig-presets/shark/reference.png",
+   "hand_variants": []
+  },
+  {
+   "id": "horse",
+   "label": "Cavalo",
+   "kind": "quadruped",
+   "position_bone": "hips",
+   "skeleton": "/rig-presets/horse/skeleton.glb",
+   "reference": "/rig-presets/horse/reference.png",
+   "hand_variants": []
+  }
+ ]
+}

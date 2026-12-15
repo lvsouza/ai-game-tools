@@ -28,5 +28,8 @@ mkdir -p "$TARGET/usr/share/meshtools/scripts" "$TARGET/usr/share/meshtools/docs
 cp -a "$ASSETS/meshtools/scripts/." "$TARGET/usr/share/meshtools/scripts/"
 cp -a "$ASSETS/meshtools/schema.json" "$TARGET/usr/share/meshtools/schema.json"
 cp -a "$ASSETS/meshtools/docs/." "$TARGET/usr/share/meshtools/docs/"
+if [ -d "$ASSETS/meshtools/rig-presets" ]; then
+  cp -a "$ASSETS/meshtools/rig-presets" "$TARGET/usr/share/meshtools/rig-presets"
+fi
 "$TARGET/usr/share/meshtools/blender/blender" --background --factory-startup --version >/dev/null
 progress 100 "runtime instalado"

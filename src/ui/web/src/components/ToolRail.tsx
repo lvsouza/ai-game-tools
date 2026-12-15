@@ -41,6 +41,7 @@ const SHORT_NAMES: Record<string, string> = {
   "model3d.shape": "Shape",
   "model3d.texture": "Textura",
   "rig.create": "Rig",
+  "rig.manual": "Manual",
   "animation.create": "Animação",
 };
 

@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { GenerateBar } from "./GenerateBar";
 import { AnimationActionBar } from "./AnimationActionBar";
+import { ManualRigActionBar } from "./ManualRigActionBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
 import { IconChevronLeft } from "./icons";
@@ -52,7 +53,7 @@ export function ConfigPanel() {
       <footer className="config-foot">
         {tool &&
           (tool.ui?.client ? (
-            <AnimationActionBar />
+            tool.id === "rig.manual" ? <ManualRigActionBar /> : <AnimationActionBar />
           ) : (
             <GenerateBar toolId={tool.id} />
           ))}

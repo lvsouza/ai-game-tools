@@ -1,28 +1,26 @@
 import { useState } from "react";
-import { api } from "../api/client";
-import { IconSparkles, IconLoader } from "./icons";
+import { IconSparkles, IconLoader, IconRefresh } from "./icons";
 import { useWorkspace, useTool } from "../state/store";
 import { useSubmitJob } from "../hooks/useSubmitJob";
-import { isTerminal } from "../types";
 
 interface GenerateBarProps {
   toolId: string;
   busy?: boolean;
 }
 
-/** Prominent generation button + contextual cancel for the selected job. */
+/** Prominent generation button + contextual clear; cancelamento fica na fila da topbar. */
 export function GenerateBar({ toolId }: GenerateBarProps) {
   const tool = useTool(toolId);
-  const { selectedJobId, jobs } = useWorkspace();
+  const { formLocked, formRestoring, clearToolForm } = useWorkspace();
   const submit = useSubmitJob(tool);
   const [sending, setSending] = useState(false);
 
   if (!tool) return null;
 
-  const selectedJob = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
-  const selectedIsActive = !!selectedJob && !isTerminal(selectedJob.status);
+  const locked = formLocked || formRestoring;
 
   const handleClick = async () => {
+    if (locked || sending) return;
     setSending(true);
     try {
       await submit();
@@ -37,7 +35,8 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
         type="button"
         className="btn primary generate-btn"
         onClick={handleClick}
-        disabled={sending}
+        disabled={sending || locked}
+        title={locked ? "Campos vinculados a uma geração; clique em Limpar para editar" : "Gerar"}
       >
         {sending ? (
           <>
@@ -49,39 +48,15 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
           </>
         )}
       </button>
-      {selectedIsActive && <CancelButton jobId={selectedJob!.id} />}
+      <button
+        type="button"
+        className="btn subtle generate-clear"
+        onClick={() => clearToolForm(tool.id)}
+        disabled={sending || formRestoring}
+        title="Limpar campos do formulário"
+      >
+        <IconRefresh size={15} /> Limpar
+      </button>
     </div>
   );
-}
-
-interface CancelButtonProps {
-  jobId: string;
-}
-
-export function CancelButton({ jobId }: CancelButtonProps) {
-  const { jobs, refreshJobs, toast } = useWorkspace();
-  const job = jobs.find((item) => item.id === jobId);
-  const active = !!job && !isTerminal(job.status);
-
-  return (
-    <button
-      type="button"
-      className="btn subtle"
-      onClick={handleCancel}
-      disabled={!active}
-      title={active ? "Cancelar job" : "Job já finalizado"}
-    >
-      Cancelar
-    </button>
-  );
-
-  async function handleCancel() {
-    try {
-      await api.cancelJob(jobId);
-      toast("Cancelamento solicitado.", "info");
-      void refreshJobs();
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), "error");
-    }
-  }
 }

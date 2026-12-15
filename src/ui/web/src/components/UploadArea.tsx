@@ -85,7 +85,8 @@ function useAssetDrop() {
 
 /** Drag-and-drop upload zone wired to POST /api/upload; aceita também assets arrastados do painel de Assets. */
 export function UploadArea({ toolId, field, compact, label, preview }: UploadAreaProps) {
-  const { getFile, setFile, setValue, toast } = useWorkspace();
+  const { getFile, setFile, setValue, toast, formLocked, formRestoring } = useWorkspace();
+  const locked = formLocked || formRestoring;
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -167,6 +168,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
 
   const upload = useCallback(
     async (file: File) => {
+      if (locked) return;
       setUploading(true);
       setPhase("Enviando…");
       const blobUrl =
@@ -191,12 +193,13 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         setUploading(false);
       }
     },
-    [field, finishUpload, toast]
+    [field, finishUpload, toast, locked]
   );
 
   const onDrop = useCallback(
     (event: React.DragEvent) => {
       event.preventDefault();
+      if (locked) return;
       setDragging(false);
       const asset = readAssetPayload(event.dataTransfer);
       if (asset) {
@@ -215,7 +218,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       const file = event.dataTransfer.files?.[0];
       if (file) void upload(file);
     },
-    [assetDrop, finishUpload, upload]
+    [assetDrop, finishUpload, upload, locked]
   );
 
   if (meta) {
@@ -234,7 +237,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             </span>
           </div>
         ) : (
-        <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}`}>
+        <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}${locked ? " locked" : ""}`}>
           {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
             <img
               className="upload-thumb"
@@ -267,6 +270,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               type="button"
               className="icon-btn"
               title="Trocar arquivo"
+              disabled={locked}
               onClick={() => inputRef.current?.click()}
             >
               <IconRefresh size={15} />
@@ -275,7 +279,9 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               type="button"
               className="icon-btn"
               title="Remover"
+              disabled={locked}
               onClick={() => {
+                if (locked) return;
                 if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
                 setFile(toolId, field.name, null);
                 applyPreprocessFlags(false);
@@ -301,17 +307,21 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         </label>
       )}
       <div
-        className={`upload-area${compact ? " compact" : ""}${dragging ? " dragover" : ""}`}
-        onClick={() => inputRef.current?.click()}
+        className={`upload-area${compact ? " compact" : ""}${dragging ? " dragover" : ""}${locked ? " locked" : ""}`}
+        onClick={() => {
+          if (!locked) inputRef.current?.click();
+        }}
         onDragOver={(event) => {
           event.preventDefault();
-          setDragging(true);
+          if (!locked) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         role="button"
-        tabIndex={0}
+        tabIndex={locked ? -1 : 0}
+        aria-disabled={locked}
         onKeyDown={(event) => {
+          if (locked) return;
           if (event.key === "Enter" || event.key === " ") inputRef.current?.click();
         }}
       >
@@ -341,9 +351,10 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         type="file"
         accept={field.accept}
         hidden
+        disabled={locked}
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) void upload(file);
+          if (file && !locked) void upload(file);
           event.target.value = "";
         }}
       />

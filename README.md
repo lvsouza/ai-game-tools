@@ -19,7 +19,8 @@ Há dois artefatos:
 | `aigametools audio music` | ACE-Step 1.5 | música (CPU) |
 | `aigametools audio effect` | MOSS SoundEffect v2 | efeitos sonoros (ROCm) |
 | `aigametools image create/edit` | FLUX.2 Klein 4B | imagens (Vulkan/RDNA3) |
-| `aigametools rig create` | SkinTokens | rigging de malhas (ROCm) |
+| `aigametools rig create` | SkinTokens | rigging automático de malhas (ROCm) |
+| `aigametools rig manual` | Blender + presets Mesh2Motion | rig manual: presets, juntas, skinning e weight painting (CPU) |
 | `aigametools model3d create` | TRELLIS.2 | imagem → 3D (ROCm) |
 | `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
 | `aigametools animation create` | Blender headless | retarget de animações (CPU) |
@@ -38,6 +39,12 @@ um modelo rigado (ex.: saída do `rig create`), envie um GLB/GLTF/FBX com clipes
 ou escolha no **catálogo de animações prontas**, correlacione os ossos (auto +
 manual) e exporte um GLB combinado, salvo no histórico/assets. Não usa GPU nem
 runtime adicional.
+
+O rig manual usa os presets de esqueleto (humano, raposa, pássaro, dragão, kaiju,
+aranha, cobra, peixe e cavalo) e o solver/pintura de pesos adaptados do
+[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app). O mesmo layout
+editado na UI pode ser reproduzido no CLI via `rig-layout.json`; consulte o
+[guia completo do rig manual via CLI](docs/rig-manual-cli.md).
 
 O catálogo embute 342 animações CC0 do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
 (~21 MB de GLBs + thumbnails SVG), vendorizadas no AppImage. Para regenerar:

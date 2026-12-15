@@ -5,6 +5,7 @@ import { FieldRenderer } from "../components/FieldRenderer";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
 import { BoneMappingPanel } from "../components/BoneMappingPanel";
+import { AnimationModelPanel } from "../components/AnimationModelPanel";
 import { AnimationCatalog } from "../components/AnimationCatalog";
 import { animationEngine, type RetargetMode } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
@@ -48,13 +49,16 @@ export function AnimationTool() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sourceUrl, state.sourceUrl, state.sourceKind]);
 
+  const retargetModeValue = String(getValue(toolId, "retarget_mode") || "retarget");
+  const rootMotionValue = getValue(toolId, "root_motion") !== false;
+
   useEffect(() => {
-    const mode = (getValue(toolId, "retarget_mode") as RetargetMode) || "retarget";
-    if (mode !== state.mode) animationEngine.setMode(mode);
-    const rootMotion = getValue(toolId, "root_motion") !== false;
-    if (rootMotion !== state.rootMotion) animationEngine.setRootMotion(rootMotion);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const mode = (retargetModeValue as RetargetMode) || "retarget";
+    if (mode !== animationEngine.getState().mode) animationEngine.setMode(mode);
+    if (rootMotionValue !== animationEngine.getState().rootMotion) {
+      animationEngine.setRootMotion(rootMotionValue);
+    }
+  }, [retargetModeValue, rootMotionValue]);
 
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
@@ -129,7 +133,7 @@ export function AnimationTool() {
             ? " Auto-mapeamento por posição aplicado — revise no painel."
             : ""}
           {state.usableClips === 0
-            ? " Nenhum track gerado: use Auto-mapear (posição) ou mapeie manualmente."
+            ? " Nenhum track gerado: use Nomes/Posição ou mapeie manualmente."
             : ""}
         </p>
       )}
@@ -189,6 +193,7 @@ export function AnimationTool() {
         </SettingsCard>
       )}
 
+      <AnimationModelPanel />
       <BoneMappingPanel />
     </>
   );

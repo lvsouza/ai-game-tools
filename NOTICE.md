@@ -70,18 +70,29 @@ está em [`build/vendor-commits.txt`](build/vendor-commits.txt):
 
 ## Catálogo de animações da UI (Mesh2Motion)
 
-A aba **Animação** embute animações prontas do projeto Mesh2Motion. São dados
-(assets), não código; não usamos o código MIT do aplicativo.
+As abas **Animação** e **Rig manual** embutem assets do projeto Mesh2Motion e
+adaptam partes do seu solver/editor de rig (código MIT) para rodar no browser.
 
 | Componente | Autores | Fonte | Versão/commit | Licença |
 |---|---|---|---|---|
 | Animações (GLB) do catálogo | Scott Petrovic / Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app | `342da14956893dab0d2a4687588c2ce09f423e01` | CC0 1.0 |
+| Presets de esqueleto (GLB) e imagens de referência | Scott Petrovic / Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app | `342da14956893dab0d2a4687588c2ce09f423e01` | CC0 1.0 |
+| Solver de skinning, weight painting e helpers de edição de rig (adaptados) | Scott Petrovic / Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app | `342da14956893dab0d2a4687588c2ce09f423e01` | MIT |
 
 - Fonte dos arquivos: `static/assets/<rig>/animations/*.glb` do commit acima,
   vendorizados em `src/ui/web/public/animation-catalog/` com `catalog.json`,
   thumbnails SVG (gerados a partir do esqueleto) e `LICENSE-CC0.MD`.
 - **Não** incluímos `static/test-files/` (contém rigs Mixamo de teste, fora do
   acervo CC0) nem modelos/variantes do Mesh2Motion.
-- Script de vendorização: `build/vendor-mesh2motion-animations.py`; os
-  thumbnails usam o `GLTFLoader`/`MeshoptDecoder` do three.js (MIT) via
+- Script de vendorização das animações: `build/vendor-mesh2motion-animations.py`;
+  os thumbnails usam o `GLTFLoader`/`MeshoptDecoder` do three.js (MIT) via
   `src/ui/web/scripts/render-mesh2motion-thumbs.mjs`.
+- Presets de rig: `build/vendor-mesh2motion-rig-presets.py` baixa
+  `static/assets/<rig>/skeleton.glb` e `static/rig-reference/<rig>.png` para
+  `src/ui/web/public/rig-presets/`.
+- Código adaptado (MIT): `src/ui/web/src/rig/skinning/`,
+  `src/ui/web/src/rig/weight-painting/` e
+  `src/ui/web/src/rig/IndependentBoneMovement.ts`, originalmente em
+  `src/lib/solvers/`, `src/lib/processes/weight-painting/` e
+  `src/lib/processes/edit-skeleton/` do Mesh2Motion. Foram feitos ajustes de
+  integração, correção de espaço de coordenadas e adaptação para React/TypeScript.

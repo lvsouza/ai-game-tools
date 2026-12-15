@@ -50,8 +50,13 @@ interface WorkspaceContextValue {
   selectedAssetKey: string | null;
   selectJob: (
     jobId: string | null,
-    opts?: { switchTool?: boolean; assetKey?: string }
+    opts?: { switchTool?: boolean; assetKey?: string; preserveForm?: boolean }
   ) => void;
+
+  formJobId: string | null;
+  formLocked: boolean;
+  formRestoring: boolean;
+  clearToolForm: (toolId: string) => void;
 
   historyOpen: boolean;
   setHistoryOpen: (open: boolean) => void;
@@ -110,6 +115,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const [selectedAssetKey, setSelectedAssetKey] = useState<string | null>(null);
+  const [formJobId, setFormJobId] = useState<string | null>(null);
+  const [formRestoring, setFormRestoring] = useState(false);
+  const formSeqRef = useRef(0);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(true);
   const [assetsOpen, setAssetsOpen] = useState(true);
@@ -194,14 +202,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const setToolId = useCallback(
     (next: string) => {
+      const changed = next !== toolId;
       setToolIdState(next);
       writeStorage(TOOL_KEY, next);
       if (config?.tools?.[next]?.ui?.client) {
         setSelectedJobId(null);
         setSelectedAssetKey(null);
       }
+      if (changed) {
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+      }
     },
-    [config]
+    [config, toolId]
   );
 
   const getValue = useCallback(
@@ -239,17 +253,154 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const clearToolForm = useCallback(
+    (toolIdToClear: string) => {
+      formSeqRef.current += 1;
+      setFormJobId(null);
+      setFormRestoring(false);
+      const tool = config?.tools?.[toolIdToClear];
+      if (!tool) return;
+      const nextValues: Record<string, unknown> = {};
+      const fileFields = (tool.fields || []).filter((field) => field.type === "file");
+      for (const field of tool.fields || []) {
+        if (field.type === "file") continue;
+        if (field.type === "checkbox") nextValues[field.name] = field.default === true;
+        else if (field.default !== undefined) nextValues[field.name] = field.default;
+        else nextValues[field.name] = "";
+      }
+      setValuesRef((current) => ({
+        ...current,
+        [toolIdToClear]: nextValues,
+      }));
+      setFilesRef((current) => {
+        const toolFiles = { ...(current[toolIdToClear] || {}) };
+        for (const field of fileFields) {
+          const meta = toolFiles[field.name];
+          if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
+          delete toolFiles[field.name];
+        }
+        return { ...current, [toolIdToClear]: toolFiles };
+      });
+    },
+    [config]
+  );
+
+  const restoreFormFromJob = useCallback(
+    async (jobId: string, tool: NonNullable<ToolsConfig["tools"][string]>) => {
+      const seq = ++formSeqRef.current;
+      setFormJobId(jobId);
+      setFormRestoring(true);
+      try {
+        const snapshot = await api.getJob(jobId).catch(() => null);
+        const summary = jobs.find((item) => item.id === jobId) || null;
+        const values = {
+          ...((summary?.values as Record<string, unknown> | undefined) || {}),
+          ...((snapshot?.values as Record<string, unknown> | undefined) || {}),
+        } as Record<string, unknown>;
+        const restoredFiles = new Map<string, FileMeta | null>();
+        for (const field of tool.fields || []) {
+          if (field.type !== "file") continue;
+          const raw = values[field.name];
+          if (typeof raw !== "string" || !raw.trim()) {
+            restoredFiles.set(field.name, null);
+            continue;
+          }
+          const url = `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(field.name)}`;
+          const response = await fetch(url);
+          if (!response.ok) {
+            throw new Error(
+              `falha ao carregar ${field.label || field.name} (HTTP ${response.status})`
+            );
+          }
+          const blob = await response.blob();
+          const rawName = raw.split("/").pop() || field.name;
+          const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
+          const upload = await api.upload(blob, filename);
+          restoredFiles.set(field.name, {
+            path: upload.path,
+            name: upload.name,
+            size: upload.size,
+            blobUrl: URL.createObjectURL(blob),
+          });
+        }
+        if (seq !== formSeqRef.current) return;
+        const nextValues: Record<string, unknown> = {};
+        for (const field of tool.fields || []) {
+          if (field.type === "file") continue;
+          const value = values[field.name];
+          if (value !== undefined) nextValues[field.name] = value;
+          else if (field.type === "checkbox") nextValues[field.name] = field.default === true;
+          else if (field.default !== undefined) nextValues[field.name] = field.default;
+          else nextValues[field.name] = "";
+        }
+        setValuesRef((current) => ({
+          ...current,
+          [tool.id]: nextValues,
+        }));
+        setFilesRef((current) => {
+          const toolFiles = { ...(current[tool.id] || {}) };
+          for (const field of tool.fields || []) {
+            if (field.type !== "file") continue;
+            const previous = toolFiles[field.name];
+            if (previous?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(previous.blobUrl);
+            const restored = restoredFiles.get(field.name);
+            if (restored) toolFiles[field.name] = restored;
+            else delete toolFiles[field.name];
+          }
+          return { ...current, [tool.id]: toolFiles };
+        });
+        setFormRestoring(false);
+      } catch (error) {
+        if (seq !== formSeqRef.current) return;
+        setFormRestoring(false);
+        setFormJobId(null);
+        toast(
+          `Falha ao restaurar parâmetros do asset: ${error instanceof Error ? error.message : error}`,
+          "error"
+        );
+      }
+    },
+    [jobs, toast]
+  );
+
   const selectJob = useCallback(
-    (jobId: string | null, opts?: { switchTool?: boolean; assetKey?: string }) => {
-      if (jobId && opts?.switchTool) {
-        const job = jobs.find((item) => item.id === jobId);
-        if (job) setToolId(job.tool);
+    (
+      jobId: string | null,
+      opts?: { switchTool?: boolean; assetKey?: string; preserveForm?: boolean }
+    ) => {
+      const job = jobId ? jobs.find((item) => item.id === jobId) : null;
+      if (jobId && opts?.preserveForm) {
+        setSelectedJobId(jobId);
+        setSelectedAssetKey(opts?.assetKey ?? null);
+        setHistoryOpen(false);
+        formSeqRef.current += 1;
+        setFormRestoring(false);
+        setFormJobId(jobId);
+        return;
+      }
+      if (jobId && opts?.switchTool && job) {
+        setToolId(job.tool);
       }
       setSelectedJobId(jobId);
       setSelectedAssetKey(jobId ? opts?.assetKey ?? null : null);
       setHistoryOpen(false);
+      if (!jobId) {
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+        return;
+      }
+      const tool = job ? config?.tools?.[job.tool] : null;
+      if (job && tool && !tool.ui?.client) {
+        if (toolId !== job.tool) setToolId(job.tool);
+        void restoreFormFromJob(job.id, tool);
+      } else {
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+      }
     },
-    [jobs, setToolId]
+    [config, jobs, restoreFormFromJob, setToolId, toolId]
   );
 
   const openLightbox = useCallback((url: string, name: string) => setLightbox({ url, name }), []);
@@ -313,6 +464,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       selectedJobId,
       selectedAssetKey,
       selectJob,
+      formJobId,
+      formLocked: formJobId !== null || formRestoring,
+      formRestoring,
+      clearToolForm,
       historyOpen,
       setHistoryOpen,
       configOpen,
@@ -345,6 +500,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       selectedJobId,
       selectedAssetKey,
       selectJob,
+      formJobId,
+      formRestoring,
+      clearToolForm,
       historyOpen,
       configOpen,
       toggleConfig,

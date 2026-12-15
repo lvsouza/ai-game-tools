@@ -358,12 +358,13 @@
     },
     "meshtools": {
       "label": "Blender headless",
-      "description": "Limpeza/watertight e LODs de malha em CPU.",
+      "description": "Blender headless: limpeza/LOD, retarget de animações e rig manual com presets Mesh2Motion.",
       "icon": "model3d",
       "category": "mesh",
       "ui_tools": [
         "mesh.cleanup",
-        "mesh.lod"
+        "mesh.lod",
+        "rig.manual"
       ],
       "model": {
         "name": "Blender 4.5.9 LTS (sem modelo de IA)",
@@ -379,7 +380,8 @@
         "required": [
           "usr/bin/meshtools",
           "usr/share/meshtools/blender/blender",
-          "usr/share/meshtools/scripts/cleanup.py"
+          "usr/share/meshtools/scripts/cleanup.py",
+          "usr/share/meshtools/scripts/rig_manual.py"
         ]
       },
       "models": null,
@@ -399,6 +401,10 @@
         {
           "from": "src/tools/mesh-tools/appimage/docs",
           "to": "meshtools/docs"
+        },
+        {
+          "from": "src/ui/web/public/rig-presets",
+          "to": "meshtools/rig-presets"
         }
       ]
     },

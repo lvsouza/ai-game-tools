@@ -9,10 +9,11 @@ import type { JobSummary } from "../types";
 /** Textura 3D — shape nativo (state.pt) ou malha externa via texture-mesh. */
 export function Model3DTextureTool() {
   const tool = useTool("model3d.texture");
-  const { getValue, setValue, jobs, selectedJobId } = useWorkspace();
+  const { getValue, setValue, jobs, selectedJobId, formLocked, formRestoring } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const mode = String(getValue(tool.id, "texture_mode") || "shape");
+  const locked = formLocked || formRestoring;
 
   const reusableShape = (job: JobSummary) =>
     job.tool === "model3d.shape" &&
@@ -32,14 +33,20 @@ export function Model3DTextureTool() {
           <button
             type="button"
             className={mode === "shape" ? "active" : ""}
-            onClick={() => setValue(tool.id, "texture_mode", "shape")}
+            disabled={locked}
+            onClick={() => {
+              if (!locked) setValue(tool.id, "texture_mode", "shape");
+            }}
           >
             Shape do projeto
           </button>
           <button
             type="button"
             className={mode === "mesh" ? "active" : ""}
-            onClick={() => setValue(tool.id, "texture_mode", "mesh")}
+            disabled={locked}
+            onClick={() => {
+              if (!locked) setValue(tool.id, "texture_mode", "mesh");
+            }}
           >
             Malha externa
           </button>
@@ -53,6 +60,7 @@ export function Model3DTextureTool() {
             jobs={shapeJobs}
             value={String(getValue(tool.id, "source_job") || "")}
             selectedJobId={selectedJobId}
+            disabled={locked}
             onChange={(id) => setValue(tool.id, "source_job", id)}
           />
           <p className="hint" style={{ marginTop: -6 }}>
@@ -71,6 +79,7 @@ export function Model3DTextureTool() {
             jobs={referenceJobs}
             value={String(getValue(tool.id, "reference_job") || "")}
             selectedJobId={selectedJobId}
+            disabled={locked}
             onChange={(id) => setValue(tool.id, "reference_job", id)}
           />
           <UploadArea
@@ -124,14 +133,15 @@ interface JobPickerProps {
   value: string;
   selectedJobId: string | null;
   onChange: (id: string) => void;
+  disabled?: boolean;
 }
 
-function JobPicker({ label, jobs, value, selectedJobId, onChange }: JobPickerProps) {
+function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: JobPickerProps) {
   const selected = jobs.find((job) => job.id === selectedJobId);
   return (
     <div className="field">
       <label>{label}</label>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+      <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         <option value="">selecione…</option>
         {jobs.map((job) => (
           <option key={job.id} value={job.id}>
@@ -144,13 +154,14 @@ function JobPicker({ label, jobs, value, selectedJobId, onChange }: JobPickerPro
           <button
             type="button"
             className="btn subtle small"
+            disabled={disabled}
             onClick={() => onChange(selected.id)}
           >
             Usar job do canvas
           </button>
         )}
         {value && (
-          <button type="button" className="btn subtle small" onClick={() => onChange("")}>
+          <button type="button" className="btn subtle small" disabled={disabled} onClick={() => onChange("")}>
             Limpar origem
           </button>
         )}

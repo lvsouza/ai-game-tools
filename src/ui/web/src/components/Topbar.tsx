@@ -236,7 +236,7 @@ export function HistoryPopover() {
             key={job.id}
             job={job}
             onSelect={(jobId) => {
-              // histórico: carrega no viewport sem trocar de ferramenta
+              // histórico: restaura o formulário do asset e trava os campos
               selectJob(jobId, { switchTool: false });
             }}
           />
@@ -304,7 +304,8 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
         <button
           type="button"
           className="icon-btn"
-          title="Cancelar"
+          title="Cancelar job"
+          aria-label={`Cancelar job ${job.tool}`}
           onClick={(event) => onCancel(event, job)}
         >
           <IconX size={14} />

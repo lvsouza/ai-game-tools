@@ -146,6 +146,7 @@ ACTION_TOKENS = {
     "generate", "gen", "create", "cleanup", "clean", "lod", "levels",
     "retarget", "anim", "animation", "rig", "speak", "music", "effect",
     "shape", "texture", "background", "edit", "cover", "repaint",
+    "manual", "preset", "rigmanual",
 }
 
 

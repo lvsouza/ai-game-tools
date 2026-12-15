@@ -85,6 +85,8 @@ export function PromptEditor({
   counter,
 }: PromptEditorProps) {
   const id = useId();
+  const { formLocked, formRestoring } = useWorkspace();
+  const disabled = formLocked || formRestoring;
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const text = typeof value === "string" ? value : "";
   const showCounter = counter ?? ["prompt", "text", "lyrics", "negative"].includes(field?.name || "");
@@ -111,6 +113,7 @@ export function PromptEditor({
           rows={minRows}
           placeholder={placeholder ?? field?.placeholder}
           value={text}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
           spellCheck={false}
         />
@@ -183,7 +186,8 @@ interface FieldRendererProps {
 export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
   const id = useId();
   const datalistId = `${id}-options`;
-  const { getRandomSeed, setRandomSeed } = useWorkspace();
+  const { getRandomSeed, setRandomSeed, formLocked, formRestoring } = useWorkspace();
+  const formDisabled = formLocked || formRestoring;
   const isSeed = field.name === "seed" || field.name.endsWith("_seed");
   const randomSeed = !!toolId && isSeed && getRandomSeed(toolId);
   const seedToggle = toolId && isSeed ? (
@@ -193,6 +197,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       title={randomSeed ? "Desativar seed aleatória" : "Ativar seed aleatória"}
       aria-pressed={randomSeed}
       onClick={() => setRandomSeed(toolId, !randomSeed)}
+      disabled={formDisabled}
     >
       <IconDice size={12} />
     </button>
@@ -213,6 +218,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
           id={id}
           type="checkbox"
           checked={value === true}
+          disabled={formDisabled}
           onChange={(event) => onChange(event.target.checked)}
         />
         <span className="track" />
@@ -234,7 +240,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       <div className="field">
         <FieldLabel id={id} field={field} extra={seedToggle} />
         {asSlider ? (
-          <SliderField field={field} value={value} onChange={onChange} disabled={randomSeed} />
+          <SliderField field={field} value={value} onChange={onChange} disabled={randomSeed || formDisabled} />
         ) : (
           <>
             <input
@@ -245,7 +251,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
               step={field.type === "integer" ? 1 : field.step ?? "any"}
               placeholder={randomSeed ? "aleatório" : field.placeholder ?? "padrão"}
               value={value === undefined || value === null ? "" : String(value)}
-              disabled={randomSeed}
+              disabled={randomSeed || formDisabled}
               onChange={(event) => {
                 const raw = event.target.value;
                 onChange(raw === "" ? "" : Number(raw));
@@ -270,6 +276,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
         <select
           id={id}
           value={value === undefined || value === null ? "" : String(value)}
+          disabled={formDisabled}
           onChange={(event) => onChange(event.target.value)}
         >
           {field.default === undefined && <option value="">padrão</option>}
@@ -297,6 +304,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
           type="text"
           placeholder={field.placeholder ?? "padrão"}
           value={typeof value === "string" ? value : ""}
+          disabled={formDisabled}
           onChange={(event) => onChange(event.target.value)}
           list={field.datalist?.length ? datalistId : undefined}
         />

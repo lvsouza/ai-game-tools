@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
@@ -37,11 +38,116 @@ export function AnimationWorkspace() {
   const helperRef = useRef<THREE.SkeletonHelper | null>(null);
   const prefsRef = useRef(viewerPrefs);
   prefsRef.current = viewerPrefs;
+  const showTargetSkeletonRef = useRef(state.showTargetSkeleton);
+  showTargetSkeletonRef.current = state.showTargetSkeleton;
   const scrubbingRef = useRef(false);
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const gizmoRef = useRef<TransformControls | null>(null);
+  const gizmoDraggingRef = useRef(false);
+  const framedSourceRef = useRef<string | null>(null);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [hasBones, setHasBones] = useState(false);
+  const [gizmoMode, setGizmoMode] = useState<"translate" | "rotate" | "scale" | null>("translate");
+  const [gizmoSpace, setGizmoSpace] = useState<"world" | "local">("world");
+  const [gizmoSnap, setGizmoSnap] = useState(false);
+
+  const frameBox = (box: THREE.Box3) => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls || box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const dist = (maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.5 || 2;
+    const direction = new THREE.Vector3(0.7, 0.55, 0.7).normalize();
+    camera.position.copy(center).add(direction.multiplyScalar(dist));
+    controls.target.copy(center);
+    controls.update();
+  };
+
+  const expandByBones = (
+    box: THREE.Box3,
+    kind: "target" | "source",
+    names: string[]
+  ) => {
+    for (const name of names) {
+      const point = animationEngine.getBoneWorldPosition(kind, name);
+      if (point) box.expandByPoint(point);
+    }
+  };
+
+  const currentSceneBox = () => {
+    const box = new THREE.Box3();
+    if (animationEngine.previewRoot) box.expandByObject(animationEngine.previewRoot);
+    expandByBones(box, "target", state.targetBones);
+    const ghost = animationEngine.getSourceGhostRoot();
+    if (state.showSourceGhost && ghost) {
+      box.expandByObject(ghost);
+      expandByBones(box, "source", state.sourceBones);
+    }
+    return box;
+  };
+
+  const frameTarget = () => {
+    const box = new THREE.Box3();
+    if (animationEngine.previewRoot) box.expandByObject(animationEngine.previewRoot);
+    expandByBones(box, "target", state.targetBones);
+    frameBox(box);
+  };
+
+  const frameSource = () => {
+    const box = new THREE.Box3();
+    const ghost = animationEngine.getSourceGhostRoot();
+    if (ghost) box.expandByObject(ghost);
+    expandByBones(box, "source", state.sourceBones);
+    frameBox(box);
+  };
+
+  const frameBoth = () => {
+    frameBox(currentSceneBox());
+  };
+
+  const setCameraView = (view: "front" | "side" | "top") => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+    const box = currentSceneBox();
+    if (box.isEmpty()) return;
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    const dist = (maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.6 || 2;
+    const direction =
+      view === "front"
+        ? new THREE.Vector3(0.7, 0.25, 1.2)
+        : view === "side"
+          ? new THREE.Vector3(1.2, 0.25, 0.15)
+          : new THREE.Vector3(0.001, 1.4, 0.001);
+    camera.position.copy(center).add(direction.normalize().multiplyScalar(dist));
+    controls.target.copy(center);
+    controls.update();
+  };
+
+  const focusSelectedBone = () => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+    const point =
+      (state.selectedTargetBone
+        ? animationEngine.getBoneWorldPosition("target", state.selectedTargetBone)
+        : null) ||
+      (state.selectedSourceBone
+        ? animationEngine.getBoneWorldPosition("source", state.selectedSourceBone)
+        : null);
+    if (!point) return;
+    const distance = camera.position.distanceTo(controls.target) || 2;
+    const direction = camera.position.clone().sub(controls.target).normalize();
+    controls.target.copy(point);
+    camera.position.copy(point).add(direction.multiplyScalar(Math.max(0.4, distance * 0.55)));
+    controls.update();
+  };
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -170,7 +276,7 @@ export function AnimationWorkspace() {
       setHasBones(false);
       return;
     }
-    helper.visible = prefsRef.current.skeleton;
+    helper.visible = showTargetSkeletonRef.current;
     helper.renderOrder = 999;
     animationEngine.scene.add(helper);
     helperRef.current = helper;
@@ -184,8 +290,148 @@ export function AnimationWorkspace() {
   }, [state.previewVersion]);
 
   useEffect(() => {
-    if (helperRef.current) helperRef.current.visible = viewerPrefs.skeleton && hasBones;
-  }, [viewerPrefs.skeleton, hasBones]);
+    if (helperRef.current) {
+      helperRef.current.visible = state.showTargetSkeleton && hasBones;
+    }
+  }, [state.showTargetSkeleton, hasBones]);
+
+  useEffect(() => {
+    const root = animationEngine.getSourceGhostRoot();
+    const camera = cameraRef.current;
+    const mount = mountRef.current;
+    const canvas = mount?.querySelector("canvas") ?? null;
+    if (
+      !root ||
+      !camera ||
+      !canvas ||
+      !state.showSourceGhost ||
+      !gizmoMode ||
+      state.sourceBones.length === 0
+    ) {
+      return;
+    }
+    const control = new TransformControls(camera, canvas as HTMLCanvasElement);
+    control.setMode(gizmoMode);
+    control.setSpace(gizmoSpace);
+    control.setTranslationSnap(gizmoSnap ? 0.1 : null);
+    control.setRotationSnap(gizmoSnap ? THREE.MathUtils.degToRad(15) : null);
+    control.setScaleSnap(gizmoSnap ? 0.1 : null);
+    control.attach(root);
+    const helper = control.getHelper();
+    animationEngine.scene.add(helper);
+    gizmoRef.current = control;
+    const onDragging = (event: { value?: unknown }) => {
+      const dragging = Boolean(event.value);
+      gizmoDraggingRef.current = dragging;
+      if (controlsRef.current) controlsRef.current.enabled = !dragging;
+    };
+    const onChange = () => {
+      const sx = Math.max(0.001, Math.abs(root.scale.x) || 1);
+      const sy = Math.max(0.001, Math.abs(root.scale.y) || 1);
+      const sz = Math.max(0.001, Math.abs(root.scale.z) || 1);
+      const scale = Math.max(0.001, Math.cbrt(sx * sy * sz));
+      root.scale.setScalar(scale);
+      const euler = root.rotation;
+      animationEngine.setSourceAdjust(
+        {
+          scale,
+          rotation: [
+            THREE.MathUtils.radToDeg(euler.x),
+            THREE.MathUtils.radToDeg(euler.y),
+            THREE.MathUtils.radToDeg(euler.z),
+          ],
+          position: [root.position.x, root.position.y, root.position.z],
+        },
+        false
+      );
+    };
+    control.addEventListener("dragging-changed", onDragging);
+    control.addEventListener("objectChange", onChange);
+    return () => {
+      control.removeEventListener("dragging-changed", onDragging);
+      control.removeEventListener("objectChange", onChange);
+      control.detach();
+      animationEngine.scene.remove(helper);
+      control.dispose();
+      if (gizmoRef.current === control) gizmoRef.current = null;
+      gizmoDraggingRef.current = false;
+      if (controlsRef.current) controlsRef.current.enabled = true;
+    };
+  }, [state.ghostVersion, state.showSourceGhost, state.sourceBones.length, gizmoMode, gizmoSpace, gizmoSnap]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === "g") setGizmoMode("translate");
+      else if (key === "r") setGizmoMode("rotate");
+      else if (key === "s") setGizmoMode("scale");
+      else if (event.key === "Escape") setGizmoMode(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!state.sourceUrl || framedSourceRef.current === state.sourceUrl) return;
+    if (!animationEngine.previewRoot) return;
+    framedSourceRef.current = state.sourceUrl;
+    const frame = window.requestAnimationFrame(() => {
+      frameBox(currentSceneBox());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [state.sourceUrl, state.ghostVersion, state.previewVersion]);
+
+  const pickBone = (clientX: number, clientY: number, preferSource: boolean) => {
+    const mount = mountRef.current;
+    const camera = cameraRef.current;
+    if (!mount || !camera) return;
+    const rect = mount.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nearest = (kind: "target" | "source", names: string[]) => {
+      let best: { name: string; distance: number } | null = null;
+      for (const name of names) {
+        const world = animationEngine.getBoneWorldPosition(kind, name);
+        if (!world) continue;
+        const projected = world.clone().project(camera);
+        if (projected.z < -1 || projected.z > 1) continue;
+        const x = rect.left + (projected.x * 0.5 + 0.5) * rect.width;
+        const y = rect.top + (-projected.y * 0.5 + 0.5) * rect.height;
+        const distance = Math.hypot(clientX - x, clientY - y);
+        if (!best || distance < best.distance) best = { name, distance };
+      }
+      return best && best.distance <= 18 ? best : null;
+    };
+    const targetHit = nearest("target", state.targetBones);
+    const sourceHit = state.showSourceGhost ? nearest("source", state.sourceBones) : null;
+    const hit =
+      preferSource && sourceHit
+        ? { kind: "source" as const, name: sourceHit.name }
+        : targetHit
+          ? { kind: "target" as const, name: targetHit.name }
+          : sourceHit
+            ? { kind: "source" as const, name: sourceHit.name }
+            : null;
+    if (!hit) return;
+    if (hit.kind === "source") {
+      animationEngine.selectSourceBone(hit.name);
+      return;
+    }
+    if (state.selectedSourceBone) {
+      animationEngine.setMapping(state.selectedSourceBone, hit.name);
+    } else {
+      animationEngine.selectTargetBone(hit.name);
+    }
+  };
 
   const activeClip = state.clips.find((clip) => clip.key === state.activeClip);
   const selected = state.clips.filter((clip) => clip.selected).length;
@@ -193,7 +439,25 @@ export function AnimationWorkspace() {
 
   return (
     <div className="anim-workspace">
-      <div ref={mountRef} className="anim-canvas" />
+      <div
+        ref={mountRef}
+        className="anim-canvas"
+        onPointerDown={(event) => {
+          if (gizmoDraggingRef.current || gizmoRef.current?.dragging) return;
+          pointerStartRef.current = { x: event.clientX, y: event.clientY };
+        }}
+        onPointerUp={(event) => {
+          if (gizmoDraggingRef.current || gizmoRef.current?.dragging) {
+            pointerStartRef.current = null;
+            return;
+          }
+          const start = pointerStartRef.current;
+          pointerStartRef.current = null;
+          if (!start) return;
+          if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+          pickBone(event.clientX, event.clientY, event.shiftKey);
+        }}
+      />
 
       {state.targetBones.length === 0 && state.status !== "loading" && (
         <div className="anim-overlay">
@@ -242,12 +506,86 @@ export function AnimationWorkspace() {
           {hasBones && (
             <button
               type="button"
-              className={`icon-btn${viewerPrefs.skeleton ? " active" : ""}`}
-              title="Mostrar esqueleto"
-              onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
+              className={`icon-btn${state.showTargetSkeleton ? " active" : ""}`}
+              title={state.showTargetSkeleton ? "Ocultar esqueleto do alvo" : "Mostrar esqueleto do alvo"}
+              onClick={() => animationEngine.setShowTargetSkeleton(!state.showTargetSkeleton)}
             >
               <IconBone size={15} />
             </button>
+          )}
+        </div>
+      )}
+
+      {state.targetBones.length > 0 && state.status !== "loading" && !webglError && (
+        <div className="anim-camera-toolbar">
+          <div className="anim-toolbar-group">
+            <span>Vista</span>
+            <button type="button" onClick={frameTarget} title="Enquadrar modelo alvo">Alvo</button>
+            <button
+              type="button"
+              onClick={frameSource}
+              disabled={!state.showSourceGhost || state.sourceBones.length === 0}
+              title="Enquadrar esqueleto de origem"
+            >
+              Origem
+            </button>
+            <button type="button" onClick={frameBoth} title="Enquadrar alvo e origem">Ambos</button>
+            <button type="button" onClick={() => setCameraView("front")} title="Vista frontal">Frente</button>
+            <button type="button" onClick={() => setCameraView("side")} title="Vista lateral">Lado</button>
+            <button type="button" onClick={() => setCameraView("top")} title="Vista superior">Topo</button>
+            <button
+              type="button"
+              onClick={focusSelectedBone}
+              disabled={!state.selectedSourceBone && !state.selectedTargetBone}
+              title="Focar o osso selecionado"
+            >
+              Foco
+            </button>
+          </div>
+          {state.sourceBones.length > 0 && state.showSourceGhost && (
+            <div className="anim-toolbar-group">
+              <span>Gizmo</span>
+              <button
+                type="button"
+                className={gizmoMode === "translate" ? "active" : ""}
+                onClick={() => setGizmoMode(gizmoMode === "translate" ? null : "translate")}
+                title="Mover origem (G)"
+              >
+                Mover
+              </button>
+              <button
+                type="button"
+                className={gizmoMode === "rotate" ? "active" : ""}
+                onClick={() => setGizmoMode(gizmoMode === "rotate" ? null : "rotate")}
+                title="Rotacionar origem (R)"
+              >
+                Rotar
+              </button>
+              <button
+                type="button"
+                className={gizmoMode === "scale" ? "active" : ""}
+                onClick={() => setGizmoMode(gizmoMode === "scale" ? null : "scale")}
+                title="Escalar origem (S)"
+              >
+                Escalar
+              </button>
+              <button
+                type="button"
+                className={gizmoSpace === "local" ? "active" : ""}
+                onClick={() => setGizmoSpace(gizmoSpace === "world" ? "local" : "world")}
+                title="Alternar espaço do gizmo (mundo/local)"
+              >
+                {gizmoSpace === "world" ? "Mundo" : "Local"}
+              </button>
+              <button
+                type="button"
+                className={gizmoSnap ? "active" : ""}
+                onClick={() => setGizmoSnap((value) => !value)}
+                title="Snap do gizmo (0.1 / 15° / 10%)"
+              >
+                Snap
+              </button>
+            </div>
           )}
         </div>
       )}

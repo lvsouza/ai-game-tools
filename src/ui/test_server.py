@@ -949,6 +949,22 @@ class UITestCase(unittest.TestCase):
         status, body, _ = self.request("DELETE", f"/api/presets/bonemap/{preset['id']}")
         self.assertEqual(status, 200, body)
 
+    def test_rig_manual_cli_runtime_mapping(self) -> None:
+        self.assertEqual(self.manager._fetch_tool_for("rig.manual"), "meshtools")
+
+    def test_rig_manual_artifact_import(self) -> None:
+        status, body, _ = self.request(
+            "POST",
+            "/api/artifacts?tool=rig.manual",
+            raw=b"glTFbinary-rigged",
+            headers={"X-Filename": "personagem-rigged.glb", "X-Meta": "{}"},
+        )
+        self.assertEqual(status, 201, body)
+        job = json.loads(body.decode("utf-8"))
+        self.assertEqual(job["status"], "done")
+        self.assertTrue(job["artifacts"])
+        self.assertEqual(job["artifacts"][0]["type"], "model")
+
     def test_workspace_layout_and_gitignore(self) -> None:
         self.assertTrue(os.path.isdir(self.uploads_dir))
         self.assertTrue(os.path.isdir(self.outputs_dir))

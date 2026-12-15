@@ -56,6 +56,9 @@ assemble() {
   rm -rf "$APPDIR/usr/share/meshtools/scripts" "$APPDIR/usr/share/meshtools/docs"
   cp -a "$APPIMAGE_SRC/scripts" "$APPDIR/usr/share/meshtools/scripts"
   cp -a "$APPIMAGE_SRC/docs" "$APPDIR/usr/share/meshtools/docs"
+  if [ -d "$ROOT_DIR/../../ui/web/public/rig-presets" ]; then
+    cp -a "$ROOT_DIR/../../ui/web/public/rig-presets" "$APPDIR/usr/share/meshtools/rig-presets"
+  fi
   find "$APPDIR/usr/share/meshtools/scripts" -name '__pycache__' -type d -prune -exec rm -rf {} +
 
   log "Blender runtime"

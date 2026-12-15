@@ -10,6 +10,7 @@ import { CompareSlider } from "./CompareSlider";
 import { ImageArtifact } from "./ImageViewer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { AnimationWorkspace } from "./AnimationWorkspace";
+import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import {
   IconChevronLeft,
   IconCube,
@@ -40,6 +41,10 @@ export function Viewport() {
   const viewedTool = config?.tools?.[job?.tool || ""] || tool;
   const Icon = iconFor(toolId || "", tool?.ui?.icon);
   const clientToolActive = tool?.ui?.client === true;
+
+  if (toolId === "rig.manual" && !selectedJobId) {
+    return <ManualRigWorkspace />;
+  }
 
   if (toolId === "animation.create" && !selectedJobId) {
     return <AnimationWorkspace />;

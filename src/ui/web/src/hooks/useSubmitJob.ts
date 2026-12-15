@@ -40,7 +40,7 @@ export function useSubmitJob(tool: ToolConfig | null) {
         values,
         advanced: "",
       });
-      selectJob(job.id);
+      selectJob(job.id, { preserveForm: true });
       toast(
         usedSeed === null
           ? "Job enviado para a fila."

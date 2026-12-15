@@ -1422,6 +1422,8 @@ class JobManager:
             return "fluximage"
         if tool_id.startswith("model3d."):
             return "trellis2model"
+        if tool_id == "rig.manual":
+            return "meshtools"
         if tool_id.startswith("rig."):
             return "skintokensrig"
         if tool_id.startswith("mesh."):
