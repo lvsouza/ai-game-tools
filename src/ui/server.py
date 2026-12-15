@@ -303,14 +303,23 @@ class JobManager:
         meta.setdefault("cancel_requested", False)
         meta.setdefault("command", [])
         meta.setdefault("origin", "ui")
-        job_dir = meta.get("job_dir") or os.path.dirname(meta_path)
+        job_dir = str(meta.get("job_dir") or "")
+        if not job_dir or not os.path.isabs(job_dir):
+            job_dir = os.path.dirname(meta_path)
+        job_dir = os.path.abspath(job_dir)
         meta["job_dir"] = job_dir
         for artifact in meta["artifacts"]:
             if not isinstance(artifact, dict):
                 continue
             artifact.setdefault("primary", False)
-            if not artifact.get("path") and artifact.get("name"):
-                artifact["path"] = os.path.abspath(os.path.join(job_dir, artifact["name"]))
+            path = artifact.get("path")
+            if not path and artifact.get("name"):
+                path = os.path.join(job_dir, str(artifact["name"]))
+            if path:
+                path = str(path)
+                if not os.path.isabs(path):
+                    path = os.path.join(job_dir, path)
+                artifact["path"] = os.path.abspath(path)
         return meta
 
     def _load_history_new(self) -> None:
@@ -2209,8 +2218,15 @@ class UIHandler(BaseHTTPRequestHandler):
                         self._send_error_json("arquivo não encontrado", 404)
                         return
                     roots = [self.manager.outputs_dir]
-                    if snapshot.get("job_dir"):
-                        roots.append(str(snapshot["job_dir"]))
+                    for key in ("outputs_dir", "job_dir"):
+                        value = snapshot.get(key)
+                        if value:
+                            roots.append(str(value))
+                    workspace = snapshot.get("workspace")
+                    if workspace:
+                        roots.append(
+                            os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs")
+                        )
                     if not any(is_within(root, target) for root in roots):
                         self._send_error_json("arquivo não permitido", 403)
                         return

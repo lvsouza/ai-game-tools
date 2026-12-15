@@ -346,6 +346,37 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreater(len(body), 100)
 
+    def test_artifacts_work_from_another_workspace(self) -> None:
+        job = self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.1})
+        job = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(job["status"], "done", job.get("error"))
+        artifact = next(item for item in job["artifacts"] if item.get("primary"))
+
+        other_workspace = tempfile.mkdtemp(prefix="ui-other-workspace-", dir=BASE_TMP)
+        other_manager = server.JobManager(
+            data_dir=self.data_dir,
+            ui_dir=UI_DIR,
+            cli_path="/nonexistent/aigametools",
+            mock=True,
+            workspace_dir=other_workspace,
+        )
+        other_httpd = server.create_server("127.0.0.1", 0, other_manager, UI_DIR, self.web_dir)
+        other_port = other_httpd.server_address[1]
+        other_thread = threading.Thread(target=other_httpd.serve_forever, daemon=True)
+        other_thread.start()
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{other_port}{artifact['url']}", timeout=10
+            ) as response:
+                body = response.read()
+                self.assertEqual(response.status, 200)
+                self.assertGreater(len(body), 100)
+        finally:
+            other_manager.stop()
+            other_httpd.shutdown()
+            other_httpd.server_close()
+            shutil.rmtree(other_workspace, ignore_errors=True)
+
     def test_cli_job_cwd_and_output_resolution(self) -> None:
         job_dir = os.path.join(self.workspace_dir, "job-cli")
         cli_job = {
