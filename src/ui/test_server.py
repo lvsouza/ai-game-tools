@@ -423,6 +423,82 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(done["title"], "um gato laranja dormindo em uma almofada azul")
         self.assertTrue(done["artifacts"][0].get("path"))
 
+    def test_music_reference_audio_command_and_playback(self) -> None:
+        fields = {
+            field["name"]: field
+            for field in self.manager.tools["audio.music"]["fields"]
+        }
+        self.assertEqual(fields["reference_audio"].get("group"), "primary")
+
+        audio_bytes = b"RIFF....WAVEfmt fake-audio-reference"
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=audio_bytes, headers={"X-Filename": "referencia.wav"}
+        )
+        self.assertEqual(status, 200, upload)
+        upload = cast(dict[str, Any], upload)
+        path = upload["path"]
+
+        values = {
+            "prompt": "rock com referencia",
+            "duration": 10,
+            "reference_audio": path,
+        }
+        commands, _output = self.manager._build_commands(
+            self.manager.tools["audio.music"], values, "", "/tmp/job"
+        )
+        self.assertIn("--reference-audio", commands[0])
+        self.assertIn(path, commands[0])
+
+        values["mock_sleep"] = 0.05
+        job = self.submit("audio.music", values)
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        self.assertEqual(done["values"]["reference_audio"], path)
+
+        status, body, headers = self.request(
+            "GET", f"/api/jobs/{done['id']}/inputs/reference_audio"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(body, audio_bytes)
+        self.assertEqual(headers.get("Content-Type"), "audio/x-wav")
+        status, body, headers = self.request(
+            "GET",
+            f"/api/jobs/{done['id']}/inputs/reference_audio",
+            headers={"Range": "bytes=0-3"},
+        )
+        self.assertEqual(status, 206)
+        self.assertEqual(body, audio_bytes[:4])
+        self.assertEqual(headers.get("Content-Range"), f"bytes 0-3/{len(audio_bytes)}")
+
+    def test_cli_reference_input_resolves_from_workspace(self) -> None:
+        ref_path = os.path.join(self.workspace_dir, "cli-ref.wav")
+        with open(ref_path, "wb") as handle:
+            handle.write(b"RIFF-cli-ref")
+        job_id = "test-cli-reference"
+        job = {
+            "id": job_id,
+            "tool": "audio.music",
+            "origin": "cli",
+            "workspace": self.workspace_dir,
+            "job_dir": self.workspace_dir,
+            "values": {"reference_audio": "cli-ref.wav"},
+            "artifacts": [],
+            "log": [],
+            "log_version": 0,
+        }
+        with self.manager.lock:
+            self.manager.jobs[job_id] = job
+        try:
+            resolved = self.manager.input_file(job_id, "reference_audio")
+            self.assertIsNotNone(resolved, resolved)
+            path, mime = cast(tuple[str, str], resolved)
+            self.assertEqual(path, os.path.abspath(ref_path))
+            self.assertEqual(mime, "audio/x-wav")
+        finally:
+            with self.manager.lock:
+                self.manager.jobs.pop(job_id, None)
+            os.unlink(ref_path)
+
     def test_input_file_serves_upload_across_workspaces(self) -> None:
         status, upload = self.request_json(
             "POST", "/api/upload", raw=b"fake-image-bytes", headers={"X-Filename": "base.png"}

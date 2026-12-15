@@ -401,7 +401,7 @@
      "type": "file",
      "arg": "--reference-audio",
      "accept": "audio/*",
-     "group": "advanced",
+     "group": "primary",
      "tooltip": "Áudio que guia estilo/ritmo da composição (envie de Falar/SFX ou arraste de Assets)."
     },
     {

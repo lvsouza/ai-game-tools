@@ -1288,17 +1288,19 @@ class JobManager:
             if not isinstance(raw, str) or not raw.strip():
                 return None
             path = str(raw)
+            origin = str(job.get("origin") or "ui")
+            workspace = job.get("workspace")
             if not os.path.isabs(path):
-                path = os.path.join(str(job.get("job_dir") or ""), path)
+                base = str(workspace) if origin == "cli" and workspace else str(job.get("job_dir") or "")
+                path = os.path.join(base, path)
             path = os.path.abspath(path)
             roots = [self.uploads_dir]
-            workspace = job.get("workspace")
             if workspace:
                 roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "uploads"))
             job_dir = job.get("job_dir")
             if job_dir:
                 roots.append(str(job_dir))
-            if not any(is_within(root, path) for root in roots):
+            if not any(is_within(root, path) for root in roots) and origin != "cli":
                 return None
             if not os.path.isfile(path):
                 return None

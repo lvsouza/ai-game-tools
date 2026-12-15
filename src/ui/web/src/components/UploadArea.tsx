@@ -19,6 +19,13 @@ interface UploadAreaProps {
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|bmp)$/i;
 const MODEL_EXT = /\.(glb|gltf|fbx|obj)$/i;
+const AUDIO_EXT = /\.(wav|wav32|mp3|flac|opus|aac|ogg|m4a)$/i;
+
+function isAudioFile(field: ToolField, filename?: string): boolean {
+  const accept = (field.accept || "").toLowerCase();
+  if (accept.includes("audio/") || AUDIO_EXT.test(accept)) return true;
+  return filename ? AUDIO_EXT.test(filename) : false;
+}
 
 /** Payload customizado de um asset arrastado do painel de Assets. */
 export const ASSET_DRAG_TYPE = "application/x-aigametools-asset";
@@ -156,9 +163,15 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
     async (file: File) => {
       setUploading(true);
       setPhase("Enviando…");
-      const blobUrl = IMAGE_EXT.test(file.name) || file.type.startsWith("image/") || MODEL_EXT.test(file.name)
-        ? URL.createObjectURL(file)
-        : undefined;
+      const blobUrl =
+        IMAGE_EXT.test(file.name) ||
+        file.type.startsWith("image/") ||
+        MODEL_EXT.test(file.name) ||
+        AUDIO_EXT.test(file.name) ||
+        file.type.startsWith("audio/") ||
+        isAudioFile(field, file.name)
+          ? URL.createObjectURL(file)
+          : undefined;
       try {
         const result = await api.upload(file, file.name);
         await finishUpload(result, blobUrl, undefined, file);
@@ -172,7 +185,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         setUploading(false);
       }
     },
-    [finishUpload, toast]
+    [field, finishUpload, toast]
   );
 
   const onDrop = useCallback(
@@ -215,7 +228,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             </span>
           </div>
         ) : (
-        <div className="upload-filled">
+        <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}`}>
           {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
             <img
               className="upload-thumb"
@@ -233,6 +246,15 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               {meta.name}
             </div>
             <div className="upload-size">{formatSize(meta.size)} · enviado</div>
+            {isAudioFile(field, meta.name) && meta.blobUrl && (
+              <audio
+                className="upload-audio"
+                controls
+                preload="metadata"
+                src={meta.blobUrl}
+                onClick={(event) => event.stopPropagation()}
+              />
+            )}
           </div>
           <div className="upload-actions">
             <button
@@ -248,6 +270,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               className="icon-btn"
               title="Remover"
               onClick={() => {
+                if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
                 setFile(toolId, field.name, null);
                 applyPreprocessFlags(false);
               }}

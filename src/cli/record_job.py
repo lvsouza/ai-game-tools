@@ -132,6 +132,75 @@ def _arg_value(args: list[str], flag: str) -> str | None:
     return None
 
 
+def _coerce_field_value(field: dict, raw: str) -> object:
+    kind = field.get("type")
+    if kind in ("number", "integer"):
+        try:
+            return int(raw) if kind == "integer" else float(raw)
+        except ValueError:
+            return raw
+    return raw
+
+
+ACTION_TOKENS = {
+    "generate", "gen", "create", "cleanup", "clean", "lod", "levels",
+    "retarget", "anim", "animation", "rig", "speak", "music", "effect",
+    "shape", "texture", "background", "edit", "cover", "repaint",
+}
+
+
+def values_from_args(tool_cfg: dict, args: list[str]) -> dict:
+    """Reconstrói os campos usados a partir dos argumentos da CLI.
+
+    O dispatcher inclui o nome da ação (ex.: ``generate``, ou
+    ``animation create``) antes dos argumentos do usuário; esses tokens não
+    são valores de campos posicionais.
+    """
+    fields = tool_cfg.get("fields") or []
+    by_flag = {
+        str(field.get("arg")): field
+        for field in fields
+        if field.get("arg")
+    }
+    output_flags = set(output_flags_for(tool_cfg))
+    tokens = list(args)
+    while tokens and not tokens[0].startswith("-") and tokens[0] in ACTION_TOKENS:
+        tokens = tokens[1:]
+    values: dict = {}
+    positional: list[str] = []
+    index = 0
+    while index < len(tokens):
+        token = tokens[index]
+        if token == "--":
+            positional.extend(tokens[index + 1 :])
+            break
+        if token.startswith("-"):
+            flag, sep, inline = token.partition("=")
+            field = by_flag.get(flag)
+            if field is not None:
+                name = str(field.get("name"))
+                if field.get("type") == "checkbox":
+                    values[name] = True
+                elif sep:
+                    values[name] = _coerce_field_value(field, inline)
+                elif index + 1 < len(tokens):
+                    index += 1
+                    values[name] = _coerce_field_value(field, tokens[index])
+            elif flag in output_flags:
+                if not sep and index + 1 < len(tokens):
+                    index += 1
+            elif not sep and index + 1 < len(tokens) and not tokens[index + 1].startswith("-"):
+                index += 1
+            index += 1
+            continue
+        positional.append(token)
+        index += 1
+    positional_fields = [field for field in fields if field.get("positional")]
+    for field, raw in zip(positional_fields, positional):
+        values[str(field.get("name"))] = _coerce_field_value(field, raw)
+    return values
+
+
 def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
     fields = tool_cfg.get("fields") or []
     field_by_name = {str(item.get("name") or ""): item for item in fields}
@@ -244,7 +313,7 @@ class JobRecorder:
             "finished": None,
             "returncode": None,
             "error": None,
-            "values": {},
+            "values": values_from_args(self.tool_cfg, self.args),
             "advanced": "",
             "command": [self.tool_bin] + self.args,
             "output": self.output_arg,
