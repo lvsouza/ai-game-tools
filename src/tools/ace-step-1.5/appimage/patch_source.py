@@ -100,6 +100,65 @@ def patch_model_code_sync(src: pathlib.Path) -> None:
     print("model_downloader.py: read-only model code sync patch applied")
 
 
+def patch_no_generation_timeout(src: pathlib.Path) -> None:
+    p = src / "acestep" / "core" / "generation" / "handler" / "generate_music_execute.py"
+    s = p.read_text()
+    if "ACESTEP_PATCH_NO_GENERATION_TIMEOUT" in s:
+        print("generate_music_execute.py: timeout already removed")
+        return
+    replacements = [
+        (
+            "# Maximum wall-clock seconds to wait for service_generate before declaring a hang.\n"
+            "# Generous default: most generations finish in 30-120s, but large batches on slow\n"
+            "# GPUs can take several minutes.  Override via ACESTEP_GENERATION_TIMEOUT env var.\n"
+            '_DEFAULT_GENERATION_TIMEOUT = int(os.environ.get("ACESTEP_GENERATION_TIMEOUT", "600"))\n',
+            "# ACESTEP_PATCH_NO_GENERATION_TIMEOUT: generation may take as long as it needs.\n",
+        ),
+        (
+            "        Wraps the synchronous CUDA call in a monitored thread so that a hung\n"
+            "        diffusion loop becomes a recoverable ``TimeoutError`` instead of a\n"
+            "        permanent UI freeze.\n",
+            "        Runs the synchronous generation in a worker thread while the progress\n"
+            "        estimator is active. No wall-clock timeout is enforced.\n",
+        ),
+        (
+            "        # --- Timeout-wrapped service_generate ---\n"
+            "        # Run the actual CUDA work in a child thread so we can join() with a\n"
+            "        # deadline.  If it exceeds the timeout the calling thread unblocks and\n"
+            "        # raises TimeoutError, which propagates to generate_music()'s\n"
+            "        # try/except and becomes a clean error payload for the UI.\n",
+            "        # --- service_generate (no wall-clock timeout) ---\n"
+            "        # Run the actual work in a child thread to keep the existing progress\n"
+            "        # estimator lifecycle; wait until it finishes.\n",
+        ),
+        (
+            "            gen_thread.join(timeout=_DEFAULT_GENERATION_TIMEOUT)\n"
+            "\n"
+            "            if gen_thread.is_alive():\n"
+            "                logger.error(\n"
+            '                    f"[generate_music] service_generate exceeded {_DEFAULT_GENERATION_TIMEOUT}s "\n'
+            '                    f"timeout (batch={actual_batch_size}, steps={inference_steps}, "\n'
+            '                    f"duration={audio_duration}s).  The CUDA operation may still be "\n'
+            '                    f"running in the background."\n'
+            "                )\n"
+            "                raise TimeoutError(\n"
+            '                    f"Music generation timed out after {_DEFAULT_GENERATION_TIMEOUT} seconds.  "\n'
+            '                    f"This usually means the GPU ran out of VRAM or the diffusion loop "\n'
+            '                    f"stalled.  Try reducing batch size, duration, or inference steps."\n'
+            "                )\n"
+            '            if "exc" in _error:\n',
+            "            gen_thread.join()\n"
+            '            if "exc" in _error:\n',
+        ),
+    ]
+    for old, new in replacements:
+        if old not in s:
+            raise SystemExit("PATCH FAILED: anchor not found in generate_music_execute.py")
+        s = s.replace(old, new, 1)
+    p.write_text(s)
+    print("generate_music_execute.py: generation timeout removed")
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: patch_source.py SRC", file=sys.stderr)
@@ -112,6 +171,7 @@ def main() -> int:
     patch_cpu_tier(src)
     patch_gpu_diagnostics(src)
     patch_model_code_sync(src)
+    patch_no_generation_timeout(src)
     return 0
 
 
