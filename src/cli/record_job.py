@@ -30,6 +30,7 @@ import os
 import subprocess
 import sys
 import threading
+import re
 import time
 import uuid
 from datetime import datetime, timezone
@@ -108,6 +109,94 @@ def artifact_type(rel: str, patterns: list[dict]) -> str:
     return "file"
 
 
+TITLE_MAX_LEN = 56
+UUID_PREFIX_RE = re.compile(r"^[0-9a-f]{32}-", re.IGNORECASE)
+
+
+def clean_job_title(text: object) -> str:
+    line = " ".join(str(text or "").split()).strip(" -–—:;,.")
+    if len(line) <= TITLE_MAX_LEN:
+        return line
+    cut = line[: TITLE_MAX_LEN - 1]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" -–—:;,.") + "…"
+
+
+def _arg_value(args: list[str], flag: str) -> str | None:
+    for index, token in enumerate(args):
+        if token == flag and index + 1 < len(args):
+            return args[index + 1]
+        if token.startswith(flag + "="):
+            return token.split("=", 1)[1]
+    return None
+
+
+def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
+    fields = tool_cfg.get("fields") or []
+    field_by_name = {str(item.get("name") or ""): item for item in fields}
+    for name in ("prompt", "text", "sample_query", "lyrics"):
+        field = field_by_name.get(name)
+        if not field:
+            continue
+        flag = field.get("arg") or f"--{name.replace('_', '-')}"
+        value = _arg_value(args, str(flag))
+        if value:
+            title = clean_job_title(value)
+            if title:
+                return title
+    flags = {
+        str(field.get("arg"))
+        for field in fields
+        if field.get("arg")
+    } | set(output_flags_for(tool_cfg))
+    positional: list[str] = []
+    skip_next = False
+    for token in args:
+        if skip_next:
+            skip_next = False
+            continue
+        if token == "--":
+            continue
+        if token.startswith("-"):
+            if token in flags:
+                skip_next = True
+            continue
+        positional.append(token)
+    for name in ("prompt", "text", "sample_query", "lyrics"):
+        field = field_by_name.get(name)
+        if field and field.get("positional") and positional:
+            title = clean_job_title(positional[0])
+            if title:
+                return title
+    keywords = ("prompt", "text", "texto", "descri", "letra", "lyric", "instru", "query", "nome")
+    for field in fields:
+        if field.get("type") not in ("textarea", "text"):
+            continue
+        name = str(field.get("name") or "")
+        label = str(field.get("label") or "").lower()
+        if not any(key in name.lower() or key in label for key in keywords):
+            continue
+        flag = field.get("arg") or f"--{name.replace('_', '-')}"
+        value = _arg_value(args, str(flag))
+        if value:
+            title = clean_job_title(value)
+            if title:
+                return title
+    for field in fields:
+        if field.get("type") != "file":
+            continue
+        flag = field.get("arg")
+        value = _arg_value(args, str(flag)) if flag else (positional[0] if positional else None)
+        if value:
+            base = UUID_PREFIX_RE.sub("", os.path.basename(value))
+            stem = os.path.splitext(base)[0] or base
+            title = clean_job_title(stem)
+            if title:
+                return title
+    return clean_job_title(fallback) or fallback
+
+
 class JobRecorder:
     def __init__(self, ui_tool: str, tool_bin: str, ui_label: str, args: list[str]) -> None:
         self.ui_tool = ui_tool
@@ -133,6 +222,7 @@ class JobRecorder:
             except Exception:
                 self.tool_cfg = {}
         self.label = ui_label or self.tool_cfg.get("label") or ui_tool
+        self.title = derive_job_title(self.tool_cfg, args, self.label)
         self.job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         self.job_dir = os.path.join(self.jobs_dir, self.job_id)
         self.output_arg = find_output_arg(args, output_flags_for(self.tool_cfg))
@@ -145,6 +235,7 @@ class JobRecorder:
             "id": self.job_id,
             "tool": self.ui_tool,
             "label": self.label,
+            "title": self.title,
             "status": status,
             "origin": "cli",
             "created": now_iso(),

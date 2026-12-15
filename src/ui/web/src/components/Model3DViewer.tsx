@@ -4,7 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useWorkspace } from "../state/store";
-import { IconRotate, IconBone, IconCube } from "./icons";
+import { IconRotate, IconBone, IconCube, IconPlay, IconPause } from "./icons";
 
 /**
  * Malhas de shape exportadas só com POSITION chegam sem normais e sem
@@ -61,6 +61,10 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
   const controlsRef = useRef<OrbitControls | null>(null);
   const rootRef = useRef<THREE.Object3D | null>(null);
   const helpersRef = useRef<THREE.SkeletonHelper[]>([]);
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
+  const activeClipRef = useRef<string | null>(null);
+  const playingRef = useRef(true);
   const prefsRef = useRef(viewerPrefs);
   prefsRef.current = viewerPrefs;
 
@@ -68,6 +72,9 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
   const [errorText, setErrorText] = useState("");
   const [triangles, setTriangles] = useState<number | null>(null);
   const [hasSkin, setHasSkin] = useState(false);
+  const [clips, setClips] = useState<string[]>([]);
+  const [activeClip, setActiveClip] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
     if (controlsRef.current) controlsRef.current.autoRotate = viewerPrefs.auto_rotate;
@@ -90,6 +97,10 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     setStatus("loading");
     setHasSkin(false);
     setTriangles(null);
+    setClips([]);
+    setActiveClip(null);
+    setPlaying(false);
+    playingRef.current = true;
 
     const width = mount.clientWidth || 600;
     const height = mount.clientHeight || 400;
@@ -154,6 +165,35 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
         root.traverse(prepareMesh);
         scene.add(root);
         applyWireframe(root, prefsRef.current.wireframe);
+
+        if (gltf.animations.length > 0) {
+          const mixer = new THREE.AnimationMixer(root);
+          const actions = new Map<string, THREE.AnimationAction>();
+          gltf.animations.forEach((clip, index) => {
+            const baseName = clip.name || `Clipe ${index + 1}`;
+            const key = actions.has(baseName) ? `${baseName} (${index + 1})` : baseName;
+            actions.set(key, mixer.clipAction(clip));
+          });
+          mixerRef.current = mixer;
+          actionsRef.current = actions;
+          const firstKey = Array.from(actions.keys())[0] ?? null;
+          activeClipRef.current = firstKey;
+          if (firstKey) {
+            actions.get(firstKey)?.reset().play();
+          }
+          setClips(Array.from(actions.keys()));
+          setActiveClip(firstKey);
+          setPlaying(firstKey !== null);
+          playingRef.current = firstKey !== null;
+        } else {
+          mixerRef.current = null;
+          actionsRef.current.clear();
+          activeClipRef.current = null;
+          setClips([]);
+          setActiveClip(null);
+          setPlaying(false);
+          playingRef.current = false;
+        }
 
         // Skeleton helpers (kept invisible until toggled). Os ossos de um GLB
         // rigado ficam sob a armature, como irmãos da malha — por isso o helper
@@ -221,10 +261,13 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     const observer = new ResizeObserver(resize);
     observer.observe(mount);
 
+    const clock = new THREE.Clock();
     let raf = 0;
     const animate = () => {
       raf = requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.1);
       controls.update();
+      if (playingRef.current) mixerRef.current?.update(delta);
       renderer.render(scene, camera);
     };
     animate();
@@ -234,6 +277,14 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
       cancelAnimationFrame(raf);
       observer.disconnect();
       controls.dispose();
+      const mixer = mixerRef.current;
+      if (mixer) {
+        mixer.stopAllAction();
+        if (rootRef.current) mixer.uncacheRoot(rootRef.current);
+      }
+      mixerRef.current = null;
+      actionsRef.current.clear();
+      activeClipRef.current = null;
       environmentTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
@@ -258,6 +309,27 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     };
   }, [url]);
 
+  const togglePlayback = () => {
+    const next = !playing;
+    playingRef.current = next;
+    setPlaying(next);
+  };
+
+  const selectClip = (key: string) => {
+    const actions = actionsRef.current;
+    const next = actions.get(key);
+    if (!next) return;
+    const previousKey = activeClipRef.current;
+    if (previousKey && previousKey !== key) {
+      actions.get(previousKey)?.stop();
+    }
+    next.reset().play();
+    activeClipRef.current = key;
+    playingRef.current = true;
+    setActiveClip(key);
+    setPlaying(true);
+  };
+
   return (
     <div className="viewer3d">
       <div ref={mountRef} style={{ width: "100%", height: "100%" }} />
@@ -276,6 +348,16 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
       {status === "ready" && (
         <>
           <div className="viewer3d-toolbar">
+            {clips.length > 0 && (
+              <button
+                type="button"
+                className="icon-btn"
+                title={playing ? "Pausar animação" : "Reproduzir animação"}
+                onClick={togglePlayback}
+              >
+                {playing ? <IconPause size={15} /> : <IconPlay size={15} />}
+              </button>
+            )}
             <button
               type="button"
               className={`icon-btn${viewerPrefs.auto_rotate ? " active" : ""}`}
@@ -305,6 +387,27 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
           </div>
           <div className="viewer-status">
             <span>{name}</span>
+            {clips.length > 1 && activeClip && (
+              <select
+                className="clip-select"
+                value={activeClip}
+                onChange={(event) => selectClip(event.target.value)}
+                title="Clipe de animação"
+                aria-label="Clipe de animação"
+              >
+                {clips.map((clip) => (
+                  <option key={clip} value={clip}>
+                    {clip}
+                  </option>
+                ))}
+              </select>
+            )}
+            {clips.length === 1 && activeClip && (
+              <>
+                <span style={{ opacity: 0.5 }}>·</span>
+                <span>{activeClip}</span>
+              </>
+            )}
             {triangles !== null && (
               <>
                 <span style={{ opacity: 0.5 }}>·</span>

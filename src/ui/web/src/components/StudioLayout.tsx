@@ -15,7 +15,7 @@ import { IconFile } from "./icons";
  * viewport; em telas pequenas o painel de assets vira drawer (via CSS).
  */
 export function StudioLayout({ children }: { children: ReactNode }) {
-  const { loadingConfig, configError, assetsOpen, toggleAssets, setAssetsTab } = useWorkspace();
+  const { loadingConfig, configError, assetsOpen, toggleAssets } = useWorkspace();
 
   if (loadingConfig) {
     return (
@@ -57,10 +57,7 @@ export function StudioLayout({ children }: { children: ReactNode }) {
           <button
             type="button"
             className="assets-reopen"
-            onClick={() => {
-              setAssetsTab("assets");
-              toggleAssets();
-            }}
+            onClick={() => toggleAssets()}
             title="Abrir assets"
           >
             <IconFile size={15} />

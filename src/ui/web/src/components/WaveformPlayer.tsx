@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { formatDuration, formatSize } from "../api/client";
+import { useAudioTransport } from "../hooks/useAudioTransport";
 import { Waveform } from "./Waveform";
 import { IconPlay, IconPause, IconVolume, IconVolumeX, IconDownload, IconFile } from "./icons";
 import type { Artifact } from "../types";
@@ -13,51 +13,25 @@ interface WaveformPlayerProps {
  * (play/pause, seek by click, volume, download).
  */
 export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
-  const [position, setPosition] = useState(0);
-  const [volume, setVolume] = useState(1);
-  const [muted, setMuted] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setPlaying(false);
-    setPosition(0);
-    setDuration(0);
-    setFailed(false);
-  }, [artifact.url]);
-
-  const toggle = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    if (audio.paused) void audio.play();
-    else audio.pause();
-  }, []);
-
-  const seekRatio = useCallback((ratio: number) => {
-    const audio = audioRef.current;
-    if (!audio || !Number.isFinite(audio.duration)) return;
-    audio.currentTime = ratio * audio.duration;
-    setPosition(audio.currentTime);
-  }, []);
-
-  const progress = duration > 0 ? position / duration : 0;
+  const {
+    audioRef,
+    audioProps,
+    playing,
+    duration,
+    position,
+    volume,
+    muted,
+    failed,
+    toggle,
+    seekRatio,
+    toggleMute,
+    changeVolume,
+    progress,
+  } = useAudioTransport(artifact.url);
 
   return (
     <div className="waveform-player">
-      <audio
-        ref={audioRef}
-        src={artifact.url}
-        preload="auto"
-        onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
-        onError={() => setFailed(true)}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
-        hidden
-      />
+      <audio ref={audioRef} {...audioProps} preload="auto" hidden />
       <div className="wp-title">
         <IconFile size={16} />
         <span>{artifact.name}</span>
@@ -82,17 +56,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
         <span className="wp-time">{formatDuration(position)}</span>
         <span className="wp-time muted">{formatDuration(duration)}</span>
         <span style={{ flex: 1 }} />
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => {
-            const audio = audioRef.current;
-            if (!audio) return;
-            audio.muted = !audio.muted;
-            setMuted(audio.muted);
-          }}
-          title={muted ? "Ativar som" : "Silenciar"}
-        >
+        <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? "Ativar som" : "Silenciar"}>
           {muted ? <IconVolumeX size={15} /> : <IconVolume size={15} />}
         </button>
         <input
@@ -101,14 +65,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
           max={1}
           step={0.02}
           value={muted ? 0 : volume}
-          onChange={(event) => {
-            const audio = audioRef.current;
-            if (!audio) return;
-            audio.volume = Number(event.target.value);
-            audio.muted = false;
-            setMuted(false);
-            setVolume(Number(event.target.value));
-          }}
+          onChange={(event) => changeVolume(Number(event.target.value))}
           className="wp-volume"
         />
         <a className="icon-btn" href={`${artifact.url}?download=1`} title="Baixar áudio">

@@ -1,17 +1,16 @@
 import { useMemo, useState } from "react";
-import { api, formatDateTime, formatSize, elapsedSeconds } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
-import { useJobDetail } from "../hooks/useJobDetail";
-import { JobStatusBadge } from "./JobStatusBadge";
-import { useArtifactActions } from "./ArtifactViews";
 import { ArtifactThumb } from "./AssetThumb";
-import { statusLabel, visibleArtifacts } from "../tools/shared";
-import { IconFile, IconDownload, IconRefresh, IconX } from "./icons";
+import {
+  artifactsForAssetFilter,
+  jobTitle,
+  statusLabel,
+  type AssetFilter,
+} from "../tools/shared";
+import { IconFile } from "./icons";
 import type { Artifact, JobSummary } from "../types";
 
-type TypeFilter = "" | "image" | "audio" | "model" | "file";
-
-const FILTERS: { value: TypeFilter; label: string }[] = [
+const FILTERS: { value: AssetFilter; label: string }[] = [
   { value: "", label: "Todos" },
   { value: "image", label: "Imagens" },
   { value: "audio", label: "Áudio" },
@@ -19,28 +18,11 @@ const FILTERS: { value: TypeFilter; label: string }[] = [
   { value: "file", label: "Arquivos" },
 ];
 
-/** Painel direito: biblioteca de assets (grade) + detalhes do selecionado. */
+/** Painel direito: biblioteca de assets (grade). */
 export function AssetsPanel() {
-  const { assetsTab, setAssetsTab } = useWorkspace();
   return (
     <aside className="assets-panel">
-      <header className="assets-tabs">
-        <button
-          type="button"
-          className={`assets-tab${assetsTab === "assets" ? " active" : ""}`}
-          onClick={() => setAssetsTab("assets")}
-        >
-          Assets
-        </button>
-        <button
-          type="button"
-          className={`assets-tab${assetsTab === "details" ? " active" : ""}`}
-          onClick={() => setAssetsTab("details")}
-        >
-          Detalhes
-        </button>
-      </header>
-      {assetsTab === "assets" ? <AssetsGrid /> : <DetailsTab />}
+      <AssetsGrid />
     </aside>
   );
 }
@@ -51,19 +33,17 @@ interface AssetItem {
   key: string;
 }
 
-/** Uma entrada por job: artifact primário (ou placeholder do estado). */
-function buildEntries(jobs: JobSummary[], filter: TypeFilter): AssetItem[] {
+/** Uma entrada por artifact visível; jobs sem mídia/artefato viram placeholder. */
+function buildEntries(jobs: JobSummary[], filter: AssetFilter): AssetItem[] {
   const entries: AssetItem[] = [];
   for (const job of jobs) {
     if (job.status === "running" || job.status === "queued") {
       if (filter === "") entries.push({ job, artifact: null, key: job.id });
       continue;
     }
-    const artifacts = visibleArtifacts(job);
+    const artifacts = artifactsForAssetFilter(job, filter);
     for (const artifact of artifacts) {
-      if (filter === "" || artifact.type === filter || (filter === "file" && !["image", "audio", "model"].includes(artifact.type))) {
-        entries.push({ job, artifact, key: `${job.id}:${artifact.url}` });
-      }
+      entries.push({ job, artifact, key: `${job.id}:${artifact.url}` });
     }
     if (artifacts.length === 0 && filter === "") {
       entries.push({ job, artifact: null, key: job.id });
@@ -74,7 +54,7 @@ function buildEntries(jobs: JobSummary[], filter: TypeFilter): AssetItem[] {
 
 function AssetsGrid() {
   const { jobs, selectJob } = useWorkspace();
-  const [filter, setFilter] = useState<TypeFilter>("");
+  const [filter, setFilter] = useState<AssetFilter>("");
   const entries = useMemo(() => buildEntries(jobs, filter), [jobs, filter]);
 
   return (
@@ -99,12 +79,16 @@ function AssetsGrid() {
           </div>
         )}
         {entries.map((entry) => (
-          <AssetCard key={entry.key} entry={entry} onSelect={() => {
-            selectJob(entry.job.id, {
-              switchTool: false,
-              assetKey: entry.key,
-            });
-          }} />
+          <AssetCard
+            key={entry.key}
+            entry={entry}
+            onSelect={() => {
+              selectJob(entry.job.id, {
+                switchTool: false,
+                assetKey: entry.key,
+              });
+            }}
+          />
         ))}
       </div>
     </>
@@ -116,6 +100,7 @@ function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void
   const tool = useTool(job.tool);
   const active = useAssetSelected(job.id, entry.key, artifact?.primary === true);
   const busy = job.status === "running" || job.status === "queued";
+  const displayName = jobTitle({ title: job.title, label: job.label, tool: job.tool });
 
   return (
     <button
@@ -136,7 +121,7 @@ function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void
         );
         event.dataTransfer.effectAllowed = "copy";
       }}
-      title={`${tool?.label || job.tool} · ${job.id}`}
+      title={`${displayName} · ${tool?.label || job.tool} · ${job.id}`}
     >
       <span className={`asset-thumb${artifact?.type === "image" ? " media" : ""}`}>
         {busy ? (
@@ -147,9 +132,9 @@ function AssetCard({ entry, onSelect }: { entry: AssetItem; onSelect: () => void
           <IconFile size={20} />
         )}
       </span>
-      <span className="asset-name">{artifact ? artifact.name : job.label || job.tool}</span>
+      <span className="asset-name">{displayName}</span>
       <span className="asset-sub">
-        {busy ? statusLabel(job) : tool?.label || job.tool}
+        {busy ? statusLabel(job) : artifact ? artifact.name : tool?.label || job.tool}
       </span>
       {!busy && job.status !== "done" && job.status !== "queued" && job.status !== "running" && (
         <span className={`asset-state state-${job.status}`}>
@@ -164,162 +149,4 @@ function useAssetSelected(jobId: string, key: string, primary: boolean): boolean
   const { selectedJobId, selectedAssetKey } = useWorkspace();
   if (selectedJobId !== jobId) return false;
   return selectedAssetKey ? selectedAssetKey === key : primary;
-}
-
-/** Aba Detalhes: informação contextual do job selecionado + ações. */
-function DetailsTab() {
-  const { selectedJobId, selectedAssetKey, selectJob, jobs, refreshJobs, toast, setValue } =
-    useWorkspace();
-  const job = useJobDetail(selectedJobId);
-  const summary = jobs.find((item) => item.id === selectedJobId) || null;
-  const tool = useTool(job?.tool || summary?.tool || null);
-  const artifacts = job ? visibleArtifacts(job) : [];
-  const artifact = job
-    ? artifacts.find((item) => `${job.id}:${item.url}` === selectedAssetKey) ||
-      artifacts.find((item) => item.primary) ||
-      artifacts[0] ||
-      null
-    : null;
-  const actions = useArtifactActions(artifact, job?.tool ?? null, job);
-
-  if (!selectedJobId) {
-    return (
-      <div className="assets-empty">
-        <IconFile size={22} />
-        <p>Selecione um asset na aba Assets para ver os detalhes.</p>
-      </div>
-    );
-  }
-  if (!job) {
-    return (
-      <div className="assets-empty">
-        <span className="spinner" />
-        <p>Carregando job…</p>
-      </div>
-    );
-  }
-
-  const restoreParams = () => {
-    if (!job.values || !tool) return;
-    for (const field of tool.fields || []) {
-      const value = job.values[field.name];
-      if (value !== undefined) setValue(tool.id, field.name, value);
-    }
-    toast("Parâmetros restaurados no formulário.", "ok");
-  };
-
-  const cancelJob = async () => {
-    try {
-      await api.cancelJob(job.id);
-      toast("Cancelamento solicitado.", "info");
-      void refreshJobs();
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), "error");
-    }
-  };
-
-  const duration = elapsedSeconds(job.started, job.finished);
-
-  return (
-    <div className="details-body">
-      <div className="details-head">
-        <JobStatusBadge status={job.status} queuePosition={job.queue_position} />
-        <button type="button" className="icon-btn" title="Fechar (limpa seleção)" onClick={() => selectJob(null)}>
-          <IconX size={14} />
-        </button>
-      </div>
-
-      {artifact?.type === "image" && (
-        <a className="details-preview" href={artifact.url} target="_blank" rel="noopener">
-          <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
-        </a>
-      )}
-      {artifact?.type === "model" && job.thumbnail_url && (
-        <a
-          className="details-preview model"
-          href={artifact.url}
-          target="_blank"
-          rel="noopener"
-          style={{ backgroundImage: `url("${job.thumbnail_url}")` }}
-          aria-label={artifact.name}
-        />
-      )}
-      {job.error && <div className="error-banner"><span>{job.error}</span></div>}
-
-      <div className="details-rows">
-        <DetailRow label="Arquivo" value={artifact ? artifact.name : "—"} />
-        <DetailRow label="Ferramenta" value={tool?.label || job.tool} />
-        {job.stage && <DetailRow label="Etapa" value={job.stage} />}
-        {job.parent_job_id && <DetailRow label="Origem" value={job.parent_job_id} />}
-        <DetailRow label="Criado" value={formatDateTime(job.created)} />
-        {job.finished && <DetailRow label="Concluído" value={formatDateTime(job.finished)} />}
-        {duration !== null && <DetailRow label="Duração" value={`${duration}s`} />}
-        {artifact && <DetailRow label="Formato" value={artifact.mime || artifact.type} />}
-        {artifact && <DetailRow label="Tamanho" value={formatSize(artifact.size)} />}
-        <DetailRow label="Job" value={job.id} />
-      </div>
-
-      {job.values && Object.keys(job.values).length > 0 && (
-        <div className="details-params">
-          <span className="section-title">Parâmetros</span>
-          <div className="log-view compact">
-            {Object.entries(job.values).map(([key, value]) => (
-              <div key={key}>
-                <b>{key}</b> = {String(value)}
-              </div>
-            ))}
-            {job.advanced && <div><b>advanced</b> = {job.advanced}</div>}
-          </div>
-        </div>
-      )}
-
-      <div className="details-actions">
-        {artifact && (
-          <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-            <IconDownload size={14} /> Baixar
-          </a>
-        )}
-        {tool && job.values && Object.keys(job.values).length > 0 && (
-          <button type="button" className="btn subtle small" onClick={restoreParams}>
-            <IconRefresh size={14} /> Restaurar parâmetros
-          </button>
-        )}
-        {!isTerminalStatus(job.status) && (
-          <button type="button" className="btn subtle small" onClick={cancelJob}>
-            <IconX size={14} /> Cancelar job
-          </button>
-        )}
-      </div>
-
-      {actions.length > 0 && (
-        <div className="details-chain">
-          <span className="section-title">Enviar para…</span>
-          <div className="details-chain-list">
-            {actions.map((action) => {
-              const Icon = action.icon;
-              return (
-                <button key={action.id} type="button" className="va-chain" onClick={action.run} title={action.label}>
-                  <Icon size={14} />
-                  <span>{action.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function isTerminalStatus(status: string): boolean {
-  return ["done", "error", "canceled", "interrupted"].includes(status);
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="detail-row">
-      <span className="dr-label">{label}</span>
-      <span className="dr-value" title={value}>{value}</span>
-    </div>
-  );
 }

@@ -22,8 +22,6 @@ export interface ToastItem {
   message: string;
 }
 
-export type AssetsTab = "assets" | "details";
-
 type ValuesMap = Record<string, Record<string, unknown>>;
 type FilesMap = Record<string, Record<string, FileMeta>>;
 
@@ -62,8 +60,6 @@ interface WorkspaceContextValue {
   toggleConfig: () => void;
   assetsOpen: boolean;
   toggleAssets: () => void;
-  assetsTab: AssetsTab;
-  setAssetsTab: (tab: AssetsTab) => void;
 
   lightbox: { url: string; name: string } | null;
   openLightbox: (url: string, name: string) => void;
@@ -117,7 +113,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(true);
   const [assetsOpen, setAssetsOpen] = useState(true);
-  const [assetsTab, setAssetsTabState] = useState<AssetsTab>("assets");
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
@@ -136,10 +131,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       void api.updateUiState({ sidebars: { assets: next } }).catch(() => undefined);
       return next;
     });
-  }, []);
-
-  const setAssetsTab = useCallback((tab: AssetsTab) => {
-    setAssetsTabState(tab);
   }, []);
 
   const toast = useCallback((message: string, kind: ToastItem["kind"] = "info") => {
@@ -201,10 +192,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [loadingConfig, refreshJobs]);
 
-  const setToolId = useCallback((next: string) => {
-    setToolIdState(next);
-    writeStorage(TOOL_KEY, next);
-  }, []);
+  const setToolId = useCallback(
+    (next: string) => {
+      setToolIdState(next);
+      writeStorage(TOOL_KEY, next);
+      if (config?.tools?.[next]?.ui?.client) {
+        setSelectedJobId(null);
+        setSelectedAssetKey(null);
+      }
+    },
+    [config]
+  );
 
   const getValue = useCallback(
     (id: string, field: string) => valuesRef[id]?.[field],
@@ -243,14 +241,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const selectJob = useCallback(
     (jobId: string | null, opts?: { switchTool?: boolean; assetKey?: string }) => {
-      setSelectedJobId(jobId);
-      setSelectedAssetKey(jobId ? opts?.assetKey ?? null : null);
       if (jobId && opts?.switchTool) {
         const job = jobs.find((item) => item.id === jobId);
         if (job) setToolId(job.tool);
       }
-      // A aba do painel de assets NÃO muda automaticamente: só por clique do
-      // usuário (Assets fica ativo ao selecionar; Detalhes é escolha explícita).
+      setSelectedJobId(jobId);
+      setSelectedAssetKey(jobId ? opts?.assetKey ?? null : null);
       setHistoryOpen(false);
     },
     [jobs, setToolId]
@@ -323,8 +319,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toggleConfig,
       assetsOpen,
       toggleAssets,
-      assetsTab,
-      setAssetsTab,
       lightbox,
       openLightbox,
       closeLightbox,
@@ -356,8 +350,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toggleConfig,
       assetsOpen,
       toggleAssets,
-      assetsTab,
-      setAssetsTab,
       lightbox,
       openLightbox,
       closeLightbox,

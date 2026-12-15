@@ -3,6 +3,7 @@ import { SettingsCard } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
+import { jobTitle } from "./shared";
 import type { JobSummary } from "../types";
 
 /** Textura 3D — shape nativo (state.pt) ou malha externa via texture-mesh. */
@@ -133,7 +134,7 @@ function JobPicker({ label, jobs, value, selectedJobId, onChange }: JobPickerPro
         <option value="">selecione…</option>
         {jobs.map((job) => (
           <option key={job.id} value={job.id}>
-            {job.label} · {job.created || job.id}
+            {jobTitle(job)} · {job.created || job.id}
           </option>
         ))}
       </select>

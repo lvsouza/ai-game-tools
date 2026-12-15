@@ -302,6 +302,42 @@ class UITestCase(unittest.TestCase):
             self.assertTrue(os.path.isfile(glb), clip["file"])
             self.assertTrue(os.path.isfile(thumb), clip["thumbnail"])
 
+    def test_file_range_requests(self) -> None:
+        job = self.submit(
+            "audio.speak",
+            {"text": "oi", "language": "pt", "mock_sleep": 0.1},
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        url = done["artifacts"][0]["url"]
+
+        status, body, headers = self.request("GET", url)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers.get("Accept-Ranges"), "bytes")
+        full = body
+
+        status, body, headers = self.request("GET", url, headers={"Range": "bytes=0-3"})
+        self.assertEqual(status, 206)
+        self.assertEqual(body, full[:4])
+        self.assertEqual(headers.get("Content-Range"), f"bytes 0-3/{len(full)}")
+
+        status, body, headers = self.request("GET", url, headers={"Range": "bytes=4-"})
+        self.assertEqual(status, 206)
+        self.assertEqual(body, full[4:])
+
+        status, body, headers = self.request("GET", url, headers={"Range": "bytes=-4"})
+        self.assertEqual(status, 206)
+        self.assertEqual(body, full[-4:])
+
+        status, _, headers = self.request("GET", url, headers={"Range": f"bytes={len(full)}-"})
+        self.assertEqual(status, 416)
+        self.assertEqual(headers.get("Content-Range"), f"bytes */{len(full)}")
+
+        status, body, _ = self.request(
+            "GET", f"/api/jobs/{done['id']}/inputs/..%2fmeta.json", headers={"Range": "bytes=0-1"}
+        )
+        self.assertIn(status, (400, 403, 404))
+
     def test_static_blocks_disallowed_files(self) -> None:
         with open(os.path.join(self.web_dir, "secret.py"), "w", encoding="utf-8") as handle:
             handle.write("# nope")
@@ -371,6 +407,61 @@ class UITestCase(unittest.TestCase):
                 body = response.read()
                 self.assertEqual(response.status, 200)
                 self.assertGreater(len(body), 100)
+        finally:
+            other_manager.stop()
+            other_httpd.shutdown()
+            other_httpd.server_close()
+            shutil.rmtree(other_workspace, ignore_errors=True)
+
+    def test_job_title_is_derived_from_prompt(self) -> None:
+        job = self.submit(
+            "image.create",
+            {"prompt": "  um gato laranja dormindo em uma almofada azul  ", "mock_sleep": 0.1},
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        self.assertEqual(done["title"], "um gato laranja dormindo em uma almofada azul")
+        self.assertTrue(done["artifacts"][0].get("path"))
+
+    def test_input_file_serves_upload_across_workspaces(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"fake-image-bytes", headers={"X-Filename": "base.png"}
+        )
+        self.assertEqual(status, 200, upload)
+        upload = cast(dict[str, Any], upload)
+        job = self.submit(
+            "image.edit",
+            {"ref_image": upload["path"], "prompt": "deixe mais claro", "mock_sleep": 0.1},
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        status, body, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/ref_image")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, b"fake-image-bytes")
+        status, _, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/prompt")
+        self.assertIn(status, (400, 403, 404))
+        status, _, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/..%2fmeta.json")
+        self.assertIn(status, (400, 403, 404))
+
+        other_workspace = tempfile.mkdtemp(prefix="ui-other-workspace-", dir=BASE_TMP)
+        other_manager = server.JobManager(
+            data_dir=self.data_dir,
+            ui_dir=UI_DIR,
+            cli_path="/nonexistent/aigametools",
+            mock=True,
+            workspace_dir=other_workspace,
+        )
+        other_httpd = server.create_server("127.0.0.1", 0, other_manager, UI_DIR, self.web_dir)
+        other_port = other_httpd.server_address[1]
+        other_thread = threading.Thread(target=other_httpd.serve_forever, daemon=True)
+        other_thread.start()
+        try:
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{other_port}/api/jobs/{done['id']}/inputs/ref_image",
+                timeout=10,
+            ) as response:
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.read(), b"fake-image-bytes")
         finally:
             other_manager.stop()
             other_httpd.shutdown()

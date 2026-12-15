@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, formatDateTime } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
-import { statusLabel, categoryAccent, visibleArtifacts } from "../tools/shared";
+import { statusLabel, categoryAccent, jobTitle, visibleArtifacts } from "../tools/shared";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { ArtifactThumb } from "./AssetThumb";
 import {
@@ -293,7 +293,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
         )}
       </span>
       <div className="qi-main">
-        <div className="qi-title">{job.label || job.tool}</div>
+        <div className="qi-title">{jobTitle({ title: job.title, label: job.label, tool: job.tool })}</div>
         <div className="qi-sub">
           {statusLabel(job)} · {formatDateTime(job.created)}
           {job.error ? ` · ${job.error}` : ""}

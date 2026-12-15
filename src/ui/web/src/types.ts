@@ -210,6 +210,7 @@ export interface Artifact {
   size: number;
   mime: string;
   url: string;
+  path?: string | null;
   primary?: boolean;
 }
 
@@ -219,6 +220,7 @@ export interface JobSummary {
   id: string;
   tool: string;
   label: string;
+  title?: string;
   stage?: string;
   pipeline_id?: string | null;
   parent_job_id?: string | null;

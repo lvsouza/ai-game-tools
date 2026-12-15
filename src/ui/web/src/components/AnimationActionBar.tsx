@@ -8,7 +8,7 @@ import { IconDownload, IconLoader } from "./icons";
 /** Rodapé fixo da ferramenta Animação: exporta o GLB e salva no histórico. */
 export function AnimationActionBar() {
   const state = useAnimationState();
-  const { toast, refreshJobs, selectJob, setToolId } = useWorkspace();
+  const { toast, refreshJobs, selectJob, setToolId, getFile } = useWorkspace();
   const [busy, setBusy] = useState(false);
 
   const selected = state.clips.filter((clip) => clip.selected).length;
@@ -27,8 +27,17 @@ export function AnimationActionBar() {
     try {
       const blob = await animationEngine.exportGlb();
       const base = (state.targetName || "modelo").replace(/\.(glb|gltf|fbx)$/i, "");
+      const targetFile = getFile("animation.create", "target");
+      const sourceFile = getFile("animation.create", "animation_source");
       const job = await api.importArtifact(blob, `${base}-animado.glb`, {
+        target: targetFile?.path,
+        target_name: state.targetName || targetFile?.name,
+        animation_source: sourceFile?.path,
+        animation_source_name: sourceFile?.name,
         source_name: state.sourceName,
+        source_kind: state.sourceKind,
+        source_rig: state.sourceRig,
+        catalog_key: state.catalogKey,
         mode: state.mode,
         root_motion: state.rootMotion,
         mapping: state.mapping,

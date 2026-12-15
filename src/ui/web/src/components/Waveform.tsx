@@ -68,13 +68,16 @@ export function Waveform({
     const ratio = window.devicePixelRatio || 1;
     const width = canvas.clientWidth;
     const h = canvas.clientHeight;
-    if (canvas.width !== width * ratio || canvas.height !== h * ratio) {
-      canvas.width = width * ratio;
-      canvas.height = h * ratio;
+    if (!width || !h) return;
+    const targetWidth = Math.max(1, Math.round(width * ratio));
+    const targetHeight = Math.max(1, Math.round(h * ratio));
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
     }
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.scale(ratio, ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, h);
 
     const accentColor = getComputedStyle(document.documentElement).getPropertyValue("--accent-2").trim() || "#a78bfa";
@@ -112,7 +115,9 @@ export function Waveform({
       onClick={
         onSeek
           ? (event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
+              const target = canvasRef.current || event.currentTarget;
+              const rect = target.getBoundingClientRect();
+              if (!rect.width) return;
               onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
             }
           : undefined

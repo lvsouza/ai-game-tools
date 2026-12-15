@@ -11,6 +11,52 @@ export function visibleArtifacts(job: {
   return job.artifacts;
 }
 
+export function jobTitle(job: {
+  title?: string | null;
+  label?: string | null;
+  tool?: string | null;
+}): string {
+  return job.title || job.label || job.tool || "";
+}
+
+export function isMediaArtifact(artifact: Artifact): boolean {
+  return artifact.type === "image" || artifact.type === "audio" || artifact.type === "model";
+}
+
+/** Seleciona o artifact pelo assetKey, caindo para o primário/primeiro. */
+export function pickArtifact(
+  job: { id: string; tool: string; artifacts: Artifact[] } | null | undefined,
+  assetKey?: string | null
+): Artifact | null {
+  if (!job) return null;
+  const artifacts = visibleArtifacts(job);
+  if (assetKey) {
+    const selected = artifacts.find((item) => `${job.id}:${item.url}` === assetKey);
+    if (selected) return selected;
+  }
+  return artifacts.find((item) => item.primary) || artifacts[0] || null;
+}
+
+export type AssetFilter = "" | "image" | "audio" | "model" | "file";
+
+/**
+ * Artifacts que viram cards na grade de Assets. "Todos" mostra mídia
+ * (imagem/áudio/modelo) e só cai para arquivos quando o job não tem mídia;
+ * relatórios e metadados ficam no filtro "Arquivos".
+ */
+export function artifactsForAssetFilter(
+  job: { tool: string; artifacts: Artifact[] },
+  filter: AssetFilter
+): Artifact[] {
+  const artifacts = visibleArtifacts(job);
+  if (filter === "") {
+    const media = artifacts.filter(isMediaArtifact);
+    return media.length > 0 ? media : artifacts;
+  }
+  if (filter === "file") return artifacts.filter((artifact) => !isMediaArtifact(artifact));
+  return artifacts.filter((artifact) => artifact.type === filter);
+}
+
 export function statusLabel(job: { status: string; queue_position?: number }): string {
   switch (job.status) {
     case "queued":

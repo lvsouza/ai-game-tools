@@ -91,6 +91,18 @@ def file_size(path: str) -> int:
 
 
 WORKSPACE_DIR_NAME = ".aigametools"
+TITLE_MAX_LEN = 56
+UUID_PREFIX_RE = re.compile(r"^[0-9a-f]{32}-", re.IGNORECASE)
+
+
+def clean_job_title(text: Any) -> str:
+    line = " ".join(str(text or "").split()).strip(" -–—:;,.")
+    if len(line) <= TITLE_MAX_LEN:
+        return line
+    cut = line[: TITLE_MAX_LEN - 1]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(" -–—:;,.") + "…"
 
 
 def flatten_rel(rel: str) -> str:
@@ -308,6 +320,10 @@ class JobManager:
             job_dir = os.path.dirname(meta_path)
         job_dir = os.path.abspath(job_dir)
         meta["job_dir"] = job_dir
+        if not meta.get("title"):
+            meta["title"] = self._derive_job_title(
+                str(meta.get("tool") or ""), meta.get("values") or {}
+            )
         for artifact in meta["artifacts"]:
             if not isinstance(artifact, dict):
                 continue
@@ -379,9 +395,66 @@ class JobManager:
             json.dump(meta, handle, indent=1, ensure_ascii=False)
         os.replace(tmp, path)
 
+    def _derive_job_title(self, tool_id: str, values: dict[str, Any]) -> str:
+        tool_cfg = self.tools.get(tool_id) or {}
+        raw_values = values if isinstance(values, dict) else {}
+        for name in ("prompt", "text", "sample_query", "lyrics"):
+            value = raw_values.get(name)
+            if isinstance(value, (str, int, float)) and str(value).strip():
+                title = clean_job_title(value)
+                if title:
+                    return title
+        fields = tool_cfg.get("fields") or []
+        keywords = ("prompt", "text", "texto", "descri", "letra", "lyric", "instru", "query", "nome")
+        for field in fields:
+            if field.get("type") not in ("textarea", "text"):
+                continue
+            name = str(field.get("name") or "")
+            label = str(field.get("label") or "").lower()
+            if not any(key in name.lower() or key in label for key in keywords):
+                continue
+            value = raw_values.get(name)
+            if isinstance(value, str) and value.strip():
+                title = clean_job_title(value)
+                if title:
+                    return title
+        for field in fields:
+            if field.get("type") != "file":
+                continue
+            value = raw_values.get(field.get("name") or "")
+            if not isinstance(value, str) or not value.strip():
+                continue
+            base = UUID_PREFIX_RE.sub("", os.path.basename(value))
+            stem = os.path.splitext(base)[0] or base
+            title = clean_job_title(stem)
+            if title:
+                return title
+        for name in ("target_name", "source_name", "source_rig", "catalog_key"):
+            value = raw_values.get(name)
+            if isinstance(value, str) and value.strip():
+                title = clean_job_title(value)
+                if title:
+                    return title
+        for name in ("source_job", "reference_job"):
+            ref_id = raw_values.get(name)
+            ref = self.jobs.get(str(ref_id)) if ref_id else None
+            if ref:
+                title = clean_job_title(ref.get("title") or ref.get("label") or "")
+                if title:
+                    return title
+        return str(tool_cfg.get("label") or tool_id)
+
+    def _job_title(self, job: dict[str, Any]) -> str:
+        title = job.get("title")
+        if title:
+            return str(title)
+        return self._derive_job_title(
+            str(job.get("tool") or ""), job.get("values") or {}
+        )
+
     @staticmethod
     def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
-        keys = ("name", "type", "size", "mime", "url", "primary")
+        keys = ("name", "type", "size", "mime", "url", "path", "primary")
         return {key: artifact.get(key) for key in keys}
 
     def _public_artifacts(self, job: dict[str, Any]) -> list[dict[str, Any]]:
@@ -412,6 +485,7 @@ class JobManager:
                 "id": job["id"],
                 "tool": job["tool"],
                 "label": job.get("label", job["tool"]),
+                "title": self._job_title(job),
                 "stage": job.get("stage", ""),
                 "pipeline_id": job.get("pipeline_id"),
                 "parent_job_id": job.get("parent_job_id"),
@@ -457,6 +531,7 @@ class JobManager:
                     "id": job["id"],
                     "tool": job["tool"],
                     "label": job.get("label", job["tool"]),
+                    "title": self._job_title(job),
                     "stage": job.get("stage", ""),
                     "pipeline_id": job.get("pipeline_id"),
                     "parent_job_id": job.get("parent_job_id"),
@@ -579,6 +654,7 @@ class JobManager:
             "id": job_id,
             "tool": tool_id,
             "label": tool_cfg.get("label", tool_id),
+            "title": self._derive_job_title(tool_id, client_meta),
             "stage": str(tool_cfg.get("stage") or ""),
             "pipeline_id": job_id,
             "parent_job_id": client_meta.get("source_job") or None,
@@ -794,6 +870,7 @@ class JobManager:
             "id": job_id,
             "tool": tool_id,
             "label": tool_cfg.get("label", tool_id),
+            "title": self._derive_job_title(tool_id, values),
             "stage": stage,
             "pipeline_id": pipeline_id,
             "parent_job_id": parent_job_id,
@@ -1189,6 +1266,44 @@ class JobManager:
                 shutil.copy2(path, os.path.join(job_dir, name))
             except OSError:
                 pass
+
+    def input_file(self, job_id: str, field_name: str) -> tuple[str, str] | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return None
+            tool_cfg = self.tools.get(str(job.get("tool") or ""), {})
+            field = next(
+                (
+                    item
+                    for item in (tool_cfg.get("fields") or [])
+                    if item.get("name") == field_name
+                ),
+                None,
+            )
+            if not field or field.get("type") != "file":
+                return None
+            values = job.get("values") or {}
+            raw = values.get(field_name)
+            if not isinstance(raw, str) or not raw.strip():
+                return None
+            path = str(raw)
+            if not os.path.isabs(path):
+                path = os.path.join(str(job.get("job_dir") or ""), path)
+            path = os.path.abspath(path)
+            roots = [self.uploads_dir]
+            workspace = job.get("workspace")
+            if workspace:
+                roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "uploads"))
+            job_dir = job.get("job_dir")
+            if job_dir:
+                roots.append(str(job_dir))
+            if not any(is_within(root, path) for root in roots):
+                return None
+            if not os.path.isfile(path):
+                return None
+            mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
+            return path, mime
 
     def artifact_path(self, job_id: str, name: str) -> str | None:
         with self.lock:
@@ -2073,9 +2188,47 @@ class UIHandler(BaseHTTPRequestHandler):
             return
         size = file_size(path)
         ctype = content_type or mimetypes.guess_type(path)[0] or "application/octet-stream"
-        self.send_response(200)
+        start = 0
+        end = size - 1
+        partial = False
+        range_header = (self.headers.get("Range") or "").strip()
+        if range_header:
+            match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header)
+            if match and (match.group(1) or match.group(2)):
+                start_text, end_text = match.groups()
+                if not start_text:
+                    suffix = int(end_text)
+                    if suffix > 0:
+                        start = max(0, size - suffix)
+                        end = size - 1
+                        partial = True
+                else:
+                    start = int(start_text)
+                    end = int(end_text) if end_text else size - 1
+                    if start < size and start <= end:
+                        end = min(end, size - 1)
+                        partial = True
+                    else:
+                        partial = False
+                if not partial:
+                    self.send_response(416)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+            else:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        length = end - start + 1 if partial else size
+        self.send_response(206 if partial else 200)
         self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(size))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if partial:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         if max_age is not None:
             self.send_header("Cache-Control", f"public, max-age={int(max_age)}")
         else:
@@ -2083,12 +2236,18 @@ class UIHandler(BaseHTTPRequestHandler):
         if download:
             self.send_header("Content-Disposition", f'attachment; filename="{os.path.basename(path)}"')
         self.end_headers()
+        if length <= 0:
+            return
         with open(path, "rb") as handle:
-            while True:
-                chunk = handle.read(1024 * 1024)
+            if start:
+                handle.seek(start)
+            remaining = length
+            while remaining > 0:
+                chunk = handle.read(min(1024 * 1024, remaining))
                 if not chunk:
                     break
                 self.wfile.write(chunk)
+                remaining -= len(chunk)
 
     def _read_body(self, limit: int) -> bytes:
         length = int(self.headers.get("Content-Length") or "0")
@@ -2204,6 +2363,21 @@ class UIHandler(BaseHTTPRequestHandler):
                         self._send_error_json("thumbnail não encontrada", 404)
                     else:
                         self._send_file(target, "image/png")
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/inputs/(.+)", path)
+                if match:
+                    job_id = match.group(1)
+                    field_name = urllib.parse.unquote(match.group(2))
+                    resolved = self.manager.input_file(job_id, field_name)
+                    if resolved is None:
+                        self._send_error_json("arquivo de entrada não encontrado", 404)
+                        return
+                    target, mime = resolved
+                    self._send_file(
+                        target,
+                        mime,
+                        download=query.get("download", ["0"])[0] == "1",
+                    )
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)/files/(.+)", path)
                 if match:

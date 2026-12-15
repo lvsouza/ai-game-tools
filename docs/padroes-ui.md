@@ -16,8 +16,9 @@ como animação, etc.). Toda evolução da interface deve seguir estes padrões.
 
 Estado global em `state/store.tsx` (`WorkspaceProvider`): formulário por
 ferramenta (`values`/`files`/`advanced` persistem ao trocar de ferramenta),
-jobs (polling 2,5s), seleção de viewport (`selectedJobId`), abas de assets,
-colapso dos painéis (persistido em localStorage).
+jobs (polling 2,5s), seleção de viewport (`selectedJobId`), colapso dos
+painéis (persistido em localStorage). Cada job tem `label` (nome da tool) e
+`title` (nome amigável derivado do prompt/entrada, com fallback para o label).
 
 ## Formulários (ConfigPanel)
 
@@ -79,9 +80,12 @@ Regras:
   com o destino.
 - Pontos de exposição das ações:
   1. **Barra flutuante do viewport** (`FloatingActions`) — botões `.va-chain`
-     com label, além de ampliar/download.
-  2. **Aba Detalhes** (AssetsPanel) — seção "Enviar para…" para assets fora
-     do viewport.
+     com label, além de ampliar/download e o ícone de info que abre o
+     popover de detalhes.
+  2. **Popover de detalhes** (`JobDetailsPopover`, ancorado na barra) — seção
+     "Enviar para…" para assets fora do viewport, além de todas as entradas
+     usadas (prompt, arquivos-base com path e preview, jobs referenciados) e
+     parâmetros/avançados.
 - **Botão "usar do canvas"** (`CanvasSourceButton`): abaixo do upload em
   ferramentas com entrada compatível; **condicional** — só aparece se houver
   artifact do tipo aceito no job selecionado no viewport (imagem p/
@@ -107,10 +111,30 @@ e o viewport mostra o GLB como modelo 3D.
 ## Viewport
 
 - Fundo escuro full-bleed (`--viewport`), sem cards — é a área principal.
-- Viewer específico por ferramenta (`ToolViewport`): galeria+lightbox
-  (criar), compare antes/depois (editar), viewer 3D orbitável com esqueleto
-  (3D/rig), waveform real (áudio). Fallback gracioso quando WebGL
-  indisponível (nunca derrubar o app).
+- **Seleção manda no viewport**: se há job selecionado (Assets, Histórico ou
+  fila), o viewport renderiza esse job **antes** de qualquer workspace
+  client-side. `AnimationWorkspace` só aparece com `animation.create` ativo e
+  sem job selecionado; ao ativar uma tool `ui.client` no rail, a seleção é
+  limpa (e há botão "Voltar para …" quando um asset é exibido com a tool
+  client-side ativa).
+- `pickArtifact(job, assetKey)` em `tools/shared.ts` é a única regra de
+  seleção (asset selecionado → primário → primeiro) usada por Viewport,
+  Detalhes, CanvasSourceButton e FloatingActions.
+- **Roteamento por tipo de artifact**, não por ID de ferramenta: imagem
+  (galeria/lightbox/compare), áudio (waveform), modelo (viewer 3D com
+  animação embutida) e arquivo (card com download). Assim toda tool nova que
+  produza `image`/`audio`/`model`/`file` já tem preview correto; não adicione
+  branches por `toolId` para isso.
+- Fallbacks de estado: `error` (JobStatusPanel com log), `canceled`/
+  `interrupted`, `done` sem artefatos e carregamento do job — nunca viewport
+  vazio.
+- Viewer 3D: orbit/zoom, grid, auto-rotate, wireframe, esqueleto e reprodução
+  de `gltf.animations` (autoplay, play/pause, seletor quando há mais de um
+  clipe). GLBs sem animação continuam estáticos. Fallback gracioso quando
+  WebGL indisponível (nunca derrubar o app).
+- Em jobs com mídias mistas, o artifact selecionado é o principal; modelos
+  irmãos aparecem em um seletor (`.model-switch`) e imagens irmãs em tira
+  clicável.
 - Alturas: canvas sempre com **cap** (`max-height: calc(100vh - 300px)`) e
   `.viewport-body` com `padding-bottom: 88px` — a barra flutuante nunca
   sobrepõe o conteúdo.
@@ -148,13 +172,22 @@ e o viewport mostra o GLB como modelo 3D.
 
 - Colapso/expansão **também pelo header** (`IconPanelRight`, estado
   persistido); a faixa lateral `.assets-reopen` continua como reabrir.
-- Abas **Assets / Detalhes**. A aba **não muda automaticamente**: selecionar
-  um asset mantém a aba Assets; "Detalhes" é escolha explícita do usuário.
+- Apenas a **grade de assets** (sem abas). Os detalhes ficam no popover
+  aberto pelo ícone de info na barra inferior do viewport, para todo job
+  terminal (inclusive erro/cancelado/sem artefatos).
 - Grade de thumbnails com filtros por tipo; card selecionado destacado e
-  refletido no viewport.
-- Aba Detalhes: arquivo, ferramenta, datas, duração, formato, tamanho,
-  parâmetros (com "restaurar no formulário"), ações (baixar, cancelar,
-  "Enviar para…").
+  refletido no viewport. O nome principal do card usa `job.title` (amigável),
+  mantendo o filename real como subtítulo/detalhe.
+- Filtro **Todos**: só artifacts de mídia (`image`/`audio`/`model`); se o job
+  não tiver mídia, mostra os arquivos. Relatórios/metadados (`.report.json`,
+  `lods.json` etc.) ficam no filtro **Arquivos** e abrem o card de arquivo no
+  viewport. Jobs sem artifacts mostram placeholder e abrem o estado
+  "Sem artefatos" (nunca tela em branco).
+- Popover de detalhes: status, arquivo/path, ferramenta, datas, duração,
+  formato, tamanho, todas as entradas usadas (prompt, arquivos-base com path
+  selecionável e preview via `/api/jobs/<id>/inputs/<campo>`, jobs
+  referenciados com preview), outros parâmetros, avançado/comando, e ações
+  (baixar, restaurar no formulário, cancelar, "Enviar para…").
 
 ## Checklist para nova ferramenta ou capacidade
 
@@ -167,8 +200,11 @@ Ex.: nova ferramenta de vídeo, ou uma capacidade client-side como Animação:
    (sem GenerateBar, sem resultado) + registro em `tools/index.ts`
    (`TOOL_COMPONENTS`).
 3. **ToolRail**: ícone + nome curto (`ICONS`, `SHORT_NAMES`) — sem grupo.
-4. **Viewport** (`ToolViewport`): branch com o viewer próprio para o novo
-   tipo de artifact; FloatingActions funciona automaticamente.
+4. **Viewport** (`ArtifactViewport`): o viewer é escolhido pelo tipo do
+   artifact (`image`/`audio`/`model`/`file`), não pelo ID da tool. Adicione
+   apenas extras específicos da tool (ex.: compare do `image.edit`). Valide o
+   clique em **cada card** de Assets/Histórico, inclusive com uma tool
+   client-side ativa.
 5. **Cadeias**: se a saída puder alimentar outra ferramenta, adicionar no
    `useArtifactActions` (linha da tabela acima); se aceitar entradas, incluir
    `CanvasSourceButton` no form e garantir que o `accept` do campo
@@ -190,6 +226,9 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
   (`AnimationActionBar`) em vez do `GenerateBar`.
 - O estado de edição vive no motor client-side (`src/ui/web/src/animation/`),
   compartilhado entre painel e viewport via `useSyncExternalStore`.
+- Ativar uma tool `ui.client` limpa `selectedJobId`/`selectedAssetKey` para o
+  workspace aparecer; clicar em um asset com ela ativa mostra o asset no
+  viewport e oferece "Voltar para …" (além de clicar novamente no rail).
 - Presets auxiliares (ex.: mapeamento de ossos) podem ser persistidos no
   workspace em `.aigametools/presets/<tipo>` via endpoints dedicados
   (`/api/presets/bonemap`).
