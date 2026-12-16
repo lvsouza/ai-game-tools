@@ -194,6 +194,82 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["viewer"]["wireframe"])
         self.assertTrue(data["viewer"]["skeleton"])
 
+    def test_favorites_ui_state(self) -> None:
+        job = "favorite-test-job"
+        status, data = self.request_json(
+            "POST", "/api/ui-state", payload={"favorites": {job: True}}
+        )
+        self.assertEqual(status, 200, data)
+        self.assertTrue(data["favorites"].get(job))
+
+        status, state = self.request_json("GET", "/api/ui-state")
+        self.assertEqual(status, 200, state)
+        self.assertTrue(state["favorites"].get(job))
+
+        status, data = self.request_json(
+            "POST", "/api/ui-state", payload={"favorites": {job: False}}
+        )
+        self.assertEqual(status, 200, data)
+        self.assertNotIn(job, data["favorites"])
+
+    def test_delete_job_without_files_and_favorite_cleanup(self) -> None:
+        job = self.submit("image.create", {"prompt": "keep files", "mock_sleep": 0.1})
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done)
+        artifact_paths = [str(item["path"]) for item in done["artifacts"] if item.get("path")]
+        self.assertTrue(artifact_paths, done)
+        job_dir = str(done["job_dir"])
+        self.assertTrue(all(os.path.isfile(path) for path in artifact_paths))
+
+        status, data = self.request_json(
+            "POST", "/api/ui-state", payload={"favorites": {job: True}}
+        )
+        self.assertEqual(status, 200, data)
+
+        status, data = self.request_json("DELETE", f"/api/jobs/{job}?delete_files=0")
+        self.assertEqual(status, 200, data)
+
+        status, data = self.request_json("GET", f"/api/jobs/{job}")
+        self.assertEqual(status, 404, data)
+        self.assertTrue(all(os.path.isfile(path) for path in artifact_paths))
+        self.assertFalse(os.path.exists(os.path.join(job_dir, "meta.json")))
+
+        status, state = self.request_json("GET", "/api/ui-state")
+        self.assertEqual(status, 200, state)
+        self.assertNotIn(job, state["favorites"])
+
+        status, listing = self.request_json("GET", "/api/jobs")
+        self.assertEqual(status, 200, listing)
+        self.assertNotIn(job, {item["id"] for item in listing["jobs"]})
+
+    def test_delete_job_with_files(self) -> None:
+        job = self.submit("image.create", {"prompt": "remove files", "mock_sleep": 0.1})
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done)
+        artifact_paths = [str(item["path"]) for item in done["artifacts"] if item.get("path")]
+        self.assertTrue(artifact_paths, done)
+        job_dir = str(done["job_dir"])
+        self.assertTrue(os.path.isdir(job_dir))
+
+        status, data = self.request_json("DELETE", f"/api/jobs/{job}?delete_files=1")
+        self.assertEqual(status, 200, data)
+        status, data = self.request_json("GET", f"/api/jobs/{job}")
+        self.assertEqual(status, 404, data)
+        self.assertFalse(os.path.exists(job_dir))
+        self.assertTrue(all(not os.path.exists(path) for path in artifact_paths))
+
+        status, data = self.request_json("DELETE", f"/api/jobs/{job}?delete_files=1")
+        self.assertEqual(status, 404, data)
+
+    def test_delete_active_job_is_rejected(self) -> None:
+        job = self.submit("audio.effect", {"prompt": "rain", "mock_sleep": 8.0})
+        self.wait_status(job, {"running"})
+        status, data = self.request_json("DELETE", f"/api/jobs/{job}?delete_files=1")
+        self.assertEqual(status, 409, data)
+        status, data = self.request_json("POST", f"/api/jobs/{job}/cancel", payload={})
+        self.assertEqual(status, 200, data)
+        self.wait_status(job, {"canceled", "error", "done"}, timeout=15)
+
     def test_preprocessed_flags_skip_background(self) -> None:
         shape_tool = self.manager.tools["model3d.shape"]
         commands, _ = self.manager._build_commands(

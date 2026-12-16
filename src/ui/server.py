@@ -271,6 +271,7 @@ class JobManager:
             "sidebars": {"config": True, "assets": True},
             "random_seed": {tool_id: True for tool_id in self._seed_tools()},
             "viewer": {"auto_rotate": True, "wireframe": False, "skeleton": False},
+            "favorites": {},
         }
 
     def _load_ui_state(self) -> dict[str, Any]:
@@ -296,6 +297,11 @@ class JobManager:
                 for key in ("auto_rotate", "wireframe", "skeleton"):
                     if isinstance(viewer.get(key), bool):
                         state["viewer"][key] = viewer[key]
+            favorites = loaded.get("favorites")
+            if isinstance(favorites, dict):
+                for job_id, value in favorites.items():
+                    if isinstance(job_id, str) and job_id and value is True:
+                        state["favorites"][job_id] = True
         return state
 
     def _save_ui_state(self) -> None:
@@ -327,6 +333,18 @@ class JobManager:
                 for key in ("auto_rotate", "wireframe", "skeleton"):
                     if isinstance(viewer.get(key), bool):
                         self.ui_state["viewer"][key] = viewer[key]
+            favorites = payload.get("favorites")
+            if isinstance(favorites, dict):
+                current = self.ui_state.setdefault("favorites", {})
+                for job_id, value in favorites.items():
+                    if not isinstance(job_id, str) or not job_id or len(job_id) > 200:
+                        continue
+                    if not isinstance(value, bool):
+                        continue
+                    if value:
+                        current[job_id] = True
+                    else:
+                        current.pop(job_id, None)
             self._save_ui_state()
             return json.loads(json.dumps(self.ui_state))
 
@@ -1003,6 +1021,76 @@ class JobManager:
         if proc is not None:
             self._terminate(proc)
         return self.snapshot(job_id)
+
+    def delete_job(self, job_id: str, delete_files: bool = True) -> bool:
+        """Remove um job terminal do histórico/assets.
+
+        Sempre remove o registro (memória + meta.json) para que o job não
+        reapareça no rescan. Com `delete_files`, apaga também a pasta do job e
+        os artifacts publicados dentro dos diretórios permitidos.
+        """
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return False
+            if job.get("status") in ("queued", "running"):
+                raise ValueError("não é possível remover um job em execução; cancele antes")
+            if delete_files:
+                roots = [self.jobs_dir, self.outputs_dir]
+                workspace = job.get("workspace")
+                if workspace:
+                    roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs"))
+                record_dir = os.path.abspath(os.path.join(self.jobs_dir, job_id))
+                if is_within(self.jobs_dir, record_dir) and os.path.isdir(record_dir):
+                    shutil.rmtree(record_dir, ignore_errors=True)
+                job_dir = str(job.get("job_dir") or "")
+                if job_dir:
+                    job_dir = os.path.abspath(job_dir)
+                    if (
+                        job_dir != record_dir
+                        and is_within(self.jobs_dir, job_dir)
+                        and os.path.isdir(job_dir)
+                    ):
+                        shutil.rmtree(job_dir, ignore_errors=True)
+                for artifact in job.get("artifacts") or []:
+                    if not isinstance(artifact, dict):
+                        continue
+                    path = artifact.get("path")
+                    if not path:
+                        continue
+                    path = os.path.abspath(str(path))
+                    if not os.path.isfile(path):
+                        continue
+                    if any(is_within(root, path) for root in roots):
+                        try:
+                            os.unlink(path)
+                        except OSError:
+                            pass
+                thumb = (job.get("thumbnail") or {}).get("path")
+                if thumb:
+                    thumb_path = os.path.abspath(str(thumb))
+                    if os.path.isfile(thumb_path) and any(
+                        is_within(root, thumb_path) for root in roots
+                    ):
+                        try:
+                            os.unlink(thumb_path)
+                        except OSError:
+                            pass
+            else:
+                meta_path = os.path.join(self.jobs_dir, job_id, "meta.json")
+                if is_within(self.jobs_dir, meta_path) and os.path.isfile(meta_path):
+                    try:
+                        os.unlink(meta_path)
+                    except OSError:
+                        pass
+            self.jobs.pop(job_id, None)
+            self.order = [item for item in self.order if item != job_id]
+            self._adopted.discard(job_id)
+            favorites = self.ui_state.setdefault("favorites", {})
+            if job_id in favorites:
+                favorites.pop(job_id, None)
+                self._save_ui_state()
+            return True
 
     def _terminate(self, proc: subprocess.Popen[str]) -> None:
         try:
@@ -2584,6 +2672,7 @@ class UIHandler(BaseHTTPRequestHandler):
     def do_DELETE(self) -> None:  # noqa: N802
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        query = urllib.parse.parse_qs(parsed.query)
         try:
             match = re.fullmatch(r"/api/presets/bonemap/([^/]+)", path)
             if match:
@@ -2592,6 +2681,21 @@ class UIHandler(BaseHTTPRequestHandler):
                     self._send_json({"ok": True})
                 else:
                     self._send_error_json("preset não encontrado", 404)
+                return
+            match = re.fullmatch(r"/api/jobs/([^/]+)", path)
+            if match:
+                job_id = urllib.parse.unquote(match.group(1))
+                raw_delete_files = query.get("delete_files", ["1"])[0]
+                delete_files = raw_delete_files not in ("0", "false", "False", "")
+                try:
+                    ok = self.manager.delete_job(job_id, delete_files=delete_files)
+                except ValueError as exc:
+                    self._send_error_json(str(exc), 409)
+                    return
+                if ok:
+                    self._send_json({"ok": True})
+                else:
+                    self._send_error_json("job não encontrado", 404)
                 return
             self._send_error_json("rota não encontrada", 404)
         except Exception as exc:

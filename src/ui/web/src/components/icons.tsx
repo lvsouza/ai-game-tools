@@ -276,6 +276,18 @@ export const IconTrash = (p: IconProps) => (
   </svg>
 );
 
+export const IconStar = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="m12 2.5 2.9 5.88 6.49.94-4.7 4.58 1.11 6.47L12 17.32l-5.8 3.05 1.11-6.47-4.7-4.58 6.49-.94Z" />
+  </svg>
+);
+
+export const IconStop = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </svg>
+);
+
 export const IconDice = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="3" y="3" width="18" height="18" rx="3" />

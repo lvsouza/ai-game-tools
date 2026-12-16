@@ -45,6 +45,10 @@ interface WorkspaceContextValue {
 
   jobs: JobSummary[];
   refreshJobs: () => Promise<void>;
+  favorites: Record<string, boolean>;
+  toggleFavorite: (jobId: string) => void;
+  deleteJob: (jobId: string, deleteFiles: boolean) => Promise<boolean>;
+  cancelJob: (jobId: string) => Promise<void>;
 
   selectedJobId: string | null;
   selectedAssetKey: string | null;
@@ -111,6 +115,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [filesRef, setFilesRef] = useState<FilesMap>({});
   const [randomSeeds, setRandomSeeds] = useState<Record<string, boolean>>({});
   const [viewerPrefs, setViewerPrefs] = useState<ViewerPrefs>(DEFAULT_VIEWER_PREFS);
+  const [favorites, setFavorites] = useState<Record<string, boolean>>({});
 
   const [jobs, setJobs] = useState<JobSummary[]>([]);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -174,6 +179,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setAssetsOpen(uiState.sidebars.assets);
           setRandomSeeds(uiState.random_seed || {});
           setViewerPrefs({ ...DEFAULT_VIEWER_PREFS, ...(uiState.viewer || {}) });
+          setFavorites(uiState.favorites || {});
         }
       } catch (error) {
         if (!alive) return;
@@ -242,6 +248,76 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     setViewerPrefs((current) => ({ ...current, [key]: value }));
     void api.updateUiState({ viewer: { [key]: value } }).catch(() => undefined);
   }, []);
+
+  const toggleFavorite = useCallback(
+    (jobId: string) => {
+      const nextValue = !favorites[jobId];
+      const next = { ...favorites };
+      if (nextValue) next[jobId] = true;
+      else delete next[jobId];
+      setFavorites(next);
+      void api.updateUiState({ favorites: { [jobId]: nextValue } }).catch((error) => {
+        setFavorites((current) => {
+          const reverted = { ...current };
+          if (favorites[jobId]) reverted[jobId] = true;
+          else delete reverted[jobId];
+          return reverted;
+        });
+        toast(
+          `Falha ao favoritar job: ${error instanceof Error ? error.message : error}`,
+          "error"
+        );
+      });
+    },
+    [favorites, toast]
+  );
+
+  const cancelJob = useCallback(
+    async (jobId: string) => {
+      try {
+        await api.cancelJob(jobId);
+        toast("Cancelamento solicitado.", "info");
+        await refreshJobs();
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error), "error");
+      }
+    },
+    [refreshJobs, toast]
+  );
+
+  const deleteJob = useCallback(
+    async (jobId: string, deleteFiles: boolean) => {
+      try {
+        await api.deleteJob(jobId, deleteFiles);
+        setFavorites((current) => {
+          if (!(jobId in current)) return current;
+          const next = { ...current };
+          delete next[jobId];
+          return next;
+        });
+        if (selectedJobId === jobId) {
+          setSelectedJobId(null);
+          setSelectedAssetKey(null);
+          setHistoryOpen(false);
+        }
+        if (selectedJobId === jobId || formJobId === jobId) {
+          formSeqRef.current += 1;
+          setFormJobId(null);
+          setFormRestoring(false);
+        }
+        await refreshJobs();
+        toast("Job removido.", "ok");
+        return true;
+      } catch (error) {
+        toast(
+          `Falha ao remover job: ${error instanceof Error ? error.message : error}`,
+          "error"
+        );
+        return false;
+      }
+    },
+    [formJobId, refreshJobs, selectedJobId, toast]
+  );
 
   const getFile = useCallback((id: string, field: string) => filesRef[id]?.[field], [filesRef]);
   const setFile = useCallback((id: string, field: string, meta: FileMeta | null) => {
@@ -461,6 +537,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setViewerPref,
       jobs,
       refreshJobs,
+      favorites,
+      toggleFavorite,
+      deleteJob,
+      cancelJob,
       selectedJobId,
       selectedAssetKey,
       selectJob,
@@ -497,6 +577,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setViewerPref,
       jobs,
       refreshJobs,
+      favorites,
+      toggleFavorite,
+      deleteJob,
+      cancelJob,
       selectedJobId,
       selectedAssetKey,
       selectJob,

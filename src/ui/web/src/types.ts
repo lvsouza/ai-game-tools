@@ -108,6 +108,7 @@ export interface UiState {
   sidebars: { config: boolean; assets: boolean };
   random_seed: Record<string, boolean>;
   viewer: ViewerPrefs;
+  favorites: Record<string, boolean>;
 }
 
 export interface ToolsConfig {

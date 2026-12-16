@@ -51,6 +51,7 @@ export const api = {
     sidebars?: Partial<UiState["sidebars"]>;
     random_seed?: Record<string, boolean>;
     viewer?: Partial<UiState["viewer"]>;
+    favorites?: Record<string, boolean>;
   }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () => request<HealthInfo>("/api/health"),
@@ -92,6 +93,13 @@ export const api = {
 
   cancelJob: (id: string) =>
     post<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
+
+  deleteJob: async (id: string, deleteFiles = true): Promise<void> => {
+    await request<{ ok: boolean }>(
+      `/api/jobs/${encodeURIComponent(id)}?delete_files=${deleteFiles ? 1 : 0}`,
+      { method: "DELETE" }
+    );
+  },
 
   upload: async (file: File | Blob, filename: string): Promise<UploadResult> => {
     const response = await fetch("/api/upload", {
