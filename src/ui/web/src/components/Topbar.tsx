@@ -11,10 +11,11 @@ import {
   IconX,
   IconFile,
   IconDownload,
-  IconPanelRight,
+  IconAssets,
   IconRefresh,
 } from "./icons";
 import { isTerminal, type JobSummary } from "../types";
+import { TypeSwitch } from "./TypeSwitch";
 
 /** Top bar: brand, workspace, fila+histórico (popover único), assets, settings. */
 export function Topbar() {
@@ -23,6 +24,7 @@ export function Topbar() {
     setHistoryOpen,
     historyOpen,
     config,
+    configOpen,
     toggleConfig,
     assetsOpen,
     toggleAssets,
@@ -81,26 +83,29 @@ export function Topbar() {
   return (
     <>
       <header className="topbar">
-      <button
-        type="button"
-        className="btn ghost icon hamburger"
-        title="Painel de criação"
-        onClick={toggleConfig}
-      >
-        <IconMenu size={18} />
-      </button>
+      <div className="topbar-left">
+        <button
+          type="button"
+          className={`btn ghost icon hamburger${configOpen ? " open" : ""}`}
+          title={configOpen ? "Recolher painel de criação" : "Abrir painel de criação"}
+          aria-expanded={configOpen}
+          onClick={toggleConfig}
+        >
+          <IconMenu size={18} />
+        </button>
 
-      <div className="brand">
-        <span className="brand-mark">AI</span>
-        <div>
-          <span className="brand-name">AIGameTools</span>
-          <span className="brand-ws" title={health?.workspace || config?.workspace || ""}>
-            {workspaceLabel(health?.workspace || config?.workspace)}
-          </span>
+        <div className="brand">
+          <span className="brand-mark">AI</span>
+          <div>
+            <span className="brand-name">AIGameTools</span>
+            <span className="brand-ws" title={health?.workspace || config?.workspace || ""}>
+              {workspaceLabel(health?.workspace || config?.workspace)}
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="topbar-spacer" />
+      <TypeSwitch />
 
       <div className="topbar-actions">
         <button
@@ -126,11 +131,12 @@ export function Topbar() {
 
         <button
           type="button"
-          className="topbar-btn"
+          className={`topbar-btn${assetsOpen ? " open" : ""}`}
           onClick={toggleAssets}
           title={assetsOpen ? "Recolher assets" : "Mostrar assets"}
+          aria-expanded={assetsOpen}
         >
-          <IconPanelRight size={16} />
+          <IconAssets size={16} />
         </button>
       </div>
 

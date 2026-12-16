@@ -8,6 +8,16 @@ import type {
   UploadResult,
 } from "../types";
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   const text = await response.text();
@@ -20,7 +30,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const message =
       (data as { error?: string })?.error || `HTTP ${response.status}`;
-    throw new Error(message);
+    throw new ApiError(message, response.status);
   }
   return data as T;
 }
@@ -84,6 +94,19 @@ export const api = {
   listJobsPage: (limit: number, offset: number) =>
     request<{ jobs: JobSummary[]; total: number }>(
       `/api/jobs?limit=${limit}&offset=${offset}&terminal=1`
+    ),
+
+  /** Página da grade de Assets já filtrada/paginada no server. */
+  listAssetJobsPage: (
+    limit: number,
+    offset: number,
+    filter: string = "",
+    favoritesOnly: boolean = false
+  ) =>
+    request<{ jobs: JobSummary[]; total: number }>(
+      `/api/assets?limit=${limit}&offset=${offset}&filter=${encodeURIComponent(filter)}&favorites=${
+        favoritesOnly ? 1 : 0
+      }`
     ),
 
   getJob: (id: string, since = 0) =>

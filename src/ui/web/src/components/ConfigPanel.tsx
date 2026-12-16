@@ -4,29 +4,18 @@ import { AnimationActionBar } from "./AnimationActionBar";
 import { ManualRigActionBar } from "./ManualRigActionBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
-import { IconChevronLeft } from "./icons";
+import { IconExternal } from "./icons";
 
 /**
  * Painel contextual esquerdo (~320px): título da ferramenta + configuração
  * específica com scroll próprio e botão de geração fixo no rodapé.
  */
 export function ConfigPanel() {
-  const { toolId, configOpen, toggleConfig } = useWorkspace();
+  const { toolId, configOpen } = useWorkspace();
   const tool = useTool(toolId);
   const Config = toolId ? TOOL_COMPONENTS[toolId] : null;
 
-  if (!configOpen) {
-    return (
-      <button
-        type="button"
-        className="config-reopen"
-        onClick={toggleConfig}
-        title="Abrir painel de criação"
-      >
-        <IconChevronLeft size={14} style={{ transform: "rotate(180deg)" }} />
-      </button>
-    );
-  }
+  if (!configOpen) return null;
 
   return (
     <aside className="config-panel">
@@ -41,12 +30,26 @@ export function ConfigPanel() {
             </span>
             <div className="config-titles">
               <h1>{tool.label}</h1>
-              <p className="tagline">{tool.ui?.tagline || tool.description}</p>
+              <p className="tagline" title={tool.ui?.tagline || tool.description}>
+                {tool.ui?.tagline || tool.description}
+              </p>
+              {tool.ui?.source && (
+                <a
+                  className="config-source"
+                  href={tool.ui.source.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={`Abrir ${tool.ui.source.label}`}
+                >
+                  <IconExternal size={11} />
+                  <span>{tool.ui.source.label}</span>
+                </a>
+              )}
             </div>
           </>
         )}
       </header>
-      <div className="config-scroll">
+      <div className="config-scroll" key={toolId || "none"}>
         {Config ? (
           <Config key={toolId || "none"} />
         ) : (

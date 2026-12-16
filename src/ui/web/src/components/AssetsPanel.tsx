@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { api } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
 import { ArtifactThumb } from "./AssetThumb";
 import {
@@ -37,32 +38,18 @@ interface JobAssetItem {
   assetCount: number;
 }
 
-/** Um card por job; o preview acompanha o filtro ativo. */
-function buildEntries(
-  jobs: JobSummary[],
-  filter: AssetFilter,
-  favoritesOnly: boolean,
-  favorites: Record<string, boolean>
-): JobAssetItem[] {
-  const entries: JobAssetItem[] = [];
-  for (const job of jobs) {
-    if (favoritesOnly && !favorites[job.id]) continue;
-    const busy = job.status === "running" || job.status === "queued";
-    const assetCount = visibleArtifacts(job).length;
-    if (busy) {
-      if (filter === "") entries.push({ job, artifact: null, key: job.id, assetCount });
-      continue;
-    }
-    const artifacts = artifactsForAssetFilter(job, filter);
-    if (artifacts.length === 0) {
-      if (filter === "") entries.push({ job, artifact: null, key: job.id, assetCount });
-      continue;
-    }
-    const artifact = artifacts.find((item) => item.primary) || artifacts[0];
-    entries.push({ job, artifact, key: job.id, assetCount });
+function entryForJob(job: JobSummary, filter: AssetFilter): JobAssetItem {
+  const assetCount = visibleArtifacts(job).length;
+  const busy = job.status === "running" || job.status === "queued";
+  if (busy) {
+    return { job, artifact: null, key: job.id, assetCount };
   }
-  return entries;
+  const artifacts = artifactsForAssetFilter(job, filter);
+  const artifact = artifacts.find((item) => item.primary) || artifacts[0] || null;
+  return { job, artifact, key: job.id, assetCount };
 }
+
+const PAGE_SIZE = 10;
 
 function AssetsGrid() {
   const {
@@ -77,10 +64,113 @@ function AssetsGrid() {
   const [filter, setFilter] = useState<AssetFilter>("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<JobAssetItem | null>(null);
-  const entries = useMemo(
-    () => buildEntries(jobs, filter, favoritesOnly, favorites),
-    [jobs, filter, favoritesOnly, favorites]
+  const [items, setItems] = useState<JobSummary[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const seqRef = useRef(0);
+  const loadedCountRef = useRef(0);
+  const previousKeysRef = useRef<{ query: string; sync: string } | null>(null);
+
+  const queryKey = `${filter}:${favoritesOnly ? 1 : 0}:${reloadTick}`;
+  const jobsSignature = useMemo(
+    () =>
+      jobs
+        .map((job) => `${job.id}:${job.status}:${job.title || ""}:${job.artifacts.length}`)
+        .join("|"),
+    [jobs]
   );
+  const favoritesSignature = favoritesOnly
+    ? Object.keys(favorites)
+        .filter((id) => favorites[id])
+        .sort()
+        .join(",")
+    : "";
+  const syncKey = `${jobsSignature}|${favoritesSignature}`;
+
+  useEffect(() => {
+    const previous = previousKeysRef.current;
+    const queryChanged = !previous || previous.query !== queryKey;
+    const syncChanged = !previous || previous.sync !== syncKey;
+    previousKeysRef.current = { query: queryKey, sync: syncKey };
+    if (!queryChanged && !syncChanged) return;
+    const seq = ++seqRef.current;
+    const reset = queryChanged;
+    const limit = reset ? PAGE_SIZE : Math.max(PAGE_SIZE, loadedCountRef.current);
+    if (reset && gridRef.current) gridRef.current.scrollTop = 0;
+    setLoading(true);
+    setError(null);
+    if (reset) {
+      setItems([]);
+      setTotal(0);
+      loadedCountRef.current = 0;
+    }
+    api
+      .listAssetJobsPage(limit, 0, filter, favoritesOnly)
+      .then((data) => {
+        if (seq !== seqRef.current) return;
+        setItems(data.jobs);
+        setTotal(data.total);
+        loadedCountRef.current = data.jobs.length;
+      })
+      .catch((err) => {
+        if (seq !== seqRef.current) return;
+        setError(err instanceof Error ? err.message : String(err));
+        if (reset) {
+          setItems([]);
+          setTotal(0);
+        }
+      })
+      .finally(() => {
+        if (seq === seqRef.current) setLoading(false);
+      });
+  }, [queryKey, syncKey, filter, favoritesOnly]);
+
+  const loadMore = useCallback(async () => {
+    if (loading || items.length >= total) return;
+    const seq = seqRef.current;
+    const offset = items.length;
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await api.listAssetJobsPage(PAGE_SIZE, offset, filter, favoritesOnly);
+      if (seq !== seqRef.current) return;
+      setItems((current) => {
+        const seen = new Set(current.map((job) => job.id));
+        const merged = [...current, ...data.jobs.filter((job) => !seen.has(job.id))];
+        loadedCountRef.current = merged.length;
+        return merged;
+      });
+      setTotal(data.total);
+    } catch (err) {
+      if (seq === seqRef.current) {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      if (seq === seqRef.current) setLoading(false);
+    }
+  }, [favoritesOnly, filter, items.length, loading, total]);
+
+  const hasMore = items.length < total;
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    const root = gridRef.current;
+    if (!sentinel || !root || !hasMore || error) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void loadMore();
+      },
+      { root, rootMargin: "120px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, error, loadMore]);
+
+  const entries = useMemo(() => items.map((job) => entryForJob(job, filter)), [items, filter]);
 
   return (
     <>
@@ -104,8 +194,14 @@ function AssetsGrid() {
           <IconStar size={12} fill={favoritesOnly ? "currentColor" : "none"} /> Favoritos
         </button>
       </div>
-      <div className="assets-grid">
-        {entries.length === 0 && (
+      <div className="assets-grid" ref={gridRef}>
+        {loading && entries.length === 0 && !error && (
+          <div className="assets-empty">
+            <span className="spinner" />
+            <p>Carregando assets…</p>
+          </div>
+        )}
+        {!loading && !error && entries.length === 0 && (
           <div className="assets-empty">
             <IconFile size={22} />
             <p>
@@ -113,6 +209,19 @@ function AssetsGrid() {
                 ? "Nenhum job favorito ainda."
                 : "Nenhum asset ainda. Gere algo e aparece aqui."}
             </p>
+          </div>
+        )}
+        {error && entries.length === 0 && (
+          <div className="assets-empty">
+            <IconFile size={22} />
+            <p>Falha ao carregar assets: {error}</p>
+            <button
+              type="button"
+              className="btn subtle small"
+              onClick={() => setReloadTick((value) => value + 1)}
+            >
+              Tentar novamente
+            </button>
           </div>
         )}
         {entries.map((entry) => (
@@ -132,6 +241,27 @@ function AssetsGrid() {
             onDelete={() => setPendingDelete(entry)}
           />
         ))}
+        {hasMore && !error && (
+          <div ref={sentinelRef} className="assets-sentinel">
+            {loading && (
+              <>
+                <span className="spinner" /> Carregando…
+              </>
+            )}
+          </div>
+        )}
+        {error && entries.length > 0 && (
+          <div className="assets-sentinel">
+            Falha ao carregar mais.
+            <button
+              type="button"
+              className="btn subtle small"
+              onClick={() => void loadMore()}
+            >
+              Tentar novamente
+            </button>
+          </div>
+        )}
       </div>
       {pendingDelete && (
         <DeleteJobModal

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api/client";
+import { api, ApiError } from "../api/client";
 import { isTerminal, type JobSnapshot } from "../types";
 import { useWorkspace } from "../state/store";
 
@@ -10,20 +10,26 @@ import { useWorkspace } from "../state/store";
  */
 const announced = new Set<string>();
 
-export function useJobDetail(jobId: string | null): JobSnapshot | null {
+export function useJobDetail(jobId: string | null): {
+  job: JobSnapshot | null;
+  missing: boolean;
+} {
   const { toast } = useWorkspace();
   const [job, setJob] = useState<JobSnapshot | null>(null);
+  const [missing, setMissing] = useState(false);
   const sinceRef = useRef(0);
   const prevStatusRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!jobId) {
       setJob(null);
+      setMissing(false);
       return;
     }
     sinceRef.current = 0;
     prevStatusRef.current = null;
     setJob(null);
+    setMissing(false);
 
     let alive = true;
     let timer: number | undefined;
@@ -56,8 +62,15 @@ export function useJobDetail(jobId: string | null): JobSnapshot | null {
         if (!isTerminal(status)) {
           timer = window.setTimeout(poll, 1000);
         }
-      } catch {
-        if (alive && !stopped) timer = window.setTimeout(poll, 2000);
+      } catch (error) {
+        if (!alive || stopped) return;
+        if (error instanceof ApiError && error.status === 404) {
+          setMissing(true);
+          setJob(null);
+          stopped = true;
+          return;
+        }
+        timer = window.setTimeout(poll, 2000);
       }
     };
     poll();
@@ -68,5 +81,5 @@ export function useJobDetail(jobId: string | null): JobSnapshot | null {
     };
   }, [jobId, toast]);
 
-  return job;
+  return { job, missing };
 }

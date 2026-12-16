@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { CSSProperties, ComponentType } from "react";
 import { useWorkspace } from "../state/store";
 import {
   IconMic,
@@ -7,13 +8,19 @@ import {
   IconImage,
   IconWand,
   IconCube,
-  IconBone,
+  IconCutout,
+  IconFast3D,
+  IconShape,
+  IconTexture,
+  IconMesh,
+  IconLod,
+  IconRigAuto,
+  IconRigManual,
   IconAnimation,
+  IconRetarget,
   IconFile,
   IconPuzzle,
 } from "./icons";
-import type { ComponentType } from "react";
-import type { ToolCategory } from "../types";
 
 const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   speak: IconMic,
@@ -21,35 +28,46 @@ const ICONS: Record<string, ComponentType<{ size?: number }>> = {
   sfx: IconWave,
   image: IconImage,
   imageEdit: IconWand,
+  cutout: IconCutout,
+  fast3d: IconFast3D,
+  shape: IconShape,
+  texture: IconTexture,
   model3d: IconCube,
-  texture: IconWand,
-  rig: IconBone,
+  mesh: IconMesh,
+  lod: IconLod,
+  rigAuto: IconRigAuto,
+  rigManual: IconRigManual,
   animation: IconAnimation,
+  retarget: IconRetarget,
 };
 
 export function iconFor(_toolId: string, iconName?: string): ComponentType<{ size?: number }> {
   return (iconName && ICONS[iconName]) || IconFile;
 }
 
-/** Short label for the vertical rail (falls back to the full label). */
-const SHORT_NAMES: Record<string, string> = {
-  "audio.speak": "Falar",
-  "audio.music": "Música",
-  "audio.effect": "Efeito",
-  "image.create": "Criar",
-  "image.edit": "Editar",
-  "model3d.create": "3D",
-  "model3d.shape": "Shape",
-  "model3d.texture": "Textura",
-  "rig.create": "Rig",
-  "rig.manual": "Manual",
-  "animation.create": "Animação",
-};
-
-/** Narrow vertical tool bar à esquerda, à la Tripo — só as ferramentas, sem grupos. */
+/** Vertical rail listing every ready tool of the selected workspace type. */
 export function ToolRail() {
-  const { config, toolId, setToolId, jobs, toolReadiness, isToolReady, openSettings } =
-    useWorkspace();
+  const {
+    config,
+    toolId,
+    setToolId,
+    activeType,
+    jobs,
+    toolReadiness,
+    isToolReady,
+    openSettings,
+  } = useWorkspace();
+
+  const tools = useMemo(() => {
+    const types = config?.types || [];
+    if (!config || !types.length) return [];
+    const selected = types.find((type) => type.id === activeType) || types[0];
+    return (selected?.tools || [])
+      .map((id) => config.tools?.[id])
+      .filter((tool): tool is NonNullable<typeof tool> => {
+        return !!tool && !tool.ui?.hidden && isToolReady(tool.id);
+      });
+  }, [config, activeType, isToolReady]);
 
   const runningTools = useMemo(() => {
     const set = new Set<string>();
@@ -68,31 +86,42 @@ export function ToolRail() {
 
   return (
     <aside className="tool-rail">
-      <nav className="rail-nav" aria-label="Ferramentas">
-        {(config?.categories || []).flatMap((category: ToolCategory) =>
-          category.tools.map((toolIdItem) => {
-            const tool = config?.tools?.[toolIdItem];
-            if (!tool || tool.ui?.hidden || !isToolReady(toolIdItem)) return null;
-            const Icon = iconFor(toolIdItem, tool.ui?.icon);
-            const active = toolId === toolIdItem;
+      <div className="rail-scroll">
+        <nav
+          key={activeType || "none"}
+          className="rail-nav rail-tools"
+          aria-label="Ferramentas"
+        >
+          {tools.map((tool, index) => {
+            const Icon = iconFor(tool.id, tool.ui?.icon);
+            const active = toolId === tool.id;
             return (
               <button
-                key={toolIdItem}
+                key={tool.id}
                 type="button"
-                className={`rail-tool${active ? " active" : ""}`}
-                onClick={() => setToolId(toolIdItem)}
+                className={`rail-tool rail-tool-item${active ? " active" : ""}`}
+                style={{ "--i": index } as CSSProperties}
+                onClick={() => setToolId(tool.id)}
                 title={tool.label}
+                aria-current={active ? "true" : undefined}
               >
                 <span className="rail-icon">
                   <Icon size={17} />
-                  {runningTools.has(toolIdItem) && <span className="rail-running" title="Job ativo" />}
+                  {runningTools.has(tool.id) && (
+                    <span className="rail-running" title="Job ativo" />
+                  )}
                 </span>
-                <span className="rail-label">{SHORT_NAMES[toolIdItem] || tool.label}</span>
+                <span className="rail-label">{tool.label}</span>
               </button>
             );
-          })
-        )}
-        {someUnavailable && (
+          })}
+          {tools.length === 0 && (
+            <p className="rail-empty">Nenhuma ferramenta pronta neste tipo.</p>
+          )}
+        </nav>
+      </div>
+      {someUnavailable && (
+        <div className="rail-footer">
           <button
             type="button"
             className="rail-tool rail-extension"
@@ -105,8 +134,8 @@ export function ToolRail() {
             </span>
             <span className="rail-label">Extensões</span>
           </button>
-        )}
-      </nav>
+        </div>
+      )}
     </aside>
   );
 }

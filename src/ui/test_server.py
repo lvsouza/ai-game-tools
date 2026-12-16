@@ -542,6 +542,26 @@ class UITestCase(unittest.TestCase):
         status, body, _ = self.request("GET", "/missing.js")
         self.assertEqual(status, 404)
 
+    def test_spa_deep_routes_serve_index(self) -> None:
+        for route in ("/3d/model3d.shape", "/audio/audio.speak?jobid=old-job", "/image/image.create"):
+            status, body, headers = self.request("GET", route)
+            self.assertEqual(status, 200, route)
+            self.assertIn(b"aigametools", body.lower())
+            self.assertIn("text/html", headers.get("Content-Type", ""))
+        status, _, _ = self.request("GET", "/desconhecido/rota")
+        self.assertIn(status, (403, 404))
+
+    def test_workspace_types_cover_all_tools_with_unique_icons(self) -> None:
+        cfg = self.manager.config
+        types = cfg.get("types") or []
+        self.assertEqual([item["id"] for item in types], ["audio", "image", "3d"])
+        covered = [tool_id for item in types for tool_id in item.get("tools", [])]
+        self.assertEqual(len(covered), len(set(covered)), covered)
+        self.assertEqual(set(covered), set(cfg.get("tools", {}).keys()))
+        icons = [cfg["tools"][tool_id].get("ui", {}).get("icon") for tool_id in covered]
+        self.assertTrue(all(icons), icons)
+        self.assertEqual(len(icons), len(set(icons)), icons)
+
     def test_static_serves_catalog_glb(self) -> None:
         catalog_dir = os.path.join(self.web_dir, "animation-catalog", "human", "animations")
         os.makedirs(catalog_dir, exist_ok=True)
@@ -1332,6 +1352,74 @@ print("fallback_name")
         ))
         # offsets diferentes nunca repetem item
         self.assertNotEqual(page1["jobs"][0]["id"], page2["jobs"][0]["id"])
+
+    def test_asset_jobs_pagination_filters_and_favorites(self) -> None:
+        image_ids = [
+            self.submit("image.create", {"prompt": f"asset {index}", "mock_sleep": 0.05})
+            for index in range(3)
+        ]
+        for job_id in image_ids:
+            self.wait_status(job_id, {"done", "error", "canceled"})
+
+        status, page1 = self.request_json(
+            "GET", "/api/assets?limit=2&offset=0&filter=image&favorites=0"
+        )
+        self.assertEqual(status, 200, page1)
+        self.assertEqual(len(page1["jobs"]), 2)
+        self.assertGreaterEqual(page1["total"], 3)
+        self.assertTrue(
+            all(
+                any(a.get("type") == "image" and not a.get("internal") for a in job["artifacts"])
+                for job in page1["jobs"]
+            ),
+            page1["jobs"],
+        )
+        status, page2 = self.request_json(
+            "GET", "/api/assets?limit=2&offset=2&filter=image&favorites=0"
+        )
+        self.assertEqual(status, 200, page2)
+        self.assertTrue(page2["jobs"])
+        self.assertTrue(
+            {job["id"] for job in page1["jobs"]}.isdisjoint(
+                {job["id"] for job in page2["jobs"]}
+            )
+        )
+
+        favorite = image_ids[-1]
+        status, data = self.request_json(
+            "POST", "/api/ui-state", payload={"favorites": {favorite: True}}
+        )
+        self.assertEqual(status, 200, data)
+        status, state = self.request_json("GET", "/api/ui-state")
+        self.assertEqual(status, 200, state)
+        favorites = state.get("favorites") or {}
+        status, fav_page = self.request_json(
+            "GET", "/api/assets?limit=100&offset=0&filter=image&favorites=1"
+        )
+        self.assertEqual(status, 200, fav_page)
+        self.assertIn(favorite, {job["id"] for job in fav_page["jobs"]})
+        self.assertTrue(all(job_id in favorites for job_id in (j["id"] for j in fav_page["jobs"])))
+        self.request_json("POST", "/api/ui-state", payload={"favorites": {favorite: False}})
+
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"glb", headers={"X-Filename": "asset.glb"}
+        )
+        self.assertEqual(status, 200, upload)
+        cleanup = self.submit("mesh.cleanup", {"mesh": upload["path"], "mock_sleep": 0.05})
+        self.wait_status(cleanup, {"done", "error", "canceled"})
+        status, files_page = self.request_json(
+            "GET", "/api/assets?limit=100&offset=0&filter=file&favorites=0"
+        )
+        self.assertEqual(status, 200, files_page)
+        self.assertNotIn(cleanup, {job["id"] for job in files_page["jobs"]})
+        status, model_page = self.request_json(
+            "GET", "/api/assets?limit=100&offset=0&filter=model&favorites=0"
+        )
+        self.assertEqual(status, 200, model_page)
+        self.assertIn(cleanup, {job["id"] for job in model_page["jobs"]})
+
+        status, _ = self.request_json("GET", "/api/assets?filter=invalid")
+        self.assertEqual(status, 400)
 
     def test_cancel_running_job(self) -> None:
         job = self.submit("audio.effect", {"prompt": "rain", "mock_sleep": 8.0})

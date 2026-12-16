@@ -44,6 +44,8 @@ export interface ToolField {
 export interface ToolUI {
   icon?: string;
   tagline?: string;
+  /** Link curto para o repositório/modelo de origem exibido no header. */
+  source?: { label: string; url: string };
   /** Ferramenta executada no navegador; não gera job de CLI. */
   client?: boolean;
   /** Não aparece no ToolRail (entrada só por ações de outro artifact). */
@@ -98,6 +100,13 @@ export interface ToolCategory {
   tools: string[];
 }
 
+export interface WorkspaceType {
+  id: string;
+  label: string;
+  icon?: string;
+  tools: string[];
+}
+
 export type ViewerLighting = "studio" | "neutral" | "contrast";
 export type ViewerShading = "textured" | "clay" | "wireframe";
 export type ViewerProjection = "perspective" | "orthographic";
@@ -124,6 +133,7 @@ export interface ToolsConfig {
   version: string;
   default_port: number;
   categories: ToolCategory[];
+  types: WorkspaceType[];
   tools: Record<string, ToolConfig>;
   workspace?: string;
   uploads_dir?: string;

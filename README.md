@@ -25,9 +25,16 @@ Há dois artefatos:
 | `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
 | `aigametools animation create` | Blender headless | retarget de animações (CPU) |
 
-As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) aparecem no rodapé do
-viewport do Shape (e de qualquer GLB), ao lado de *Rigar/Animar*: limpam o modelo
-e geram LODs com `lods.json` e normal maps. Não ocupam a barra lateral.
+As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) também aparecem
+diretamente no rail lateral quando o tipo **3D** está ativo (junto de Shape,
+Textura, 3D rápido, Rig e Animação), e como atalhos no rodapé do viewport do
+Shape (e de qualquer GLB): limpam o modelo e geram LODs com `lods.json` e normal
+maps.
+
+Na UI, o switch central do header alterna entre **Áudio**, **Imagem** e **3D**;
+o rail à esquerda mostra as ferramentas do tipo ativo. A rota é sincronizada em
+`/:tipo/:ferramenta` (ex.: `/3d/model3d.shape`) e o job selecionado em
+`?jobid=...`, permitindo links diretos; as sidebars ficam no estado do backend.
 
 ### Nomeação local de jobs e assets (opcional)
 
@@ -323,7 +330,7 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
   instalado sem baixar de novo (no slim puro o download continua necessário e
   pode ser removido/baixado de novo normalmente)
 - **Sidebar por prontidão**: ferramentas cujo pacote de runtime/modelos não está
-  `installed`/`embedded` ficam ocultas no trilho e nas ações de cadeia; quando
+  `installed`/`embedded` não aparecem nos menus do trilho nem nas ações de cadeia; quando
   falta pelo menos uma, aparece o botão **Extensões** no fim do trilho, que abre
   `Configurações → Ferramentas`. `localai` é opcional e não bloqueia ferramentas.
 - **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os

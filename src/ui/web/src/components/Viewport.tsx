@@ -28,7 +28,7 @@ import { buildLoadingInputs } from "./canvas/jobContext";
 export function Viewport() {
   const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs } =
     useWorkspace();
-  const job = useJobDetail(selectedJobId);
+  const { job, missing: jobMissing } = useJobDetail(selectedJobId);
   const visible = useMemo(() => (job ? visibleArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
     () => pickArtifact(job, selectedAssetKey),
@@ -77,7 +77,26 @@ export function Viewport() {
         </div>
       )}
 
-      {selectedJobId && !job && (
+      {selectedJobId && !job && jobMissing && (
+        <div className="viewport-error">
+          <div className="error-details-head">
+            <div>
+              <span className="eyebrow">Job não encontrado</span>
+              <h2>Este job não existe mais</h2>
+            </div>
+          </div>
+          <div className="error-banner">
+            <span>O job {selectedJobId} não foi encontrado no backend.</span>
+          </div>
+          <div className="details-actions">
+            <button type="button" className="btn subtle small" onClick={() => selectJob(null)}>
+              Limpar seleção
+            </button>
+          </div>
+        </div>
+      )}
+
+      {selectedJobId && !job && !jobMissing && (
         <div className="viewport-busy">
           <span className="spinner large" />
           <p style={{ fontWeight: 600 }}>Carregando job…</p>

@@ -16,15 +16,25 @@
    "label": "Imagem",
    "tools": [
     "image.create",
-    "image.edit"
+    "image.edit",
+    "model3d.background"
    ]
   },
   {
    "id": "model3d",
    "label": "3D",
    "tools": [
+    "model3d.create",
     "model3d.shape",
     "model3d.texture"
+   ]
+  },
+  {
+   "id": "mesh",
+   "label": "Malha",
+   "tools": [
+    "mesh.cleanup",
+    "mesh.lod"
    ]
   },
   {
@@ -39,13 +49,14 @@
    "id": "animation",
    "label": "Animação",
    "tools": [
-    "animation.create"
+    "animation.create",
+    "animation.retarget"
    ]
   }
  ],
  "tools": {
   "audio.speak": {
-   "label": "Falar (TTS)",
+   "label": "Fala",
    "category": "audio",
    "description": "Texto em áudio WAV usando Piper. Funciona em CPU.",
    "command": [
@@ -156,8 +167,12 @@
    ],
    "ui": {
     "icon": "speak",
-    "tagline": "Transforme texto em fala com Piper — pequeno estúdio de voz.",
-    "generateAgain": "outro"
+    "tagline": "Converte texto em fala natural com vozes Piper.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "Piper",
+     "url": "https://github.com/rhasspy/piper"
+    }
    }
   },
   "audio.music": {
@@ -429,12 +444,16 @@
    ],
    "ui": {
     "icon": "music",
-    "tagline": "Componha músicas a partir de uma descrição com ACE-Step.",
-    "generateAgain": "outra"
+    "tagline": "Gera músicas a partir de descrição ou letra com ACE-Step.",
+    "generateAgain": "outra",
+    "source": {
+     "label": "ACE-Step 1.5",
+     "url": "https://github.com/ACE-Music/ACE-Step-1.5"
+    }
    }
   },
   "audio.effect": {
-   "label": "Sound Effect",
+   "label": "Efeito sonoro",
    "category": "audio",
    "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. ROCm/gfx1102.",
    "command": [
@@ -575,12 +594,16 @@
    ],
    "ui": {
     "icon": "sfx",
-    "tagline": "Descreva um efeito e gere o som com MOSS SoundEffect.",
-    "generateAgain": "outro"
+    "tagline": "Cria efeitos sonoros a partir de uma descrição textual.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "MOSS SoundEffect",
+     "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
+    }
    }
   },
   "image.create": {
-   "label": "Criar imagem",
+   "label": "Criação de imagem",
    "category": "image",
    "description": "Texto para imagem com FLUX.2 Klein 4B (Vulkan).",
    "command": [
@@ -1164,12 +1187,16 @@
    ],
    "ui": {
     "icon": "image",
-    "tagline": "Texto em imagem com FLUX.2 Klein 4B.",
-    "generateAgain": "outra"
+    "tagline": "Gera imagens a partir de texto com FLUX.2 Klein 4B.",
+    "generateAgain": "outra",
+    "source": {
+     "label": "FLUX.2 Klein 4B",
+     "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
+    }
    }
   },
   "image.edit": {
-   "label": "Editar imagem",
+   "label": "Edição de imagem",
    "category": "image",
    "description": "Edição/inpainting com FLUX.2 Klein 4B.",
    "command": [
@@ -1743,8 +1770,12 @@
    ],
    "ui": {
     "icon": "imageEdit",
-    "tagline": "Edite e compare imagens com FLUX.2 Klein 4B.",
-    "generateAgain": "outra"
+    "tagline": "Edita imagens e faz inpainting com FLUX.2 Klein 4B.",
+    "generateAgain": "outra",
+    "source": {
+     "label": "FLUX.2 Klein 4B",
+     "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
+    }
    }
   },
   "model3d.create": {
@@ -2017,9 +2048,13 @@
     }
    ],
    "ui": {
-    "icon": "model3d",
-    "tagline": "Rápido: imagem em GLB texturizado, sem preservar shape/state.",
-    "generateAgain": "outro"
+    "icon": "fast3d",
+    "tagline": "Transforma uma imagem em GLB texturizado em uma única passada.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "TRELLIS.2",
+     "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
+    }
    }
   },
   "model3d.shape": {
@@ -2294,9 +2329,13 @@
     }
    ],
    "ui": {
-    "icon": "model3d",
-    "tagline": "Shape 3D: escolha apenas shape, shape + textura ou shape + textura integrada.",
-    "generateAgain": "outro"
+    "icon": "shape",
+    "tagline": "Cria o shape 3D a partir de uma imagem, com textura opcional.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "TRELLIS.2",
+     "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
+    }
    }
   },
   "model3d.texture": {
@@ -2546,13 +2585,17 @@
    ],
    "ui": {
     "icon": "texture",
-    "tagline": "Textura 3D: use o state de um shape ou texturize uma malha externa.",
-    "generateAgain": "outro"
+    "tagline": "Gera uma nova textura para um shape ou malha 3D existente.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "TRELLIS.2",
+     "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
+    }
    }
   },
   "model3d.background": {
-   "label": "Remover fundo",
-   "category": "model3d",
+   "label": "Remoção de fundo",
+   "category": "image",
    "stage": "background",
    "description": "Remove o fundo de uma imagem e gera um novo asset RGBA.",
    "command": [
@@ -2584,13 +2627,17 @@
     }
    ],
    "ui": {
-    "icon": "image",
-    "tagline": "Remove o fundo e cria uma imagem RGBA.",
-    "generateAgain": "outra"
+    "icon": "cutout",
+    "tagline": "Remove o fundo de uma imagem e gera um PNG RGBA.",
+    "generateAgain": "outra",
+    "source": {
+     "label": "BiRefNet",
+     "url": "https://huggingface.co/ZhengPeng7/BiRefNet"
+    }
    }
   },
   "mesh.cleanup": {
-   "label": "Limpar malha",
+   "label": "Limpeza de malha",
    "category": "mesh",
    "stage": "mesh",
    "description": "Limpa o GLB e deixa watertight quando possível com Blender. Preserva rig/UV/animação por padrão.",
@@ -2742,14 +2789,17 @@
     }
    ],
    "ui": {
-    "icon": "model3d",
-    "tagline": "Deixe o GLB limpo e watertight sem perder rig, UV ou animação.",
-    "hidden": true,
-    "generateAgain": "outra"
+    "icon": "mesh",
+    "tagline": "Limpa a malha e tenta deixá-la fechada (watertight).",
+    "generateAgain": "outra",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
    }
   },
   "mesh.lod": {
-   "label": "Gerar LODs",
+   "label": "LODs",
    "category": "mesh",
    "stage": "mesh",
    "description": "Gera níveis LOD em GLB (com normal map opcional) e um lods.json para uso no jogo.",
@@ -2893,14 +2943,17 @@
     }
    ],
    "ui": {
-    "icon": "texture",
-    "tagline": "Gere LODs prontos para o jogo com normal map e lods.json.",
-    "hidden": true,
-    "generateAgain": "outro"
+    "icon": "lod",
+    "tagline": "Gera níveis LOD e normal maps para modelos 3D.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
    }
   },
   "rig.create": {
-   "label": "Rig de malha",
+   "label": "Rig automático",
    "category": "rig",
    "stage": "rig",
    "description": "Malha 3D para esqueleto + skin com SkinTokens. ROCm/gfx1102.",
@@ -3045,9 +3098,13 @@
     }
    ],
    "ui": {
-    "icon": "rig",
-    "tagline": "Gere esqueleto e skin para a sua malha com SkinTokens.",
-    "generateAgain": "outro"
+    "icon": "rigAuto",
+    "tagline": "Cria esqueleto e skin automáticos para uma malha.",
+    "generateAgain": "outro",
+    "source": {
+     "label": "SkinTokens",
+     "url": "https://huggingface.co/VAST-AI/SkinTokens"
+    }
    }
   },
   "rig.manual": {
@@ -3179,13 +3236,17 @@
     }
    ],
    "ui": {
-    "icon": "rig",
-    "tagline": "Monte o esqueleto manualmente, faça bind e pinte pesos.",
-    "client": true
+    "icon": "rigManual",
+    "tagline": "Monta esqueleto, binding e pesos manualmente.",
+    "client": true,
+    "source": {
+     "label": "Mesh2Motion",
+     "url": "https://github.com/Mesh2Motion/mesh2motion-app"
+    }
    }
   },
   "animation.retarget": {
-   "label": "Animação (retarget)",
+   "label": "Retarget",
    "category": "animation",
    "stage": "animation",
    "description": "Aplica clipes em um rig com Blender headless (arquivo ou catálogo Mesh2Motion).",
@@ -3332,10 +3393,13 @@
     }
    ],
    "ui": {
-    "icon": "animation",
-    "tagline": "Retarget de animações no Blender, com catálogo Mesh2Motion.",
-    "hidden": true,
-    "generateAgain": "outra"
+    "icon": "retarget",
+    "tagline": "Transfere animações para um rig usando Blender.",
+    "generateAgain": "outra",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
    }
   },
   "animation.create": {
@@ -3399,9 +3463,51 @@
    ],
    "ui": {
     "icon": "animation",
-    "tagline": "Relacione ossos e aplique clipes de animação ao seu rig.",
-    "client": true
+    "tagline": "Aplica e combina animações em um modelo rigado.",
+    "client": true,
+    "source": {
+     "label": "Mesh2Motion",
+     "url": "https://github.com/Mesh2Motion/mesh2motion-app"
+    }
    }
   }
- }
+ },
+ "types": [
+  {
+   "id": "audio",
+   "label": "Áudio",
+   "icon": "music",
+   "tools": [
+    "audio.speak",
+    "audio.music",
+    "audio.effect"
+   ]
+  },
+  {
+   "id": "image",
+   "label": "Imagem",
+   "icon": "image",
+   "tools": [
+    "image.create",
+    "image.edit",
+    "model3d.background"
+   ]
+  },
+  {
+   "id": "3d",
+   "label": "3D",
+   "icon": "model3d",
+   "tools": [
+    "model3d.create",
+    "model3d.shape",
+    "model3d.texture",
+    "mesh.cleanup",
+    "mesh.lod",
+    "rig.create",
+    "rig.manual",
+    "animation.create",
+    "animation.retarget"
+   ]
+  }
+ ]
 }

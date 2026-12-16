@@ -364,7 +364,8 @@
       "ui_tools": [
         "mesh.cleanup",
         "mesh.lod",
-        "rig.manual"
+        "rig.manual",
+        "animation.retarget"
       ],
       "model": {
         "name": "Blender 4.5.9 LTS (sem modelo de IA)",

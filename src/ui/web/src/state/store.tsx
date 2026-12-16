@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type {
   DependenciesStatus,
@@ -15,6 +16,7 @@ import type {
   JobSummary,
   ToolsConfig,
   ViewerPrefs,
+  WorkspaceType,
 } from "../types";
 
 export interface ToastItem {
@@ -32,7 +34,9 @@ interface WorkspaceContextValue {
   configError: string | null;
 
   toolId: string | null;
-  setToolId: (toolId: string) => void;
+  setToolId: (toolId: string, opts?: { preserveSelection?: boolean }) => void;
+  activeType: string | null;
+  setToolType: (typeId: string) => void;
 
   getValue: (toolId: string, field: string) => unknown;
   setValue: (toolId: string, field: string, value: unknown) => void;
@@ -103,6 +107,33 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 const TOOL_KEY = "aigametools.tool";
+const TYPE_KEY = "aigametools.type";
+const TOOLS_BY_TYPE_KEY = "aigametools.toolByType";
+
+function readToolMap(): Record<string, string> {
+  const raw = readStorage(TOOLS_BY_TYPE_KEY);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const result: Record<string, string> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value === "string" && value) result[key] = value;
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
+function decodeParam(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 
 const DEFAULT_VIEWER_PREFS: ViewerPrefs = {
   auto_rotate: true,
@@ -135,7 +166,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [configError, setConfigError] = useState<string | null>(null);
 
+  const location = useLocation();
+  const navigate = useNavigate();
   const [toolId, setToolIdState] = useState<string | null>(() => readStorage(TOOL_KEY));
+  const [activeType, setActiveTypeState] = useState<string | null>(() => readStorage(TYPE_KEY));
+  const lastToolsRef = useRef<Record<string, string> | null>(null);
+  if (!lastToolsRef.current) lastToolsRef.current = readToolMap();
+  const lastWrittenUrlRef = useRef<string | null>(null);
+  const expectedFromUrlRef = useRef<{ waitingUrl: string; expectedUrl: string } | null>(null);
   const [valuesRef, setValuesRef] = useState<ValuesMap>({});
   const [filesRef, setFilesRef] = useState<FilesMap>({});
   const [randomSeeds, setRandomSeeds] = useState<Record<string, boolean>>({});
@@ -319,19 +357,43 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [toolReadiness]
   );
 
+  const setActiveType = useCallback((typeId: string | null) => {
+    setActiveTypeState(typeId);
+    if (typeId) writeStorage(TYPE_KEY, typeId);
+  }, []);
+
+  const rememberToolForType = useCallback((typeId: string | null, id: string) => {
+    if (!typeId) return;
+    const current = lastToolsRef.current || {};
+    if (current[typeId] === id) return;
+    const next = { ...current, [typeId]: id };
+    lastToolsRef.current = next;
+    writeStorage(TOOLS_BY_TYPE_KEY, JSON.stringify(next));
+  }, []);
+
+  const typeForToolId = useCallback(
+    (id: string | null): WorkspaceType | null => {
+      if (!id || !config) return null;
+      return (config.types || []).find((type) => type.tools.includes(id)) || null;
+    },
+    [config]
+  );
+
   const selectableToolIds = useMemo(() => {
     if (!config) return [];
     const ids: string[] = [];
     const seen = new Set<string>();
-    for (const category of config.categories || []) {
-      for (const id of category.tools || []) {
-        if (seen.has(id)) continue;
-        const tool = config.tools?.[id];
-        if (!tool || tool.ui?.hidden) continue;
-        if (!isToolReady(id)) continue;
-        seen.add(id);
-        ids.push(id);
-      }
+    const ordered =
+      config.types?.length
+        ? config.types.flatMap((type) => type.tools || [])
+        : (config.categories || []).flatMap((category) => category.tools || []);
+    for (const id of ordered) {
+      if (seen.has(id)) continue;
+      const tool = config.tools?.[id];
+      if (!tool || tool.ui?.hidden) continue;
+      if (!isToolReady(id)) continue;
+      seen.add(id);
+      ids.push(id);
     }
     return ids;
   }, [config, isToolReady]);
@@ -346,11 +408,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setToolId = useCallback(
-    (next: string) => {
+    (next: string, opts?: { preserveSelection?: boolean }) => {
       const changed = next !== toolId;
       setToolIdState(next);
       writeStorage(TOOL_KEY, next);
-      if (config?.tools?.[next]?.ui?.client) {
+      const type = typeForToolId(next);
+      if (type) {
+        setActiveType(type.id);
+        rememberToolForType(type.id, next);
+      }
+      if (config?.tools?.[next]?.ui?.client && !opts?.preserveSelection) {
         setSelectedJobId(null);
         setSelectedAssetKey(null);
       }
@@ -360,7 +427,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setFormRestoring(false);
       }
     },
-    [config, toolId]
+    [config, toolId, typeForToolId, setActiveType, rememberToolForType]
+  );
+
+  const setToolType = useCallback(
+    (typeId: string) => {
+      const type = config?.types?.find((item) => item.id === typeId);
+      if (!type) return;
+      const ready = type.tools.filter((id) => {
+        const tool = config?.tools?.[id];
+        return !!tool && !tool.ui?.hidden && isToolReady(id);
+      });
+      if (ready.length === 0) return;
+      const remembered = (lastToolsRef.current || {})[typeId];
+      const next = remembered && ready.includes(remembered) ? remembered : ready[0];
+      setActiveType(typeId);
+      if (next) setToolId(next, { preserveSelection: true });
+    },
+    [config, isToolReady, setActiveType, setToolId]
   );
 
   const getValue = useCallback(
@@ -651,20 +735,29 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     });
   }, [config]);
 
+  // Keep the selected workspace type aligned with an explicit tool selection.
+  useEffect(() => {
+    if (!config) return;
+    const types = config.types || [];
+    if (!types.length) return;
+    if (toolId && config.tools?.[toolId]) {
+      const type = types.find((item) => item.tools.includes(toolId));
+      if (type && type.id !== activeType) setActiveType(type.id);
+      else if (!activeType) setActiveType(types[0].id);
+    } else if (!activeType || !types.some((type) => type.id === activeType)) {
+      setActiveType(types[0].id);
+    }
+  }, [config, toolId, activeType, setActiveType]);
+
   // Pick a sane, dependency-ready default tool once config/readiness arrive.
   useEffect(() => {
     if (!config) return;
-    if (
-      toolId === "model3d.create" &&
-      config.tools?.["model3d.shape"] &&
-      isToolReady("model3d.shape")
-    ) {
-      setToolId("model3d.shape");
-      return;
-    }
     const invalid = !toolId || !config.tools?.[toolId] || !isToolReady(toolId);
     if (!invalid) return;
-    const first = selectableToolIds[0];
+    const typePool = activeType
+      ? selectableToolIds.filter((id) => typeForToolId(id)?.id === activeType)
+      : [];
+    const first = typePool[0] || selectableToolIds[0];
     if (first) {
       if (toolId !== first) setToolId(first);
       return;
@@ -680,7 +773,138 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setFormJobId(null);
       setFormRestoring(false);
     }
-  }, [config, toolId, selectableToolIds, isToolReady, setToolId]);
+  }, [config, toolId, activeType, selectableToolIds, isToolReady, setToolId, typeForToolId]);
+
+  const hydrateJobFromUrl = useCallback(
+    async (jobId: string, routeToolId: string | null) => {
+      try {
+        const snapshot = await api.getJob(jobId, 0);
+        const tool = config?.tools?.[snapshot.tool];
+        if (!tool) return;
+        if (routeToolId === snapshot.tool && !tool.ui?.client) {
+          void restoreFormFromJob(jobId, tool);
+        }
+      } catch {
+        /* 404/transient: Viewport resolves the missing-job state */
+      }
+    },
+    [config, restoreFormFromJob]
+  );
+
+  // URL -> store: deep links and browser navigation (back/forward).
+  useEffect(() => {
+    if (!config || loadingConfig) return;
+    const currentUrl = `${location.pathname}${location.search}`;
+    if (lastWrittenUrlRef.current === currentUrl) {
+      lastWrittenUrlRef.current = null;
+      return;
+    }
+    const route = matchPath("/:typeId/:toolId", location.pathname);
+    const jobParam = new URLSearchParams(location.search).get("jobid");
+    if (!route) {
+      if (location.pathname === "/" && jobParam && jobParam !== selectedJobId) {
+        setSelectedJobId(jobParam);
+        setSelectedAssetKey(null);
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+      }
+      return;
+    }
+    const typeId = decodeParam(route.params.typeId);
+    const toolParam = decodeParam(route.params.toolId);
+    if (!typeId || !toolParam) return;
+    const types = config.types || [];
+    const type = types.find((item) => item.id === typeId);
+    if (!type) return;
+    const readyForType = type.tools.filter((id) => {
+      const item = config.tools?.[id];
+      return !!item && !item.ui?.hidden && isToolReady(id);
+    });
+    if (readyForType.length === 0) return;
+    const remembered = (lastToolsRef.current || {})[typeId];
+    const nextTool = readyForType.includes(toolParam)
+      ? toolParam
+      : remembered && readyForType.includes(remembered)
+        ? remembered
+        : readyForType[0];
+    const query = jobParam ? new URLSearchParams({ jobid: jobParam }).toString() : "";
+    const expectedUrl = `/${encodeURIComponent(typeId)}/${encodeURIComponent(nextTool)}${
+      query ? `?${query}` : ""
+    }`;
+    expectedFromUrlRef.current = { waitingUrl: currentUrl, expectedUrl };
+    if (activeType !== typeId) setActiveType(typeId);
+    if (toolId !== nextTool) {
+      setToolId(nextTool, { preserveSelection: true });
+    } else {
+      rememberToolForType(typeId, nextTool);
+    }
+    if (jobParam) {
+      if (jobParam !== selectedJobId) {
+        setSelectedJobId(jobParam);
+        setSelectedAssetKey(null);
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+      }
+      void hydrateJobFromUrl(jobParam, nextTool);
+    } else if (selectedJobId) {
+      setSelectedJobId(null);
+      setSelectedAssetKey(null);
+      formSeqRef.current += 1;
+      setFormJobId(null);
+      setFormRestoring(false);
+    }
+    if (expectedUrl !== currentUrl) {
+      navigate(expectedUrl, { replace: true });
+      lastWrittenUrlRef.current = expectedUrl;
+    }
+    // Store state refs are intentionally read from the render triggered by
+    // location/config changes; adding them would re-run this hydration.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config, loadingConfig, location.key, location.pathname, location.search, navigate]);
+
+  // Store -> URL: type/tool path and selected job query param.
+  useEffect(() => {
+    if (loadingConfig || !config) return;
+    if (!activeType || !toolId) return;
+    const type = config.types?.find((item) => item.id === activeType);
+    if (!type || !type.tools.includes(toolId) || !config.tools?.[toolId]) return;
+    const currentUrl = `${location.pathname}${location.search}`;
+    const rootJob =
+      location.pathname === "/" ? new URLSearchParams(location.search).get("jobid") : null;
+    const params = new URLSearchParams();
+    const jobForUrl = selectedJobId || rootJob;
+    if (jobForUrl) params.set("jobid", jobForUrl);
+    const desiredUrl = `/${encodeURIComponent(activeType)}/${encodeURIComponent(toolId)}${
+      params.toString() ? `?${params.toString()}` : ""
+    }`;
+    const pending = expectedFromUrlRef.current;
+    if (pending) {
+      if (desiredUrl === pending.expectedUrl && currentUrl === pending.expectedUrl) {
+        expectedFromUrlRef.current = null;
+      }
+      return;
+    }
+    if (currentUrl === desiredUrl) return;
+    const currentRoute = matchPath("/:typeId/:toolId", location.pathname);
+    const routeType = decodeParam(currentRoute?.params.typeId);
+    const validCurrent = Boolean(
+      currentRoute && routeType && (config.types || []).some((item) => item.id === routeType)
+    );
+    navigate(desiredUrl, { replace: !validCurrent });
+    lastWrittenUrlRef.current = desiredUrl;
+  }, [
+    config,
+    loadingConfig,
+    activeType,
+    toolId,
+    selectedJobId,
+    location.key,
+    location.pathname,
+    location.search,
+    navigate,
+  ]);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -689,6 +913,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       configError,
       toolId,
       setToolId,
+      activeType,
+      setToolType,
       getValue,
       setValue,
       getFile,
@@ -743,6 +969,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       configError,
       toolId,
       setToolId,
+      activeType,
+      setToolType,
       getValue,
       setValue,
       getFile,

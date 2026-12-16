@@ -69,6 +69,88 @@ export const IconCube = (p: IconProps) => (
   </svg>
 );
 
+export const IconMesh = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 2 3 7l9 5 9-5-9-5Z" />
+    <path d="M3 7v10l9 5 9-5V7" />
+    <path d="M3 7l9 5 9-5" />
+    <path d="M7.5 4.5 16.5 15M16.5 4.5 7.5 15" />
+  </svg>
+);
+
+export const IconExternal = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M15 3h6v6" />
+    <path d="M10 14 21 3" />
+    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+  </svg>
+);
+
+export const IconCutout = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
+    <circle cx="12" cy="9" r="2.6" />
+    <path d="M6.5 18.5c1.2-2.6 3.2-4 5.5-4s4.3 1.4 5.5 4" />
+  </svg>
+);
+
+export const IconFast3D = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 2 3 7v10l9 5 9-5V7Z" />
+    <path d="M13.5 7 10 12.5h4L11.5 17 17 11h-4Z" />
+  </svg>
+);
+
+export const IconShape = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="m12 2 8 4.5v11L12 22l-8-4.5v-11Z" />
+    <path d="m12 2 4 6.5-4 13.5-4-13.5Z" />
+    <path d="M4 6.5h16" />
+  </svg>
+);
+
+export const IconTexture = (p: IconProps) => (
+  <svg {...base(p)}>
+    <rect x="3" y="3" width="18" height="18" rx="2" />
+    <path d="M3 9h6V3M15 21v-6h6M9 9h6v6H9Z" />
+  </svg>
+);
+
+export const IconLod = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="m12 3 9 5-9 5-9-5Z" />
+    <path d="m3 12 9 5 9-5" />
+    <path d="m3 16 9 5 9-5" />
+  </svg>
+);
+
+export const IconRigAuto = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="5" cy="6" r="2" />
+    <circle cx="19" cy="9" r="2" />
+    <circle cx="8" cy="19" r="2" />
+    <path d="m7 6.5 10 2.5M8 17l3-9" />
+    <path d="m17.5 18.5.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7Z" />
+  </svg>
+);
+
+export const IconRigManual = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z" />
+    <path d="M9 15h6M12 12v6" />
+  </svg>
+);
+
+export const IconRetarget = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="5" cy="12" r="2" />
+    <circle cx="19" cy="12" r="2" />
+    <path d="M7 12h10" />
+    <path d="m14 9 3 3-3 3" />
+    <path d="m10 15-3-3 3-3" />
+  </svg>
+);
+
 export const IconBone = (p: IconProps) => (
   <svg {...base(p)}>
     <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z" />
@@ -194,10 +276,12 @@ export const IconRefresh = (p: IconProps) => (
   </svg>
 );
 
-export const IconPanelRight = (p: IconProps) => (
+export const IconAssets = (p: IconProps) => (
   <svg {...base(p)}>
-    <rect x="3" y="4" width="18" height="16" rx="2" />
-    <path d="M15 4v16" />
+    <rect x="3" y="3" width="12" height="12" rx="2" />
+    <path d="M7 21h11a2 2 0 0 0 2-2V8" />
+    <path d="m6.5 11.5 2-2a1 1 0 0 1 1.4 0l2.1 2.1" />
+    <circle cx="7.5" cy="7.5" r="1" fill="currentColor" stroke="none" />
   </svg>
 );
 

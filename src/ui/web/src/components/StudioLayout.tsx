@@ -7,7 +7,6 @@ import { AssetsPanel } from "./AssetsPanel";
 import { Toasts } from "./Toasts";
 import { Lightbox } from "./ImageViewer";
 import { SettingsModal } from "./SettingsModal";
-import { IconFile } from "./icons";
 
 /**
  * Estrutura de estúdio (à la Tripo): topbar compacta, barra vertical de
@@ -16,7 +15,7 @@ import { IconFile } from "./icons";
  * viewport; em telas pequenas o painel de assets vira drawer (via CSS).
  */
 export function StudioLayout({ children }: { children: ReactNode }) {
-  const { loadingConfig, configError, assetsOpen, toggleAssets } = useWorkspace();
+  const { loadingConfig, configError, assetsOpen } = useWorkspace();
 
   if (loadingConfig) {
     return (
@@ -54,16 +53,6 @@ export function StudioLayout({ children }: { children: ReactNode }) {
         <ConfigPanel />
         <main className="viewport-host">{children}</main>
         {assetsOpen && <AssetsPanel />}
-        {!assetsOpen && (
-          <button
-            type="button"
-            className="assets-reopen"
-            onClick={() => toggleAssets()}
-            title="Abrir assets"
-          >
-            <IconFile size={15} />
-          </button>
-        )}
       </div>
       <SettingsModal />
       <Toasts />

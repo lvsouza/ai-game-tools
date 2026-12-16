@@ -644,6 +644,28 @@ class JobManager:
                 "log_version": job.get("log_version", 0),
             }
 
+    def _job_summary(self, job: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": job["id"],
+            "tool": job["tool"],
+            "label": job.get("label", job["tool"]),
+            "title": self._job_title(job),
+            "title_source": job.get("title_source"),
+            "stage": job.get("stage", ""),
+            "pipeline_id": job.get("pipeline_id"),
+            "parent_job_id": job.get("parent_job_id"),
+            "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
+            "status": job.get("status", "queued"),
+            "created": job.get("created"),
+            "updated": job.get("updated"),
+            "queue_position": self._queue_position(job["id"]),
+            "workspace": job.get("workspace"),
+            "outputs_dir": job.get("outputs_dir"),
+            "values": job.get("values", {}),
+            "artifacts": self._public_artifacts(job),
+            "error": job.get("error"),
+        }
+
     def list_jobs(
         self,
         limit: int | None = None,
@@ -660,40 +682,77 @@ class JobManager:
         with self.lock:
             self._write_heartbeat()
             self._load_history_new()
-            def _summary(job: dict[str, Any]) -> dict[str, Any]:
-                return {
-                    "id": job["id"],
-                    "tool": job["tool"],
-                    "label": job.get("label", job["tool"]),
-                    "title": self._job_title(job),
-                    "title_source": job.get("title_source"),
-                    "stage": job.get("stage", ""),
-                    "pipeline_id": job.get("pipeline_id"),
-                    "parent_job_id": job.get("parent_job_id"),
-                    "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
-                    "status": job.get("status", "queued"),
-                    "created": job.get("created"),
-                    "updated": job.get("updated"),
-                    "queue_position": self._queue_position(job["id"]),
-                    "workspace": job.get("workspace"),
-                    "outputs_dir": job.get("outputs_dir"),
-                    "values": job.get("values", {}),
-                    "artifacts": self._public_artifacts(job),
-                    "error": job.get("error"),
-                }
-
             summaries = []
             for job_id in reversed(self.order):
                 job = self.jobs[job_id]
                 if terminal and job.get("status", "queued") not in ("done", "error", "canceled", "interrupted"):
                     continue
-                summaries.append(_summary(job))
+                summaries.append(self._job_summary(job))
             total = len(summaries)
             summaries.sort(key=lambda item: item.get("created") or "", reverse=True)
             if limit is not None:
                 start = max(0, offset)
                 summaries = summaries[start : start + max(0, limit)]
             return {"jobs": summaries, "total": total}
+
+    @staticmethod
+    def _visible_artifacts(job: dict[str, Any]) -> list[dict[str, Any]]:
+        artifacts = [
+            artifact
+            for artifact in job.get("artifacts") or []
+            if isinstance(artifact, dict) and not artifact.get("internal")
+        ]
+        if job.get("tool") == "model3d.background":
+            artifacts = [artifact for artifact in artifacts if artifact.get("type") == "image"]
+        return artifacts
+
+    @classmethod
+    def _artifacts_for_asset_filter(
+        cls, job: dict[str, Any], filter_name: str
+    ) -> list[dict[str, Any]]:
+        artifacts = cls._visible_artifacts(job)
+        media_types = ("image", "audio", "model")
+        if filter_name == "":
+            media = [artifact for artifact in artifacts if artifact.get("type") in media_types]
+            return media if media else artifacts
+        if filter_name == "file":
+            return [artifact for artifact in artifacts if artifact.get("type") not in media_types]
+        return [artifact for artifact in artifacts if artifact.get("type") == filter_name]
+
+    def list_asset_jobs(
+        self,
+        limit: int = 10,
+        offset: int = 0,
+        filter_name: str = "",
+        favorites_only: bool = False,
+    ) -> dict[str, Any]:
+        """Grade de Assets paginada no servidor (um card por job)."""
+        if filter_name not in ("", "image", "audio", "model", "file"):
+            raise ValueError("filtro de assets inválido")
+        with self.lock:
+            self._write_heartbeat()
+            self._load_history_new()
+            favorites = self.ui_state.get("favorites") or {}
+            matching: list[dict[str, Any]] = []
+            for job_id in reversed(self.order):
+                job = self.jobs.get(job_id)
+                if not job:
+                    continue
+                if favorites_only and not favorites.get(job_id):
+                    continue
+                busy = job.get("status", "queued") in ("queued", "running")
+                if busy:
+                    if filter_name == "":
+                        matching.append(self._job_summary(job))
+                    continue
+                artifacts = self._artifacts_for_asset_filter(job, filter_name)
+                if artifacts or filter_name == "":
+                    matching.append(self._job_summary(job))
+            total = len(matching)
+            matching.sort(key=lambda item: item.get("created") or "", reverse=True)
+            start = max(0, offset)
+            page = matching[start : start + max(0, limit)]
+            return {"jobs": page, "total": total}
 
     def upload_path(self, name: str, data: bytes) -> dict[str, Any]:
         name = safe_name(name)
@@ -1699,6 +1758,8 @@ class JobManager:
             return "skintokensrig"
         if tool_id.startswith("mesh."):
             return "meshtools"
+        if tool_id == "animation.retarget":
+            return "meshtools"
         return None
 
     @staticmethod
@@ -2510,7 +2571,31 @@ class UIHandler(BaseHTTPRequestHandler):
         """Serve files from the compiled frontend directory (dist)."""
         if self._serve_animation_catalog(path):
             return
-        rel = urllib.parse.urlparse(path).path.lstrip("/")
+        parsed_path = urllib.parse.urlparse(path).path
+        segments = [segment for segment in parsed_path.split("/") if segment]
+        type_ids = {
+            str(item.get("id"))
+            for item in (self.manager.config.get("types") or [])
+            if isinstance(item, dict) and item.get("id")
+        }
+        if (
+            len(segments) == 2
+            and segments[0] in type_ids
+            and re.fullmatch(r"[A-Za-z0-9._-]+", segments[1])
+        ):
+            index = os.path.join(self.web_dir, "index.html")
+            if os.path.isfile(index):
+                self._send_file(index, "text/html; charset=utf-8")
+                return
+            body = FRONTEND_MISSING_HTML.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        rel = parsed_path.lstrip("/")
         if not rel or rel.endswith("/"):
             rel += "index.html"
         target = os.path.join(self.web_dir, rel)
@@ -2725,6 +2810,27 @@ class UIHandler(BaseHTTPRequestHandler):
                     return
                 if path == "/api/presets/bonemap":
                     self._send_json({"presets": self.manager.list_bonemap_presets()})
+                    return
+                if path == "/api/assets":
+                    try:
+                        limit = int(query.get("limit", ["10"])[0] or "10")
+                        offset = int(query.get("offset", ["0"])[0] or "0")
+                    except ValueError:
+                        self._send_error_json("limit/offset inválidos", 400)
+                        return
+                    filter_name = query.get("filter", [""])[0] or ""
+                    favorites_only = query.get("favorites", ["0"])[0] not in ("0", "", "false", "False")
+                    try:
+                        payload = self.manager.list_asset_jobs(
+                            limit=max(1, min(100, limit)),
+                            offset=max(0, offset),
+                            filter_name=filter_name,
+                            favorites_only=favorites_only,
+                        )
+                    except ValueError as exc:
+                        self._send_error_json(str(exc), 400)
+                        return
+                    self._send_json(payload)
                     return
                 if path == "/api/jobs":
                     limit = query.get("limit", [None])[0]

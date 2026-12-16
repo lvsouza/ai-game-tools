@@ -7,21 +7,56 @@ como animação, etc.). Toda evolução da interface deve seguir estes padrões.
 
 `src/ui/web/src/components/StudioLayout.tsx`:
 
-1. **Topbar** — logo, workspace, Fila (popover), Histórico (drawer), Configurações
-2. **ToolRail** — barra vertical estreita; **sem grupos de categoria**, apenas as
-   ferramentas (nomes curtos em `SHORT_NAMES`), destaque no ativo
-3. **ConfigPanel** (~320px, recolhível) — configuração da ferramenta ativa com
-   scroll próprio (`.config-scroll`), botão **Gerar fixo no rodapé**
+1. **Topbar** — esquerda (menu do painel de criação + marca/workspace), **switch
+   central de tipo** (Áudio · Imagem · 3D) em pill segmentado com indicador
+   deslizante, direita (fila/histórico, configurações, assets). O grupo de tipo
+   ocupa a coluna central do grid do header.
+2. **ToolRail** — barra vertical estreita que lista **diretamente todas as
+   ferramentas prontas do tipo ativo** (um botão por ferramenta, com ícone
+   exclusivo + nome; sem categorias/flyout/subgrupos). Rola verticalmente com
+   scrollbar fina quando necessário. `Malha`, `Rigging` e `Animação` ficam no
+   tipo **3D**. A ferramenta ativa fica destacada; `Extensões` fica no rodapé
+   quando falta alguma dependência.
+3. **ConfigPanel** (~320px, recolhível) — header com nome padronizado,
+   descrição em até 2 linhas e tag/link para a fonte; configuração da ferramenta
+   ativa com scroll próprio (`.config-scroll`), botão **Gerar fixo no rodapé**
 4. **Viewport** (flex-1) + **AssetsPanel** (~300px, recolhível)
 
 Estado global em `state/store.tsx` (`WorkspaceProvider`): formulário por
 ferramenta (`values`/`files`/`advanced` persistem ao trocar de ferramenta),
-jobs (polling 2,5s), seleção de viewport (`selectedJobId`), colapso dos
-painéis (persistido em localStorage). Cada job tem `label` (nome da tool) e
-`title` (nome amigável derivado do prompt/entrada, com fallback para o label).
+jobs (polling 2,5s), tipo ativo (`activeType`), última ferramenta por tipo
+(`aigametools.toolByType` em localStorage), seleção de viewport
+(`selectedJobId`), colapso dos painéis (persistido no backend via ui-state,
+fora da URL). Cada job tem `label` (nome da tool) e `title` (nome amigável
+derivado do prompt/entrada, com fallback para o label).
+
+### Rotas e sincronização de URL
+
+- Roteamento com **`react-router-dom` em library mode** (`BrowserRouter`,
+  hooks de location/navigation/matchPath).
+- Formato: `/:typeId/:toolId` (ex.: `/audio/audio.speak`,
+  `/3d/model3d.shape`); job selecionado usa a query `?jobid=<id>`. `/` e
+  rotas inválidas redirecionam canonicalmente para o tipo/ferramenta válidos
+  (`replace`).
+- Alternar o **tipo no header** muda o path da ferramenta lembrada daquele tipo
+  e **preserva o `jobid`/job selecionado** (o viewport continua no job, mesmo
+  que o tipo ativo seja outro); o formulário passa para a ferramenta do tipo.
+- Selecionar um job atualiza o path para o tipo/ferramenta do job e adiciona
+  `?jobid=...`; limpar a seleção remove apenas o `jobid`.
+- Deep link com `jobid` busca o job diretamente pela API (não depende da
+  paginação/lista em memória); se não existir mais, o canvas mostra o estado
+  **“Job não encontrado”** com opção de limpar a seleção.
+- `popstate`/voltar-avançar reaplica path + query no store. Sidebars **não**
+  entram na URL (continuam somente no `ui-state` do backend).
+- O backend (`_serve_web`) serve `index.html` para rotas SPA conhecidas
+  (`/<type>/<tool>`) sem afrouxar bloqueios de extensões/traversal.
 
 ## Formulários (ConfigPanel)
 
+- **Header**: `label` curto/substantivo padronizado em `tools.json`; `ui.tagline`
+  descreve o que a ferramenta faz em no máximo duas linhas (`.tagline` com
+  `line-clamp: 2`); `ui.source` renderiza uma tag/link externo (`label` + `url`)
+  para o repositório, modelo ou página da empresa.
 - **Todo o conteúdo abaixo do header rola** (`.config-scroll` com
   `overflow-y: auto; min-height: 0;` e filhos `flex: none`). Nunca criar
   scroll interno dentro do form (ex.: body do accordion).
@@ -66,7 +101,7 @@ Fonte única de verdade: `useArtifactActions(artifact, sourceToolId)` em
 | GLB do Rig | "Animar este modelo" | `animation.create` → `target` |
 | GLB (Shape/Textura/Rig/Animação) | "Deixar watertight" | `mesh.cleanup` → `mesh` |
 | GLB (Shape/Textura/Rig/Animação) | "Gerar LODs" | `mesh.lod` → `mesh` |
-| GLB rigado (CLI/Assets) | (histórico) | `animation.retarget` (oculto, server-side) |
+| GLB rigado (CLI/Assets) | (histórico) | `animation.retarget` (server-side, tipo 3D) |
 | GLB da Animação | "Adicionar mais animações" | `animation.create` → `target` |
 | Fala / Sound Effect | "Usar como referência musical" | `audio.music` → `reference_audio` |
 | GLB do Rig / WAV da Música | (endpoint — só download) | — |
@@ -95,28 +130,30 @@ Regras:
   `UploadArea` aceita o drop (baixa → upload → setFile) **sem quebrar** o
   drop de arquivos comuns.
 
-## Ferramentas ocultas do rodapé de artifacts
+## Ações de artifact e ferramentas de pós-processamento
 
-Ferramentas de pós-processamento podem existir só como **ações de artifact**,
-sem item no ToolRail: cadastre a tool em `tools.json` (fora de `categories`) com
-`ui.hidden: true`, uma tela em `tools/<Tool>Tool.tsx` e a cadeia em
-`useArtifactActions`. O clique navega para a tela de configuração, como
-"Animar este modelo". O `ToolRail` ignora `ui.hidden`.
+Todas as ferramentas do catálogo (`tools.json`) aparecem diretamente no
+ToolRail no tipo correspondente (`tools.json.types`) — inclusive
+`mesh.cleanup`, `mesh.lod`, `model3d.background` e `animation.retarget`. As
+cadeias de `useArtifactActions` continuam como atalhos no viewport/rodapé
+(ex.: "Deixar watertight", "Gerar LODs", "Rigar esta malha"), mas não
+substituem a entrada no rail.
 
-Ferramentas server-side ocultas também podem existir só para o histórico da CLI
-(ex.: `animation.retarget`, que roda o retarget no Blender e publica o GLB). A
-aba **Animação** client-side continua separada; o tool oculto não aparece no rail
-e o viewport mostra o GLB como modelo 3D.
+`ui.hidden: true` permanece apenas como escape para aliases de integração sem
+tela própria; não usar para esconder ferramentas do catálogo. A aba **Animação**
+client-side (`animation.create`) e o **Retarget** server-side
+(`animation.retarget`, Blender) ficam ambos no tipo **3D**.
 
 ## Viewport e sistema de canvas
 
 - Fundo escuro full-bleed (`--viewport`). É a área principal de trabalho.
-- **Seleção manda no viewport**: se há job selecionado (Assets, Histórico ou
-  fila), o viewport renderiza esse job **antes** de qualquer workspace
-  client-side. `AnimationWorkspace` só aparece com `animation.create` ativo e
-  sem job selecionado; ao ativar uma tool `ui.client` no rail, a seleção é
-  limpa (e há botão "Voltar para …" quando um asset é exibido com a tool
-  client-side ativa).
+- **Seleção manda no viewport**: se há job selecionado (Assets, Histórico,
+  fila ou `?jobid=`) o viewport renderiza esse job **antes** de qualquer
+  workspace client-side. `AnimationWorkspace` só aparece com
+  `animation.create` ativo e sem job selecionado; clicar diretamente em uma
+  tool `ui.client` no rail limpa a seleção, mas trocar o **tipo no header**
+  preserva o job selecionado (há botão "Voltar para …" quando um asset é
+  exibido com a tool client-side ativa).
 - `pickArtifact(job, assetKey)` em `tools/shared.ts` continua sendo a única
   regra de seleção (asset selecionado → primário → primeiro).
 - **CanvasWorkbench** (`components/canvas/CanvasWorkbench.tsx`) organiza o job
@@ -248,11 +285,17 @@ Regras obrigatórias:
 
 ## Painel de Assets
 
-- Colapso/expansão **também pelo header** (`IconPanelRight`, estado
-  persistido); a faixa lateral `.assets-reopen` continua como reabrir.
+- Colapso/expansão **somente pelo header** (`IconAssets`, estado persistido).
+  Com o painel recolhido não há faixa lateral de reabertura; o toggle no header
+  expande novamente. O mesmo vale para o painel de criação (toggle hambúrguer).
 - Apenas a **grade de assets** (sem abas). Os detalhes ficam no popover
   aberto pelo ícone de info na barra inferior do viewport, para todo job
   terminal (inclusive erro/cancelado/sem artefatos).
+- **Paginação no servidor**: `GET /api/assets?limit=10&offset=N&filter=...&favorites=0|1`
+  devolve `{jobs, total}` já filtrado/paginado (um card por job, incluindo os
+  artifacts internos ocultos e a regra de fallback de mídia/arquivos). A grade
+  carrega os primeiros 10 e usa `IntersectionObserver` para buscar +10 ao rolar;
+  mudar filtro/Favoritos reinicia a paginação.
 - Grade de thumbnails com filtros por tipo; card selecionado destacado e
   refletido no viewport. Cada card representa um job; o nome principal usa
   `artifact.title` do asset em destaque quando a nomeação local estiver ativa,
@@ -287,7 +330,10 @@ Ex.: nova ferramenta de vídeo, ou uma capacidade client-side como Animação:
 2. **`tools/<Tool>Tool.tsx`**: componente só com o **conteúdo de configuração**
    (sem GenerateBar, sem resultado) + registro em `tools/index.ts`
    (`TOOL_COMPONENTS`).
-3. **ToolRail**: ícone + nome curto (`ICONS`, `SHORT_NAMES`) — sem grupo.
+3. **Tipos/ToolRail**: inclua o tool em `types` (grupo Áudio/Imagem/3D) e em
+   `categories` (metadados de cor); defina um `ui.icon` exclusivo em
+   `ToolRail.tsx` (`ICONS`). Preencha `ui.tagline` (até 2 linhas),
+   `ui.source` e `label` curto no `tools.json`.
 4. **Viewport/Canvas**: o viewer é escolhido pelo tipo do artifact
    (`image`/`audio`/`model`/`file`), não por ID de tool; use
    `CanvasWorkbench`/`ArtifactGallery` e só adicione extras via metadados ou
@@ -366,10 +412,11 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
   `/api/dependencies`), compartilhado por `ToolRail`, ações de cadeia e
   `SettingsModal`. Um pacote está pronto quando `status` é `installed` ou
   `embedded`; cada `ui_tools` do pacote herda esse estado.
-- `ToolRail` oculta ferramentas não prontas (`isToolReady`). Se a ferramenta
-  ativa ficar indisponível, seleciona a primeira pronta; se nenhuma estiver
-  pronta, `toolId` fica nulo e o `ConfigPanel` mostra orientação para abrir
-  Configurações → Ferramentas.
+- O `ToolRail` lista diretamente as ferramentas prontas (`isToolReady`) do
+  `activeType`; o switch do topo desabilita tipos sem nenhuma ferramenta
+  pronta. Se a ferramenta ativa ficar indisponível, seleciona a primeira pronta
+  do tipo (ou global); se nenhuma estiver pronta, `toolId` fica nulo e o
+  `ConfigPanel` mostra orientação para abrir Configurações → Ferramentas.
 - `useArtifactActions` também filtra ações de cadeia (`Enviar para…`,
   `Imagem para Shape 3D`, `Texturizar`, etc.) cujo `targetToolId` não está pronto.
 - `localai` (nomeação) não possui `ui_tools` e não bloqueia nenhuma ferramenta
