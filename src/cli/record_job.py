@@ -443,7 +443,7 @@ class JobRecorder:
                     "path": src,
                     "primary": is_primary,
                     "artifact_type": atype,
-                    "internal": artifact_internal(name, self.patterns),
+                    "internal": artifact_internal(name, self.patterns) and not is_primary,
                     "ext": os.path.splitext(src)[1],
                     "nameable": bool(
                         module and module.nameable_asset(self.ui_tool, name, atype)

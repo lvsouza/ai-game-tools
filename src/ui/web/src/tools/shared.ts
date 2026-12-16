@@ -1,10 +1,17 @@
 import type { Artifact, ToolConfig, FileMeta } from "../types";
 
-/** Arquivo interno (relatório/metadado) que não deve aparecer como asset. */
+/** Arquivo interno (relatório/metadado/intermediário/referência) fora dos assets. */
 export function isInternalArtifact(artifact: Artifact): boolean {
   if (typeof artifact.internal === "boolean") return artifact.internal;
   const base = (artifact.name || "").split("/").pop()?.toLowerCase() || "";
-  return base.endsWith(".report.json") || base === "lods.json" || base.endsWith("-lods.json");
+  return (
+    base.endsWith(".report.json") ||
+    base === "lods.json" ||
+    base.endsWith("-lods.json") ||
+    base.endsWith("-input.png") ||
+    base.endsWith("-preview.png") ||
+    base.endsWith("-thumbnail.png")
+  );
 }
 
 /** Esconde artifacts internos que não devem aparecer como assets. */

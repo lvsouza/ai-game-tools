@@ -266,8 +266,9 @@ Regras obrigatórias:
 - Filtro **Todos**: só artifacts de mídia (`image`/`audio`/`model`); se o job
   não tiver mídia, mostra os arquivos. Jobs sem artifacts mostram placeholder e
   abrem o estado "Sem artefatos" (nunca tela em branco).
-- **Arquivos internos** (`.report.json`, `lods.json` etc., marcados com
-  `"internal": true` em `tools.json`) não aparecem em nenhum filtro/card da
+- **Arquivos internos** (`.report.json`, `lods.json`, thumbnails/previews,
+  intermediários de pipeline e imagens de referência pré-processadas, marcados
+  com `"internal": true` em `tools.json`) não aparecem em nenhum filtro/card da
   grade de Assets e não contam no chip de quantidade do card; ficam acessíveis
   para download na seção "Arquivos internos" do popover de detalhes do job.
 - Popover de detalhes: status, arquivo/path, ferramenta, datas, duração,

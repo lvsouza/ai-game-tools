@@ -1767,7 +1767,8 @@
     },
     {
      "type": "image",
-     "glob": "*.png"
+     "glob": "*.png",
+     "internal": true
     }
    ],
    "advanced": true,
@@ -2052,23 +2053,28 @@
     },
     {
      "type": "image",
-     "glob": "texture/*/thumbnail.png"
+     "glob": "texture/*/thumbnail.png",
+     "internal": true
     },
     {
      "type": "model",
-     "glob": "shape/*/mesh.glb"
+     "glob": "shape/*/mesh.glb",
+     "internal": true
     },
     {
      "type": "model",
-     "glob": "shape/*/preview.glb"
+     "glob": "shape/*/preview.glb",
+     "internal": true
     },
     {
      "type": "image",
-     "glob": "shape/*/thumbnail.png"
+     "glob": "shape/*/thumbnail.png",
+     "internal": true
     },
     {
      "type": "image",
-     "glob": "background/*/rgba.png"
+     "glob": "background/*/rgba.png",
+     "internal": true
     }
    ],
    "pipeline": [
@@ -2316,7 +2322,8 @@
     },
     {
      "type": "image",
-     "glob": "texture/*/thumbnail.png"
+     "glob": "texture/*/thumbnail.png",
+     "internal": true
     }
    ],
    "pipeline": [

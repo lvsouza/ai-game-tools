@@ -452,11 +452,12 @@ class JobManager:
             if not isinstance(artifact, dict):
                 continue
             artifact.setdefault("primary", False)
-            if not isinstance(artifact.get("internal"), bool):
-                artifact["internal"] = self._artifact_internal_for(
-                    str(artifact.get("name") or artifact.get("path") or ""),
-                    tool_patterns,
-                )
+            artifact_name = str(artifact.get("name") or artifact.get("path") or "")
+            computed_internal = (not bool(artifact.get("primary"))) and self._artifact_internal_for(
+                artifact_name, tool_patterns
+            )
+            if computed_internal or not isinstance(artifact.get("internal"), bool):
+                artifact["internal"] = computed_internal
             path = artifact.get("path")
             if not path and artifact.get("name"):
                 path = os.path.join(job_dir, str(artifact["name"]))
@@ -1261,17 +1262,30 @@ class JobManager:
     @staticmethod
     def _artifact_internal_for(name: str, patterns: list[dict[str, Any]]) -> bool:
         basename = os.path.basename(name)
+        lower = basename.lower()
         for spec in patterns:
             if not spec.get("internal"):
                 continue
-            pattern = str(spec.get("glob") or "")
+            pattern = str(spec.get("glob") or "").replace("\\", "/")
             if not pattern:
                 continue
             if fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(basename, pattern):
                 return True
             if "/" not in pattern and basename.endswith(pattern):
                 return True
-        return basename.endswith(".report.json") or basename.endswith("lods.json")
+            if "/" in pattern:
+                # Auxiliares publicados achatam o path relativo:
+                # shape/x/preview.glb -> <slug>-<id>-shape-x-preview.glb
+                flat_pattern = pattern.replace("/", "-")
+                if re.search(fnmatch.translate(flat_pattern), name):
+                    return True
+        return (
+            lower.endswith(".report.json")
+            or lower.endswith("lods.json")
+            or lower.endswith("-input.png")
+            or lower.endswith("-preview.png")
+            or lower.endswith("-thumbnail.png")
+        )
 
     def _unique_output_path(self, name: str) -> str:
         base, ext = os.path.splitext(name)
@@ -1402,7 +1416,7 @@ class JobManager:
             is_primary = rel == primary_rel
             spec = self._artifact_spec_for(rel, patterns) or {}
             artifact_type = str(spec.get("type") or "file")
-            internal = bool(spec.get("internal"))
+            internal = bool(spec.get("internal")) and not is_primary
             if is_primary and artifact_type == "file":
                 out_ext = "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
                 if out_ext in {".glb", ".gltf", ".obj", ".fbx"}:

@@ -1457,6 +1457,17 @@ print("fallback_name")
         shape_job = self.wait_status(shape_id, {"done", "error", "canceled"})
         self.assertEqual(shape_job["status"], "done", shape_job.get("error"))
         self.assertTrue(any(a["type"] == "model" for a in shape_job["artifacts"]))
+        visible_shape = [a for a in shape_job["artifacts"] if not a.get("internal")]
+        self.assertEqual(len(visible_shape), 1, shape_job["artifacts"])
+        self.assertTrue(visible_shape[0]["primary"])
+        self.assertTrue(
+            all(
+                a.get("internal")
+                for a in shape_job["artifacts"]
+                if a["name"].endswith(("-preview.glb", "-thumbnail.png", "-rgba.png"))
+            ),
+            shape_job["artifacts"],
+        )
 
         texture_id = self.submit(
             "model3d.texture",
@@ -1467,6 +1478,17 @@ print("fallback_name")
         self.assertEqual(texture_job["parent_job_id"], shape_id)
         self.assertEqual(texture_job["pipeline_id"], shape_job["pipeline_id"])
         self.assertTrue(any(a["name"].endswith(".glb") for a in texture_job["artifacts"]))
+        visible_texture = [a for a in texture_job["artifacts"] if not a.get("internal")]
+        self.assertEqual(len(visible_texture), 1, texture_job["artifacts"])
+        self.assertTrue(visible_texture[0]["primary"])
+        self.assertTrue(
+            all(
+                a.get("internal")
+                for a in texture_job["artifacts"]
+                if a["name"].endswith(("-preview.glb", "-thumbnail.png", "-rgba.png"))
+            ),
+            texture_job["artifacts"],
+        )
         self.assertTrue(
             os.path.isfile(os.path.join(texture_job["job_dir"], "shape", "mock", "mesh.glb"))
         )
@@ -1498,7 +1520,110 @@ print("fallback_name")
         primary = next(a for a in artifacts if a.get("primary"))
         with open(primary["path"], "rb") as handle:
             self.assertEqual(handle.read(), b"textured-model")
-        self.assertTrue(any(a["path"].endswith("-shape-mock-mesh.glb") for a in artifacts))
+        self.assertFalse(primary.get("internal"))
+        shape_mesh = next(a for a in artifacts if a["path"].endswith("-shape-mock-mesh.glb"))
+        self.assertTrue(shape_mesh.get("internal"))
+        self.assertEqual([a for a in artifacts if not a.get("internal")], [primary])
+
+    def test_3d_preview_and_intermediate_artifacts_are_internal(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "input.png"}
+        )
+        self.assertEqual(status, 200, upload)
+        path = cast(dict[str, Any], upload)["path"]
+
+        create = self.submit(
+            "model3d.create",
+            {"image": path, "mock_sleep": 0.05},
+        )
+        create_job = self.wait_status(create, {"done", "error", "canceled"})
+        self.assertEqual(create_job["status"], "done", create_job.get("error"))
+        visible_create = [a for a in create_job["artifacts"] if not a.get("internal")]
+        self.assertEqual(len(visible_create), 1, create_job["artifacts"])
+        self.assertTrue(visible_create[0]["primary"])
+        self.assertTrue(
+            any(a["name"].endswith(".png") and a.get("internal") for a in create_job["artifacts"]),
+            create_job["artifacts"],
+        )
+
+        texture = self.submit(
+            "model3d.texture",
+            {"texture_mode": "mesh", "mesh": path, "reference_image": path, "mock_sleep": 0.05},
+        )
+        texture_job = self.wait_status(texture, {"done", "error", "canceled"})
+        self.assertEqual(texture_job["status"], "done", texture_job.get("error"))
+        visible_texture = [a for a in texture_job["artifacts"] if not a.get("internal")]
+        self.assertEqual(len(visible_texture), 1, texture_job["artifacts"])
+        self.assertTrue(visible_texture[0]["primary"])
+
+    def test_legacy_internal_artifacts_are_normalized(self) -> None:
+        job_dir = tempfile.mkdtemp(prefix="ui-legacy-shape-", dir=self.data_dir)
+        meta = {
+            "id": "legacy-shape",
+            "tool": "model3d.shape",
+            "job_dir": job_dir,
+            "status": "done",
+            "artifacts": [
+                {
+                    "name": "model3d-shape-legacy-shape.glb",
+                    "type": "model",
+                    "primary": True,
+                    "internal": False,
+                },
+                {
+                    "name": "model3d-shape-legacy-shape-background-precut-rgba.png",
+                    "type": "image",
+                    "primary": False,
+                },
+                {
+                    "name": "model3d-shape-legacy-shape-shape-trellis2-preview.glb",
+                    "type": "model",
+                    "primary": False,
+                    "internal": False,
+                },
+                {
+                    "name": "model3d-shape-legacy-shape-texture-trellis2-thumbnail.png",
+                    "type": "image",
+                    "primary": False,
+                },
+            ],
+        }
+        normalized = self.manager._normalize_meta(meta, os.path.join(job_dir, "meta.json"))
+        self.assertIsNotNone(normalized)
+        by_name = {a["name"]: a for a in normalized["artifacts"]}
+        self.assertFalse(by_name["model3d-shape-legacy-shape.glb"]["internal"])
+        for name in (
+            "model3d-shape-legacy-shape-background-precut-rgba.png",
+            "model3d-shape-legacy-shape-shape-trellis2-preview.glb",
+            "model3d-shape-legacy-shape-texture-trellis2-thumbnail.png",
+        ):
+            self.assertTrue(by_name[name]["internal"], name)
+
+        background = self.manager._normalize_meta(
+            {
+                "id": "legacy-bg",
+                "tool": "model3d.background",
+                "job_dir": job_dir,
+                "status": "done",
+                "artifacts": [
+                    {
+                        "name": "model3d-background-legacy-bg.png",
+                        "type": "image",
+                        "primary": True,
+                    },
+                    {
+                        "name": "model3d-background-legacy-bg-input.png",
+                        "type": "file",
+                        "primary": False,
+                    },
+                ],
+            },
+            os.path.join(job_dir, "meta.json"),
+        )
+        self.assertIsNotNone(background)
+        bg_by_name = {a["name"]: a for a in background["artifacts"]}
+        self.assertFalse(bg_by_name["model3d-background-legacy-bg.png"]["internal"])
+        self.assertTrue(bg_by_name["model3d-background-legacy-bg-input.png"]["internal"])
 
     def test_invalid_workspace_is_rejected(self) -> None:
         data_dir = tempfile.mkdtemp(prefix="ui-invalid-", dir=BASE_TMP)
