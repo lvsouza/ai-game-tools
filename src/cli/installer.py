@@ -69,6 +69,11 @@ def resolve_target(data_dir: Path, target: str) -> Path:
 
 
 def resolve_part_target(data_dir: Path, runtimes_dir: Path, part: dict[str, Any]) -> Path:
+    env_name = str(part.get("target_env") or "").strip()
+    if env_name:
+        override = os.environ.get(env_name, "").strip()
+        if override:
+            return Path(override).resolve()
     target = str(part.get("target") or "")
     if target.startswith("runtimes/"):
         return (runtimes_dir / target[len("runtimes/"):]).resolve()
@@ -237,21 +242,38 @@ def prepare_assets(
     assets_dir: Path | None,
     source_root: Path | None,
 ) -> tuple[Path, Path]:
-    """Return (tool_assets, common_assets).
+    """Return (assets_root, common_assets).
 
-    A normalized assets dir (``<assets>/<tool>``) is used when present, which is
-    how the container image ships the small wrappers/patches. In a dev checkout
-    the assets are copied from the paths declared in the manifest.
+    A normalized installers root (containing ``<assets>/<tool>/...``) is used
+    when present, which is how the container image ships the small wrappers and
+    patches; missing entries for a tool fail with a clear rebuild message. In a
+    plain dev checkout the assets are copied from the manifest into the cache.
     """
-    if assets_dir is not None and (assets_dir / tool).is_dir():
-        tool_assets = (assets_dir / tool).resolve()
-        common = (assets_dir / "common").resolve()
+    use_packaged_assets = assets_dir is not None and (
+        assets_dir.is_dir() or bool(os.environ.get("AIGAMETOOLS_INSTALL_ASSETS", "").strip())
+    )
+    if use_packaged_assets:
+        assert assets_dir is not None
+        root = assets_dir.resolve()
+        missing: list[str] = []
+        for spec in cfg.get("assets") or []:
+            if not isinstance(spec, dict):
+                continue
+            rel = str(spec.get("to") or "")
+            if rel and not (root / rel).exists():
+                missing.append(rel)
+        if missing:
+            raise RuntimeError(
+                f"assets do pacote '{tool}' ausentes em {root}: "
+                f"{', '.join(missing[:6])}; reconstrua a imagem/contexto do container"
+            )
+        common = (root / "common").resolve()
         common.mkdir(parents=True, exist_ok=True)
         if not (common / "constraints-common.txt").is_file():
             source = (source_root or PROJECT_ROOT) / "build" / "constraints-common.txt"
             if source.is_file():
                 shutil.copy2(source, common / "constraints-common.txt")
-        return tool_assets, common
+        return root, common
 
     root = (source_root or PROJECT_ROOT).resolve()
     cache = data_dir / "cache" / "installers" / tool

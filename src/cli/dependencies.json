@@ -473,7 +473,8 @@
         "required": [
           "catalog.json",
           "LICENSE-CC0.MD"
-        ]
+        ],
+        "target_env": "AIGAMETOOLS_ANIMATION_CATALOG_DIR"
       },
       "assets": [
         {

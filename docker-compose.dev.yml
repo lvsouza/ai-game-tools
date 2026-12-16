@@ -18,14 +18,16 @@ services:
       # mesmas envs do Dockerfile de produção
       AIGAMETOOLS_HOME: /opt/aigametools
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
-      # No dev os runtimes vêm do staging do AppImage (volume abaixo); a tela
-      # de configurações lê o mesmo diretório para mostrar “instalado”.
-      AIGAMETOOLS_RUNTIMES_DIR: /opt/aigametools/tools
+      # Runtimes staged do AppImage são montados :ro em /data/state/runtimes;
+      # novos runtimes baixados (ex.: localai) ficam no volume gravável.
+      AIGAMETOOLS_RUNTIMES_DIR: /data/state/runtimes
       AIGAMETOOLS_DATA_DIR: /data/state
       AIGAMETOOLS_WORKSPACE: /data/workspace
       AIGAMETOOLS_MODE: container
       AIGAMETOOLS_UI_PYTHON: /usr/bin/python3
       AIGAMETOOLS_FETCH_ON_JOB: "0"
+      AIGAMETOOLS_INSTALL_ASSETS: /opt/aigametools/cli/installers
+      AIGAMETOOLS_ANIMATION_CATALOG_DIR: /opt/aigametools/animation-catalog
       # geração REAL: os runtimes e pesos vêm do staging do AppImage (volumes
       # abaixo). Não há mock: ferramenta sem runtime falha o job com erro claro.
       AIGAMETOOLS_UI_MOCK: "0"
@@ -45,10 +47,20 @@ services:
     volumes:
       - ./src/ui:/opt/aigametools/ui
       - ./src/cli:/opt/aigametools/cli
+      - ./.build-aigametools/installers:/opt/aigametools/cli/installers:ro
       - ./.dev-workspace:/data/workspace
       - aigametools-dev-state:/data/state
       # runtimes por ferramenta (sd-cli, venvs, CLIs) do staging do AppImage
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools:/opt/aigametools/tools:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/pipertts:/data/state/runtimes/pipertts:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/acestepmusic:/data/state/runtimes/acestepmusic:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/mosssfx:/data/state/runtimes/mosssfx:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/fluximage:/data/state/runtimes/fluximage:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/skintokensrig:/data/state/runtimes/skintokensrig:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/trellis2model:/data/state/runtimes/trellis2model:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/meshtools:/data/state/runtimes/meshtools:ro
+      # catálogo de animações vendorizado no checkout (servido pelo backend/dev)
+      - ./src/ui/web/public/animation-catalog:/opt/aigametools/animation-catalog:ro
       # pesos: o dispatcher (modo container) procura em /data/state/tools/<tool>/
       # models (piper: voices) — montamos o staging direto nesses caminhos,
       # sem copiar nada
@@ -57,6 +69,8 @@ services:
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools/mosssfx/usr/share/mosssfx/models:/data/state/tools/mosssfx/models
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools/trellis2model/usr/share/trellis2model/models:/data/state/tools/trellis2model/models
       - ./.build-aigametools/AppDir/usr/share/aigametools/tools/pipertts/usr/share/pipertts/voices:/data/state/tools/pipertts/voices
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/skintokensrig/usr/share/skintokensrig/src/experiments:/data/state/tools/skintokensrig/src/experiments:ro
+      - ./.build-aigametools/AppDir/usr/share/aigametools/tools/skintokensrig/usr/share/skintokensrig/src/models:/data/state/tools/skintokensrig/src/models:ro
     ports:
       - "7861:7861"
     command:

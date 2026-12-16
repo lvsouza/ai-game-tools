@@ -30,6 +30,7 @@ export default defineConfig({
     proxy: {
       "/api": backend,
       "/tools.json": backend,
+      "/animation-catalog": backend,
     },
   },
 });

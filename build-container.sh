@@ -72,9 +72,15 @@ if [ -n "$DEV_MODE" ]; then
     docker compose -f "$COMPOSE_FILE" "$@"
   }
   case "$DEV_MODE" in
+    up|build)
+      mkdir -p "$ROOT_DIR/.build-aigametools"
+      python3 "$ROOT_DIR/build/stage-installer-assets.py" "$ROOT_DIR/.build-aigametools/installers" >/dev/null
+      ;;
+  esac
+  case "$DEV_MODE" in
     up)
       mkdir -p "$ROOT_DIR/.dev-workspace"
-      compose up --build -d
+      compose up --build --force-recreate -d
       printf '\ndev no ar:\n'
       printf '  UI (HMR):   http://localhost:7860\n'
       printf '  API direto: http://localhost:7861\n'

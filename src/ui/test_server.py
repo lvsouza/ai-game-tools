@@ -8,6 +8,8 @@ import json
 import os
 import shutil
 import stat
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -15,6 +17,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any, cast
 from unittest import mock
 
@@ -124,6 +127,75 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(localai["parts"]["runtime"]["status"], "missing")
         self.assertEqual(localai["parts"]["models"]["status"], "missing")
         self.assertIsNone(data.get("active"))
+
+    def test_installer_staged_assets_are_strict_and_target_env(self) -> None:
+        import importlib.util
+
+        installer_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "installer.py"))
+        spec = importlib.util.spec_from_file_location("installer_unit_test", installer_path)
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(module)
+        manifest_path = os.path.join(UI_DIR, "..", "cli", "dependencies.json")
+        with open(manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        tool_cfg = manifest["tools"]["localai"]
+
+        base = tempfile.mkdtemp(prefix="installer-assets-test-", dir=BASE_TMP)
+        try:
+            assets = Path(base) / "installers"
+            (assets / "localai").mkdir(parents=True)
+            (assets / "localai" / "assetnamer").write_text("#!/bin/sh\n", encoding="utf-8")
+            (assets / "localai" / "licenses").mkdir()
+            (assets / "common").mkdir(parents=True)
+            tool_assets, common = module.prepare_assets(
+                "localai", tool_cfg, Path(base) / "data", assets, None
+            )
+            self.assertEqual(tool_assets, assets.resolve())
+            self.assertEqual(common, (assets / "common").resolve())
+
+            shutil.rmtree(assets / "localai")
+            with self.assertRaises(RuntimeError) as caught:
+                module.prepare_assets("localai", tool_cfg, Path(base) / "data", assets, None)
+            self.assertIn("ausentes em", str(caught.exception))
+            self.assertIn("localai/assetnamer", str(caught.exception))
+            self.assertNotIn("/opt/src", str(caught.exception))
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+        catalog_cfg = manifest["tools"]["animationcatalog"]["models"]
+        with mock.patch.dict(
+            os.environ, {"AIGAMETOOLS_ANIMATION_CATALOG_DIR": base}, clear=False
+        ):
+            target = module.resolve_part_target(Path("/data"), Path("/data/runtimes"), catalog_cfg)
+            self.assertEqual(str(target), str(Path(base).resolve()))
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("AIGAMETOOLS_ANIMATION_CATALOG_DIR", None)
+            target = module.resolve_part_target(Path("/data"), Path("/data/runtimes"), catalog_cfg)
+            self.assertEqual(str(target), "/data/animation-catalog")
+
+    def test_stage_installer_assets_covers_manifest(self) -> None:
+        root = os.path.abspath(os.path.join(UI_DIR, "..", ".."))
+        script = os.path.join(root, "build", "stage-installer-assets.py")
+        manifest_path = os.path.join(root, "src", "cli", "dependencies.json")
+        with open(manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        dest = tempfile.mkdtemp(prefix="stage-installers-test-", dir=BASE_TMP)
+        try:
+            proc = subprocess.run(
+                [sys.executable, script, dest], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            for tool, cfg in manifest["tools"].items():
+                for spec in cfg.get("assets") or []:
+                    rel = str(spec.get("to") or "")
+                    self.assertTrue(
+                        os.path.exists(os.path.join(dest, rel)),
+                        f"asset staged ausente: {tool}:{rel}",
+                    )
+            self.assertTrue(os.path.isfile(os.path.join(dest, "common", "constraints-common.txt")))
+        finally:
+            shutil.rmtree(dest, ignore_errors=True)
 
     def test_dependencies_unknown(self) -> None:
         status, data = self.request_json("GET", "/api/dependencies/nao-existe")

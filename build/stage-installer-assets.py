@@ -35,8 +35,10 @@ def main(argv: list[str]) -> int:
         shutil.rmtree(dest_root)
     dest_root.mkdir(parents=True)
     data = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    missing: list[str] = []
     for tool, cfg in data.get("tools", {}).items():
-        for spec in cfg.get("assets") or []:
+        specs = [spec for spec in (cfg.get("assets") or []) if isinstance(spec, dict)]
+        for spec in specs:
             source = (ROOT / str(spec.get("from") or "")).resolve()
             dest = (dest_root / str(spec.get("to") or "")).resolve()
             try:
@@ -44,6 +46,12 @@ def main(argv: list[str]) -> int:
             except ValueError:
                 raise SystemExit(f"destino de asset inválido: {dest}") from None
             copy_asset(source, dest)
+        for spec in specs:
+            dest = (dest_root / str(spec.get("to") or "")).resolve()
+            if not dest.exists():
+                missing.append(f"{tool}:{spec.get('to')}")
+    if missing:
+        raise SystemExit("assets ausentes no pacote staged: " + ", ".join(missing))
     common = dest_root / "common"
     common.mkdir(parents=True, exist_ok=True)
     constraints = ROOT / "build" / "constraints-common.txt"

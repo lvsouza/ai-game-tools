@@ -256,7 +256,10 @@ cd src/ui/web && npm ci && npm run build && cd ../../..
 
 O `build-container.sh` monta um contexto enxuto em
 `.build-aigametools/slim-context` e copia, via
-`build/stage-installer-assets.py`, só wrappers/patches/docs nossos.
+`build/stage-installer-assets.py`, só wrappers/patches/docs nossos. Esses assets
+pequenos (wrappers, recipes e licenças) são embutidos na imagem no build: após
+adicionar/alterar uma dependência no manifesto, rode `./build-container.sh` de
+novo e recrie o container (uma imagem antiga não ganha os novos assets).
 
 Rodando com GPU AMD/ROCm + Vulkan:
 
@@ -304,9 +307,18 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
 
 - **Frontend**: Vite com HMR em <http://localhost:7860>
 - **Backend**: `server.py` em <http://localhost:7861>, reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
-- **Runtimes e pesos reais**: montados do staging do AppImage
-  (`.build-aigametools/AppDir/usr/share/aigametools/tools/`) — sem mock
-  (`AIGAMETOOLS_UI_MOCK=0`); as 6 ferramentas geram de verdade no container
+- **Runtimes e pesos reais**: runtimes do staging do AppImage são montados
+  read-only em `/data/state/runtimes/<tool>`; novos runtimes baixados pelo card
+  (ex.: `localai`) vão para esse volume gravável. Pesos ficam em
+  `/data/state/tools/<tool>`. Sem mock (`AIGAMETOOLS_UI_MOCK=0`); as 6
+  ferramentas geram de verdade no container
+- **Assets do instalador**: `./build-container.sh --dev` estágio
+  `.build-aigametools/installers` e monta em `/opt/aigametools/cli/installers` —
+  assim o card de qualquer dependência encontra recipes/wrappers no dev
+- **Catálogo de animações**: no dev o catálogo vendorizado em
+  `src/ui/web/public/animation-catalog` é montado em
+  `/opt/aigametools/animation-catalog` e servido pelo backend; o card aparece
+  como instalado sem baixar de novo (no slim puro o download continua necessário)
 - **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os
   runtimes ROCm são compilados para **gfx1102 nativo** — não definir
   `HSA_OVERRIDE_GFX_VERSION` (quebra o match de code objects)
