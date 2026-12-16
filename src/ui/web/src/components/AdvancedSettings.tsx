@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { FieldRenderer, Chevron } from "./FieldRenderer";
+import type { ReactNode } from "react";
+import { FieldRenderer } from "./FieldRenderer";
+import { DisclosureSection } from "./FormControls";
 import { useWorkspace } from "../state/store";
 import type { ToolConfig, ToolField } from "../types";
 
@@ -7,34 +8,23 @@ interface AdvancedSettingsProps {
   tool: ToolConfig;
 }
 
-/** Collapsible section with the advanced parameters (all as plain form fields). */
 export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
   const { getValue, setValue } = useWorkspace();
-  const [open, setOpen] = useState(false);
-
   const advancedFields: ToolField[] = (tool.fields || []).filter((f) => f.group === "advanced");
   if (advancedFields.length === 0) return null;
 
   return (
-    <div className="adv-settings" data-open={open}>
-      <button type="button" className="adv-summary" onClick={() => setOpen(!open)}>
-        <Chevron />
-        Configurações avançadas
-      </button>
-      {open && (
-        <div className="adv-body">
-          {advancedFields.map((field) => (
-            <FieldRenderer
-              key={field.name}
-              field={field}
-              toolId={tool.id}
-              value={getValue(tool.id, field.name)}
-              onChange={(value) => setValue(tool.id, field.name, value)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+    <DisclosureSection title="Configurações avançadas">
+      {advancedFields.map((field) => (
+        <FieldRenderer
+          key={field.name}
+          field={field}
+          toolId={tool.id}
+          value={getValue(tool.id, field.name)}
+          onChange={(value) => setValue(tool.id, field.name, value)}
+        />
+      ))}
+    </DisclosureSection>
   );
 }
 
@@ -45,17 +35,10 @@ interface CollapsibleProps {
   defaultOpen?: boolean;
 }
 
-/** Generic expandable panel used by tool screens (log, details…). */
 export function Collapsible({ title, badge, children, defaultOpen = false }: CollapsibleProps) {
-  const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="adv-settings" data-open={open}>
-      <button type="button" className="adv-summary" onClick={() => setOpen(!open)}>
-        <Chevron />
-        {title}
-        {badge}
-      </button>
-      {open && <div className="adv-body">{children}</div>}
-    </div>
+    <DisclosureSection title={title} badge={badge} defaultOpen={defaultOpen}>
+      {children}
+    </DisclosureSection>
   );
 }

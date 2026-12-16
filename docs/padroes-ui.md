@@ -108,41 +108,119 @@ Ferramentas server-side ocultas também podem existir só para o histórico da C
 aba **Animação** client-side continua separada; o tool oculto não aparece no rail
 e o viewport mostra o GLB como modelo 3D.
 
-## Viewport
+## Viewport e sistema de canvas
 
-- Fundo escuro full-bleed (`--viewport`), sem cards — é a área principal.
+- Fundo escuro full-bleed (`--viewport`). É a área principal de trabalho.
 - **Seleção manda no viewport**: se há job selecionado (Assets, Histórico ou
   fila), o viewport renderiza esse job **antes** de qualquer workspace
   client-side. `AnimationWorkspace` só aparece com `animation.create` ativo e
   sem job selecionado; ao ativar uma tool `ui.client` no rail, a seleção é
   limpa (e há botão "Voltar para …" quando um asset é exibido com a tool
   client-side ativa).
-- `pickArtifact(job, assetKey)` em `tools/shared.ts` é a única regra de
-  seleção (asset selecionado → primário → primeiro) usada por Viewport,
-  Detalhes, CanvasSourceButton e FloatingActions.
+- `pickArtifact(job, assetKey)` em `tools/shared.ts` continua sendo a única
+  regra de seleção (asset selecionado → primário → primeiro).
+- **CanvasWorkbench** (`components/canvas/CanvasWorkbench.tsx`) organiza o job
+  terminal em três camadas:
+  1. palco principal (`foco`) para o asset selecionado;
+  2. dock inferior de cards quadrados quando há múltiplos assets, usado para
+     navegar entre todos os resultados disponíveis (não existe modo Grade).
 - **Roteamento por tipo de artifact**, não por ID de ferramenta: imagem
-  (galeria/lightbox/compare), áudio (waveform), modelo (viewer 3D com
-  animação embutida) e arquivo (card com download). Assim toda tool nova que
-  produza `image`/`audio`/`model`/`file` já tem preview correto; não adicione
-  branches por `toolId` para isso.
-- Fallbacks de estado: `error` (JobStatusPanel com log), `canceled`/
-  `interrupted`, `done` sem artefatos e carregamento do job — nunca viewport
-  vazio.
-- Viewer 3D: orbit/zoom, grid, auto-rotate, wireframe, esqueleto e reprodução
-  de `gltf.animations` (autoplay, play/pause, seletor quando há mais de um
-  clipe). GLBs sem animação continuam estáticos. Fallback gracioso quando
-  WebGL indisponível (nunca derrubar o app).
-- Em jobs com mídias mistas, o artifact selecionado é o principal; modelos
-  irmãos aparecem em um seletor (`.model-switch`) e imagens irmãs em tira
-  clicável.
-- Alturas: canvas sempre com **cap** (`max-height: calc(100vh - 300px)`) e
-  `.viewport-body` com `padding-bottom: 88px` — a barra flutuante nunca
-  sobrepõe o conteúdo.
+  (lightbox/comparação), áudio (waveform), modelo (viewer 3D com animação
+  embutida) e arquivo (card com download). Extras específicos de ferramenta
+  entram por metadados/contexto (ex.: comparação), nunca duplicando o layout
+  base no `Viewport`.
+- **Cards quadrados de assets**: `ArtifactGallery` + `ArtifactCard`
+  (`components/canvas/ArtifactGallery.tsx`) em proporção `1:1`, com badge de
+  papel (`model`, `preview`, `texture`, `normal-map`, `lod`, `audio`, `file`),
+  seleção destacada, numeração de variação e fallback visual por tipo. Texturas
+  usam fundo xadrez e `contain`; modelos usam thumbnail quando disponível;
+  áudio usa waveform/ícone. Apenas o asset selecionado (e no máximo o par de
+  comparação) cria contexto 3D.
+- **Papéis de artifact**: `Artifact.role` é opcional e preenchido no servidor a
+  partir dos padrões/publicação, com fallback no cliente para jobs antigos.
+  Novos tipos de saída devem declarar `role` em `tools.json`/classificação para
+  aparecerem agrupados corretamente nos cards e comparações.
+- **Comparação antes/depois**: botão `A/B` no palco 2D e grupo `Comparar` no
+  toolbar 3D. Fontes vêm de `getCompareCandidate` (entrada do job via
+  `/api/jobs/:id/inputs/:field` ou job referenciado por `source_job`).
+  - imagens/texturas: cortina arrastável com teclado (`CompareSlider`);
+  - modelos/malhas/LODs/rigs: dois GLBs na mesma cena, com `Lado a lado` ou
+    alternância `A`/`B` e câmera compartilhada;
+  - mídias incompatíveis (ex.: imagem de entrada → modelo 3D) não usam cortina;
+    a referência aparece como card/PiP.
+- **Cluster 3D no canto (nunca no centro)**: `viewer-corner-cluster` no canto
+  superior direito com:
+  - **gizmo de orientação estilo Blender** (`OrientationGizmo`): círculo maior
+    com eixos `X/Y/Z` e `-X/-Y/-Z` clicáveis; clique em eixo anima a câmera para
+    a vista correspondente, arraste dentro do círculo orbita, roda do mouse
+    aproxima/afasta e o centro enquadra a vista. Eixos voltados para trás ficam
+    mais discretos; o gizmo acompanha a câmera em tempo real sem novo contexto
+    WebGL;
+  - **rail vertical de botões pequenos icon-only** abaixo do gizmo
+    (`ViewerControlRail` + `RailButton`), com tooltip e estado ativo:
+    enquadrar, auto-rotação, projeção, shading (`Tx`/`Cl`/`Wire`), grid,
+    ossos, iluminação e comparação A/B; em cenas editáveis também os modos de
+    transformação (gizmo/mover/rotar/escalar, mundo/local, snap) e ações de
+    enquadramento/foco específicas de animação/rig.
+  - O grupo “Visão/Vista” foi removido de todos os viewers: vistas ortogonais
+    são responsabilidade exclusiva do gizmo de orientação. Não usar
+    `SceneToolbar` central sobre modelos; ele fica restrito aos controles 2D do
+    canvas (`A/B` de comparação de imagem).
+- **Preferências do viewport 3D** (`viewerPrefs`) ficam no user state
+  (`ui-state.json`, seção `viewer`) e valem para todos os previews:
+  `auto_rotate`, `skeleton`, `grid`, `lighting`, `shading`, `projection`
+  (e `wireframe` legado). O servidor valida os valores permitidos. Botões só
+  aparecem quando a capacidade existe (ossos só com esqueleto, animação só com
+  clipes).
+- **Cenas 3D compartilham setup**: `components/canvas/viewerStage.ts` aplica
+  iluminação, grid, shading/material override e enquadramento; luzes e grid dos
+  engines (`rigEngine`, `animation/engine.ts`) são marcados com
+  `userData.stageLight`/`stageGrid` para obedecer às mesmas preferências.
+- Alturas: o palco usa o espaço disponível com dock em fluxo (sem sobrepor a
+  barra de ações) e cap de imagem (`max-height: calc(100vh - 250px)` na área de
+  trabalho). A barra flutuante de ações mantém no máximo 2 ações visíveis; as
+  demais ficam em **Mais**.
 - **Barra flutuante de ações**: no máximo **2 ações** visíveis; as demais ficam
   no botão **Mais** (ícone, dropdown acima da barra). Em viewports estreitos os
   botões viram somente ícone e o nome do arquivo some, para a barra nunca sair
   da tela (container query em `.viewport`).
-- Empty state contextual por ferramenta, citando as cadeias possíveis.
+- Empty state contextual por ferramenta, citando as cadeias possíveis; erros,
+  cancelados, sem artefatos e carregamento do job nunca deixam o viewport vazio.
+
+### Estados de carregamento por tipo de asset
+
+Fonte única: `components/canvas/LoadingStage.tsx`
+(`loadingPresetFor` + `AssetLoadingStage`). O loading tem a forma do preview
+final, usa input real quando disponível e nunca é só spinner genérico.
+
+| Contexto | Visual de carregamento |
+|---|---|
+| `audio.speak` / `audio.music` / `audio.effect` | Skeleton de waveform no formato do player (`speak` com pulsos de fala, `effect` irregular, `music` com grade rítmica/camadas). |
+| `image.create` | Palco quadrado com manchas de cor/imagem desfocadas que ganham foco/nitidez em loop; grade de cards skeleton em lotes. |
+| `image.edit` / `model3d.background` | Imagem original real (`ref_image`/input) no palco com linha de comparação percorrendo em loop; lado “depois” recebe blur/contraste/cor. Fallback abstrato se o input não carregar. |
+| `model3d.create` | Palco 3D com grade, câmera orbital e wireframe/pontos procedurais se montando com plano de scan. |
+| `model3d.shape` | Referência de imagem em PiP + silhueta 3D procedural extrudando; imagem borrada/scan. |
+| `model3d.texture` | Shape/modelo de origem (quando disponível) com varredura de textura/luz; fallback em card quadrado xadrez sendo “pintado”. |
+| `mesh.cleanup` | Malha original no canvas 3D com plano/onda de scan e contornos sendo fechados visualmente. |
+| `mesh.lod` | Malha original com anéis/estágios de simplificação progressiva (LOD). |
+| `rig.create` / `rig.manual` | Modelo original no canvas 3D, dessaturado, com esqueleto/juntas sendo desenhados e heatmap de pesos por varredura. |
+| `animation.create` / `animation.retarget` | Modelo alvo com ghost de esqueleto/origem, mini-timeline e rastro de movimento. |
+| Arquivo/genérico | Card skeleton neutro no formato do preview de arquivo. |
+
+Regras obrigatórias:
+
+- `queued`: skeleton em repouso/pulso lento com texto “Na fila”; `running`:
+  animação ativa com mensagem real do job. Não exibir percentual fictício;
+  progresso real só se o backend expor `progress` no snapshot.
+- Transição para o resultado com crossfade curto mantendo dimensões; erro ou
+  cancelamento interrompe a animação e cai no `JobStatusPanel`.
+- Respeitar `prefers-reduced-motion`: versão estática do skeleton + texto de
+  status; acessibilidade com `role="status"`/`aria-live="polite"`.
+- Performance: efeitos 2D em CSS/SVG; efeito 3D usa no máximo um canvas
+  leve/renderer existente; nunca criar WebGL por card.
+- A tela de loading não bloqueia cancelamento na fila/topbar nem navegação.
+- Nova ferramenta deve escolher um `LoadingPresetId` (ou fallback `file`) e,
+  se necessário, definir quais inputs reais alimentam o loading.
 
 ## Fila e histórico (CLI ↔ UI)
 
@@ -209,18 +287,22 @@ Ex.: nova ferramenta de vídeo, ou uma capacidade client-side como Animação:
    (sem GenerateBar, sem resultado) + registro em `tools/index.ts`
    (`TOOL_COMPONENTS`).
 3. **ToolRail**: ícone + nome curto (`ICONS`, `SHORT_NAMES`) — sem grupo.
-4. **Viewport** (`ArtifactViewport`): o viewer é escolhido pelo tipo do
-   artifact (`image`/`audio`/`model`/`file`), não pelo ID da tool. Adicione
-   apenas extras específicos da tool (ex.: compare do `image.edit`). Valide o
-   clique em **cada card** de Assets/Histórico, inclusive com uma tool
-   client-side ativa.
-5. **Cadeias**: se a saída puder alimentar outra ferramenta, adicionar no
+4. **Viewport/Canvas**: o viewer é escolhido pelo tipo do artifact
+   (`image`/`audio`/`model`/`file`), não por ID de tool; use
+   `CanvasWorkbench`/`ArtifactGallery` e só adicione extras via metadados ou
+   `getCompareCandidate`. Defina `Artifact.role` para novas saídas. Valide o
+   clique em cada card (dock, Assets/Histórico) e a comparação A/B quando houver
+   entrada compatível.
+5. **Loading**: escolha o `LoadingPresetId` em `LoadingStage.tsx` (ou fallback
+   `file`) e defina os inputs reais que alimentam o skeleton. Valide `queued`,
+   `running`, reduced motion, fallback sem input e transição para o resultado.
+6. **Cadeias**: se a saída puder alimentar outra ferramenta, adicionar no
    `useArtifactActions` (linha da tabela acima); se aceitar entradas, incluir
    `CanvasSourceButton` no form e garantir que o `accept` do campo
    funcione com drag & drop.
-6. **Mock**: atualizar `src/ui/mock_tool.py` para gerar artifact de teste do
+7. **Mock**: atualizar `src/ui/mock_tool.py` para gerar artifact de teste do
    novo tipo (mantém o dev viável sem runtimes).
-7. **Validar**: `tsc --noEmit`, geração real no dev container, cadeia
+8. **Validar**: `tsc --noEmit`, geração real no dev container, cadeia
    ida-e-volta pela UI (ver `README.md` → Desenvolvimento da UI).
 
 ## Ferramentas client-side (ex.: Animação)
@@ -241,11 +323,11 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 - Presets auxiliares (ex.: mapeamento de ossos) podem ser persistidos no
   workspace em `.aigametools/presets/<tipo>` via endpoints dedicados
   (`/api/presets/bonemap`).
-- **Preferências do viewport 3D** (`auto_rotate`, `wireframe`, `skeleton`) ficam
-  no user state (`ui-state.json`, seção `viewer`) e valem para todos os previews.
-  Os botões só aparecem quando a capacidade existe: rotação/malha com modelo
-  carregado e ossos só quando o GLB tem esqueleto (shape com bones anexados
-  também mostra).
+- **Preferências do viewport 3D** (`auto_rotate`, `skeleton`, `grid`,
+  `lighting`, `shading`, `projection` e `wireframe` legado) ficam no user state
+  (`ui-state.json`, seção `viewer`) e valem para todos os previews. Os botões só
+  aparecem quando a capacidade existe (ossos só quando o GLB tem esqueleto;
+  shape com bones anexados também mostra).
 - Passos 2–5 e 7 do checklist continuam valendo; o passo 6 (mock) não se
   aplica (não há runtime/processo).
 

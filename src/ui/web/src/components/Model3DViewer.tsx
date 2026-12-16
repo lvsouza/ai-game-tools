@@ -4,21 +4,41 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useWorkspace } from "../state/store";
-import { IconRotate, IconBone, IconCube, IconPlay, IconPause } from "./icons";
+import {
+  IconBone,
+  IconCube,
+  IconPause,
+  IconPlay,
+  IconRotate,
+} from "./icons";
+import { OrientationGizmo } from "./OrientationGizmo";
+import {
+  IconCompare,
+  IconFrame,
+  IconGrid,
+  IconSun,
+  RailButton,
+  RailDivider,
+  RailGlyph,
+  ViewerControlRail,
+} from "./ViewerControlRail";
+import {
+  animateCameraSnap,
+  orbitCameraBy,
+  zoomCameraBy,
+  type ViewAxis,
+} from "./canvas/viewerNavigation";
+import {
+  applySceneGrid,
+  applySceneLighting,
+  applyShadingMode,
+  frameObject,
+} from "./canvas/viewerStage";
 
-/**
- * Malhas de shape exportadas só com POSITION chegam sem normais e sem
- * material. Sem isso o material default do glTF (metalness=1) renderiza
- * preto/vazado no three.js — enquanto no Blender aparece normal.
- */
 function prepareMesh(object: THREE.Object3D) {
   const mesh = object as THREE.Mesh;
   if (!mesh.isMesh || !mesh.geometry) return;
-
-  if (!mesh.geometry.attributes.normal) {
-    mesh.geometry.computeVertexNormals();
-  }
-
+  if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   for (const material of materials) {
     const standard = material as THREE.MeshStandardMaterial | undefined;
@@ -32,34 +52,44 @@ function prepareMesh(object: THREE.Object3D) {
   }
 }
 
-function applyWireframe(root: THREE.Object3D | null, enabled: boolean) {
+function countTriangles(root: THREE.Object3D | null) {
+  let tri = 0;
   root?.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    const material = mesh.material as
-      | (THREE.Material & { wireframe?: boolean })
-      | (THREE.Material & { wireframe?: boolean })[]
-      | undefined;
-    if (Array.isArray(material)) {
-      material.forEach((m) => {
-        if (m.wireframe !== undefined) m.wireframe = enabled;
-      });
-    } else if (material?.wireframe !== undefined) {
-      material.wireframe = enabled;
-    }
+    const geometry = (object as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    if (!geometry) return;
+    const position = geometry.attributes.position;
+    tri += geometry.index ? geometry.index.count / 3 : position ? position.count / 3 : 0;
   });
+  return Math.round(tri);
 }
 
 export interface Model3DViewerProps {
   url: string;
   name: string;
+  compareUrl?: string;
+  compareName?: string;
+  chromeless?: boolean;
 }
 
-/** three.js GLB viewer: orbit/zoom, grid, auto-rotate and skeleton overlay. */
-export function Model3DViewer({ url, name }: Model3DViewerProps) {
+type CompareMode = "side" | "a" | "b";
+
+export function Model3DViewer({
+  url,
+  name,
+  compareUrl,
+  compareName,
+  chromeless,
+}: Model3DViewerProps) {
   const { viewerPrefs, setViewerPref } = useWorkspace();
   const mountRef = useRef<HTMLDivElement | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | THREE.OrthographicCamera | null>(null);
+  const perspRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const orthoRef = useRef<THREE.OrthographicCamera | null>(null);
   const rootRef = useRef<THREE.Object3D | null>(null);
+  const compareRootRef = useRef<THREE.Object3D | null>(null);
+  const basePositionsRef = useRef<Map<THREE.Object3D, THREE.Vector3>>(new Map());
   const helpersRef = useRef<THREE.SkeletonHelper[]>([]);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
@@ -75,20 +105,52 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
   const [clips, setClips] = useState<string[]>([]);
   const [activeClip, setActiveClip] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
+  const [compareOn, setCompareOn] = useState(false);
+  const [compareMode, setCompareMode] = useState<CompareMode>("side");
 
-  useEffect(() => {
-    if (controlsRef.current) controlsRef.current.autoRotate = viewerPrefs.auto_rotate;
-  }, [viewerPrefs.auto_rotate]);
-
-  useEffect(() => {
-    applyWireframe(rootRef.current, viewerPrefs.wireframe);
-  }, [viewerPrefs.wireframe]);
-
-  useEffect(() => {
+  const applyViewerPrefs = () => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    applySceneLighting(scene, prefsRef.current.lighting);
+    applySceneGrid(scene, prefsRef.current.grid);
+    applyShadingMode(rootRef.current, prefsRef.current.shading);
+    applyShadingMode(compareRootRef.current, prefsRef.current.shading);
     helpersRef.current.forEach((helper) => {
-      helper.visible = viewerPrefs.skeleton && hasSkin;
+      helper.visible = prefsRef.current.skeleton;
     });
-  }, [viewerPrefs.skeleton, hasSkin]);
+    if (controlsRef.current) {
+      controlsRef.current.autoRotate = prefsRef.current.auto_rotate;
+    }
+  };
+
+  useEffect(() => {
+    applyViewerPrefs();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewerPrefs.auto_rotate, viewerPrefs.skeleton, viewerPrefs.grid, viewerPrefs.lighting, viewerPrefs.shading, hasSkin]);
+
+  useEffect(() => {
+    const p = perspRef.current;
+    const o = orthoRef.current;
+    const controls = controlsRef.current;
+    if (!p || !o || !controls) return;
+    const current = cameraRef.current || p;
+    const next = viewerPrefs.projection === "orthographic" ? o : p;
+    if (current !== next) {
+      next.position.copy(current.position);
+      next.quaternion.copy(current.quaternion);
+      next.up.copy(current.up);
+      if (next === o) {
+        const aspect = current instanceof THREE.PerspectiveCamera ? current.aspect : 1;
+        o.userData.aspect = aspect;
+      } else {
+        p.aspect = (o.userData.aspect as number) || 1;
+        p.updateProjectionMatrix();
+      }
+      controls.object = next;
+      controls.update();
+      cameraRef.current = next;
+    }
+  }, [viewerPrefs.projection]);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -100,22 +162,27 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     setClips([]);
     setActiveClip(null);
     setPlaying(false);
+    setCompareOn(false);
     playingRef.current = true;
 
     const width = mount.clientWidth || 600;
     const height = mount.clientHeight || 400;
-
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.01, 2000);
-    camera.position.set(2.2, 1.6, 2.2);
+    const persp = new THREE.PerspectiveCamera(45, width / height, 0.01, 2000);
+    persp.position.set(2.2, 1.6, 2.2);
+    const ortho = new THREE.OrthographicCamera(-2, 2, 2, -2, 0.01, 2000);
+    ortho.userData.aspect = width / height;
+    ortho.position.copy(persp.position);
+    perspRef.current = persp;
+    orthoRef.current = ortho;
+    cameraRef.current = prefsRef.current.projection === "orthographic" ? ortho : persp;
 
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch (error) {
-      // Sem WebGL (driver ausente, VM, bloqueio do navegador): mostra o erro
-      // e mantém o download acessível em vez de derrubar a aplicação.
       setStatus("error");
       setErrorText(
         `WebGL indisponível neste navegador${
@@ -128,119 +195,107 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
-    // Ambiente neutro: evita que materiais metálicos/default (metalness=1)
-    // fiquem pretos por falta de reflexos, como ocorria com os shapes crus.
     const pmrem = new THREE.PMREMGenerator(renderer);
     const environmentTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
     scene.environment = environmentTarget.texture;
-    scene.environmentIntensity = 0.6;
 
-    const controls = new OrbitControls(camera, renderer.domElement);
+    const controls = new OrbitControls(cameraRef.current, renderer.domElement);
     controls.enableDamping = true;
     controls.autoRotate = prefsRef.current.auto_rotate;
     controls.autoRotateSpeed = 1.6;
     controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
+    ambient.userData.stageLight = "ambient";
+    scene.add(ambient);
     const key = new THREE.DirectionalLight(0xffffff, 2.1);
     key.position.set(3, 5, 2);
+    key.userData.stageLight = "key";
     scene.add(key);
     const rim = new THREE.DirectionalLight(0x7c6cff, 0.8);
     rim.position.set(-4, 2, -3);
+    rim.userData.stageLight = "rim";
     scene.add(rim);
 
     const grid = new THREE.GridHelper(10, 20, 0x2a3142, 0x171d2a);
     grid.position.y = -0.001;
+    grid.userData.stageGrid = true;
     scene.add(grid);
+    applySceneLighting(scene, prefsRef.current.lighting);
+    applySceneGrid(scene, prefsRef.current.grid);
 
     let disposed = false;
-
     const loader = new GLTFLoader();
-    loader.load(
-      url,
-      (gltf) => {
+    const loadOne = (modelUrl: string) => loader.loadAsync(modelUrl);
+
+    (async () => {
+      try {
+        const [gltf, compareGltf] = await Promise.all([
+          loadOne(url),
+          compareUrl ? loadOne(compareUrl) : Promise.resolve(null),
+        ]);
         if (disposed) return;
+
         const root = gltf.scene;
         rootRef.current = root;
+        basePositionsRef.current.set(root, root.position.clone());
         root.traverse(prepareMesh);
         scene.add(root);
-        applyWireframe(root, prefsRef.current.wireframe);
+        applyShadingMode(root, prefsRef.current.shading);
+
+        if (compareGltf) {
+          const compareRoot = compareGltf.scene;
+          compareRootRef.current = compareRoot;
+          basePositionsRef.current.set(compareRoot, compareRoot.position.clone());
+          compareRoot.traverse(prepareMesh);
+          compareRoot.visible = false;
+          scene.add(compareRoot);
+          applyShadingMode(compareRoot, prefsRef.current.shading);
+        }
 
         if (gltf.animations.length > 0) {
           const mixer = new THREE.AnimationMixer(root);
           const actions = new Map<string, THREE.AnimationAction>();
           gltf.animations.forEach((clip, index) => {
             const baseName = clip.name || `Clipe ${index + 1}`;
-            const key = actions.has(baseName) ? `${baseName} (${index + 1})` : baseName;
-            actions.set(key, mixer.clipAction(clip));
+            const keyName = actions.has(baseName) ? `${baseName} (${index + 1})` : baseName;
+            actions.set(keyName, mixer.clipAction(clip));
           });
           mixerRef.current = mixer;
           actionsRef.current = actions;
           const firstKey = Array.from(actions.keys())[0] ?? null;
           activeClipRef.current = firstKey;
-          if (firstKey) {
-            actions.get(firstKey)?.reset().play();
-          }
+          if (firstKey) actions.get(firstKey)?.reset().play();
           setClips(Array.from(actions.keys()));
           setActiveClip(firstKey);
           setPlaying(firstKey !== null);
           playingRef.current = firstKey !== null;
-        } else {
-          mixerRef.current = null;
-          actionsRef.current.clear();
-          activeClipRef.current = null;
-          setClips([]);
-          setActiveClip(null);
-          setPlaying(false);
-          playingRef.current = false;
         }
 
-        // Skeleton helpers (kept invisible until toggled). Os ossos de um GLB
-        // rigado ficam sob a armature, como irmãos da malha — por isso o helper
-        // é criado a partir do root (não do SkinnedMesh), que não os enxergaria.
-        // Também cobre shapes com ossos anexados, mesmo sem skin.
         const helpers: THREE.SkeletonHelper[] = [];
-        const helper = new THREE.SkeletonHelper(root);
-        if (helper.bones.length > 0) {
-          helper.visible = prefsRef.current.skeleton;
-          helper.renderOrder = 999;
-          (helper.material as THREE.LineBasicMaterial).linewidth = 2;
-          helpers.push(helper);
-          scene.add(helper);
-        } else {
-          helper.geometry.dispose();
-          (helper.material as THREE.Material).dispose();
-        }
+        const addHelper = (target: THREE.Object3D) => {
+          const helper = new THREE.SkeletonHelper(target);
+          if (helper.bones.length > 0) {
+            helper.visible = prefsRef.current.skeleton;
+            helper.renderOrder = 999;
+            (helper.material as THREE.LineBasicMaterial).linewidth = 2;
+            helpers.push(helper);
+            scene.add(helper);
+          } else {
+            helper.geometry.dispose();
+            (helper.material as THREE.Material).dispose();
+          }
+        };
+        addHelper(root);
+        if (compareRootRef.current) addHelper(compareRootRef.current);
         helpersRef.current = helpers;
         setHasSkin(helpers.length > 0);
 
-        // Frame the model.
         const box = new THREE.Box3().setFromObject(root);
-        const size = box.getSize(new THREE.Vector3());
-        const center = box.getCenter(new THREE.Vector3());
-        const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const dist = ((maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.6) || 2;
-        camera.position.set(center.x + dist * 0.7, center.y + dist * 0.55, center.z + dist * 0.7);
-        controls.target.copy(center);
-
-        let tri = 0;
-        root.traverse((object) => {
-          const geometry = (object as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
-          if (geometry) {
-            const position = geometry.attributes.position;
-            const count = geometry.index
-              ? geometry.index.count / 3
-              : position
-                ? position.count / 3
-                : 0;
-            tri += count;
-          }
-        });
-        setTriangles(Math.round(tri));
+        frameObject(cameraRef.current || persp, controls, box, new THREE.Vector3(0.7, 0.55, 0.7), 1.6);
+        setTriangles(countTriangles(root));
         setStatus("ready");
-      },
-      undefined,
-      (error) => {
+      } catch (error) {
         if (disposed) return;
         console.error("3D viewer:", error);
         setErrorText(
@@ -248,14 +303,15 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
         );
         setStatus("error");
       }
-    );
+    })();
 
     const resize = () => {
       const w = mount.clientWidth;
       const h = mount.clientHeight;
       if (w === 0 || h === 0) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      persp.aspect = w / h;
+      persp.updateProjectionMatrix();
+      ortho.userData.aspect = w / h;
       renderer.setSize(w, h);
     };
     const observer = new ResizeObserver(resize);
@@ -267,8 +323,19 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
       raf = requestAnimationFrame(animate);
       const delta = Math.min(clock.getDelta(), 0.1);
       controls.update();
+      const activeCamera = cameraRef.current || persp;
+      if (activeCamera === ortho) {
+        const distance = ortho.position.distanceTo(controls.target) || 3;
+        const halfH = Math.max(0.02, distance * Math.tan((22.5 * Math.PI) / 180));
+        const aspect = (ortho.userData.aspect as number) || persp.aspect || 1;
+        ortho.left = -halfH * aspect;
+        ortho.right = halfH * aspect;
+        ortho.top = halfH;
+        ortho.bottom = -halfH;
+        ortho.updateProjectionMatrix();
+      }
       if (playingRef.current) mixerRef.current?.update(delta);
-      renderer.render(scene, camera);
+      renderer.render(scene, activeCamera);
     };
     animate();
 
@@ -288,12 +355,14 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
       environmentTarget.dispose();
       pmrem.dispose();
       renderer.dispose();
-      rootRef.current?.traverse((object) => {
-        const mesh = object as THREE.Mesh;
-        if (mesh.geometry) mesh.geometry.dispose();
-        const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-        if (Array.isArray(material)) material.forEach((m) => m.dispose());
-        else material?.dispose();
+      [rootRef.current, compareRootRef.current].forEach((root) => {
+        root?.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          if (mesh.geometry) mesh.geometry.dispose();
+          const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
+          if (Array.isArray(material)) material.forEach((item) => item.dispose());
+          else material?.dispose();
+        });
       });
       helpersRef.current.forEach((helper) => {
         helper.geometry.dispose();
@@ -301,13 +370,65 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
         helper.removeFromParent();
       });
       rootRef.current = null;
+      compareRootRef.current = null;
+      basePositionsRef.current.clear();
       helpersRef.current = [];
       controlsRef.current = null;
+      sceneRef.current = null;
+      cameraRef.current = null;
+      perspRef.current = null;
+      orthoRef.current = null;
       if (renderer.domElement.parentElement === mount) {
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [url]);
+  }, [url, compareUrl]);
+
+  const visibleRoots = () => {
+    const roots: THREE.Object3D[] = [];
+    if (rootRef.current?.visible) roots.push(rootRef.current);
+    if (compareRootRef.current?.visible) roots.push(compareRootRef.current);
+    return roots;
+  };
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const compareRoot = compareRootRef.current;
+    if (!root) return;
+    const baseRoot = basePositionsRef.current.get(root);
+    const baseCompare = compareRoot ? basePositionsRef.current.get(compareRoot) : null;
+    if (baseRoot) root.position.copy(baseRoot);
+    if (compareRoot && baseCompare) compareRoot.position.copy(baseCompare);
+
+    const activeCompare = compareOn && compareRoot;
+    if (root && compareRoot) {
+      root.visible = !(activeCompare && compareMode === "b");
+      compareRoot.visible = Boolean(activeCompare && compareMode !== "a");
+      if (activeCompare && compareMode === "side") {
+        const boxA = new THREE.Box3().setFromObject(root);
+        const boxB = new THREE.Box3().setFromObject(compareRoot);
+        const sizeA = boxA.getSize(new THREE.Vector3());
+        const sizeB = boxB.getSize(new THREE.Vector3());
+        const centerA = boxA.getCenter(new THREE.Vector3());
+        const centerB = boxB.getCenter(new THREE.Vector3());
+        const gap = Math.max(sizeA.x, sizeB.x, sizeA.z, sizeB.z) * 0.32 + 0.12;
+        const total = sizeA.x + gap + sizeB.x;
+        const targetA = -total / 2 + sizeA.x / 2;
+        const targetB = total / 2 - sizeB.x / 2;
+        if (baseRoot) root.position.x += targetA - centerA.x;
+        if (baseCompare) compareRoot.position.x += targetB - centerB.x;
+      }
+    }
+
+    const scene = sceneRef.current;
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!scene || !camera || !controls) return;
+    const box = new THREE.Box3();
+    visibleRoots().forEach((item) => box.expandByObject(item));
+    if (!box.isEmpty()) frameObject(camera, controls, box, new THREE.Vector3(0.7, 0.55, 0.7), 1.7);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compareOn, compareMode]);
 
   const togglePlayback = () => {
     const next = !playing;
@@ -320,9 +441,7 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     const next = actions.get(key);
     if (!next) return;
     const previousKey = activeClipRef.current;
-    if (previousKey && previousKey !== key) {
-      actions.get(previousKey)?.stop();
-    }
+    if (previousKey && previousKey !== key) actions.get(previousKey)?.stop();
     next.reset().play();
     activeClipRef.current = key;
     playingRef.current = true;
@@ -330,61 +449,178 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
     setPlaying(true);
   };
 
+  const frameCurrent = (direction?: THREE.Vector3) => {
+    const camera = cameraRef.current;
+    const controls = controlsRef.current;
+    if (!camera || !controls) return;
+    const box = new THREE.Box3();
+    visibleRoots().forEach((item) => box.expandByObject(item));
+    frameObject(
+      camera,
+      controls,
+      box,
+      direction || new THREE.Vector3(0.7, 0.55, 0.7),
+      direction ? 1.8 : 1.7
+    );
+  };
+
+  const cycleLighting = () => {
+    const order = ["studio", "neutral", "contrast"] as const;
+    const next = order[(order.indexOf(viewerPrefs.lighting) + 1) % order.length];
+    setViewerPref("lighting", next);
+  };
+
+  const lightingLabel = {
+    studio: "Estúdio",
+    neutral: "Neutro",
+    contrast: "Contraste",
+  }[viewerPrefs.lighting];
+
   return (
-    <div className="viewer3d">
+    <div className={`viewer3d${chromeless ? " chromeless" : ""}`}>
       <div ref={mountRef} style={{ width: "100%", height: "100%" }} />
       {status === "loading" && (
-        <div className="empty-state" style={{ position: "absolute", inset: 0 }}>
+        <div className="empty-state viewer3d-overlay">
           <span className="spinner large" style={{ color: "var(--accent-2)" }} />
           <span>Carregando modelo…</span>
         </div>
       )}
       {status === "error" && (
-        <div className="empty-state" style={{ position: "absolute", inset: 0 }}>
+        <div className="empty-state viewer3d-overlay">
           <IconCube size={30} />
           <span style={{ maxWidth: 320 }}>{errorText}</span>
         </div>
       )}
-      {status === "ready" && (
+      {status === "ready" && !chromeless && (
         <>
-          <div className="viewer3d-toolbar">
-            {clips.length > 0 && (
-              <button
-                type="button"
-                className="icon-btn"
-                title={playing ? "Pausar animação" : "Reproduzir animação"}
-                onClick={togglePlayback}
+          <div className="viewer-corner-cluster">
+            <OrientationGizmo
+              getCamera={() => cameraRef.current}
+              onSnap={(axis: ViewAxis) =>
+                animateCameraSnap(cameraRef.current, controlsRef.current, axis)
+              }
+              onOrbit={(dx, dy) => orbitCameraBy(controlsRef.current, dx, dy)}
+              onZoom={(delta) => zoomCameraBy(cameraRef.current, controlsRef.current, delta)}
+              onReset={() => frameCurrent()}
+            />
+            <ViewerControlRail>
+              <RailButton title="Enquadrar modelo" onClick={() => frameCurrent()}>
+                <IconFrame />
+              </RailButton>
+              <RailButton
+                title="Rotação automática"
+                active={viewerPrefs.auto_rotate}
+                onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
               >
-                {playing ? <IconPause size={15} /> : <IconPlay size={15} />}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`icon-btn${viewerPrefs.auto_rotate ? " active" : ""}`}
-              title="Rotação automática"
-              onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
-            >
-              <IconRotate size={15} />
-            </button>
-            <button
-              type="button"
-              className={`icon-btn${viewerPrefs.wireframe ? " active" : ""}`}
-              title="Malha (wireframe)"
-              onClick={() => setViewerPref("wireframe", !viewerPrefs.wireframe)}
-            >
-              <IconCube size={15} />
-            </button>
-            {hasSkin && (
-              <button
-                type="button"
-                className={`icon-btn${viewerPrefs.skeleton ? " active" : ""}`}
-                title="Mostrar esqueleto"
-                onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
+                <IconRotate size={14} />
+              </RailButton>
+              <RailButton
+                title={
+                  viewerPrefs.projection === "perspective"
+                    ? "Usar projeção ortográfica"
+                    : "Usar projeção perspectiva"
+                }
+                active={viewerPrefs.projection === "orthographic"}
+                onClick={() =>
+                  setViewerPref(
+                    "projection",
+                    viewerPrefs.projection === "perspective" ? "orthographic" : "perspective"
+                  )
+                }
               >
-                <IconBone size={15} />
-              </button>
-            )}
+                <RailGlyph>{viewerPrefs.projection === "perspective" ? "P" : "O"}</RailGlyph>
+              </RailButton>
+              <RailDivider />
+              <RailButton
+                title="Texturizado"
+                active={viewerPrefs.shading === "textured"}
+                onClick={() => setViewerPref("shading", "textured")}
+              >
+                <RailGlyph>Tx</RailGlyph>
+              </RailButton>
+              <RailButton
+                title="Clay / neutro"
+                active={viewerPrefs.shading === "clay"}
+                onClick={() => setViewerPref("shading", "clay")}
+              >
+                <RailGlyph>Cl</RailGlyph>
+              </RailButton>
+              <RailButton
+                title="Wireframe"
+                active={viewerPrefs.shading === "wireframe"}
+                onClick={() => setViewerPref("shading", "wireframe")}
+              >
+                <IconCube size={14} />
+              </RailButton>
+              <RailDivider />
+              <RailButton
+                title="Grade"
+                active={viewerPrefs.grid}
+                onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
+              >
+                <IconGrid />
+              </RailButton>
+              {hasSkin && (
+                <RailButton
+                  title="Mostrar esqueleto"
+                  active={viewerPrefs.skeleton}
+                  onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
+                >
+                  <IconBone size={14} />
+                </RailButton>
+              )}
+              <RailButton title={`Iluminação: ${lightingLabel}`} onClick={cycleLighting}>
+                <IconSun />
+              </RailButton>
+              {clips.length > 0 && (
+                <RailButton
+                  title={playing ? "Pausar animação" : "Reproduzir animação"}
+                  active={playing}
+                  onClick={togglePlayback}
+                >
+                  {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+                </RailButton>
+              )}
+              {compareUrl && (
+                <>
+                  <RailDivider />
+                  <RailButton
+                    title="Comparar com a origem"
+                    active={compareOn}
+                    onClick={() => setCompareOn((value) => !value)}
+                  >
+                    <IconCompare />
+                  </RailButton>
+                  {compareOn && (
+                    <>
+                      <RailButton
+                        title="Lado a lado"
+                        active={compareMode === "side"}
+                        onClick={() => setCompareMode("side")}
+                      >
+                        <RailGlyph>AB</RailGlyph>
+                      </RailButton>
+                      <RailButton
+                        title={`Mostrar antes: ${compareName || "origem"}`}
+                        active={compareMode === "a"}
+                        onClick={() => setCompareMode("a")}
+                      >
+                        <RailGlyph>A</RailGlyph>
+                      </RailButton>
+                      <RailButton
+                        title={`Mostrar depois: ${name}`}
+                        active={compareMode === "b"}
+                        onClick={() => setCompareMode("b")}
+                      >
+                        <RailGlyph>B</RailGlyph>
+                      </RailButton>
+                    </>
+                  )}
+                </>
+              )}
+            </ViewerControlRail>
           </div>
+
           <div className="viewer-status">
             <span>{name}</span>
             {clips.length > 1 && activeClip && (
@@ -404,20 +640,26 @@ export function Model3DViewer({ url, name }: Model3DViewerProps) {
             )}
             {clips.length === 1 && activeClip && (
               <>
-                <span style={{ opacity: 0.5 }}>·</span>
+                <span className="status-sep">·</span>
                 <span>{activeClip}</span>
               </>
             )}
             {triangles !== null && (
               <>
-                <span style={{ opacity: 0.5 }}>·</span>
+                <span className="status-sep">·</span>
                 <span>{triangles.toLocaleString("pt-BR")} faces</span>
               </>
             )}
-            {hasSkin && viewerPrefs.skeleton && (
+            {compareOn && compareUrl && (
               <>
-                <span style={{ opacity: 0.5 }}>·</span>
-                <span>esqueleto visível</span>
+                <span className="status-sep">·</span>
+                <span>
+                  {compareMode === "side"
+                    ? `A: ${compareName || "origem"} / B: ${name}`
+                    : compareMode === "a"
+                      ? `A: ${compareName || "origem"}`
+                      : `B: ${name}`}
+                </span>
               </>
             )}
           </div>

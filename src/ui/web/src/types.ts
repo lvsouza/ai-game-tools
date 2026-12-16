@@ -98,10 +98,18 @@ export interface ToolCategory {
   tools: string[];
 }
 
+export type ViewerLighting = "studio" | "neutral" | "contrast";
+export type ViewerShading = "textured" | "clay" | "wireframe";
+export type ViewerProjection = "perspective" | "orthographic";
+
 export interface ViewerPrefs {
   auto_rotate: boolean;
   wireframe: boolean;
   skeleton: boolean;
+  grid: boolean;
+  lighting: ViewerLighting;
+  shading: ViewerShading;
+  projection: ViewerProjection;
 }
 
 export interface UiState {
@@ -221,6 +229,8 @@ export interface Artifact {
   primary?: boolean;
   /** Arquivo interno (relatórios/metadados): oculto na biblioteca de Assets. */
   internal?: boolean;
+  /** Papel semântico do artefato no preview (model, preview, texture, normal-map...). */
+  role?: string | null;
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";

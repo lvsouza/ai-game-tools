@@ -1,9 +1,8 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormPair, FormSection } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 
-/** Falar (TTS) — configuração do estúdio de voz (Piper). */
 export function SpeakTool() {
   const tool = useTool("audio.speak");
   const { getValue, setValue } = useWorkspace();
@@ -19,8 +18,8 @@ export function SpeakTool() {
         counter
       />
 
-      <SettingsCard title="Voz">
-        <div className="field-row">
+      <FormSection title="Voz">
+        <FormPair>
           <FieldRenderer
             field={fields.language}
             value={getValue(tool.id, "language")}
@@ -31,13 +30,13 @@ export function SpeakTool() {
             value={getValue(tool.id, "voice")}
             onChange={(value) => setValue(tool.id, "voice", value)}
           />
-        </div>
+        </FormPair>
         <FieldRenderer
           field={fields.length_scale}
           value={getValue(tool.id, "length_scale")}
           onChange={(value) => setValue(tool.id, "length_scale", value)}
         />
-      </SettingsCard>
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

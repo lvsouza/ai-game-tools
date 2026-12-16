@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useJobDetail } from "../hooks/useJobDetail";
 import { useWorkspace } from "../state/store";
-import { formatDateTime, formatSize } from "../api/client";
+import { formatDateTime } from "../api/client";
 import { iconFor } from "./ToolRail";
 import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
-import { WaveformPlayer } from "./WaveformPlayer";
-import { AudioPlayer } from "./AudioPlayer";
-import { CompareSlider } from "./CompareSlider";
-import { ImageArtifact } from "./ImageViewer";
-import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import {
   IconChevronLeft,
-  IconCube,
   IconDownload,
   IconEye,
-  IconFile,
   IconInfo,
   IconMenu,
   IconSparkles,
@@ -24,13 +17,17 @@ import {
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { assetName, jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
+import { CanvasWorkbench } from "./canvas/CanvasWorkbench";
+import { AssetLoadingStage } from "./canvas/LoadingStage";
+import { buildLoadingInputs } from "./canvas/jobContext";
 
 /**
  * O viewport central é a área principal de trabalho: fundo escuro full-bleed,
  * conteúdo específico por ferramenta e estados claros (vazio, processando, pronto).
  */
 export function Viewport() {
-  const { toolId, selectedJobId, selectedAssetKey, selectJob, config } = useWorkspace();
+  const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs } =
+    useWorkspace();
   const job = useJobDetail(selectedJobId);
   const visible = useMemo(() => (job ? visibleArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
@@ -41,6 +38,10 @@ export function Viewport() {
   const viewedTool = config?.tools?.[job?.tool || ""] || tool;
   const Icon = iconFor(toolId || "", tool?.ui?.icon);
   const clientToolActive = tool?.ui?.client === true;
+  const loadingInputs = useMemo(
+    () => (job ? buildLoadingInputs(job, config, jobs, getFile) : {}),
+    [job, config, jobs, getFile]
+  );
 
   if (toolId === "rig.manual" && !selectedJobId) {
     return <ManualRigWorkspace />;
@@ -84,13 +85,16 @@ export function Viewport() {
       )}
 
       {job && !isTerminal(job.status) && (
-        <div className="viewport-busy">
-          <span className="spinner large" />
-          <p style={{ fontWeight: 600 }}>
-            {job.status === "queued" ? "Aguardando na fila" : "Gerando…"}
-          </p>
-          <p className="muted" style={{ fontSize: 12.5 }}>
-            {viewedTool?.label} · job {job.id} — você pode usar outras ferramentas enquanto isso
+        <div className="canvas-loading-host">
+          <AssetLoadingStage
+            toolId={job.tool}
+            label={viewedTool?.label || job.label || job.tool}
+            message={job.status === "queued" ? "Aguardando na fila" : "Gerando…"}
+            status={job.status === "queued" ? "queued" : "running"}
+            inputs={loadingInputs}
+          />
+          <p className="canvas-loading-note">
+            job {job.id} — você pode usar outras ferramentas enquanto isso
           </p>
         </div>
       )}
@@ -128,7 +132,7 @@ export function Viewport() {
       )}
 
       {job && isTerminal(job.status) && job.status === "done" && visible.length > 0 && (
-        <ArtifactViewport job={job} artifact={selectedArtifact} />
+        <CanvasWorkbench job={job} artifact={selectedArtifact} />
       )}
 
       {job && isTerminal(job.status) && (
@@ -224,186 +228,6 @@ function emptyHint(toolId: string | null): string {
     default:
       return "Configure a ferramenta à esquerda e clique em Gerar.";
   }
-}
-
-function ModelSwitch({
-  models,
-  selectedUrl,
-  onSelect,
-}: {
-  models: Artifact[];
-  selectedUrl?: string;
-  onSelect: (artifact: Artifact) => void;
-}) {
-  return (
-    <div className="model-switch" role="tablist" aria-label="Modelos do job">
-      {models.map((model) => (
-        <button
-          key={model.url}
-          type="button"
-          role="tab"
-          aria-selected={model.url === selectedUrl}
-          className={`model-switch-item${model.url === selectedUrl ? " active" : ""}`}
-          title={assetName(model)}
-          onClick={() => onSelect(model)}
-        >
-          <IconCube size={13} />
-          <span>{assetName(model)}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function ArtifactViewport({
-  job,
-  artifact,
-}: {
-  job: JobSnapshot;
-  artifact: Artifact | null;
-}) {
-  const { getFile, selectJob } = useWorkspace();
-  const artifacts = useMemo(() => visibleArtifacts(job), [job]);
-  const images = useMemo(
-    () => artifacts.filter((item) => item.type === "image"),
-    [artifacts]
-  );
-  const audioList = useMemo(
-    () => artifacts.filter((item) => item.type === "audio"),
-    [artifacts]
-  );
-  const models = useMemo(
-    () => artifacts.filter((item) => item.type === "model"),
-    [artifacts]
-  );
-  const selected = artifact || artifacts.find((item) => item.primary) || artifacts[0] || null;
-
-  if (!selected) {
-    return (
-      <div className="viewport-body">
-        <p className="hint">Nenhum artefato disponível para este job.</p>
-      </div>
-    );
-  }
-
-  const selectAsset = (next: Artifact) =>
-    selectJob(job.id, { switchTool: false, assetKey: `${job.id}:${next.url}` });
-
-  if (selected.type === "image") {
-    const isEdit = job.tool === "image.edit";
-    const jobReference = isEdit ? job.values?.ref_image : undefined;
-    const original =
-      typeof jobReference === "string" && jobReference.trim()
-        ? `/api/jobs/${encodeURIComponent(job.id)}/inputs/ref_image`
-        : isEdit
-          ? getFile("image.edit", "ref_image")?.blobUrl
-          : undefined;
-    return (
-      <div className="viewport-body">
-        {original ? (
-          <div className="viewport-stage">
-            <CompareSlider beforeUrl={original} afterUrl={selected.url} />
-          </div>
-        ) : (
-          <div className="viewport-stage">
-            <ImageArtifact artifact={selected} />
-          </div>
-        )}
-        {isEdit && !original && (
-          <p className="hint" style={{ textAlign: "center" }}>
-            Carregue a imagem original novamente (ou selecione outro job em Assets) para comparar antes/depois.
-          </p>
-        )}
-        {images.length > 1 && (
-          <div className="gallery-grid">
-            {images.map((image, position) => (
-              <button
-                key={image.url}
-                type="button"
-                className={`gallery-thumb${image.url === selected.url ? " active" : ""}`}
-                title={assetName(image)}
-                onClick={() => selectAsset(image)}
-              >
-                <img src={image.url} alt={assetName(image)} loading="lazy" draggable={false} />
-                <span className="idx">{position + 1}</span>
-              </button>
-            ))}
-          </div>
-        )}
-        {models.length > 0 && (
-          <ModelSwitch models={models} onSelect={selectAsset} />
-        )}
-      </div>
-    );
-  }
-
-  if (selected.type === "audio") {
-    const others = audioList.filter((item) => item.url !== selected.url);
-    return (
-      <div className="viewport-body">
-        <div className="viewport-audio">
-          <WaveformPlayer artifact={selected} />
-          {others.length > 0 && (
-            <div className="audio-list">
-              {others.map((item, index) => (
-                <AudioPlayer key={item.url} artifact={item} index={index + 2} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  if (selected.type === "model") {
-    return (
-      <div className="viewport-body">
-        <div className="viewport-stage">
-          <LazyModel3DViewer url={selected.url} name={assetName(selected)} />
-        </div>
-        {models.length > 1 && (
-          <ModelSwitch models={models} selectedUrl={selected.url} onSelect={selectAsset} />
-        )}
-        {images.length > 0 && (
-          <div className="viewport-strip">
-            {images.map((image) => (
-              <button
-                key={image.url}
-                type="button"
-                className="strip-thumb"
-                title={assetName(image)}
-                onClick={() => selectAsset(image)}
-              >
-                <img src={image.url} alt={assetName(image)} loading="lazy" draggable={false} />
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="viewport-body">
-      <div className="artifact-file-preview">
-        <span className="afp-icon">
-          <IconFile size={34} />
-        </span>
-        <div className="afp-info">
-          <strong>{assetName(selected)}</strong>
-          <span>
-            {selected.mime || selected.type} · {formatSize(selected.size)}
-          </span>
-        </div>
-        <a className="btn subtle small" href={`${selected.url}?download=1`} download>
-          <IconDownload size={14} /> Baixar
-        </a>
-      </div>
-      {models.length > 0 && (
-        <ModelSwitch models={models} onSelect={selectAsset} />
-      )}
-    </div>
-  );
 }
 
 /** Floating action bar over the viewport: contextual chains + download + detalhes. */

@@ -7,23 +7,24 @@ import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
 import { IconAnimation, IconBone, IconCube, IconPause, IconPlay, IconRotate } from "./icons";
-
-function applyWireframe(root: THREE.Object3D | null, enabled: boolean) {
-  root?.traverse((object) => {
-    const mesh = object as THREE.Mesh;
-    const material = mesh.material as
-      | (THREE.Material & { wireframe?: boolean })
-      | (THREE.Material & { wireframe?: boolean })[]
-      | undefined;
-    if (Array.isArray(material)) {
-      material.forEach((m) => {
-        if (m.wireframe !== undefined) m.wireframe = enabled;
-      });
-    } else if (material?.wireframe !== undefined) {
-      material.wireframe = enabled;
-    }
-  });
-}
+import { OrientationGizmo } from "./OrientationGizmo";
+import {
+  IconFrame,
+  IconGrid,
+  IconSun,
+  RailButton,
+  RailDivider,
+  RailGlyph,
+  ViewerControlRail,
+} from "./ViewerControlRail";
+import { AssetLoadingStage } from "./canvas/LoadingStage";
+import { applySceneGrid, applySceneLighting, applyShadingMode } from "./canvas/viewerStage";
+import {
+  animateCameraSnap,
+  orbitCameraBy,
+  zoomCameraBy,
+  type ViewAxis,
+} from "./canvas/viewerNavigation";
 
 /**
  * Viewport da ferramenta Animação: renderiza a cena do motor (clone do rig +
@@ -107,27 +108,6 @@ export function AnimationWorkspace() {
 
   const frameBoth = () => {
     frameBox(currentSceneBox());
-  };
-
-  const setCameraView = (view: "front" | "side" | "top") => {
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    if (!camera || !controls) return;
-    const box = currentSceneBox();
-    if (box.isEmpty()) return;
-    const size = box.getSize(new THREE.Vector3());
-    const center = box.getCenter(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z) || 1;
-    const dist = (maxDim / (2 * Math.tan((camera.fov * Math.PI) / 360))) * 1.6 || 2;
-    const direction =
-      view === "front"
-        ? new THREE.Vector3(0.7, 0.25, 1.2)
-        : view === "side"
-          ? new THREE.Vector3(1.2, 0.25, 0.15)
-          : new THREE.Vector3(0.001, 1.4, 0.001);
-    camera.position.copy(center).add(direction.normalize().multiplyScalar(dist));
-    controls.target.copy(center);
-    controls.update();
   };
 
   const focusSelectedBone = () => {
@@ -260,8 +240,14 @@ export function AnimationWorkspace() {
   }, [viewerPrefs.auto_rotate]);
 
   useEffect(() => {
-    applyWireframe(animationEngine.previewRoot, viewerPrefs.wireframe);
-  }, [viewerPrefs.wireframe, state.previewVersion]);
+    applyShadingMode(animationEngine.previewRoot, viewerPrefs.shading);
+    applyShadingMode(animationEngine.getSourceGhostRoot(), viewerPrefs.shading);
+  }, [viewerPrefs.shading, state.previewVersion]);
+
+  useEffect(() => {
+    applySceneLighting(animationEngine.scene, viewerPrefs.lighting);
+    applySceneGrid(animationEngine.scene, viewerPrefs.grid);
+  }, [viewerPrefs.lighting, viewerPrefs.grid]);
 
   useEffect(() => {
     const root = animationEngine.previewRoot;
@@ -473,9 +459,14 @@ export function AnimationWorkspace() {
       )}
 
       {state.status === "loading" && (
-        <div className="anim-overlay">
-          <span className="spinner large" />
-          <p>{state.message || "Carregando…"}</p>
+        <div className="anim-loading-overlay">
+          <AssetLoadingStage
+            toolId="animation.create"
+            label="Animação"
+            message={state.message || "Carregando…"}
+            status="running"
+            inputs={{ modelUrl: state.targetUrl || undefined }}
+          />
         </div>
       )}
 
@@ -486,107 +477,144 @@ export function AnimationWorkspace() {
       )}
 
       {state.targetBones.length > 0 && state.status !== "loading" && !webglError && (
-        <div className="viewer3d-toolbar" style={{ zIndex: 5 }}>
-          <button
-            type="button"
-            className={`icon-btn${viewerPrefs.auto_rotate ? " active" : ""}`}
-            title="Rotação automática"
-            onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
-          >
-            <IconRotate size={15} />
-          </button>
-          <button
-            type="button"
-            className={`icon-btn${viewerPrefs.wireframe ? " active" : ""}`}
-            title="Malha (wireframe)"
-            onClick={() => setViewerPref("wireframe", !viewerPrefs.wireframe)}
-          >
-            <IconCube size={15} />
-          </button>
-          {hasBones && (
-            <button
-              type="button"
-              className={`icon-btn${state.showTargetSkeleton ? " active" : ""}`}
-              title={state.showTargetSkeleton ? "Ocultar esqueleto do alvo" : "Mostrar esqueleto do alvo"}
-              onClick={() => animationEngine.setShowTargetSkeleton(!state.showTargetSkeleton)}
-            >
-              <IconBone size={15} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {state.targetBones.length > 0 && state.status !== "loading" && !webglError && (
-        <div className="anim-camera-toolbar">
-          <div className="anim-toolbar-group">
-            <span>Vista</span>
-            <button type="button" onClick={frameTarget} title="Enquadrar modelo alvo">Alvo</button>
-            <button
-              type="button"
-              onClick={frameSource}
-              disabled={!state.showSourceGhost || state.sourceBones.length === 0}
+        <div className="viewer-corner-cluster">
+          <OrientationGizmo
+            getCamera={() => cameraRef.current}
+            onSnap={(axis: ViewAxis) =>
+              animateCameraSnap(cameraRef.current, controlsRef.current, axis)
+            }
+            onOrbit={(dx, dy) => orbitCameraBy(controlsRef.current, dx, dy)}
+            onZoom={(delta) => zoomCameraBy(cameraRef.current, controlsRef.current, delta)}
+            onReset={frameBoth}
+          />
+          <ViewerControlRail>
+            <RailButton title="Enquadrar modelo alvo" onClick={frameTarget}>
+              <IconFrame />
+            </RailButton>
+            <RailButton
               title="Enquadrar esqueleto de origem"
+              disabled={!state.showSourceGhost || state.sourceBones.length === 0}
+              onClick={frameSource}
             >
-              Origem
-            </button>
-            <button type="button" onClick={frameBoth} title="Enquadrar alvo e origem">Ambos</button>
-            <button type="button" onClick={() => setCameraView("front")} title="Vista frontal">Frente</button>
-            <button type="button" onClick={() => setCameraView("side")} title="Vista lateral">Lado</button>
-            <button type="button" onClick={() => setCameraView("top")} title="Vista superior">Topo</button>
-            <button
-              type="button"
-              onClick={focusSelectedBone}
-              disabled={!state.selectedSourceBone && !state.selectedTargetBone}
+              <RailGlyph>Or</RailGlyph>
+            </RailButton>
+            <RailButton title="Enquadrar alvo e origem" onClick={frameBoth}>
+              <RailGlyph>Am</RailGlyph>
+            </RailButton>
+            <RailButton
               title="Focar o osso selecionado"
+              disabled={!state.selectedSourceBone && !state.selectedTargetBone}
+              onClick={focusSelectedBone}
             >
-              Foco
-            </button>
-          </div>
-          {state.sourceBones.length > 0 && state.showSourceGhost && (
-            <div className="anim-toolbar-group">
-              <span>Gizmo</span>
-              <button
-                type="button"
-                className={gizmoMode === "translate" ? "active" : ""}
-                onClick={() => setGizmoMode(gizmoMode === "translate" ? null : "translate")}
-                title="Mover origem (G)"
+              <RailGlyph>Fo</RailGlyph>
+            </RailButton>
+            <RailDivider />
+            <RailButton
+              title="Rotação automática"
+              active={viewerPrefs.auto_rotate}
+              onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
+            >
+              <IconRotate size={14} />
+            </RailButton>
+            <RailButton
+              title="Texturizado"
+              active={viewerPrefs.shading === "textured"}
+              onClick={() => setViewerPref("shading", "textured")}
+            >
+              <RailGlyph>Tx</RailGlyph>
+            </RailButton>
+            <RailButton
+              title="Clay / neutro"
+              active={viewerPrefs.shading === "clay"}
+              onClick={() => setViewerPref("shading", "clay")}
+            >
+              <RailGlyph>Cl</RailGlyph>
+            </RailButton>
+            <RailButton
+              title="Wireframe"
+              active={viewerPrefs.shading === "wireframe"}
+              onClick={() => setViewerPref("shading", "wireframe")}
+            >
+              <IconCube size={14} />
+            </RailButton>
+            <RailButton
+              title="Grade"
+              active={viewerPrefs.grid}
+              onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
+            >
+              <IconGrid />
+            </RailButton>
+            {hasBones && (
+              <RailButton
+                title={state.showTargetSkeleton ? "Ocultar esqueleto do alvo" : "Mostrar esqueleto do alvo"}
+                active={state.showTargetSkeleton}
+                onClick={() => animationEngine.setShowTargetSkeleton(!state.showTargetSkeleton)}
               >
-                Mover
-              </button>
-              <button
-                type="button"
-                className={gizmoMode === "rotate" ? "active" : ""}
-                onClick={() => setGizmoMode(gizmoMode === "rotate" ? null : "rotate")}
-                title="Rotacionar origem (R)"
-              >
-                Rotar
-              </button>
-              <button
-                type="button"
-                className={gizmoMode === "scale" ? "active" : ""}
-                onClick={() => setGizmoMode(gizmoMode === "scale" ? null : "scale")}
-                title="Escalar origem (S)"
-              >
-                Escalar
-              </button>
-              <button
-                type="button"
-                className={gizmoSpace === "local" ? "active" : ""}
-                onClick={() => setGizmoSpace(gizmoSpace === "world" ? "local" : "world")}
-                title="Alternar espaço do gizmo (mundo/local)"
-              >
-                {gizmoSpace === "world" ? "Mundo" : "Local"}
-              </button>
-              <button
-                type="button"
-                className={gizmoSnap ? "active" : ""}
-                onClick={() => setGizmoSnap((value) => !value)}
-                title="Snap do gizmo (0.1 / 15° / 10%)"
-              >
-                Snap
-              </button>
-            </div>
-          )}
+                <IconBone size={14} />
+              </RailButton>
+            )}
+            <RailButton
+              title={`Iluminação: ${{ studio: "Estúdio", neutral: "Neutro", contrast: "Contraste" }[viewerPrefs.lighting]}`}
+              onClick={() => {
+                const order = ["studio", "neutral", "contrast"] as const;
+                const next = order[(order.indexOf(viewerPrefs.lighting) + 1) % order.length];
+                setViewerPref("lighting", next);
+              }}
+            >
+              <IconSun />
+            </RailButton>
+            <RailButton
+              title={playing ? "Pausar" : "Reproduzir"}
+              active={playing}
+              disabled={!activeClip}
+              onClick={() => {
+                animationEngine.togglePlay();
+                setPlaying(animationEngine.playing);
+              }}
+            >
+              {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+            </RailButton>
+            {state.sourceBones.length > 0 && state.showSourceGhost && (
+              <>
+                <RailDivider />
+                <RailButton
+                  title="Mover origem (G)"
+                  active={gizmoMode === "translate"}
+                  onClick={() => setGizmoMode(gizmoMode === "translate" ? null : "translate")}
+                >
+                  <RailGlyph>Mv</RailGlyph>
+                </RailButton>
+                <RailButton
+                  title="Rotacionar origem (R)"
+                  active={gizmoMode === "rotate"}
+                  onClick={() => setGizmoMode(gizmoMode === "rotate" ? null : "rotate")}
+                >
+                  <RailGlyph>Rt</RailGlyph>
+                </RailButton>
+                <RailButton
+                  title="Escalar origem (S)"
+                  active={gizmoMode === "scale"}
+                  onClick={() => setGizmoMode(gizmoMode === "scale" ? null : "scale")}
+                >
+                  <RailGlyph>Sc</RailGlyph>
+                </RailButton>
+                <RailButton
+                  title="Alternar espaço do gizmo (mundo/local)"
+                  active={gizmoSpace === "local"}
+                  onClick={() => setGizmoSpace(gizmoSpace === "world" ? "local" : "world")}
+                >
+                  <RailGlyph>{gizmoSpace === "world" ? "W" : "L"}</RailGlyph>
+                </RailButton>
+                <RailButton
+                  title="Snap do gizmo (0.1 / 15° / 10%)"
+                  active={gizmoSnap}
+                  onClick={() => setGizmoSnap((value) => !value)}
+                >
+                  <RailGlyph>Sn</RailGlyph>
+                </RailButton>
+              </>
+            )}
+          </ViewerControlRail>
         </div>
       )}
 

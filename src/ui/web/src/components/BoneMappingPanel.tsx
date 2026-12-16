@@ -4,6 +4,7 @@ import { useAnimationState } from "../animation/useAnimation";
 import { api, type BonePreset } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { IconEye, IconRefresh, IconTrash } from "./icons";
+import { Tabs } from "./FormControls";
 
 function orderBoneInfo(info: BoneInfo[]): BoneInfo[] {
   const names = new Set(info.map((bone) => bone.name));
@@ -251,26 +252,15 @@ export function BoneMappingPanel() {
         </div>
       )}
 
-      <div className="anim-tabs" role="tablist" aria-label="Lado do mapeamento">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "source"}
-          className={`assets-tab${tab === "source" ? " active" : ""}`}
-          onClick={() => setTab("source")}
-        >
-          Origem ({state.sourceBones.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "target"}
-          className={`assets-tab${tab === "target" ? " active" : ""}`}
-          onClick={() => setTab("target")}
-        >
-          Destino ({state.targetBones.length})
-        </button>
-      </div>
+      <Tabs
+        tabs={[
+          { id: "source", label: `Origem (${state.sourceBones.length})` },
+          { id: "target", label: `Destino (${state.targetBones.length})` },
+        ]}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Lado do mapeamento"
+      />
 
       <input
         type="text"

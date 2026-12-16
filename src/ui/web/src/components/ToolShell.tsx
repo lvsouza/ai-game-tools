@@ -1,17 +1,50 @@
 import type { ReactNode } from "react";
 
-interface SettingsCardProps {
-  title?: string;
+interface FormSectionProps {
+  title?: ReactNode;
+  description?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
-  cols?: 1 | 2;
+  className?: string;
 }
 
-/** Card grouping primary configuration controls. */
-export function SettingsCard({ title, children, cols }: SettingsCardProps) {
+export function FormSection({
+  title,
+  description,
+  action,
+  children,
+  className,
+}: FormSectionProps) {
   return (
-    <section className="settings-card">
-      {title && <span className="section-title">{title}</span>}
-      {cols === 2 ? <div className="field-row">{children}</div> : children}
+    <section className={`form-section${className ? ` ${className}` : ""}`}>
+      {(title || action) && (
+        <div className="form-section-head">
+          <div className="form-section-titles">
+            {title && <span className="section-title">{title}</span>}
+            {description && <p className="form-section-description">{description}</p>}
+          </div>
+          {action && <div className="form-section-action">{action}</div>}
+        </div>
+      )}
+      <div className="form-section-body">{children}</div>
     </section>
   );
+}
+
+interface FormPairProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function FormPair({ children, className }: FormPairProps) {
+  return <div className={`field-pair${className ? ` ${className}` : ""}`}>{children}</div>;
+}
+
+interface FormActionsProps {
+  children: ReactNode;
+  className?: string;
+}
+
+export function FormActions({ children, className }: FormActionsProps) {
+  return <div className={`form-actions${className ? ` ${className}` : ""}`}>{children}</div>;
 }

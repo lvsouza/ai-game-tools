@@ -41,7 +41,7 @@ interface WorkspaceContextValue {
   setRandomSeed: (toolId: string, value: boolean) => void;
 
   viewerPrefs: ViewerPrefs;
-  setViewerPref: (key: keyof ViewerPrefs, value: boolean) => void;
+  setViewerPref: <K extends keyof ViewerPrefs>(key: K, value: ViewerPrefs[K]) => void;
 
   jobs: JobSummary[];
   refreshJobs: () => Promise<void>;
@@ -87,6 +87,10 @@ const DEFAULT_VIEWER_PREFS: ViewerPrefs = {
   auto_rotate: true,
   wireframe: false,
   skeleton: false,
+  grid: true,
+  lighting: "studio",
+  shading: "textured",
+  projection: "perspective",
 };
 
 function readStorage(key: string): string | null {
@@ -244,10 +248,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     void api.updateUiState({ random_seed: { [id]: value } }).catch(() => undefined);
   }, []);
 
-  const setViewerPref = useCallback((key: keyof ViewerPrefs, value: boolean) => {
-    setViewerPrefs((current) => ({ ...current, [key]: value }));
-    void api.updateUiState({ viewer: { [key]: value } }).catch(() => undefined);
-  }, []);
+  const setViewerPref = useCallback(
+    <K extends keyof ViewerPrefs>(key: K, value: ViewerPrefs[K]) => {
+      setViewerPrefs((current) => ({ ...current, [key]: value }));
+      void api.updateUiState({ viewer: { [key]: value } as Partial<ViewerPrefs> }).catch(
+        () => undefined
+      );
+    },
+    []
+  );
 
   const toggleFavorite = useCallback(
     (jobId: string) => {

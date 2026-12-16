@@ -1,10 +1,9 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 
-/** Música — configuração de composição (ACE-Step). */
 export function MusicTool() {
   const tool = useTool("audio.music");
   const { getValue, setValue } = useWorkspace();
@@ -26,40 +25,36 @@ export function MusicTool() {
         minRows={3}
       />
 
-      <SettingsCard title="Referência musical">
+      <FormSection title="Referência musical">
         <UploadArea toolId={tool.id} field={fields.reference_audio} compact label="Áudio de referência" />
-        <p className="hint" style={{ marginTop: -6 }}>
+        <p className="hint">
           A composição segue o estilo/ritmo do áudio de referência (enviado de Falar ou Sound
           Effect, ou escolhido aqui).
         </p>
-      </SettingsCard>
+      </FormSection>
 
-      <SettingsCard title="Composição">
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.duration}
-            value={getValue(tool.id, "duration")}
-            onChange={(value) => setValue(tool.id, "duration", value)}
-          />
-          <FieldRenderer
-            field={fields.count}
-            value={getValue(tool.id, "count")}
-            onChange={(value) => setValue(tool.id, "count", value)}
-          />
-        </div>
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.instrumental}
-            value={getValue(tool.id, "instrumental")}
-            onChange={(value) => setValue(tool.id, "instrumental", value)}
-          />
-          <FieldRenderer
-            field={fields.format}
-            value={getValue(tool.id, "format")}
-            onChange={(value) => setValue(tool.id, "format", value)}
-          />
-        </div>
-      </SettingsCard>
+      <FormSection title="Composição">
+        <FieldRenderer
+          field={fields.duration}
+          value={getValue(tool.id, "duration")}
+          onChange={(value) => setValue(tool.id, "duration", value)}
+        />
+        <FieldRenderer
+          field={fields.count}
+          value={getValue(tool.id, "count")}
+          onChange={(value) => setValue(tool.id, "count", value)}
+        />
+        <FieldRenderer
+          field={fields.instrumental}
+          value={getValue(tool.id, "instrumental")}
+          onChange={(value) => setValue(tool.id, "instrumental", value)}
+        />
+        <FieldRenderer
+          field={fields.format}
+          value={getValue(tool.id, "format")}
+          onChange={(value) => setValue(tool.id, "format", value)}
+        />
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

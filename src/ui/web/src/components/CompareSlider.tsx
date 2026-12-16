@@ -3,10 +3,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 interface CompareSliderProps {
   beforeUrl: string;
   afterUrl: string;
+  beforeLabel?: string;
+  afterLabel?: string;
 }
 
-/** Draggable before/after comparison (original upload vs generated result). */
-export function CompareSlider({ beforeUrl, afterUrl }: CompareSliderProps) {
+export function CompareSlider({
+  beforeUrl,
+  afterUrl,
+  beforeLabel = "Original",
+  afterLabel = "Resultado",
+}: CompareSliderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [ratio, setRatio] = useState(50);
   const [dragging, setDragging] = useState(false);
@@ -42,15 +48,36 @@ export function CompareSlider({ beforeUrl, afterUrl }: CompareSliderProps) {
   );
 
   return (
-    <div className="compare" ref={containerRef} onPointerDown={onPointerDown}>
-      {/* original underneath */}
-      <img src={beforeUrl} alt="Original" draggable={false} />
-      {/* result clipped to the right of the handle */}
+    <div
+      className="compare"
+      ref={containerRef}
+      onPointerDown={onPointerDown}
+      role="slider"
+      aria-label="Comparar antes e depois"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(ratio)}
+      tabIndex={0}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          setRatio((value) => Math.max(0, value - 5));
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          setRatio((value) => Math.min(100, value + 5));
+        } else if (event.key === "Home") {
+          setRatio(0);
+        } else if (event.key === "End") {
+          setRatio(100);
+        }
+      }}
+    >
+      <img src={beforeUrl} alt={beforeLabel} draggable={false} />
       <div className="compare-after" style={{ clipPath: `inset(0 0 0 ${ratio}%)` }}>
-        <img src={afterUrl} alt="Resultado" draggable={false} />
+        <img src={afterUrl} alt={afterLabel} draggable={false} />
       </div>
-      <span className="compare-label before">Original</span>
-      <span className="compare-label after">Resultado</span>
+      <span className="compare-label before">{beforeLabel}</span>
+      <span className="compare-label after">{afterLabel}</span>
       <div className="compare-handle" style={{ left: `${ratio}%` }} />
     </div>
   );

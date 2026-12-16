@@ -327,7 +327,7 @@ function InputField({
           <div className={`details-input-preview ${kind}`}>
             {kind === "image" && <img src={url} alt={label} loading="lazy" draggable={false} />}
             {kind === "audio" && <audio controls preload="metadata" src={url} />}
-            {kind === "model" && <LazyModel3DViewer url={url} name={path.split("/").pop() || label} />}
+            {kind === "model" && <LazyModel3DViewer url={url} name={path.split("/").pop() || label} chromeless />}
           </div>
         )}
         <div className="details-input-file">

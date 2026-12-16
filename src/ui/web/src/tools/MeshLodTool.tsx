@@ -1,11 +1,10 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
-/** Geração de LODs (GLB + lods.json) com Blender headless. */
 export function MeshLodTool() {
   const tool = useTool("mesh.lod");
   const { getValue, setValue } = useWorkspace();
@@ -18,25 +17,23 @@ export function MeshLodTool() {
     <>
       <UploadArea toolId={tool.id} field={fields.mesh} label="Malha de entrada" />
       <CanvasSourceButton toolId={tool.id} field={fields.mesh} types={["model"]} />
-      <p className="hint" style={{ marginTop: -6 }}>
+      <p className="hint">
         Gera LOD0 (malha limpa) + níveis reduzidos, `lods.json` e normal maps assados do LOD0.
         O `-o` da CLI é o LOD0; os demais ficam ao lado.
       </p>
 
-      <SettingsCard title="LODs">
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.levels}
-            toolId={tool.id}
-            value={getValue(tool.id, "levels")}
-            onChange={(value) => setValue(tool.id, "levels", value)}
-          />
-          <FieldRenderer
-            field={fields.preset}
-            value={getValue(tool.id, "preset")}
-            onChange={(value) => setValue(tool.id, "preset", value)}
-          />
-        </div>
+      <FormSection title="LODs">
+        <FieldRenderer
+          field={fields.levels}
+          toolId={tool.id}
+          value={getValue(tool.id, "levels")}
+          onChange={(value) => setValue(tool.id, "levels", value)}
+        />
+        <FieldRenderer
+          field={fields.preset}
+          value={getValue(tool.id, "preset")}
+          onChange={(value) => setValue(tool.id, "preset", value)}
+        />
         <FieldRenderer
           field={fields.method}
           value={getValue(tool.id, "method")}
@@ -55,7 +52,7 @@ export function MeshLodTool() {
             onChange={(value) => setValue(tool.id, "ratios", value)}
           />
         )}
-        <p className="hint" style={{ marginTop: -6 }}>
+        <p className="hint">
           {preset === "custom"
             ? "Custom: preencha os ratios ou as faces alvo."
             : `Preset ${preset}: ratios padrão são usados quando os campos estão vazios.`}
@@ -65,7 +62,7 @@ export function MeshLodTool() {
           value={getValue(tool.id, "bake_normals")}
           onChange={(value) => setValue(tool.id, "bake_normals", value)}
         />
-      </SettingsCard>
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

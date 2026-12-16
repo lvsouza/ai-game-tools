@@ -1,9 +1,8 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 
-/** Sound Effect — configuração de efeitos sonoros (MOSS SoundEffect). */
 export function SoundEffectTool() {
   const tool = useTool("audio.effect");
   const { getValue, setValue } = useWorkspace();
@@ -18,18 +17,18 @@ export function SoundEffectTool() {
         onChange={(value) => setValue(tool.id, "prompt", value)}
         counter
       />
-      <p className="hint" style={{ marginTop: -6 }}>
+      <p className="hint">
         Prompts em inglês ou chinês descrevem melhor o efeito desejado. Ex.: "heavy rain on a tent,
         distant thunder".
       </p>
 
-      <SettingsCard title="Efeito">
+      <FormSection title="Efeito">
         <FieldRenderer
           field={fields.seconds}
           value={getValue(tool.id, "seconds")}
           onChange={(value) => setValue(tool.id, "seconds", value)}
         />
-      </SettingsCard>
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

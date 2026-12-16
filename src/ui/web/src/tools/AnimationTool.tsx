@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
+import { Tabs } from "../components/FormControls";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
 import { BoneMappingPanel } from "../components/BoneMappingPanel";
@@ -69,26 +70,15 @@ export function AnimationTool() {
       <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
       <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
 
-      <div className="anim-tabs" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "upload"}
-          className={`assets-tab${tab === "upload" ? " active" : ""}`}
-          onClick={() => setTab("upload")}
-        >
-          Upload
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "catalog"}
-          className={`assets-tab${tab === "catalog" ? " active" : ""}`}
-          onClick={() => setTab("catalog")}
-        >
-          Catálogo
-        </button>
-      </div>
+      <Tabs
+        tabs={[
+          { id: "upload", label: "Upload" },
+          { id: "catalog", label: "Catálogo" },
+        ]}
+        value={tab}
+        onChange={setTab}
+        ariaLabel="Fonte da animação"
+      />
 
       {tab === "upload" ? (
         <>
@@ -139,7 +129,7 @@ export function AnimationTool() {
       )}
 
       {state.targetBones.length > 0 && (
-        <SettingsCard title="Retarget">
+        <FormSection title="Retarget">
           <FieldRenderer
             field={fields.retarget_mode}
             value={getValue(tool.id, "retarget_mode")}
@@ -156,11 +146,11 @@ export function AnimationTool() {
               animationEngine.setRootMotion(value === true);
             }}
           />
-        </SettingsCard>
+        </FormSection>
       )}
 
       {state.clips.length > 0 && (
-        <SettingsCard
+        <FormSection
           title={`Animações (${selectedCount} selecionada${selectedCount === 1 ? "" : "s"})`}
         >
           <div className="anim-clip-list">
@@ -190,7 +180,7 @@ export function AnimationTool() {
               </div>
             ))}
           </div>
-        </SettingsCard>
+        </FormSection>
       )}
 
       <AnimationModelPanel />

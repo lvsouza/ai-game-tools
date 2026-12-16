@@ -1,12 +1,13 @@
+import { useId } from "react";
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormActions, FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
+import { FormField, SegmentedControl } from "../components/FormControls";
 import { jobTitle } from "./shared";
 import type { JobSummary } from "../types";
 
-/** Textura 3D — shape nativo (state.pt) ou malha externa via texture-mesh. */
 export function Model3DTextureTool() {
   const tool = useTool("model3d.texture");
   const { getValue, setValue, jobs, selectedJobId, formRestoring } = useWorkspace();
@@ -27,31 +28,20 @@ export function Model3DTextureTool() {
 
   return (
     <>
-      <div className="field">
-        <span className="field-label">Origem da textura</span>
-        <div className="segmented">
-          <button
-            type="button"
-            className={mode === "shape" ? "active" : ""}
-            disabled={locked}
-            onClick={() => {
-              if (!locked) setValue(tool.id, "texture_mode", "shape");
-            }}
-          >
-            Shape do projeto
-          </button>
-          <button
-            type="button"
-            className={mode === "mesh" ? "active" : ""}
-            disabled={locked}
-            onClick={() => {
-              if (!locked) setValue(tool.id, "texture_mode", "mesh");
-            }}
-          >
-            Malha externa
-          </button>
-        </div>
-      </div>
+      <FormField label="Origem da textura" htmlFor={false}>
+        <SegmentedControl
+          options={[
+            { value: "shape", label: "Shape do projeto" },
+            { value: "mesh", label: "Malha externa" },
+          ]}
+          value={mode}
+          disabled={locked}
+          ariaLabel="Origem da textura"
+          onChange={(value) => {
+            if (!locked) setValue(tool.id, "texture_mode", value);
+          }}
+        />
+      </FormField>
 
       {mode === "shape" ? (
         <>
@@ -63,7 +53,7 @@ export function Model3DTextureTool() {
             disabled={locked}
             onChange={(id) => setValue(tool.id, "source_job", id)}
           />
-          <p className="hint" style={{ marginTop: -6 }}>
+          <p className="hint">
             Reutiliza o mesh e o state.pt do shape para gerar novas variações de textura sem
             refazer a geometria.
           </p>
@@ -71,7 +61,7 @@ export function Model3DTextureTool() {
       ) : (
         <>
           <UploadArea toolId={tool.id} field={fields.mesh} label="Malha para texturizar" preview />
-          <p className="hint" style={{ marginTop: -6 }}>
+          <p className="hint">
             Aceita .glb/.gltf/.obj. Para manter o rig, texturize antes de rigar.
           </p>
           <JobPicker
@@ -88,39 +78,35 @@ export function Model3DTextureTool() {
             label="Imagem de referência (opcional)"
             preview
           />
-          <p className="hint" style={{ marginTop: -6 }}>
+          <p className="hint">
             É necessária uma referência: use o background do job selecionado ou envie uma imagem.
           </p>
         </>
       )}
 
-      <SettingsCard title="Textura">
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.seed}
-            toolId={tool.id}
-            value={getValue(tool.id, "seed")}
-            onChange={(value) => setValue(tool.id, "seed", value)}
-          />
-          <FieldRenderer
-            field={fields.texture_size}
-            value={getValue(tool.id, "texture_size")}
-            onChange={(value) => setValue(tool.id, "texture_size", value)}
-          />
-        </div>
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.faces}
-            value={getValue(tool.id, "faces")}
-            onChange={(value) => setValue(tool.id, "faces", value)}
-          />
-          <FieldRenderer
-            field={fields.steps}
-            value={getValue(tool.id, "steps")}
-            onChange={(value) => setValue(tool.id, "steps", value)}
-          />
-        </div>
-      </SettingsCard>
+      <FormSection title="Textura">
+        <FieldRenderer
+          field={fields.seed}
+          toolId={tool.id}
+          value={getValue(tool.id, "seed")}
+          onChange={(value) => setValue(tool.id, "seed", value)}
+        />
+        <FieldRenderer
+          field={fields.texture_size}
+          value={getValue(tool.id, "texture_size")}
+          onChange={(value) => setValue(tool.id, "texture_size", value)}
+        />
+        <FieldRenderer
+          field={fields.faces}
+          value={getValue(tool.id, "faces")}
+          onChange={(value) => setValue(tool.id, "faces", value)}
+        />
+        <FieldRenderer
+          field={fields.steps}
+          value={getValue(tool.id, "steps")}
+          onChange={(value) => setValue(tool.id, "steps", value)}
+        />
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>
@@ -137,11 +123,11 @@ interface JobPickerProps {
 }
 
 function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: JobPickerProps) {
+  const id = useId();
   const selected = jobs.find((job) => job.id === selectedJobId);
   return (
-    <div className="field">
-      <label>{label}</label>
-      <select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+    <FormField id={id} label={label} hint={jobs.length === 0 ? "Nenhum shape concluído ainda." : undefined}>
+      <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         <option value="">selecione…</option>
         {jobs.map((job) => (
           <option key={job.id} value={job.id}>
@@ -149,24 +135,30 @@ function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: Jo
           </option>
         ))}
       </select>
-      <div className="field-row" style={{ marginTop: 6 }}>
-        {selected && (
-          <button
-            type="button"
-            className="btn subtle small"
-            disabled={disabled}
-            onClick={() => onChange(selected.id)}
-          >
-            Usar job do canvas
-          </button>
-        )}
-        {value && (
-          <button type="button" className="btn subtle small" disabled={disabled} onClick={() => onChange("")}>
-            Limpar origem
-          </button>
-        )}
-      </div>
-      {jobs.length === 0 && <p className="hint">Nenhum shape concluído ainda.</p>}
-    </div>
+      {(selected || value) && (
+        <FormActions>
+          {selected && (
+            <button
+              type="button"
+              className="btn subtle small"
+              disabled={disabled}
+              onClick={() => onChange(selected.id)}
+            >
+              Usar job do canvas
+            </button>
+          )}
+          {value && (
+            <button
+              type="button"
+              className="btn subtle small"
+              disabled={disabled}
+              onClick={() => onChange("")}
+            >
+              Limpar origem
+            </button>
+          )}
+        </FormActions>
+      )}
+    </FormField>
   );
 }

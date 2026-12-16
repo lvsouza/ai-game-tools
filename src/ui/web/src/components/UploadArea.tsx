@@ -5,6 +5,7 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { IconUploadCloud, IconFile, IconTrash, IconRefresh } from "./icons";
 import type { ToolField, UploadResult } from "../types";
+import { FormField } from "./FormControls";
 
 interface UploadAreaProps {
   toolId: string;
@@ -223,13 +224,14 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
 
   if (meta) {
     return (
-      <div className="field">
-        {label !== undefined || field.label ? (
-          <label>
-            {label ?? field.label}
-            {field.required && <span className="req">*</span>}
-          </label>
-        ) : null}
+      <FormField
+        label={label ?? field.label}
+        required={field.required}
+        hint={field.help}
+        tooltip={field.tooltip}
+        htmlFor={false}
+        className={`upload-field${compact ? " compact" : ""}`}
+      >
         {uploading ? (
           <div className="upload-filled">
             <span className="upload-progress">
@@ -237,75 +239,77 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             </span>
           </div>
         ) : (
-        <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}${locked ? " locked" : ""}`}>
-          {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
-            <img
-              className="upload-thumb"
-              src={meta.thumbnailUrl || meta.blobUrl}
-              alt={meta.name}
-              draggable={false}
-            />
-          ) : preview ? (
-            <div className="upload-thumb placeholder">
-              <IconFile size={22} />
-            </div>
-          ) : null}
-          <div className="upload-info">
-            <div className="upload-name" title={meta.name}>
-              {meta.name}
-            </div>
-            <div className="upload-size">{formatSize(meta.size)} · enviado</div>
-            {isAudioFile(field, meta.name) && meta.blobUrl && (
-              <audio
-                className="upload-audio"
-                controls
-                preload="metadata"
-                src={meta.blobUrl}
-                onClick={(event) => event.stopPropagation()}
+          <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}${locked ? " locked" : ""}`}>
+            {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
+              <img
+                className="upload-thumb"
+                src={meta.thumbnailUrl || meta.blobUrl}
+                alt={meta.name}
+                draggable={false}
               />
+            ) : (
+              <div className="upload-thumb placeholder">
+                <IconFile size={18} />
+              </div>
             )}
+            <div className="upload-info">
+              <div className="upload-name" title={meta.name}>
+                {meta.name}
+              </div>
+              <div className="upload-size">{formatSize(meta.size)} · enviado</div>
+              {isAudioFile(field, meta.name) && meta.blobUrl && (
+                <audio
+                  className="upload-audio"
+                  controls
+                  preload="metadata"
+                  src={meta.blobUrl}
+                  onClick={(event) => event.stopPropagation()}
+                />
+              )}
+            </div>
+            <div className="upload-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                title="Trocar arquivo"
+                aria-label="Trocar arquivo"
+                disabled={locked}
+                onClick={() => inputRef.current?.click()}
+              >
+                <IconRefresh size={14} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                title="Remover"
+                aria-label="Remover arquivo"
+                disabled={locked}
+                onClick={() => {
+                  if (locked) return;
+                  if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
+                  setFile(toolId, field.name, null);
+                  applyPreprocessFlags(false);
+                }}
+              >
+                <IconTrash size={14} />
+              </button>
+            </div>
           </div>
-          <div className="upload-actions">
-            <button
-              type="button"
-              className="icon-btn"
-              title="Trocar arquivo"
-              disabled={locked}
-              onClick={() => inputRef.current?.click()}
-            >
-              <IconRefresh size={15} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              title="Remover"
-              disabled={locked}
-              onClick={() => {
-                if (locked) return;
-                if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
-                setFile(toolId, field.name, null);
-                applyPreprocessFlags(false);
-              }}
-            >
-              <IconTrash size={15} />
-            </button>
-          </div>
-        </div>
         )}
-        {field.help && <p className="hint">{field.help}</p>}
         <HiddenInput />
-      </div>
+      </FormField>
     );
   }
 
   return (
-    <div className="field">
-      {compact ? null : (
-        <label>
-          {label ?? field.label}
-          {field.required && <span className="req">*</span>}
-        </label>
-      )}
+    <FormField
+      label={label ?? field.label}
+      required={field.required}
+      hint={field.help}
+      tooltip={field.tooltip}
+      htmlFor={false}
+      className={`upload-field${compact ? " compact" : ""}`}
+    >
       <div
         className={`upload-area${compact ? " compact" : ""}${dragging ? " dragover" : ""}${locked ? " locked" : ""}`}
         onClick={() => {
@@ -331,17 +335,18 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           </span>
         ) : (
           <>
-            <IconUploadCloud size={compact ? 20 : 26} />
-            <span className="upload-title">{meta ? "Trocar arquivo" : (label ?? field.label)}</span>
-            <span className="upload-sub">
-              {field.accept ? `Formatos: ${field.accept}` : "Arraste um arquivo ou clique para escolher"}
+            <IconUploadCloud size={compact ? 18 : 20} />
+            <span className="upload-copy">
+              <span className="upload-title">Enviar arquivo</span>
+              <span className="upload-sub">
+                {field.accept ? `Formatos: ${field.accept}` : "Arraste ou clique para escolher"}
+              </span>
             </span>
           </>
         )}
       </div>
-      {field.help && <p className="hint">{field.help}</p>}
       <HiddenInput />
-    </div>
+    </FormField>
   );
 
   function HiddenInput() {

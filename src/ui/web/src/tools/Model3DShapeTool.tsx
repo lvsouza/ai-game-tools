@@ -1,11 +1,10 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
-/** Shape 3D — apenas shape, shape + textura ou shape + textura integrada. */
 export function Model3DShapeTool() {
   const tool = useTool("model3d.shape");
   const { getValue, setValue } = useWorkspace();
@@ -25,7 +24,7 @@ export function Model3DShapeTool() {
         onChange={(value) => setValue(tool.id, "mode", value)}
       />
 
-      <p className="hint" style={{ marginTop: -6 }}>
+      <p className="hint">
         {mode === "shape"
           ? "Gera só a malha e preserva state.pt para texturizar depois na aba Textura 3D."
           : mode === "staged"
@@ -33,52 +32,46 @@ export function Model3DShapeTool() {
             : "Executa a pipeline integrada em uma passada. Não preserva shape/state para retexturizar."}
       </p>
 
-      <SettingsCard title="Shape">
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.pipeline}
-            value={getValue(tool.id, "pipeline")}
-            onChange={(value) => setValue(tool.id, "pipeline", value)}
-          />
-          <FieldRenderer
-            field={fields.seed}
-            toolId={tool.id}
-            value={getValue(tool.id, "seed")}
-            onChange={(value) => setValue(tool.id, "seed", value)}
-          />
-        </div>
-        <div className="field-row">
-          <FieldRenderer
-            field={fields.steps}
-            value={getValue(tool.id, "steps")}
-            onChange={(value) => setValue(tool.id, "steps", value)}
-          />
-        </div>
-      </SettingsCard>
+      <FormSection title="Shape">
+        <FieldRenderer
+          field={fields.pipeline}
+          value={getValue(tool.id, "pipeline")}
+          onChange={(value) => setValue(tool.id, "pipeline", value)}
+        />
+        <FieldRenderer
+          field={fields.seed}
+          toolId={tool.id}
+          value={getValue(tool.id, "seed")}
+          onChange={(value) => setValue(tool.id, "seed", value)}
+        />
+        <FieldRenderer
+          field={fields.steps}
+          value={getValue(tool.id, "steps")}
+          onChange={(value) => setValue(tool.id, "steps", value)}
+        />
+      </FormSection>
 
       {usesTexture && (
-        <SettingsCard title={mode === "integrated" ? "Textura integrada" : "Textura"}>
-          <div className="field-row">
+        <FormSection title={mode === "integrated" ? "Textura integrada" : "Textura"}>
+          <FieldRenderer
+            field={fields.texture_size}
+            value={getValue(tool.id, "texture_size")}
+            onChange={(value) => setValue(tool.id, "texture_size", value)}
+          />
+          {mode === "integrated" ? (
             <FieldRenderer
-              field={fields.texture_size}
-              value={getValue(tool.id, "texture_size")}
-              onChange={(value) => setValue(tool.id, "texture_size", value)}
+              field={fields.decimation}
+              value={getValue(tool.id, "decimation")}
+              onChange={(value) => setValue(tool.id, "decimation", value)}
             />
-            {mode === "integrated" ? (
-              <FieldRenderer
-                field={fields.decimation}
-                value={getValue(tool.id, "decimation")}
-                onChange={(value) => setValue(tool.id, "decimation", value)}
-              />
-            ) : (
-              <FieldRenderer
-                field={fields.faces}
-                value={getValue(tool.id, "faces")}
-                onChange={(value) => setValue(tool.id, "faces", value)}
-              />
-            )}
-          </div>
-        </SettingsCard>
+          ) : (
+            <FieldRenderer
+              field={fields.faces}
+              value={getValue(tool.id, "faces")}
+              onChange={(value) => setValue(tool.id, "faces", value)}
+            />
+          )}
+        </FormSection>
       )}
 
       {usesTexture && <AdvancedSettings tool={tool} />}

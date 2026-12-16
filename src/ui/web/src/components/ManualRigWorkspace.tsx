@@ -5,10 +5,31 @@ import { TransformControls } from "three/examples/jsm/controls/TransformControls
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { manualRigEngine } from "../rig/rigEngine";
 import { useManualRigState } from "../rig/useManualRig";
-import { IconPause } from "./icons";
+import { useWorkspace } from "../state/store";
+import { IconCube, IconPause, IconRotate } from "./icons";
+import { OrientationGizmo } from "./OrientationGizmo";
+import {
+  IconFrame,
+  IconGrid,
+  IconSun,
+  RailButton,
+  RailDivider,
+  RailGlyph,
+  ViewerControlRail,
+} from "./ViewerControlRail";
+import { AssetLoadingStage } from "./canvas/LoadingStage";
+import { applySceneGrid, applySceneLighting, applyShadingMode } from "./canvas/viewerStage";
+import {
+  animateCameraSnap,
+  orbitCameraBy,
+  zoomCameraBy,
+  type ViewAxis,
+} from "./canvas/viewerNavigation";
 
 export function ManualRigWorkspace() {
   const state = useManualRigState();
+  const { getFile, viewerPrefs, setViewerPref } = useWorkspace();
+  const modelInputUrl = getFile("rig.manual", "model")?.blobUrl;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -40,6 +61,17 @@ export function ManualRigWorkspace() {
   }, []);
 
   useEffect(() => {
+    if (controlsRef.current) controlsRef.current.autoRotate = viewerPrefs.auto_rotate;
+  }, [viewerPrefs.auto_rotate]);
+
+  useEffect(() => {
+    applySceneLighting(manualRigEngine.scene, viewerPrefs.lighting);
+    applySceneGrid(manualRigEngine.scene, viewerPrefs.grid);
+    applyShadingMode(manualRigEngine.modelGroup, viewerPrefs.shading);
+    applyShadingMode(manualRigEngine.skinnedGroup, viewerPrefs.shading);
+  }, [viewerPrefs.lighting, viewerPrefs.grid, viewerPrefs.shading, state.modelLoaded, state.skinReady]);
+
+  useEffect(() => {
     const mount = mountRef.current;
     if (!mount) return;
     let renderer: THREE.WebGLRenderer;
@@ -61,6 +93,7 @@ export function ManualRigWorkspace() {
     manualRigEngine.scene.environmentIntensity = 0.55;
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
+    controls.autoRotate = viewerPrefs.auto_rotate;
     controlsRef.current = controls;
     const resize = () => {
       const w = mount.clientWidth;
@@ -317,24 +350,105 @@ export function ManualRigWorkspace() {
   return (
     <div className="anim-workspace">
       <div ref={mountRef} className="anim-canvas" />
-      <div className="anim-camera-toolbar">
-        <div className="anim-toolbar-group">
-          <span>Vista</span>
-          <button type="button" onClick={frameScene}>Enquadrar</button>
-          <button
-            type="button"
+      <div className="viewer-corner-cluster">
+        <OrientationGizmo
+          getCamera={() => cameraRef.current}
+          onSnap={(axis: ViewAxis) =>
+            animateCameraSnap(cameraRef.current, controlsRef.current, axis)
+          }
+          onOrbit={(dx, dy) => orbitCameraBy(controlsRef.current, dx, dy)}
+          onZoom={(delta) => zoomCameraBy(cameraRef.current, controlsRef.current, delta)}
+          onReset={frameScene}
+        />
+        <ViewerControlRail>
+          <RailButton title="Enquadrar cena" onClick={frameScene}>
+            <IconFrame />
+          </RailButton>
+          <RailButton
+            title="Rotação automática"
+            active={viewerPrefs.auto_rotate}
+            onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
+          >
+            <IconRotate size={14} />
+          </RailButton>
+          <RailDivider />
+          <RailButton
+            title="Texturizado"
+            active={viewerPrefs.shading === "textured"}
+            onClick={() => setViewerPref("shading", "textured")}
+          >
+            <RailGlyph>Tx</RailGlyph>
+          </RailButton>
+          <RailButton
+            title="Clay / neutro"
+            active={viewerPrefs.shading === "clay"}
+            onClick={() => setViewerPref("shading", "clay")}
+          >
+            <RailGlyph>Cl</RailGlyph>
+          </RailButton>
+          <RailButton
+            title="Wireframe"
+            active={viewerPrefs.shading === "wireframe"}
+            onClick={() => setViewerPref("shading", "wireframe")}
+          >
+            <IconCube size={14} />
+          </RailButton>
+          <RailButton
+            title="Grade"
+            active={viewerPrefs.grid}
+            onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
+          >
+            <IconGrid />
+          </RailButton>
+          <RailButton
+            title={`Iluminação: ${{ studio: "Estúdio", neutral: "Neutro", contrast: "Contraste" }[viewerPrefs.lighting]}`}
             onClick={() => {
-              const camera = cameraRef.current;
-              const controls = controlsRef.current;
-              if (!camera || !controls) return;
-              camera.position.set(controls.target.x + 0.4, controls.target.y + 0.4, controls.target.z + 3);
-              controls.update();
+              const order = ["studio", "neutral", "contrast"] as const;
+              const next = order[(order.indexOf(viewerPrefs.lighting) + 1) % order.length];
+              setViewerPref("lighting", next);
             }}
           >
-            Frente
-          </button>
-        </div>
+            <IconSun />
+          </RailButton>
+          {state.step === "joints" && state.skeletonLoaded && state.modelLoaded && (
+            <>
+              <RailDivider />
+              <RailButton
+                title="Arrastar na malha"
+                active={state.editMode === "drag"}
+                onClick={() => manualRigEngine.setEditMode("drag")}
+              >
+                <RailGlyph>Dr</RailGlyph>
+              </RailButton>
+              <RailButton
+                title="Gizmo de transformação"
+                active={state.editMode === "gizmo"}
+                onClick={() => manualRigEngine.setEditMode("gizmo")}
+              >
+                <RailGlyph>Gz</RailGlyph>
+              </RailButton>
+              <RailButton
+                title="Mover modelo"
+                active={state.editMode === "model"}
+                onClick={() => manualRigEngine.setEditMode("model")}
+              >
+                <RailGlyph>Md</RailGlyph>
+              </RailButton>
+            </>
+          )}
+        </ViewerControlRail>
       </div>
+      {state.status === "loading" && (
+        <div className="anim-loading-overlay">
+          <AssetLoadingStage
+            toolId="rig.manual"
+            label="Rig manual"
+            message={state.message || "Carregando…"}
+            status="running"
+            inputs={{ modelUrl: modelInputUrl }}
+          />
+        </div>
+      )}
       {state.modelLoaded && !state.skeletonLoaded && (
         <div className="anim-overlay"><p>Escolha um preset de esqueleto à esquerda.</p></div>
       )}

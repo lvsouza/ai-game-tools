@@ -1,5 +1,5 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormPair, FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
@@ -16,18 +16,18 @@ export function AnimationRetargetTool() {
       <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
       <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
       <UploadArea toolId={tool.id} field={fields.source} label="Animação de origem" />
-      <p className="hint" style={{ marginTop: -6 }}>
+      <p className="hint">
         Use um arquivo com clipes ou informe IDs do catálogo (ex.: horse/walk, human/idle).
         A CLI equivalente é: aigametools animation create.
       </p>
 
-      <SettingsCard title="Retarget">
+      <FormSection title="Retarget">
         <FieldRenderer
           field={fields.catalog}
           value={getValue(tool.id, "catalog")}
           onChange={(value) => setValue(tool.id, "catalog", value)}
         />
-        <div className="field-row">
+        <FormPair>
           <FieldRenderer
             field={fields.mode}
             value={getValue(tool.id, "mode")}
@@ -38,13 +38,13 @@ export function AnimationRetargetTool() {
             value={getValue(tool.id, "map")}
             onChange={(value) => setValue(tool.id, "map", value)}
           />
-        </div>
+        </FormPair>
         <FieldRenderer
           field={fields.root_motion}
           value={getValue(tool.id, "root_motion")}
           onChange={(value) => setValue(tool.id, "root_motion", value)}
         />
-      </SettingsCard>
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

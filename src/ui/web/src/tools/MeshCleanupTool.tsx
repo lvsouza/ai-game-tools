@@ -1,11 +1,10 @@
 import { useWorkspace, useTool } from "../state/store";
-import { SettingsCard } from "../components/ToolShell";
+import { FormSection } from "../components/ToolShell";
 import { FieldRenderer } from "../components/FieldRenderer";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
-/** Limpeza/watertight de uma malha GLB com Blender headless. */
 export function MeshCleanupTool() {
   const tool = useTool("mesh.cleanup");
   const { getValue, setValue } = useWorkspace();
@@ -17,13 +16,13 @@ export function MeshCleanupTool() {
     <>
       <UploadArea toolId={tool.id} field={fields.mesh} label="Malha de entrada" />
       <CanvasSourceButton toolId={tool.id} field={fields.mesh} types={["model"]} />
-      <p className="hint" style={{ marginTop: -6 }}>
+      <p className="hint">
         {mode === "preserve"
           ? "Preserva UV, materiais, rig e animação. Malhas abertas legítimas continuam abertas; o relatório informa o status."
           : "Voxel remesh garante um sólido fechado, mas descarta UV, rig e animação. Use para props estáticos."}
       </p>
 
-      <SettingsCard title="Limpeza">
+      <FormSection title="Limpeza">
         <FieldRenderer
           field={fields.mode}
           value={getValue(tool.id, "mode")}
@@ -35,7 +34,7 @@ export function MeshCleanupTool() {
           value={getValue(tool.id, "target_faces")}
           onChange={(value) => setValue(tool.id, "target_faces", value)}
         />
-      </SettingsCard>
+      </FormSection>
 
       <AdvancedSettings tool={tool} />
     </>

@@ -270,7 +270,15 @@ class JobManager:
         return {
             "sidebars": {"config": True, "assets": True},
             "random_seed": {tool_id: True for tool_id in self._seed_tools()},
-            "viewer": {"auto_rotate": True, "wireframe": False, "skeleton": False},
+            "viewer": {
+                "auto_rotate": True,
+                "wireframe": False,
+                "skeleton": False,
+                "grid": True,
+                "lighting": "studio",
+                "shading": "textured",
+                "projection": "perspective",
+            },
             "favorites": {},
             "naming": {"auto": True},
         }
@@ -295,8 +303,15 @@ class JobManager:
                         state["random_seed"][tool_id] = random_seed[tool_id]
             viewer = loaded.get("viewer")
             if isinstance(viewer, dict):
-                for key in ("auto_rotate", "wireframe", "skeleton"):
+                for key in ("auto_rotate", "wireframe", "skeleton", "grid"):
                     if isinstance(viewer.get(key), bool):
+                        state["viewer"][key] = viewer[key]
+                for key, allowed in (
+                    ("lighting", {"studio", "neutral", "contrast"}),
+                    ("shading", {"textured", "clay", "wireframe"}),
+                    ("projection", {"perspective", "orthographic"}),
+                ):
+                    if viewer.get(key) in allowed:
                         state["viewer"][key] = viewer[key]
             favorites = loaded.get("favorites")
             if isinstance(favorites, dict):
@@ -334,8 +349,15 @@ class JobManager:
                         self.ui_state["random_seed"][tool_id] = value
             viewer = payload.get("viewer")
             if isinstance(viewer, dict):
-                for key in ("auto_rotate", "wireframe", "skeleton"):
+                for key in ("auto_rotate", "wireframe", "skeleton", "grid"):
                     if isinstance(viewer.get(key), bool):
+                        self.ui_state["viewer"][key] = viewer[key]
+                for key, allowed in (
+                    ("lighting", {"studio", "neutral", "contrast"}),
+                    ("shading", {"textured", "clay", "wireframe"}),
+                    ("projection", {"perspective", "orthographic"}),
+                ):
+                    if viewer.get(key) in allowed:
                         self.ui_state["viewer"][key] = viewer[key]
             naming = payload.get("naming")
             if isinstance(naming, dict) and isinstance(naming.get("auto"), bool):
@@ -563,7 +585,7 @@ class JobManager:
     def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
         keys = (
             "name", "type", "size", "mime", "url", "path", "primary",
-            "internal", "title", "title_source",
+            "internal", "title", "title_source", "role",
         )
         return {key: artifact.get(key) for key in keys}
 
@@ -1301,6 +1323,23 @@ class JobManager:
                 job["title_source"] = "ai"
         return asset_names
 
+    @staticmethod
+    def _artifact_role(rel: str, artifact_type: str, is_primary: bool, tool_id: str) -> str:
+        lower = rel.lower()
+        if "normal" in lower:
+            return "normal-map"
+        if "thumbnail" in lower or "preview" in lower:
+            return "preview"
+        if "texture" in lower:
+            return "texture" if artifact_type == "image" else "model"
+        if "lod" in lower:
+            return "lod"
+        if artifact_type == "model":
+            return "model" if is_primary else "mesh"
+        if artifact_type == "image":
+            return "texture" if tool_id == "model3d.background" else "image"
+        return artifact_type
+
     def _plan_artifacts(
         self, job: dict[str, Any], tool_cfg: dict[str, Any]
     ) -> list[dict[str, Any]]:
@@ -1385,6 +1424,7 @@ class JobManager:
                     "internal": internal,
                     "ext": ext,
                     "nameable": nameable,
+                    "role": str(spec.get("role") or self._artifact_role(rel, artifact_type, is_primary, tool_id)),
                 }
             )
         return planned
@@ -1440,6 +1480,7 @@ class JobManager:
                 "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
                 "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
                 "primary": is_primary and moved,
+                "role": item.get("role"),
             }
             if asset_slug and moved:
                 artifact["title"] = asset_slug

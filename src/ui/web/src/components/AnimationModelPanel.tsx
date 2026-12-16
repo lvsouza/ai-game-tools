@@ -1,6 +1,7 @@
 import { animationEngine, type ModelAdjust } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { Collapsible } from "./AdvancedSettings";
+import { SwitchControl } from "./FormControls";
 
 type AdjustTarget = "target" | "source";
 
@@ -142,53 +143,29 @@ export function AnimationModelPanel() {
         </p>
         {state.targetBones.length > 0 && (
           <>
-            <label className="switch anim-ghost-toggle">
-              <input
-                type="checkbox"
-                checked={state.showTargetSkeleton}
-                onChange={(event) =>
-                  animationEngine.setShowTargetSkeleton(event.target.checked)
-                }
-              />
-              <span className="track" />
-              <span className="switch-text">
-                <span className="switch-title">Mostrar esqueleto do alvo</span>
-                <span className="switch-help">Exibe os ossos do modelo para clicar e mapear.</span>
-              </span>
-            </label>
+            <SwitchControl
+              checked={state.showTargetSkeleton}
+              onChange={(checked) => animationEngine.setShowTargetSkeleton(checked)}
+              label="Mostrar esqueleto do alvo"
+              description="Exibe os ossos do modelo para clicar e mapear."
+            />
             <AdjustControls kind="target" adjust={state.targetAdjust} />
           </>
         )}
         {state.sourceBones.length > 0 && (
           <>
-            <label className="switch anim-ghost-toggle">
-              <input
-                type="checkbox"
-                checked={state.showSourceGhost}
-                onChange={(event) => animationEngine.setShowSourceGhost(event.target.checked)}
-              />
-              <span className="track" />
-              <span className="switch-text">
-                <span className="switch-title">Mostrar esqueleto da origem</span>
-                <span className="switch-help">
-                  Esqueleto ciano em repouso para alinhar visualmente os ossos.
-                </span>
-              </span>
-            </label>
-            <label className="switch anim-ghost-toggle">
-              <input
-                type="checkbox"
-                checked={state.showMappingLines}
-                onChange={(event) => animationEngine.setShowMappingLines(event.target.checked)}
-              />
-              <span className="track" />
-              <span className="switch-text">
-                <span className="switch-title">Linhas de correspondência</span>
-                <span className="switch-help">
-                  Liga cada osso de origem ao seu destino mapeado no viewport.
-                </span>
-              </span>
-            </label>
+            <SwitchControl
+              checked={state.showSourceGhost}
+              onChange={(checked) => animationEngine.setShowSourceGhost(checked)}
+              label="Mostrar esqueleto da origem"
+              description="Esqueleto ciano em repouso para alinhar visualmente os ossos."
+            />
+            <SwitchControl
+              checked={state.showMappingLines}
+              onChange={(checked) => animationEngine.setShowMappingLines(checked)}
+              label="Linhas de correspondência"
+              description="Liga cada osso de origem ao seu destino mapeado no viewport."
+            />
             <AdjustControls kind="source" adjust={state.sourceAdjust} />
           </>
         )}
