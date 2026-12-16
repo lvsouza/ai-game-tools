@@ -1,14 +1,22 @@
 import type { Artifact, ToolConfig, FileMeta } from "../types";
 
+/** Arquivo interno (relatório/metadado) que não deve aparecer como asset. */
+export function isInternalArtifact(artifact: Artifact): boolean {
+  if (typeof artifact.internal === "boolean") return artifact.internal;
+  const base = (artifact.name || "").split("/").pop()?.toLowerCase() || "";
+  return base.endsWith(".report.json") || base === "lods.json" || base.endsWith("-lods.json");
+}
+
 /** Esconde artifacts internos que não devem aparecer como assets. */
 export function visibleArtifacts(job: {
   tool: string;
   artifacts: Artifact[];
 }): Artifact[] {
+  const artifacts = job.artifacts.filter((artifact) => !isInternalArtifact(artifact));
   if (job.tool === "model3d.background") {
-    return job.artifacts.filter((artifact) => artifact.type === "image");
+    return artifacts.filter((artifact) => artifact.type === "image");
   }
-  return job.artifacts;
+  return artifacts;
 }
 
 export function jobTitle(job: {
@@ -58,7 +66,8 @@ export type AssetFilter = "" | "image" | "audio" | "model" | "file";
 /**
  * Artifacts que viram cards na grade de Assets. "Todos" mostra mídia
  * (imagem/áudio/modelo) e só cai para arquivos quando o job não tem mídia;
- * relatórios e metadados ficam no filtro "Arquivos".
+ * arquivos internos (relatórios/metadados) já foram removidos por
+ * `visibleArtifacts`.
  */
 export function artifactsForAssetFilter(
   job: { tool: string; artifacts: Artifact[] },

@@ -219,6 +219,8 @@ export interface Artifact {
   url: string;
   path?: string | null;
   primary?: boolean;
+  /** Arquivo interno (relatórios/metadados): oculto na biblioteca de Assets. */
+  internal?: boolean;
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";

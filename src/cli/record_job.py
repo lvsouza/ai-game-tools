@@ -127,13 +127,26 @@ def snapshot_env(tool_slug: str) -> dict[str, str]:
     return env
 
 
-def artifact_type(rel: str, patterns: list[dict]) -> str:
+def artifact_spec(rel: str, patterns: list[dict]) -> dict | None:
     basename = os.path.basename(rel)
     for spec in patterns:
         glob = str(spec.get("glob") or "")
         if glob and (fnmatch.fnmatch(rel, glob) or fnmatch.fnmatch(basename, glob)):
-            return str(spec.get("type") or "file")
-    return "file"
+            return spec
+    return None
+
+
+def artifact_type(rel: str, patterns: list[dict]) -> str:
+    spec = artifact_spec(rel, patterns)
+    return str((spec or {}).get("type") or "file")
+
+
+def artifact_internal(rel: str, patterns: list[dict]) -> bool:
+    spec = artifact_spec(rel, patterns)
+    if spec is not None:
+        return bool(spec.get("internal"))
+    basename = os.path.basename(rel)
+    return basename.endswith(".report.json") or basename.endswith("lods.json")
 
 
 TITLE_MAX_LEN = 56
@@ -430,6 +443,7 @@ class JobRecorder:
                     "path": src,
                     "primary": is_primary,
                     "artifact_type": atype,
+                    "internal": artifact_internal(name, self.patterns),
                     "ext": os.path.splitext(src)[1],
                     "nameable": bool(
                         module and module.nameable_asset(self.ui_tool, name, atype)
@@ -487,6 +501,7 @@ class JobRecorder:
                 "name": os.path.basename(target),
                 "path": os.path.abspath(target),
                 "type": atype,
+                "internal": bool(planned[index].get("internal")),
                 "size": file_size(target),
                 "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
                 "url": f"/api/jobs/{self.job_id}/files/{os.path.basename(target)}",

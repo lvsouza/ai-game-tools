@@ -1237,17 +1237,24 @@ print("fallback_name")
         self.assertEqual(cleanup["status"], "done", cleanup.get("error"))
         primary = next(a for a in cleanup["artifacts"] if a["primary"])
         self.assertTrue(primary["name"].endswith(".glb"), primary)
-        self.assertTrue(any(a["name"].endswith(".report.json") for a in cleanup["artifacts"]))
+        self.assertFalse(primary.get("internal"))
+        report = next(a for a in cleanup["artifacts"] if a["name"].endswith(".report.json"))
+        self.assertTrue(report.get("internal"), report)
 
         lod = self.submit("mesh.lod", {"mesh": path, "mock_sleep": 0.05})
         lod = self.wait_status(lod, {"done", "error", "canceled"})
         self.assertEqual(lod["status"], "done", lod.get("error"))
         primary = next(a for a in lod["artifacts"] if a["primary"])
         self.assertTrue(primary["name"].endswith(".glb"), primary)
+        self.assertFalse(primary.get("internal"))
         names = [a["name"] for a in lod["artifacts"]]
         self.assertGreaterEqual(sum(1 for n in names if n.endswith(".glb")), 2, names)
         self.assertTrue(any(n.endswith("lods.json") for n in names), names)
         self.assertTrue(any(n.endswith("_normal.png") for n in names), names)
+        lods_meta = next(a for a in lod["artifacts"] if a["name"].endswith("lods.json"))
+        self.assertTrue(lods_meta.get("internal"), lods_meta)
+        normal = next(a for a in lod["artifacts"] if a["name"].endswith("_normal.png"))
+        self.assertFalse(normal.get("internal"), normal)
 
     def test_client_artifact_import_and_bone_presets(self) -> None:
         status, preset = self.request_json(

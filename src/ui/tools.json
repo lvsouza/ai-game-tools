@@ -2605,7 +2605,8 @@
     },
     {
      "type": "file",
-     "glob": "*.report.json"
+     "glob": "*.report.json",
+     "internal": true
     }
    ],
    "fields": [
@@ -2763,7 +2764,8 @@
     },
     {
      "type": "file",
-     "glob": "lods.json"
+     "glob": "lods.json",
+     "internal": true
     },
     {
      "type": "image",
@@ -3198,7 +3200,8 @@
     },
     {
      "type": "file",
-     "glob": "*.report.json"
+     "glob": "*.report.json",
+     "internal": true
     }
    ],
    "fields": [

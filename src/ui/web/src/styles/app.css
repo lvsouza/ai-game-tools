@@ -1267,6 +1267,46 @@ img {
   flex-wrap: wrap;
   gap: 8px;
 }
+.details-internal {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.details-internal .section-title {
+  display: block;
+}
+.details-internal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.details-internal-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11px;
+  text-decoration: none;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+.details-internal-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.details-internal-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-internal-item svg {
+  flex: none;
+}
 .details-inputs {
   display: flex;
   flex-direction: column;

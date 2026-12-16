@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { api, elapsedSeconds, formatDateTime, formatSize } from "../api/client";
-import { assetName, pickArtifact, jobTitle } from "../tools/shared";
+import { assetName, pickArtifact, jobTitle, isInternalArtifact } from "../tools/shared";
 import { useWorkspace, useTool } from "../state/store";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { useArtifactActions } from "./ArtifactViews";
@@ -76,6 +76,10 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
       !(Array.isArray(value) && value.length === 0)
   );
   const duration = elapsedSeconds(job.started, job.finished);
+  const internalArtifacts = useMemo(
+    () => (job.artifacts || []).filter(isInternalArtifact),
+    [job.artifacts]
+  );
 
   const restoreParams = async () => {
     if (!job.values || !tool || restoring) return;
@@ -232,6 +236,27 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
           <summary>Comando executado</summary>
           <pre className="details-code">{job.command.join(" ")}</pre>
         </details>
+      )}
+
+      {internalArtifacts.length > 0 && (
+        <div className="details-internal">
+          <span className="section-title">Arquivos internos</span>
+          <div className="details-internal-list">
+            {internalArtifacts.map((item) => (
+              <a
+                key={item.url}
+                className="details-internal-item"
+                href={`${item.url}?download=1`}
+                title={`Baixar ${item.name}`}
+              >
+                <IconFile size={14} />
+                <span className="details-internal-name">{item.name}</span>
+                <span className="muted">{formatSize(item.size)}</span>
+                <IconDownload size={13} />
+              </a>
+            ))}
+          </div>
+        </div>
       )}
 
       <div className="details-actions">

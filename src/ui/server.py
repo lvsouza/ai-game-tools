@@ -425,10 +425,16 @@ class JobManager:
             meta["title"] = self._derive_job_title(
                 tool_id, meta.get("values") or {}
             )
+        tool_patterns = (self.tools.get(tool_id) or {}).get("artifacts") or []
         for artifact in meta["artifacts"]:
             if not isinstance(artifact, dict):
                 continue
             artifact.setdefault("primary", False)
+            if not isinstance(artifact.get("internal"), bool):
+                artifact["internal"] = self._artifact_internal_for(
+                    str(artifact.get("name") or artifact.get("path") or ""),
+                    tool_patterns,
+                )
             path = artifact.get("path")
             if not path and artifact.get("name"):
                 path = os.path.join(job_dir, str(artifact["name"]))
@@ -555,7 +561,10 @@ class JobManager:
 
     @staticmethod
     def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
-        keys = ("name", "type", "size", "mime", "url", "path", "primary", "title", "title_source")
+        keys = (
+            "name", "type", "size", "mime", "url", "path", "primary",
+            "internal", "title", "title_source",
+        )
         return {key: artifact.get(key) for key in keys}
 
     def _public_artifacts(self, job: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1210,15 +1219,37 @@ class JobManager:
         return rc, err
 
     @staticmethod
-    def _artifact_type_for(rel: str, patterns: list[dict[str, Any]]) -> str:
+    def _artifact_spec_for(
+        rel: str, patterns: list[dict[str, Any]]
+    ) -> dict[str, Any] | None:
         basename = os.path.basename(rel)
         for spec in patterns:
             pattern = str(spec.get("glob") or "")
             if not pattern:
                 continue
             if fnmatch.fnmatch(rel, pattern) or fnmatch.fnmatch(basename, pattern):
-                return str(spec.get("type") or "file")
-        return "file"
+                return spec
+        return None
+
+    @classmethod
+    def _artifact_type_for(cls, rel: str, patterns: list[dict[str, Any]]) -> str:
+        spec = cls._artifact_spec_for(rel, patterns)
+        return str((spec or {}).get("type") or "file")
+
+    @staticmethod
+    def _artifact_internal_for(name: str, patterns: list[dict[str, Any]]) -> bool:
+        basename = os.path.basename(name)
+        for spec in patterns:
+            if not spec.get("internal"):
+                continue
+            pattern = str(spec.get("glob") or "")
+            if not pattern:
+                continue
+            if fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(basename, pattern):
+                return True
+            if "/" not in pattern and basename.endswith(pattern):
+                return True
+        return basename.endswith(".report.json") or basename.endswith("lods.json")
 
     def _unique_output_path(self, name: str) -> str:
         base, ext = os.path.splitext(name)
@@ -1330,7 +1361,9 @@ class JobManager:
         planned: list[dict[str, Any]] = []
         for rel, path in sources:
             is_primary = rel == primary_rel
-            artifact_type = self._artifact_type_for(rel, patterns)
+            spec = self._artifact_spec_for(rel, patterns) or {}
+            artifact_type = str(spec.get("type") or "file")
+            internal = bool(spec.get("internal"))
             if is_primary and artifact_type == "file":
                 out_ext = "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
                 if out_ext in {".glb", ".gltf", ".obj", ".fbx"}:
@@ -1349,6 +1382,7 @@ class JobManager:
                     "path": path,
                     "primary": is_primary,
                     "artifact_type": artifact_type,
+                    "internal": internal,
                     "ext": ext,
                     "nameable": nameable,
                 }
@@ -1401,6 +1435,7 @@ class JobManager:
                 "name": final_name,
                 "path": os.path.abspath(target),
                 "type": artifact_type,
+                "internal": bool(item.get("internal")),
                 "size": file_size(target),
                 "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
                 "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
