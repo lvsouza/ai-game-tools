@@ -141,6 +141,7 @@ necessário) e grava o AppImage na raiz. Todo o resto é gerado em
 ./build-appimage.sh --stage-only     # staging, sem empacotar
 ./build-appimage.sh --skip-build     # reempacota o staging existente
 ./build-appimage.sh --cleanup-docker # remove imagens de build ao final
+./build-appimage.sh --cpu-limit 16   # limita builds Docker/MAX_JOBS/mksquashfs a 16 núcleos
 ```
 
 ## Uso

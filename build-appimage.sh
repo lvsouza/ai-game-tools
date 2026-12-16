@@ -61,6 +61,7 @@ ZSTD_LEVEL="${AIGAMETOOLS_ZSTD_LEVEL:-19}"
 SQUASHFS_BLOCK="${AIGAMETOOLS_SQUASHFS_BLOCK:-1M}"
 ONLY=""
 ONLY_SET=0
+CPU_LIMIT="${AIGAMETOOLS_CPU_LIMIT:-}"
 
 log() { printf '\n==> %s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
@@ -75,6 +76,7 @@ Opções:
   --prepare              valida dependências e mostra o plano, sem buildar
   --only LIST            constrói apenas tools de LIST (ex.: pipertts,fluximage)
   --stage-only           builda staging + dedupe, sem montar/empacotar o AppImage
+  --cpu-limit N          limita builds Docker, MAX_JOBS e mksquashfs a N núcleos
   --cleanup-docker       remove imagens Docker de build após cada staging bem-sucedido
   --skip-build           não roda os builds; apenas monta/empacota o staging existente
   --skip-web             não recompila o frontend (usa src/ui/dist existente)
@@ -97,6 +99,7 @@ Ambiente:
   SKIN_SOURCE_MODELS     pesos locais do SkinTokens (default: src/tools/skin-tokens/data)
   TRELLIS_SOURCE_HF      cache HF local do TRELLIS (default: src/tools/trellis2/data/huggingface)
   HF_TOKEN               token para o DINOv3 gated (ou use src/tools/trellis2/.env)
+  AIGAMETOOLS_CPU_LIMIT  equivalente a --cpu-limit
 
 Tudo é gerado dentro de .build-aigametools/, exceto o AppImage final.
 EOF
@@ -111,6 +114,8 @@ while [ $# -gt 0 ]; do
     --refresh-animations) REFRESH_ANIMATIONS=1; shift ;;
     --stage-only) STAGE_ONLY=1; shift ;;
     --cleanup-docker) CLEANUP_DOCKER=1; shift ;;
+    --cpu-limit) [ $# -ge 2 ] || die "--cpu-limit exige valor"; CPU_LIMIT="$2"; shift 2 ;;
+    --cpu-limit=*) CPU_LIMIT="${1#*=}"; shift ;;
     --clean) CLEAN=1; shift ;;
     --no-dedupe) DEDUPE=0; shift ;;
     --no-dedupe-models) DEDUPE_MODELS=0; shift ;;
@@ -128,6 +133,31 @@ while [ $# -gt 0 ]; do
     *) die "opção desconhecida: $1" ;;
   esac
 done
+
+if [ -n "$CPU_LIMIT" ]; then
+  case "$CPU_LIMIT" in
+    ''|*[!0-9]*) die "--cpu-limit deve ser um inteiro positivo" ;;
+  esac
+  [ "$CPU_LIMIT" -gt 0 ] || die "--cpu-limit deve ser maior que zero"
+  export AIGAMETOOLS_CPU_LIMIT="$CPU_LIMIT"
+  export MAX_JOBS="$CPU_LIMIT"
+  if command -v renice >/dev/null 2>&1; then
+    renice -n 10 -p $$ >/dev/null 2>&1 || true
+  fi
+  if command -v ionice >/dev/null 2>&1; then
+    ionice -c 3 -p $$ >/dev/null 2>&1 || true
+  fi
+  if command -v docker >/dev/null 2>&1; then
+    if docker build --help 2>&1 | grep -q -- '--resource'; then
+      export AIGAMETOOLS_DOCKER_CPU_LIMIT="$CPU_LIMIT"
+    else
+      warn "Docker sem suporte a --resource; aplicando limite via MAX_JOBS/threads"
+      unset AIGAMETOOLS_DOCKER_CPU_LIMIT
+    fi
+  else
+    export AIGAMETOOLS_DOCKER_CPU_LIMIT="$CPU_LIMIT"
+  fi
+fi
 
 if [ "$CLEAN" = "1" ]; then
   rm -rf "$BUILD_DIR"
@@ -239,6 +269,11 @@ print_plan() {
   printf '  prune web:     %s\n' "$([ "$PRUNE_WEB" = "1" ] && printf sim || printf nao)"
   printf '  prune kernels: %s\n' "$([ "$PRUNE_GPU_KERNELS" = "1" ] && printf sim || printf nao)"
   printf '  compressão:    %s\n' "$COMP"
+  if [ -n "$CPU_LIMIT" ]; then
+    printf '  limite de CPU: %s núcleos\n' "$CPU_LIMIT"
+  else
+    printf '  limite de CPU: sem limite\n'
+  fi
   printf '\n  (modo --prepare: nada será buildado)\n'
 }
 
@@ -478,6 +513,9 @@ build_image() {
   log "gerando $OUTPUT"
   rm -f "$OUTPUT"
   local -a comp_args=(--comp "$COMP")
+  if [ -n "$CPU_LIMIT" ]; then
+    comp_args+=(--mksquashfs-opt -processors --mksquashfs-opt "$CPU_LIMIT")
+  fi
   case "$COMP" in
     zstd)
       comp_args+=(--mksquashfs-opt -Xcompression-level --mksquashfs-opt "$ZSTD_LEVEL")

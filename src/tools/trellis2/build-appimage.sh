@@ -35,13 +35,29 @@ for a in "$@"; do case "$a" in --no-docker) NO_DOCKER=1 ;; *) echo "unknown arg:
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+
+docker_build() {
+  local -a limit_args=()
+  local cpu_limit="${AIGAMETOOLS_DOCKER_CPU_LIMIT:-${AIGAMETOOLS_CPU_LIMIT:-}}"
+  case "$cpu_limit" in ''|*[!0-9]*) cpu_limit="" ;; esac
+  if [ -n "$cpu_limit" ] && [ "$cpu_limit" -gt 0 ]; then
+    limit_args=(
+      --resource cpu-period=100000
+      --resource "cpu-quota=$((cpu_limit * 100000))"
+      --resource cpu-shares=128
+    )
+  fi
+  docker build "${limit_args[@]}" "$@"
+}
 link_or_copy() { cp -al "$1" "$2" 2>/dev/null || cp -a --no-preserve=ownership "$1" "$2"; }
 
 build_env_docker() {
   log "building runtime environment in Docker (GPU_ARCH=$GPU_ARCH)"
   cp -f "$ROOT_DIR/../../../build/constraints-common.txt" "$APPIMAGE_SRC/constraints-common.txt"
-  docker build -f "$APPIMAGE_SRC/Dockerfile.build" -t trellis2model-env \
-    --build-arg "GPU_ARCH=$GPU_ARCH" --build-arg "TRELLIS_COMMIT=$TRELLIS_COMMIT" "$APPIMAGE_SRC"
+  docker_build -f "$APPIMAGE_SRC/Dockerfile.build" -t trellis2model-env \
+    --build-arg "GPU_ARCH=$GPU_ARCH" \
+    --build-arg "TRELLIS_COMMIT=$TRELLIS_COMMIT" \
+    --build-arg "MAX_JOBS=${MAX_JOBS:-8}" "$APPIMAGE_SRC"
   mkdir -p "$BUILD_DIR/env"
   rm -rf "$BUILD_DIR/env/prefix" "$BUILD_DIR/src-docker"
   docker run --rm -v "$BUILD_DIR:/host" trellis2model-env sh -c \

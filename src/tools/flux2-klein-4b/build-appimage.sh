@@ -67,6 +67,20 @@ die() {
     exit 1
 }
 
+docker_build() {
+  local -a limit_args=()
+  local cpu_limit="${AIGAMETOOLS_DOCKER_CPU_LIMIT:-${AIGAMETOOLS_CPU_LIMIT:-}}"
+  case "$cpu_limit" in ''|*[!0-9]*) cpu_limit="" ;; esac
+  if [ -n "$cpu_limit" ] && [ "$cpu_limit" -gt 0 ]; then
+    limit_args=(
+      --resource cpu-period=100000
+      --resource "cpu-quota=$((cpu_limit * 100000))"
+      --resource cpu-shares=128
+    )
+  fi
+  docker build "${limit_args[@]}" "$@"
+}
+
 download() {
     local url="$1"
     local dest="$2"
@@ -122,8 +136,9 @@ build_sdcli() {
     command -v docker >/dev/null 2>&1 || die "docker is required to build sd-cli (or set SDCLI_BIN)"
 
     log "building stable-diffusion.cpp (Vulkan) at $SDCPP_REF"
-    docker build -f "$APPIMAGE_SRC/Dockerfile.sdcli" -t fluximage-sdcli \
-        --build-arg "SDCPP_REF=$SDCPP_REF" "$APPIMAGE_SRC"
+    docker_build -f "$APPIMAGE_SRC/Dockerfile.sdcli" -t fluximage-sdcli \
+        --build-arg "SDCPP_REF=$SDCPP_REF" \
+        --build-arg "MAX_JOBS=${MAX_JOBS:-8}" "$APPIMAGE_SRC"
 
     log "extracting sd-cli"
     docker run --rm -v "$BUILD_DIR:/host" fluximage-sdcli \

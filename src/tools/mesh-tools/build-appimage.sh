@@ -26,9 +26,23 @@ RUNTIME_DIR="${MESHTOOLS_BLENDER_SRC:-$BUILD_DIR/blender-$BLENDER_VERSION}"
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+docker_build() {
+  local -a limit_args=()
+  local cpu_limit="${AIGAMETOOLS_DOCKER_CPU_LIMIT:-${AIGAMETOOLS_CPU_LIMIT:-}}"
+  case "$cpu_limit" in ''|*[!0-9]*) cpu_limit="" ;; esac
+  if [ -n "$cpu_limit" ] && [ "$cpu_limit" -gt 0 ]; then
+    limit_args=(
+      --resource cpu-period=100000
+      --resource "cpu-quota=$((cpu_limit * 100000))"
+      --resource cpu-shares=128
+    )
+  fi
+  docker build "${limit_args[@]}" "$@"
+}
+
 fetch_runtime_docker() {
   log "building Blender runtime in Docker ($BLENDER_VERSION)"
-  docker build -f "$APPIMAGE_SRC/Dockerfile.build" -t meshtools-env \
+  docker_build -f "$APPIMAGE_SRC/Dockerfile.build" -t meshtools-env \
     --build-arg "BLENDER_VERSION=$BLENDER_VERSION" \
     --build-arg "BLENDER_SHA256=$BLENDER_SHA256" "$APPIMAGE_SRC"
   mkdir -p "$BUILD_DIR"

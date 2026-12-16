@@ -1,6 +1,7 @@
 FROM ubuntu:24.04
 
 ARG SDCPP_REF=da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723
+ARG MAX_JOBS=8
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -20,6 +21,6 @@ RUN cmake -S /src -B /src/build \
         -DSD_WEBP=OFF \
         -DSD_WEBM=OFF \
         -DSD_OPENSSL=OFF \
-    && cmake --build /src/build --config Release --parallel 8
+    && cmake --build /src/build --config Release --parallel "${MAX_JOBS}"
 
 RUN test -x /src/build/bin/sd-cli && /src/build/bin/sd-cli --version
