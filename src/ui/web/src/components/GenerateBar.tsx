@@ -43,7 +43,7 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
           formRestoring
             ? "Carregando os parâmetros do asset selecionado…"
             : linked
-              ? "Gerar novamente com os mesmos campos do asset selecionado; use Limpar para editar"
+              ? "Gerar novamente com os campos atuais do formulário"
               : "Gerar"
         }
       >

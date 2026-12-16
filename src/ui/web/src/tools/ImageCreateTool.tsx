@@ -6,11 +6,11 @@ import { AdvancedSettings } from "../components/AdvancedSettings";
 /** Criar imagem — configuração da geração (FLUX.2 Klein 4B). */
 export function ImageCreateTool() {
   const tool = useTool("image.create");
-  const { getValue, setValue, formLocked, formRestoring } = useWorkspace();
+  const { getValue, setValue, formRestoring } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const aspectValue = getValue(tool.id, "aspect");
-  const locked = formLocked || formRestoring;
+  const locked = formRestoring;
 
   return (
     <>

@@ -9,11 +9,11 @@ import type { JobSummary } from "../types";
 /** Textura 3D — shape nativo (state.pt) ou malha externa via texture-mesh. */
 export function Model3DTextureTool() {
   const tool = useTool("model3d.texture");
-  const { getValue, setValue, jobs, selectedJobId, formLocked, formRestoring } = useWorkspace();
+  const { getValue, setValue, jobs, selectedJobId, formRestoring } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const mode = String(getValue(tool.id, "texture_mode") || "shape");
-  const locked = formLocked || formRestoring;
+  const locked = formRestoring;
 
   const reusableShape = (job: JobSummary) =>
     job.tool === "model3d.shape" &&

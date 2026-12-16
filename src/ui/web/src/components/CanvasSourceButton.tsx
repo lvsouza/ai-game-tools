@@ -16,7 +16,7 @@ interface CanvasSourceButtonProps {
  * aparece quando existe um resultado compatível visível no canvas.
  */
 export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonProps) {
-  const { jobs, selectedJobId, selectedAssetKey, formLocked, formRestoring } = useWorkspace();
+  const { jobs, selectedJobId, selectedAssetKey, formRestoring } = useWorkspace();
   const sendAsReference = useArtifactAsReference();
 
   const job = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
@@ -27,7 +27,7 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
   const artifact =
     canvasArtifact && types.includes(canvasArtifact.type) ? canvasArtifact : null;
   if (!artifact) return null;
-  const locked = formLocked || formRestoring;
+  const locked = formRestoring;
 
   const label =
     artifact.type === "model" ? "Usar modelo do canvas" : "Usar imagem do canvas";

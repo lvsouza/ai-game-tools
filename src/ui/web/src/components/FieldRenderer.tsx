@@ -85,8 +85,8 @@ export function PromptEditor({
   counter,
 }: PromptEditorProps) {
   const id = useId();
-  const { formLocked, formRestoring } = useWorkspace();
-  const disabled = formLocked || formRestoring;
+  const { formRestoring } = useWorkspace();
+  const disabled = formRestoring;
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const text = typeof value === "string" ? value : "";
   const showCounter = counter ?? ["prompt", "text", "lyrics", "negative"].includes(field?.name || "");
@@ -186,8 +186,8 @@ interface FieldRendererProps {
 export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
   const id = useId();
   const datalistId = `${id}-options`;
-  const { getRandomSeed, setRandomSeed, formLocked, formRestoring } = useWorkspace();
-  const formDisabled = formLocked || formRestoring;
+  const { getRandomSeed, setRandomSeed, formRestoring } = useWorkspace();
+  const formDisabled = formRestoring;
   const isSeed = field.name === "seed" || field.name.endsWith("_seed");
   const randomSeed = !!toolId && isSeed && getRandomSeed(toolId);
   const seedToggle = toolId && isSeed ? (

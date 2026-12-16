@@ -85,8 +85,8 @@ function useAssetDrop() {
 
 /** Drag-and-drop upload zone wired to POST /api/upload; aceita também assets arrastados do painel de Assets. */
 export function UploadArea({ toolId, field, compact, label, preview }: UploadAreaProps) {
-  const { getFile, setFile, setValue, toast, formLocked, formRestoring } = useWorkspace();
-  const locked = formLocked || formRestoring;
+  const { getFile, setFile, setValue, toast, formRestoring } = useWorkspace();
+  const locked = formRestoring;
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
