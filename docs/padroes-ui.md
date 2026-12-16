@@ -360,6 +360,25 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 - `server.py` serve `.glb`/`.gltf`/`.bin` estáticos com MIME próprio; o
   catálogo é gerado por `build/vendor-mesh2motion-animations.py` (commit pinado).
 
+## Prontidão de ferramentas e modal de configurações
+
+- O status de dependências vive no `WorkspaceProvider` (polling ~2 s de
+  `/api/dependencies`), compartilhado por `ToolRail`, ações de cadeia e
+  `SettingsModal`. Um pacote está pronto quando `status` é `installed` ou
+  `embedded`; cada `ui_tools` do pacote herda esse estado.
+- `ToolRail` oculta ferramentas não prontas (`isToolReady`). Se a ferramenta
+  ativa ficar indisponível, seleciona a primeira pronta; se nenhuma estiver
+  pronta, `toolId` fica nulo e o `ConfigPanel` mostra orientação para abrir
+  Configurações → Ferramentas.
+- `useArtifactActions` também filtra ações de cadeia (`Enviar para…`,
+  `Imagem para Shape 3D`, `Texturizar`, etc.) cujo `targetToolId` não está pronto.
+- `localai` (nomeação) não possui `ui_tools` e não bloqueia nenhuma ferramenta
+  nem o botão de extensão.
+- `settingsOpen`/`settingsTab` ficam no `WorkspaceProvider`: a engrenagem da
+  Topbar abre em **Geral**; o botão **Extensões** do trilho abre em
+  **Ferramentas**. `SettingsModal` é renderizado pelo `StudioLayout` e usa o
+  mesmo estado de dependências do workspace.
+
 ## Configurações (modal) e dependências externas
 
 A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):

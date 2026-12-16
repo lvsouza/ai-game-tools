@@ -61,11 +61,16 @@ def tool_config(manifest: dict[str, Any], tool: str) -> dict[str, Any]:
     return cfg
 
 
+def lexical_path(path: Path | str) -> Path:
+    """Absolute path without resolving symlinks (state dirs may hold them)."""
+    return Path(os.path.abspath(os.path.expanduser(str(path))))
+
+
 def resolve_target(data_dir: Path, target: str) -> Path:
     path = Path(target)
     if path.is_absolute():
-        return path.resolve()
-    return (data_dir / path).resolve()
+        return lexical_path(path)
+    return lexical_path(data_dir / path)
 
 
 def resolve_part_target(data_dir: Path, runtimes_dir: Path, part: dict[str, Any]) -> Path:
@@ -73,10 +78,10 @@ def resolve_part_target(data_dir: Path, runtimes_dir: Path, part: dict[str, Any]
     if env_name:
         override = os.environ.get(env_name, "").strip()
         if override:
-            return Path(override).resolve()
+            return lexical_path(override)
     target = str(part.get("target") or "")
     if target.startswith("runtimes/"):
-        return (runtimes_dir / target[len("runtimes/"):]).resolve()
+        return lexical_path(runtimes_dir / target[len("runtimes/"):])
     return resolve_target(data_dir, target)
 
 
@@ -86,6 +91,32 @@ def is_within(base: Path, target: Path) -> bool:
         return True
     except ValueError:
         return False
+
+
+def is_within_lexical(base: Path, target: Path) -> bool:
+    try:
+        base_abs = os.path.abspath(str(base))
+        target_abs = os.path.abspath(str(target))
+        return os.path.commonpath([base_abs, target_abs]) == base_abs
+    except ValueError:
+        return False
+
+
+def removal_marker(data_dir: Path, tool: str, part: str) -> Path:
+    return Path(os.path.abspath(str(data_dir))) / ".removed" / f"{tool}.{part}"
+
+
+def mark_removed(data_dir: Path, tool: str, part: str) -> None:
+    marker = removal_marker(data_dir, tool, part)
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n", encoding="utf-8")
+
+
+def clear_removed(data_dir: Path, tool: str, part: str) -> None:
+    try:
+        removal_marker(data_dir, tool, part).unlink()
+    except FileNotFoundError:
+        pass
 
 
 def part_status(part: dict[str, Any], target: Path) -> str:
@@ -444,12 +475,16 @@ def install_part(
     if not recipe_name or not is_within(recipes_dir, recipe) or not recipe.is_file():
         raise RuntimeError(f"receita ausente para {tool}/{part}: {recipe_name}")
     target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
-    if not is_within(data_dir, target) and not is_within(runtimes_dir, target):
+    if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
         raise RuntimeError(f"destino fora do data dir: {target}")
     current = part_status(part_cfg, target)
     if current == "installed":
+        clear_removed(data_dir, tool, part)
         writer.emit("step", name=f"{tool}/{part} já instalado")
         return {"part": part, "status": "already-installed", "target": str(target)}
+    clear_removed(data_dir, tool, part)
+    if target.is_symlink():
+        target.unlink()
 
     writer.emit(
         "step",
@@ -470,6 +505,7 @@ def install_part(
         raise RuntimeError(
             f"{tool}/{part}: download incompleto; ausente(s): {', '.join(missing[:6]) or 'arquivos esperados'}"
         )
+    clear_removed(data_dir, tool, part)
     marker = {
         "tool": tool,
         "part": part,
@@ -541,11 +577,18 @@ def remove(
             if not isinstance(part_cfg, dict):
                 continue
             target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
-            if not is_within(data_dir, target) and not is_within(runtimes_dir, target):
+            if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
                 raise RuntimeError(f"recusando remover fora do data dir: {target}")
-            if target.exists():
+            if target.is_symlink():
                 writer.emit("step", name=f"removendo {tool}/{part}: {target}")
-                shutil.rmtree(target)
+                target.unlink()
+            elif target.exists():
+                writer.emit("step", name=f"removendo {tool}/{part}: {target}")
+                if target.is_dir():
+                    shutil.rmtree(target)
+                else:
+                    target.unlink()
+            mark_removed(data_dir, tool, part)
             removed.append({"part": part, "target": str(target)})
     return {"tool": tool, "parts": removed, "status": "removed"}
 

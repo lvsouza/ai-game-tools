@@ -112,12 +112,13 @@ export function useArtifactActions(
   sourceJob?: JobSnapshot | null
 ): ArtifactAction[] {
   const sendAsReference = useArtifactAsReference();
-  const { toolId, setToolId, setValue, setFile, toast } = useWorkspace();
+  const { toolId, setToolId, setValue, setFile, toast, isToolReady } = useWorkspace();
 
   return useMemo(() => {
     if (!artifact) return [];
     const actions: ArtifactAction[] = [];
     const chain = (targetToolId: string, fieldName: string, label: string, icon: ComponentType<{ size?: number }>, id: string) => {
+      if (!isToolReady(targetToolId)) return;
       actions.push({
         id,
         label,
@@ -144,7 +145,7 @@ export function useArtifactActions(
         (sourceToolId === "model3d.texture" &&
           String(sourceJob?.values?.texture_mode || "") === "shape" &&
           !!parentId);
-      if (canNativeTexture && sourceJob) {
+      if (canNativeTexture && sourceJob && isToolReady("model3d.texture")) {
         actions.push({
           id: "texture",
           label: isShape ? "Texturizar shape" : "Regerar textura",
@@ -205,7 +206,7 @@ export function useArtifactActions(
       chain("audio.music", "reference_audio", "Usar como referência musical", IconMusic, "toMusic");
     }
     return actions;
-  }, [artifact, sourceToolId, sourceJob, toolId, sendAsReference, setToolId, setValue, setFile, toast]);
+  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast]);
 }
 
 interface ReferenceAction {

@@ -6,6 +6,7 @@ import { ConfigPanel } from "./ConfigPanel";
 import { AssetsPanel } from "./AssetsPanel";
 import { Toasts } from "./Toasts";
 import { Lightbox } from "./ImageViewer";
+import { SettingsModal } from "./SettingsModal";
 import { IconFile } from "./icons";
 
 /**
@@ -64,6 +65,7 @@ export function StudioLayout({ children }: { children: ReactNode }) {
           </button>
         )}
       </div>
+      <SettingsModal />
       <Toasts />
       <Lightbox />
     </div>

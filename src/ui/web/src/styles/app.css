@@ -5535,3 +5535,25 @@ img {
     gap: 6px;
   }
 }
+
+/* Extensão / instalar ferramentas (último item do rail quando falta algo) */
+.rail-extension {
+  margin-top: 10px;
+  color: var(--accent-2);
+  border: 1px dashed var(--border-strong);
+  background: var(--accent-soft);
+}
+.rail-extension:hover .rail-icon {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.rail-extension .rail-icon svg {
+  opacity: 1;
+}
+.config-empty-hint {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.55;
+}

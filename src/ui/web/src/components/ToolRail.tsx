@@ -10,6 +10,7 @@ import {
   IconBone,
   IconAnimation,
   IconFile,
+  IconPuzzle,
 } from "./icons";
 import type { ComponentType } from "react";
 import type { ToolCategory } from "../types";
@@ -47,7 +48,8 @@ const SHORT_NAMES: Record<string, string> = {
 
 /** Narrow vertical tool bar à esquerda, à la Tripo — só as ferramentas, sem grupos. */
 export function ToolRail() {
-  const { config, toolId, setToolId, jobs } = useWorkspace();
+  const { config, toolId, setToolId, jobs, toolReadiness, isToolReady, openSettings } =
+    useWorkspace();
 
   const runningTools = useMemo(() => {
     const set = new Set<string>();
@@ -57,13 +59,20 @@ export function ToolRail() {
     return set;
   }, [jobs]);
 
+  const someUnavailable = useMemo(() => {
+    if (!config || !toolReadiness) return false;
+    return Object.entries(config.tools || {}).some(
+      ([id, tool]) => !tool.ui?.hidden && toolReadiness[id] === false
+    );
+  }, [config, toolReadiness]);
+
   return (
     <aside className="tool-rail">
       <nav className="rail-nav" aria-label="Ferramentas">
         {(config?.categories || []).flatMap((category: ToolCategory) =>
           category.tools.map((toolIdItem) => {
             const tool = config?.tools?.[toolIdItem];
-            if (!tool || tool.ui?.hidden) return null;
+            if (!tool || tool.ui?.hidden || !isToolReady(toolIdItem)) return null;
             const Icon = iconFor(toolIdItem, tool.ui?.icon);
             const active = toolId === toolIdItem;
             return (
@@ -82,6 +91,20 @@ export function ToolRail() {
               </button>
             );
           })
+        )}
+        {someUnavailable && (
+          <button
+            type="button"
+            className="rail-tool rail-extension"
+            onClick={() => openSettings("tools")}
+            title="Adicionar ou gerenciar ferramentas"
+            aria-label="Adicionar ou gerenciar ferramentas"
+          >
+            <span className="rail-icon">
+              <IconPuzzle size={17} />
+            </span>
+            <span className="rail-label">Extensões</span>
+          </button>
         )}
       </nav>
     </aside>

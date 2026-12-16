@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, formatSize } from "../api/client";
-import { useDependencies } from "../hooks/useDependencies";
 import { useWorkspace } from "../state/store";
 import { iconFor } from "./ToolRail";
 import {
@@ -20,13 +19,6 @@ import type {
   DependencyTool,
   HealthInfo,
 } from "../types";
-
-interface SettingsModalProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-type SettingsTab = "general" | "tools";
 
 const PART_LABEL: Record<string, string> = {
   runtime: "Runtime",
@@ -63,14 +55,36 @@ function statusIcon(status: DependencyPartStatus | string) {
   return <IconInfo size={14} />;
 }
 
-export function SettingsModal({ open, onClose }: SettingsModalProps) {
-  const { config, toast } = useWorkspace();
-  const [tab, setTab] = useState<SettingsTab>("general");
+export function SettingsModal() {
+  const {
+    config,
+    toast,
+    dependencies: depsStatus,
+    dependenciesLoading,
+    dependenciesError,
+    refreshDependencies,
+    installDependency,
+    removeDependency,
+    cancelDependency,
+    settingsOpen: open,
+    settingsTab: tab,
+    setSettingsTab: setTab,
+    closeSettings,
+  } = useWorkspace();
+  const onClose = closeSettings;
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
   const [namingAuto, setNamingAuto] = useState(true);
   const [namingBusy, setNamingBusy] = useState(false);
-  const deps = useDependencies(open);
+  const deps = {
+    status: depsStatus,
+    loading: dependenciesLoading,
+    error: dependenciesError,
+    refresh: refreshDependencies,
+    install: installDependency,
+    remove: removeDependency,
+    cancel: cancelDependency,
+  };
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {

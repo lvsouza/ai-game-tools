@@ -46,7 +46,16 @@ export function ConfigPanel() {
           </>
         )}
       </header>
-      <div className="config-scroll">{Config && <Config key={toolId || "none"} />}</div>
+      <div className="config-scroll">
+        {Config ? (
+          <Config key={toolId || "none"} />
+        ) : (
+          <p className="config-empty-hint">
+            Nenhuma ferramenta pronta no momento. Use o botão <b>Extensões</b> na barra
+            lateral para abrir Configurações → Ferramentas e instalar o que precisar.
+          </p>
+        )}
+      </div>
       <footer className="config-foot">
         {tool &&
           (tool.ui?.client ? (

@@ -307,18 +307,25 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
 
 - **Frontend**: Vite com HMR em <http://localhost:7860>
 - **Backend**: `server.py` em <http://localhost:7861>, reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
-- **Runtimes e pesos reais**: runtimes do staging do AppImage são montados
-  read-only em `/data/state/runtimes/<tool>`; novos runtimes baixados pelo card
-  (ex.: `localai`) vão para esse volume gravável. Pesos ficam em
-  `/data/state/tools/<tool>`. Sem mock (`AIGAMETOOLS_UI_MOCK=0`); as 6
-  ferramentas geram de verdade no container
+- **Runtimes e pesos reais**: o staging do AppImage é montado read-only em
+  `/opt/aigametools/staging`; no boot, `build/dev-seed.py` cria symlinks em
+  `/data/state/runtimes/<tool>` e `/data/state/tools/<tool>` (além do catálogo
+  em `/data/state/animation-catalog`). Os cards podem remover (desfazendo o
+  symlink/diretório real e gravando marcador em `/data/state/.removed`) e
+  baixar de novo para diretórios reais no volume, sem tocar no staging. Sem mock
+  (`AIGAMETOOLS_UI_MOCK=0`); as 6 ferramentas geram de verdade no container
 - **Assets do instalador**: `./build-container.sh --dev` estágio
   `.build-aigametools/installers` e monta em `/opt/aigametools/cli/installers` —
   assim o card de qualquer dependência encontra recipes/wrappers no dev
 - **Catálogo de animações**: no dev o catálogo vendorizado em
-  `src/ui/web/public/animation-catalog` é montado em
-  `/opt/aigametools/animation-catalog` e servido pelo backend; o card aparece
-  como instalado sem baixar de novo (no slim puro o download continua necessário)
+  `src/ui/web/public/animation-catalog` é a fonte do symlink
+  `/data/state/animation-catalog` e é servido pelo backend; o card aparece como
+  instalado sem baixar de novo (no slim puro o download continua necessário e
+  pode ser removido/baixado de novo normalmente)
+- **Sidebar por prontidão**: ferramentas cujo pacote de runtime/modelos não está
+  `installed`/`embedded` ficam ocultas no trilho e nas ações de cadeia; quando
+  falta pelo menos uma, aparece o botão **Extensões** no fim do trilho, que abre
+  `Configurações → Ferramentas`. `localai` é opcional e não bloqueia ferramentas.
 - **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os
   runtimes ROCm são compilados para **gfx1102 nativo** — não definir
   `HSA_OVERRIDE_GFX_VERSION` (quebra o match de code objects)

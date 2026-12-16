@@ -15,13 +15,20 @@ import {
   IconRefresh,
 } from "./icons";
 import { isTerminal, type JobSummary } from "../types";
-import { SettingsModal } from "./SettingsModal";
 
 /** Top bar: brand, workspace, fila+histórico (popover único), assets, settings. */
 export function Topbar() {
-  const { jobs, setHistoryOpen, historyOpen, config, toggleConfig, assetsOpen, toggleAssets } =
-    useWorkspace();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const {
+    jobs,
+    setHistoryOpen,
+    historyOpen,
+    config,
+    toggleConfig,
+    assetsOpen,
+    toggleAssets,
+    settingsOpen,
+    openSettings,
+  } = useWorkspace();
   const [health, setHealth] = useState<{
     ok: boolean;
     time: string;
@@ -71,10 +78,6 @@ export function Topbar() {
     };
   }, [historyOpen, setHistoryOpen]);
 
-  const openSettings = () => {
-    setSettingsOpen(true);
-  };
-
   return (
     <>
       <header className="topbar">
@@ -115,7 +118,7 @@ export function Topbar() {
         <button
           type="button"
           className={`topbar-btn${settingsOpen ? " open" : ""}`}
-          onClick={openSettings}
+          onClick={() => openSettings("general")}
           title="Configurações"
         >
           <IconSettings size={16} />
@@ -134,7 +137,6 @@ export function Topbar() {
       {historyOpen && <HistoryPopover />}
       </header>
 
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </>
   );
 }

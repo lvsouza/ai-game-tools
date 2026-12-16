@@ -10,6 +10,7 @@ import {
 } from "react";
 import { api } from "../api/client";
 import type {
+  DependenciesStatus,
   FileMeta,
   JobSummary,
   ToolsConfig,
@@ -74,6 +75,26 @@ interface WorkspaceContextValue {
   openLightbox: (url: string, name: string) => void;
   closeLightbox: () => void;
 
+  dependencies: DependenciesStatus | null;
+  dependenciesLoading: boolean;
+  dependenciesError: string | null;
+  refreshDependencies: () => Promise<void>;
+  installDependency: (
+    id: string,
+    opts?: { parts?: string | string[]; token?: string; mirror?: boolean }
+  ) => Promise<DependenciesStatus>;
+  removeDependency: (id: string, parts?: string | string[]) => Promise<DependenciesStatus>;
+  cancelDependency: (id: string) => Promise<DependenciesStatus>;
+  /** null enquanto o primeiro status ainda não chegou (não filtra ferramentas). */
+  toolReadiness: Record<string, boolean> | null;
+  isToolReady: (toolId: string) => boolean;
+
+  settingsOpen: boolean;
+  settingsTab: "general" | "tools";
+  setSettingsTab: (tab: "general" | "tools") => void;
+  openSettings: (tab?: "general" | "tools") => void;
+  closeSettings: () => void;
+
   toasts: ToastItem[];
   toast: (message: string, kind?: ToastItem["kind"]) => void;
   dismissToast: (id: number) => void;
@@ -130,6 +151,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [configOpen, setConfigOpen] = useState(true);
   const [assetsOpen, setAssetsOpen] = useState(true);
+  const [dependencies, setDependencies] = useState<DependenciesStatus | null>(null);
+  const [dependenciesLoading, setDependenciesLoading] = useState(true);
+  const [dependenciesError, setDependenciesError] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTabState] = useState<"general" | "tools">("general");
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
@@ -209,6 +235,115 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     tick();
     return () => window.clearTimeout(timer);
   }, [loadingConfig, refreshJobs]);
+
+  const refreshDependencies = useCallback(async () => {
+    setDependenciesLoading(true);
+    try {
+      const data = await api.listDependencies();
+      setDependencies(data);
+      setDependenciesError(null);
+    } catch (error) {
+      setDependenciesError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setDependenciesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const data = await api.listDependencies();
+        if (!alive) return;
+        setDependencies(data);
+        setDependenciesError(null);
+      } catch (error) {
+        if (!alive) return;
+        setDependenciesError(error instanceof Error ? error.message : String(error));
+      } finally {
+        if (alive) setDependenciesLoading(false);
+      }
+    };
+    void tick();
+    const timer = window.setInterval(tick, 2000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const installDependency = useCallback(
+    async (
+      id: string,
+      opts: { parts?: string | string[]; token?: string; mirror?: boolean } = {}
+    ) => {
+      const data = await api.installDependency(id, opts);
+      setDependencies(data);
+      setDependenciesError(null);
+      return data;
+    },
+    []
+  );
+
+  const removeDependency = useCallback(
+    async (id: string, parts: string | string[] = "all") => {
+      const data = await api.removeDependency(id, parts);
+      setDependencies(data);
+      setDependenciesError(null);
+      return data;
+    },
+    []
+  );
+
+  const cancelDependency = useCallback(async (id: string) => {
+    const data = await api.cancelDependency(id);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const toolReadiness = useMemo<Record<string, boolean> | null>(() => {
+    if (!dependencies) return null;
+    const map: Record<string, boolean> = {};
+    for (const dep of dependencies.tools || []) {
+      const ready = dep.status === "installed" || dep.status === "embedded";
+      for (const tool of dep.ui_tools || []) {
+        map[tool] = (map[tool] ?? true) && ready;
+      }
+    }
+    return map;
+  }, [dependencies]);
+
+  const isToolReady = useCallback(
+    (id: string) => !toolReadiness || toolReadiness[id] !== false,
+    [toolReadiness]
+  );
+
+  const selectableToolIds = useMemo(() => {
+    if (!config) return [];
+    const ids: string[] = [];
+    const seen = new Set<string>();
+    for (const category of config.categories || []) {
+      for (const id of category.tools || []) {
+        if (seen.has(id)) continue;
+        const tool = config.tools?.[id];
+        if (!tool || tool.ui?.hidden) continue;
+        if (!isToolReady(id)) continue;
+        seen.add(id);
+        ids.push(id);
+      }
+    }
+    return ids;
+  }, [config, isToolReady]);
+
+  const openSettings = useCallback((tab: "general" | "tools" = "general") => {
+    setSettingsTabState(tab);
+    setSettingsOpen(true);
+  }, []);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const setSettingsTab = useCallback((tab: "general" | "tools") => {
+    setSettingsTabState(tab);
+  }, []);
 
   const setToolId = useCallback(
     (next: string) => {
@@ -516,18 +651,36 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     });
   }, [config]);
 
-  // Pick a sane default tool once config arrives.
+  // Pick a sane, dependency-ready default tool once config/readiness arrive.
   useEffect(() => {
     if (!config) return;
-    const first = config.categories?.[0]?.tools?.[0] || Object.keys(config.tools || {})[0];
-    if (toolId === "model3d.create" && config.tools?.["model3d.shape"]) {
+    if (
+      toolId === "model3d.create" &&
+      config.tools?.["model3d.shape"] &&
+      isToolReady("model3d.shape")
+    ) {
       setToolId("model3d.shape");
       return;
     }
-    if (!toolId || !config.tools?.[toolId]) {
-      if (first) setToolId(first);
+    const invalid = !toolId || !config.tools?.[toolId] || !isToolReady(toolId);
+    if (!invalid) return;
+    const first = selectableToolIds[0];
+    if (first) {
+      if (toolId !== first) setToolId(first);
+      return;
     }
-  }, [config, toolId, setToolId]);
+    if (toolId) {
+      setToolIdState(null);
+      try {
+        localStorage.removeItem(TOOL_KEY);
+      } catch {
+        /* ignore */
+      }
+      formSeqRef.current += 1;
+      setFormJobId(null);
+      setFormRestoring(false);
+    }
+  }, [config, toolId, selectableToolIds, isToolReady, setToolId]);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -566,6 +719,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       lightbox,
       openLightbox,
       closeLightbox,
+      dependencies,
+      dependenciesLoading,
+      dependenciesError,
+      refreshDependencies,
+      installDependency,
+      removeDependency,
+      cancelDependency,
+      toolReadiness,
+      isToolReady,
+      settingsOpen,
+      settingsTab,
+      setSettingsTab,
+      openSettings,
+      closeSettings,
       toasts,
       toast,
       dismissToast,
@@ -604,6 +771,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       lightbox,
       openLightbox,
       closeLightbox,
+      dependencies,
+      dependenciesLoading,
+      dependenciesError,
+      refreshDependencies,
+      installDependency,
+      removeDependency,
+      cancelDependency,
+      toolReadiness,
+      isToolReady,
+      settingsOpen,
+      settingsTab,
+      setSettingsTab,
+      openSettings,
+      closeSettings,
       toasts,
       toast,
       dismissToast,

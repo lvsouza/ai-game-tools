@@ -197,6 +197,121 @@ class UITestCase(unittest.TestCase):
         finally:
             shutil.rmtree(dest, ignore_errors=True)
 
+    def test_dev_seed_symlinks_and_removal_markers(self) -> None:
+        import importlib.util
+
+        root = os.path.abspath(os.path.join(UI_DIR, "..", ".."))
+        installer_path = os.path.join(root, "src", "cli", "installer.py")
+        seed_path = os.path.join(root, "build", "dev-seed.py")
+        spec = importlib.util.spec_from_file_location("installer_seed_test", installer_path)
+        self.assertIsNotNone(spec)
+        installer = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(installer)
+        spec2 = importlib.util.spec_from_file_location("dev_seed_test", seed_path)
+        self.assertIsNotNone(spec2)
+        seed = importlib.util.module_from_spec(cast(Any, spec2))
+        cast(Any, spec2).loader.exec_module(seed)
+
+        manifest = {
+            "tools": {
+                "pipertts": {
+                    "runtime": {
+                        "target": "runtimes/pipertts",
+                        "required": ["usr/bin/pipertts"],
+                    },
+                    "models": {
+                        "target": "tools/pipertts",
+                        "required": ["voices/a.onnx"],
+                    },
+                },
+                "animationcatalog": {
+                    "models": {
+                        "target": "animation-catalog",
+                        "required": ["catalog.json"],
+                    }
+                },
+            }
+        }
+        base = tempfile.mkdtemp(prefix="dev-seed-test-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "state"
+            runtimes = data / "runtimes"
+            staging = Path(base) / "staging"
+            staging_catalog = Path(base) / "staging-animation-catalog"
+            (staging / "pipertts" / "usr" / "bin").mkdir(parents=True)
+            (staging / "pipertts" / "usr" / "bin" / "pipertts").write_text("bin", encoding="utf-8")
+            (staging / "pipertts" / "usr" / "share" / "pipertts" / "voices").mkdir(parents=True)
+            voice = staging / "pipertts" / "usr" / "share" / "pipertts" / "voices" / "a.onnx"
+            voice.write_text("voice", encoding="utf-8")
+            staging_catalog.mkdir(parents=True)
+            catalog = staging_catalog / "catalog.json"
+            catalog.write_text("{}", encoding="utf-8")
+
+            # Empty placeholder dirs (like old Docker mount points) are replaced.
+            (runtimes / "pipertts").mkdir(parents=True)
+            (data / "tools" / "pipertts" / "voices").mkdir(parents=True)
+
+            created = seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
+            self.assertIn("runtime:pipertts", created)
+            self.assertIn("models:pipertts/voices", created)
+            self.assertIn("models:animationcatalog", created)
+            self.assertTrue((runtimes / "pipertts").is_symlink())
+            self.assertTrue((data / "tools" / "pipertts" / "voices").is_symlink())
+            self.assertTrue((data / "animation-catalog").is_symlink())
+            self.assertEqual((runtimes / "pipertts").resolve(), (staging / "pipertts").resolve())
+
+            cfg = manifest["tools"]["pipertts"]
+            writer = installer.EventWriter(False)
+            installer.remove(manifest, "pipertts", "models", data, runtimes, writer)
+            self.assertFalse((data / "tools" / "pipertts").exists())
+            self.assertTrue(voice.is_file(), "remover modelos não pode apagar o staging")
+            self.assertTrue((data / ".removed" / "pipertts.models").is_file())
+            seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
+            self.assertFalse((data / "tools" / "pipertts" / "voices").exists())
+
+            installer.remove(manifest, "pipertts", "runtime", data, runtimes, writer)
+            self.assertFalse((runtimes / "pipertts").exists())
+            self.assertTrue((staging / "pipertts" / "usr" / "bin" / "pipertts").is_file())
+            self.assertTrue((data / ".removed" / "pipertts.runtime").is_file())
+            seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
+            self.assertFalse((runtimes / "pipertts").exists())
+
+            installer.remove(manifest, "animationcatalog", "models", data, runtimes, writer)
+            self.assertFalse((data / "animation-catalog").exists())
+            self.assertTrue(catalog.is_file(), "remover catálogo não pode apagar o staging")
+            seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
+            self.assertFalse((data / "animation-catalog").exists())
+
+            # Redownload virtual: recipe real escreve diretório real e limpa o marcador.
+            recipes = Path(base) / "recipes"
+            recipes.mkdir()
+            recipe = recipes / "fake-piper-runtime.sh"
+            recipe.write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\nmkdir -p \"$TARGET/usr/bin\"\n"
+                "printf bin > \"$TARGET/usr/bin/pipertts\"\n",
+                encoding="utf-8",
+            )
+            assets = Path(base) / "assets"
+            common = Path(base) / "common"
+            assets.mkdir()
+            common.mkdir()
+            runtime_cfg = cfg["runtime"]
+            runtime_cfg = {**runtime_cfg, "recipe": "fake-piper-runtime.sh"}
+            cfg_with_recipe = {**cfg, "runtime": runtime_cfg}
+            manifest_with_recipe = {"tools": {"pipertts": cfg_with_recipe}}
+            installer.install_part(
+                "pipertts", cfg_with_recipe, "runtime", runtime_cfg,
+                recipes, data, runtimes, assets, common, None,
+                "gfx1102", "1", False, writer, None,
+            )
+            self.assertFalse((data / ".removed" / "pipertts.runtime").exists())
+            self.assertFalse((runtimes / "pipertts").is_symlink())
+            self.assertTrue((runtimes / "pipertts" / "usr" / "bin" / "pipertts").is_file())
+            seed.seed_state(data, runtimes, staging, staging_catalog, manifest_with_recipe)
+            self.assertFalse((runtimes / "pipertts").is_symlink())
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
     def test_dependencies_unknown(self) -> None:
         status, data = self.request_json("GET", "/api/dependencies/nao-existe")
         self.assertEqual(status, 404, data)
