@@ -19,6 +19,22 @@ export function jobTitle(job: {
   return job.title || job.label || job.tool || "";
 }
 
+/** Nome amigável de um asset (gerado pela IA local, fallback: filename). */
+export function assetName(artifact?: {
+  title?: string | null;
+  name?: string | null;
+} | null): string {
+  return artifact?.title || artifact?.name || "";
+}
+
+/** Nome exibido no card do job: título do job; fallback preserva o comportamento atual. */
+export function assetCardTitle(
+  job: { title?: string | null; label?: string | null; tool?: string | null },
+  artifact?: { title?: string | null } | null
+): string {
+  return artifact?.title || jobTitle(job);
+}
+
 export function isMediaArtifact(artifact: Artifact): boolean {
   return artifact.type === "image" || artifact.type === "audio" || artifact.type === "model";
 }

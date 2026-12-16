@@ -7,6 +7,7 @@ import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation } from "./icons";
 import type { ComponentType } from "react";
+import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot } from "../types";
 
 /**
@@ -254,7 +255,7 @@ export function ImageResultView({
               className={`gallery-thumb${position === selected ? " active" : ""}`}
               onClick={() => setIndex(position)}
             >
-              <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
+              <img src={artifact.url} alt={assetName(artifact)} loading="lazy" draggable={false} />
               <span className="idx">{position + 1}</span>
             </button>
           ))}
@@ -277,10 +278,10 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
       <img
         className="main-img"
         src={artifact.url}
-        alt={artifact.name}
+        alt={assetName(artifact)}
         loading="lazy"
         draggable={false}
-        onClick={() => openLightbox(artifact.url, artifact.name)}
+        onClick={() => openLightbox(artifact.url, assetName(artifact))}
       />
       <div className="image-hover-actions">
         {(referenceActions || []).map((action) => (
@@ -316,9 +317,9 @@ export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
         if (artifact.type === "model") {
           return (
             <div key={artifact.url} className="audio-list">
-              <LazyModel3DViewer url={artifact.url} name={artifact.name} />
+              <LazyModel3DViewer url={artifact.url} name={assetName(artifact)} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-                <IconDownload size={14} /> Baixar {artifact.name} ({formatSize(artifact.size)})
+                <IconDownload size={14} /> Baixar {assetName(artifact)} ({formatSize(artifact.size)})
               </a>
             </div>
           );
@@ -330,7 +331,7 @@ export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
             href={`${artifact.url}?download=1`}
             style={{ alignSelf: "flex-start" }}
           >
-            <IconDownload size={14} /> {artifact.name} ({formatSize(artifact.size)})
+            <IconDownload size={14} /> {assetName(artifact)} ({formatSize(artifact.size)})
           </a>
         );
       })}

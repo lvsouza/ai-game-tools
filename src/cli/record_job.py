@@ -69,6 +69,33 @@ def find_tools_json() -> Path | None:
     return None
 
 
+_NAMING_MODULE = None
+
+
+def naming_module():
+    global _NAMING_MODULE
+    if _NAMING_MODULE is not None:
+        return _NAMING_MODULE
+    import importlib.util
+
+    candidates = [
+        Path(__file__).resolve().parent / "naming.py",
+        Path(os.environ.get("AIGAMETOOLS_HOME", "") or ".") / "cli" / "naming.py",
+        Path(__file__).resolve().parent.parent / "cli" / "naming.py",
+    ]
+    for candidate in candidates:
+        if not candidate.is_file():
+            continue
+        spec = importlib.util.spec_from_file_location("aigametools_naming", candidate)
+        if spec is None or spec.loader is None:
+            continue
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _NAMING_MODULE = module
+        return module
+    return None
+
+
 def find_output_arg(args: list[str], output_flags: tuple[str, ...]) -> str | None:
     for index, arg in enumerate(args):
         for flag in output_flags:
@@ -392,17 +419,62 @@ class JobRecorder:
             if sources and not any(item[2] for item in sources):
                 name, src, _ = sources[0]
                 sources[0] = (name, src, True)
+
+        planned: list[dict] = []
+        module = naming_module()
+        for name, src, is_primary in sources:
+            atype = artifact_type(name, self.patterns)
+            planned.append(
+                {
+                    "rel": name,
+                    "path": src,
+                    "primary": is_primary,
+                    "artifact_type": atype,
+                    "ext": os.path.splitext(src)[1],
+                    "nameable": bool(
+                        module and module.nameable_asset(self.ui_tool, name, atype)
+                    ),
+                }
+            )
+        asset_names: dict[str, str] = {}
+        if meta.get("status") == "done" and planned and module is not None:
+            try:
+                job_name, asset_names = module.generate_names(
+                    self.ui_tool,
+                    self.tool_cfg,
+                    meta.get("values") or {},
+                    planned,
+                    data_dir=self.data_dir,
+                    runtimes_dir=os.environ.get("AIGAMETOOLS_RUNTIMES_DIR"),
+                    tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+                    log=log,
+                )
+            except Exception as exc:
+                log(f"aviso: nomeação IA indisponível: {exc}")
+                asset_names = {}
+            else:
+                if job_name:
+                    meta["title"] = job_name
+                    meta["title_source"] = "ai"
+
         for index, (name, src, is_primary) in enumerate(sources):
             ext = os.path.splitext(src)[1]
-            if is_primary:
+            atype = artifact_type(name, self.patterns)
+            asset_slug = asset_names.get(name) if planned[index].get("nameable") else None
+            if asset_slug:
+                final = f"{asset_slug}{ext}" if ext else asset_slug
+            elif is_primary:
                 final = f"{slug}-{self.job_id}{ext}"
             else:
                 stem, aux_ext = os.path.splitext(name)
                 final = f"{slug}-{self.job_id}-{stem}{aux_ext or ext}"
+            stem, final_ext = os.path.splitext(final)
             target = os.path.join(self.outputs_dir, final)
             n = 2
             while os.path.exists(target):
-                target = os.path.join(self.outputs_dir, f"{slug}-{self.job_id}-{n}{ext if is_primary else os.path.splitext(src)[1]}")
+                target = os.path.join(
+                    self.outputs_dir, f"{stem}-{n}{final_ext or ext}"
+                )
                 n += 1
             try:
                 import shutil
@@ -411,17 +483,19 @@ class JobRecorder:
             except OSError as exc:
                 log(f"aviso: falha ao publicar {name}: {exc}")
                 continue
-            meta["artifacts"].append(
-                {
-                    "name": os.path.basename(target),
-                    "path": os.path.abspath(target),
-                    "type": artifact_type(name, self.patterns),
-                    "size": file_size(target),
-                    "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
-                    "url": f"/api/jobs/{self.job_id}/files/{os.path.basename(target)}",
-                    "primary": is_primary,
-                }
-            )
+            artifact = {
+                "name": os.path.basename(target),
+                "path": os.path.abspath(target),
+                "type": atype,
+                "size": file_size(target),
+                "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
+                "url": f"/api/jobs/{self.job_id}/files/{os.path.basename(target)}",
+                "primary": is_primary,
+            }
+            if asset_slug:
+                artifact["title"] = asset_slug
+                artifact["title_source"] = "ai"
+            meta["artifacts"].append(artifact)
             paths.append(os.path.abspath(target))
         meta["artifacts"].sort(key=lambda a: (not a.get("primary"), a["name"]))
         return paths

@@ -23,7 +23,7 @@ OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/AIGameTools-x86_64.AppImage}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage}"
 APPIMAGETOOL="$BUILD_DIR/appimagetool-x86_64.AppImage"
 
-TOOL_KEYS=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model meshtools)
+TOOL_KEYS=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model meshtools localai)
 declare -A TOOL_SRC=(
   [acestepmusic]="tools/ace-step-1.5"
   [fluximage]="tools/flux2-klein-4b"
@@ -32,6 +32,7 @@ declare -A TOOL_SRC=(
   [skintokensrig]="tools/skin-tokens"
   [trellis2model]="tools/trellis2"
   [meshtools]="tools/mesh-tools"
+  [localai]="tools/local-llm"
 )
 declare -A TOOL_LABEL=(
   [acestepmusic]="ACE-Step (música, CPU)"
@@ -41,6 +42,7 @@ declare -A TOOL_LABEL=(
   [skintokensrig]="SkinTokens Rig (ROCm)"
   [trellis2model]="TRELLIS.2 (3D, ROCm)"
   [meshtools]="Blender (malha/LOD, CPU)"
+  [localai]="Nomeador local (Bonsai 2 2B, CPU)"
 )
 
 PREPARE=0
@@ -331,6 +333,9 @@ build_tool() {
       extra_env+=("SOURCE_HF=${TRELLIS_SOURCE_HF:-$SRC_DIR/tools/trellis2/data/huggingface}")
       [ -n "${HF_TOKEN:-}" ] && extra_env+=("HF_TOKEN=$HF_TOKEN")
       ;;
+    localai)
+      extra_env+=("LOCALAI_MODELS_DIR=${LOCALAI_MODELS_DIR:-$SRC_DIR/tools/local-llm/models}")
+      ;;
     meshtools)
       [ -n "${BLENDER_VERSION:-}" ] && extra_env+=("BLENDER_VERSION=$BLENDER_VERSION")
       [ -n "${BLENDER_SHA256:-}" ] && extra_env+=("BLENDER_SHA256=$BLENDER_SHA256")
@@ -422,6 +427,7 @@ assemble() {
   install -m 755 "$APPIMAGE_SRC/AppRun" "$FINAL_APPDIR/AppRun"
   install -m 755 "$SRC_DIR/cli/aigametools" "$FINAL_APPDIR/usr/bin/aigametools"
   install -m 755 "$SRC_DIR/cli/record_job.py" "$FINAL_APPDIR/usr/bin/aigametools-record-job"
+  install -m 644 "$SRC_DIR/cli/naming.py" "$FINAL_APPDIR/usr/bin/naming.py"
   install -m 644 "$APPIMAGE_SRC/aigametools.desktop" "$FINAL_APPDIR/aigametools.desktop"
   install -m 644 "$APPIMAGE_SRC/aigametools.png" "$FINAL_APPDIR/aigametools.png"
 

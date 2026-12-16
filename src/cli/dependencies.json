@@ -408,6 +408,48 @@
         }
       ]
     },
+    "localai": {
+      "label": "Nomeador local (Bonsai 2 2B)",
+      "description": "Gera nomes em inglês (snake_case) para jobs e assets após a geração, em CPU. Opcional: sem o pacote, os nomes seguem o comportamento atual.",
+      "icon": "texture",
+      "category": "utility",
+      "ui_tools": [],
+      "model": {
+        "name": "Ternary-Bonsai-2-2B-Q2_0 + llama.cpp",
+        "repo": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf",
+        "license": "Apache-2.0 (modelo); llama.cpp MIT"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Runtime llama.cpp (CPU)",
+        "size": 44000000,
+        "recipe": "localai-runtime.sh",
+        "target": "runtimes/localai",
+        "required": [
+          "usr/bin/assetnamer",
+          "usr/bin/llama-completion"
+        ]
+      },
+      "models": {
+        "label": "Modelo Bonsai 2 2B",
+        "size": 546689504,
+        "recipe": "localai-models.sh",
+        "target": "tools/localai",
+        "required": [
+          "models/Ternary-Bonsai-2-2B-Q2_0.gguf"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/local-llm/appimage/assetnamer",
+          "to": "localai/assetnamer"
+        },
+        {
+          "from": "src/tools/local-llm/licenses",
+          "to": "localai/licenses"
+        }
+      ]
+    },
     "animationcatalog": {
       "label": "Catálogo de animações",
       "description": "Clipes CC0 do Mesh2Motion usados na aba Animação (client-side).",

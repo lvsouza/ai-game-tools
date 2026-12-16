@@ -176,8 +176,15 @@ e o viewport mostra o GLB como modelo 3D.
   aberto pelo ícone de info na barra inferior do viewport, para todo job
   terminal (inclusive erro/cancelado/sem artefatos).
 - Grade de thumbnails com filtros por tipo; card selecionado destacado e
-  refletido no viewport. O nome principal do card usa `job.title` (amigável),
-  mantendo o filename real como subtítulo/detalhe.
+  refletido no viewport. Cada card representa um job; o nome principal usa
+  `artifact.title` do asset em destaque quando a nomeação local estiver ativa,
+  com fallback para `job.title` (comportamento anterior), mantendo o filename
+  real (`artifact.name`) como subtítulo/detalhe.
+- **Nomes de IA local**: `job.title` (nome do job) aparece em fila/histórico/
+  detalhes e `artifact.title` (nome do asset) em players, seletores de modelo/
+  imagens e detalhes do asset. `artifact.name` continua sendo o filename real
+  (`<asset_slug>.<ext>` para assets de mídia nomeados; arquivos internos como
+  thumbnails, `lods.json` e `*.report.json` não recebem nome gerado).
 - Filtro **Todos**: só artifacts de mídia (`image`/`audio`/`model`); se o job
   não tiver mídia, mostra os arquivos. Relatórios/metadados (`.report.json`,
   `lods.json` etc.) ficam no filtro **Arquivos** e abrem o card de arquivo no
@@ -275,8 +282,10 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
 - Overlay com `role="dialog"`, `aria-modal`, foco no fechar, `Esc` e clique no
   backdrop; body com scroll, header/tabs fixos.
 - Abas **Geral** e **Ferramentas**.
-- **Geral** lê `/api/health`: modo, versão, endpoint, workspace, uploads,
-  saídas, data dir, runtimes dir, disco, GPU/ROCm e arquitetura.
+- **Geral** lê `/api/health` e `/api/ui-state`: modo, versão, endpoint,
+  workspace, uploads, saídas, data dir, runtimes dir, disco, GPU/ROCm,
+  arquitetura e o toggle `naming.auto` (nomear jobs/assets automaticamente com
+  o modelo local Bonsai 2 2B; padrão ligado).
 - **Ferramentas** lê `/api/dependencies` e mostra um card por pacote do
   `src/cli/dependencies.json`: modelo/licença/origem, partes `runtime` e
   `models`, tamanho, status, progresso e log.
@@ -291,6 +300,11 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
 - Receitas novas: adicionar entrada no manifesto, script em
   `src/cli/recipes/`, assets pequenos no manifesto e testar status/instalação
   sem commitar pesos.
+- O pacote **`localai`** (Nomeador local) segue o mesmo card genérico, com
+  `ui_tools: []`: em container permite baixar/remover runtime (`llama.cpp` CPU)
+  e pesos (`Ternary-Bonsai-2-2B-Q2_0.gguf`); no AppImage aparece como “Incluído”.
+  Sem o pacote ou com `naming.auto=false`, o server/CLI mantém os nomes atuais
+  (título do prompt e arquivos `<tool>-<jobid>.<ext>`) sem tentar baixar nada.
 
 ## Ambientes de execução
 

@@ -2,6 +2,7 @@ import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
 import { Waveform } from "./Waveform";
 import { IconPlay, IconPause, IconVolume, IconVolumeX, IconDownload, IconFile } from "./icons";
+import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
 interface WaveformPlayerProps {
@@ -34,7 +35,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
       <audio ref={audioRef} {...audioProps} preload="auto" hidden />
       <div className="wp-title">
         <IconFile size={16} />
-        <span>{artifact.name}</span>
+        <span>{assetName(artifact)}</span>
         <span className="wp-size">{formatSize(artifact.size)}</span>
       </div>
       {failed ? (

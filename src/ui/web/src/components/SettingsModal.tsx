@@ -68,6 +68,8 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const [tab, setTab] = useState<SettingsTab>("general");
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [namingAuto, setNamingAuto] = useState(true);
+  const [namingBusy, setNamingBusy] = useState(false);
   const deps = useDependencies(open);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
@@ -98,6 +100,12 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       .catch((error) => {
         if (alive) setHealthError(error instanceof Error ? error.message : String(error));
       });
+    api
+      .getUiState()
+      .then((state) => {
+        if (alive) setNamingAuto(state.naming?.auto !== false);
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -140,6 +148,31 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
       toast(error instanceof Error ? error.message : String(error), "error");
     }
   };
+
+  const toggleNaming = async (next: boolean): Promise<void> => {
+    if (namingBusy) return;
+    setNamingAuto(next);
+    setNamingBusy(true);
+    try {
+      await api.updateUiState({ naming: { auto: next } });
+      toast(
+        next
+          ? "Nomeação automática de jobs e assets ativada."
+          : "Nomeação automática desativada.",
+        "ok"
+      );
+    } catch (error) {
+      setNamingAuto(!next);
+      toast(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      setNamingBusy(false);
+    }
+  };
+
+  const localai = deps.status?.tools.find((item) => item.id === "localai");
+  const namingInstalled = Boolean(
+    localai && (localai.status === "installed" || localai.status === "embedded")
+  );
 
   return (
     <div
@@ -257,6 +290,33 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                     <dd className="mono">{health?.runtimes_dir || deps.status?.runtimes_dir || "—"}</dd>
                   </div>
                 </dl>
+              </div>
+
+              <div className="settings-card">
+                <h3>Nomeação de jobs e assets</h3>
+                <label className="settings-toggle">
+                  <input
+                    type="checkbox"
+                    checked={namingAuto}
+                    disabled={namingBusy}
+                    onChange={(event) => void toggleNaming(event.target.checked)}
+                  />
+                  <span>
+                    <b>Nomear automaticamente com IA local</b>
+                    <span className="muted">
+                      Após gerar o asset, usa o Bonsai 2 2B local para criar nomes em inglês
+                      (snake_case) para o job e para cada asset. Desligado ou sem o pacote, os
+                      nomes seguem o comportamento atual.
+                    </span>
+                  </span>
+                </label>
+                {!isAppImage && (
+                  <p className="settings-hint">
+                    {namingInstalled
+                      ? "Pacote Nomeador local instalado."
+                      : "Pacote Nomeador local não instalado — baixe em Configurações → Ferramentas."}
+                  </p>
+                )}
               </div>
 
               <div className="settings-card">
@@ -489,13 +549,15 @@ function DependencyCard({
             </span>
           </div>
           <p className="dep-desc">{tool.description}</p>
-          <div className="dep-chips">
-            {tool.ui_tools.map((id) => (
-              <span key={id} className="dep-chip">
-                {uiToolLabels[id] || id}
-              </span>
-            ))}
-          </div>
+          {tool.ui_tools.length > 0 && (
+            <div className="dep-chips">
+              {tool.ui_tools.map((id) => (
+                <span key={id} className="dep-chip">
+                  {uiToolLabels[id] || id}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

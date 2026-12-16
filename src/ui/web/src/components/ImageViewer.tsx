@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { formatSize } from "../api/client";
 import { IconDownload, IconEye, IconReference, IconX } from "./icons";
 import { useWorkspace } from "../state/store";
+import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
 interface ImageArtifactProps {
@@ -18,17 +19,17 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
       <img
         className="main-img"
         src={artifact.url}
-        alt={artifact.name}
+        alt={assetName(artifact)}
         loading="lazy"
         draggable={false}
-        onClick={() => openLightbox(artifact.url, artifact.name)}
+        onClick={() => openLightbox(artifact.url, assetName(artifact))}
       />
       <div className="image-hover-actions">
         <button
           type="button"
           className="icon-btn"
           title="Visualizar ampliado"
-          onClick={() => openLightbox(artifact.url, artifact.name)}
+          onClick={() => openLightbox(artifact.url, assetName(artifact))}
         >
           <IconEye size={15} />
         </button>

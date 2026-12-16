@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { api, elapsedSeconds, formatDateTime, formatSize } from "../api/client";
-import { pickArtifact, jobTitle } from "../tools/shared";
+import { assetName, pickArtifact, jobTitle } from "../tools/shared";
 import { useWorkspace, useTool } from "../state/store";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { useArtifactActions } from "./ArtifactViews";
@@ -155,7 +155,7 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
 
       {artifact?.type === "image" && (
         <a className="details-preview" href={artifact.url} target="_blank" rel="noopener">
-          <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />
+          <img src={artifact.url} alt={assetName(artifact)} loading="lazy" draggable={false} />
         </a>
       )}
       {artifact?.type === "model" && job.thumbnail_url && (
@@ -165,12 +165,13 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
           target="_blank"
           rel="noopener"
           style={{ backgroundImage: `url("${job.thumbnail_url}")` }}
-          aria-label={artifact.name}
+          aria-label={assetName(artifact)}
         />
       )}
       {job.error && <div className="error-banner"><span>{job.error}</span></div>}
 
       <div className="details-rows">
+        {artifact?.title && <DetailRow label="Nome do asset" value={artifact.title} />}
         <DetailRow label="Arquivo" value={artifact ? artifact.name : "—"} />
         {artifact?.path && <DetailRow label="Path" value={artifact.path} />}
         <DetailRow label="Ferramenta" value={tool?.label || job.tool} />

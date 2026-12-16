@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import shutil
+import stat
 import tempfile
 import threading
 import time
@@ -15,6 +16,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, cast
+from unittest import mock
 
 import server
 
@@ -116,6 +118,11 @@ class UITestCase(unittest.TestCase):
         self.assertIn("pipertts", ids)
         self.assertIn("trellis2model", ids)
         self.assertIn("animationcatalog", ids)
+        localai = next(item for item in data["tools"] if item["id"] == "localai")
+        self.assertIn("Bonsai", localai["label"])
+        self.assertEqual(localai["model"]["license"], "Apache-2.0 (modelo); llama.cpp MIT")
+        self.assertEqual(localai["parts"]["runtime"]["status"], "missing")
+        self.assertEqual(localai["parts"]["models"]["status"], "missing")
         self.assertIsNone(data.get("active"))
 
     def test_dependencies_unknown(self) -> None:
@@ -168,6 +175,7 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["viewer"]["auto_rotate"])
         self.assertFalse(data["viewer"]["wireframe"])
         self.assertFalse(data["viewer"]["skeleton"])
+        self.assertTrue(data["naming"]["auto"])
 
         status, data = self.request_json(
             "POST",
@@ -489,6 +497,191 @@ class UITestCase(unittest.TestCase):
             other_httpd.server_close()
             shutil.rmtree(other_workspace, ignore_errors=True)
 
+    def make_fake_namer(self, mode: str = "ok") -> tuple[str, str, str, str]:
+        base = tempfile.mkdtemp(prefix="fake-namer-", dir=BASE_TMP)
+        script = os.path.join(base, "fake-namer.py")
+        count_path = os.path.join(base, "calls.jsonl")
+        model = os.path.join(base, "model.gguf")
+        with open(model, "wb") as handle:
+            handle.write(b"gguf")
+        source = """#!/usr/bin/env python3
+import json, os, re, sys
+prompt = sys.stdin.read()
+count = os.environ.get("FAKE_NAMER_COUNT", "")
+if count:
+    with open(count, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"prompt": prompt}) + "\\n")
+mode = os.environ.get("FAKE_NAMER_MODE", "ok")
+if mode == "fail":
+    sys.exit(3)
+if mode == "invalid":
+    print("não é um nome válido!")
+    sys.exit(0)
+if mode == "fail_assets" and "Asset:" in prompt:
+    sys.exit(4)
+if "Create ONE descriptive name for this generated game asset job" in prompt:
+    print("lunar_cow_herd")
+    sys.exit(0)
+if "Asset:" in prompt:
+    match = re.search(r"Asset: (\\d+) of", prompt)
+    index = int(match.group(1)) if match else 1
+    if mode == "duplicate":
+        print("brown_cow")
+    else:
+        print(["brown_cow", "cow_in_field", "lucky_cow"][(index - 1) % 3])
+    sys.exit(0)
+print("fallback_name")
+"""
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write(source)
+        os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        return script, model, count_path, base
+
+    def upload_mesh(self, name: str = "model.glb") -> str:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"glTF-fake-mesh", headers={"X-Filename": name}
+        )
+        self.assertEqual(status, 200, upload)
+        return str(cast(dict[str, Any], upload)["path"])
+
+    def naming_env(self, script: str, model: str, count: str, mode: str = "ok") -> dict[str, str]:
+        return {
+            "AIGAMETOOLS_NAMER_BIN": script,
+            "AIGAMETOOLS_NAMER_MODEL": model,
+            "FAKE_NAMER_COUNT": count,
+            "FAKE_NAMER_MODE": mode,
+        }
+
+    def test_ai_naming_names_job_and_each_media_asset(self) -> None:
+        script, model, count, base = self.make_fake_namer()
+        mesh = self.upload_mesh()
+        env = self.naming_env(script, model, count)
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                job = self.submit("mesh.lod", {"mesh": mesh, "mock_sleep": 0.05})
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            self.assertEqual(done["title"], "lunar_cow_herd")
+            self.assertEqual(done["title_source"], "ai")
+
+            by_name = {str(item["name"]): item for item in done["artifacts"]}
+            self.assertIn("brown_cow.glb", by_name)
+            self.assertIn("cow_in_field.glb", by_name)
+            self.assertIn("lucky_cow.png", by_name)
+            self.assertTrue(all(by_name[name].get("title") for name in ("brown_cow.glb", "cow_in_field.glb", "lucky_cow.png")))
+            lods = next(item for item in done["artifacts"] if item["name"].endswith("lods.json"))
+            self.assertIsNone(lods.get("title"))
+            self.assertFalse(lods.get("title_source"))
+            self.assertIn(f"mesh-lod-{done['id']}", lods["name"])
+
+            calls = []
+            with open(count, encoding="utf-8") as handle:
+                calls = [json.loads(line) for line in handle if line.strip()]
+            self.assertEqual(len(calls), 4, calls)  # 1 job + 3 media assets
+            self.assertTrue(any("generated game asset job" in item["prompt"] for item in calls))
+            self.assertEqual(sum(1 for item in calls if "Asset:" in item["prompt"]), 3)
+            self.assertFalse(any("lods.json" in item["prompt"] for item in calls))
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_ai_naming_respects_toggle_and_falls_back_without_model(self) -> None:
+        script, model, count, base = self.make_fake_namer()
+        try:
+            status, data = self.request_json(
+                "POST", "/api/ui-state", payload={"naming": {"auto": False}}
+            )
+            self.assertEqual(status, 200, data)
+            self.assertFalse(data["naming"]["auto"])
+            status, state = self.request_json("GET", "/api/ui-state")
+            self.assertEqual(status, 200, state)
+            self.assertFalse(state["naming"]["auto"])
+            with mock.patch.dict(os.environ, self.naming_env(script, model, count), clear=False):
+                job = self.submit("image.create", {"prompt": "a red fox", "mock_sleep": 0.05})
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            self.assertEqual(done["title"], "a red fox")
+            self.assertIsNone(done.get("title_source"))
+            artifact = done["artifacts"][0]
+            self.assertIsNone(artifact.get("title"))
+            self.assertTrue(artifact["name"].startswith(f"image-create-{done['id']}"))
+            self.assertFalse(os.path.exists(count))
+        finally:
+            self.request_json("POST", "/api/ui-state", payload={"naming": {"auto": True}})
+            shutil.rmtree(base, ignore_errors=True)
+
+        # sem runtime/modelo instalado: comportamento atual, sem erro
+        env = {
+            "AIGAMETOOLS_NAMER_BIN": "/nonexistent/assetnamer",
+            "AIGAMETOOLS_NAMER_MODEL": "/nonexistent/model.gguf",
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            job = self.submit("image.create", {"prompt": "a blue whale", "mock_sleep": 0.05})
+            done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        self.assertEqual(done["title"], "a blue whale")
+        self.assertIsNone(done["artifacts"][0].get("title"))
+
+    def test_ai_naming_partial_failure_keeps_asset_fallback(self) -> None:
+        script, model, count, base = self.make_fake_namer("fail_assets")
+        try:
+            with mock.patch.dict(
+                os.environ, self.naming_env(script, model, count, "fail_assets"), clear=False
+            ):
+                job = self.submit(
+                    "image.create", {"prompt": "a green dragon", "mock_sleep": 0.05}
+                )
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            self.assertEqual(done["title"], "lunar_cow_herd")
+            self.assertEqual(done["title_source"], "ai")
+            artifact = done["artifacts"][0]
+            self.assertIsNone(artifact.get("title"))
+            self.assertTrue(artifact["name"].startswith(f"image-create-{done['id']}"))
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_ai_naming_duplicate_asset_slugs_are_deduplicated(self) -> None:
+        script, model, count, base = self.make_fake_namer("duplicate")
+        mesh = self.upload_mesh()
+        try:
+            with mock.patch.dict(
+                os.environ, self.naming_env(script, model, count, "duplicate"), clear=False
+            ):
+                job = self.submit("mesh.lod", {"mesh": mesh, "mock_sleep": 0.05})
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            titles = sorted(
+                str(item["title"]) for item in done["artifacts"] if item.get("title")
+            )
+            self.assertEqual(titles, ["brown_cow", "brown_cow_2", "brown_cow_3"])
+            names = sorted(str(item["name"]) for item in done["artifacts"])
+            self.assertIn("brown_cow.glb", names)
+            self.assertIn("brown_cow_2.glb", names)
+            self.assertIn("brown_cow_3.png", names)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_naming_module_normalization_and_asset_classification(self) -> None:
+        import importlib.util
+
+        naming_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "naming.py"))
+        spec = importlib.util.spec_from_file_location("naming_unit_module", naming_path)
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(module)
+        self.assertEqual(module.normalize_name("brown_cow [end of text]\n"), "brown_cow")
+        self.assertEqual(module.normalize_name("thinking\n\n\n\nbrown_cow\n"), "brown_cow")
+        self.assertEqual(module.normalize_name('"brown cow"'), "brown_cow")
+        self.assertIsNone(module.normalize_name("too_many_words_here_again"))
+        self.assertIsNone(module.normalize_name("123"))
+        self.assertIsNone(module.normalize_name("a"))
+        self.assertTrue(module.nameable_asset("image.create", "output.png", "image"))
+        self.assertTrue(module.nameable_asset("mesh.lod", "model_lod0.glb", "model"))
+        self.assertFalse(module.nameable_asset("model3d.shape", "shape/x/thumbnail.png", "image"))
+        self.assertFalse(module.nameable_asset("mesh.lod", "lods.json", "file"))
+        self.assertFalse(module.nameable_asset("model3d.shape", "background/x/rgba.png", "image"))
+        self.assertTrue(module.nameable_asset("model3d.background", "background/x/rgba.png", "image"))
+
     def test_job_title_is_derived_from_prompt(self) -> None:
         job = self.submit(
             "image.create",
@@ -628,6 +821,77 @@ class UITestCase(unittest.TestCase):
             module.derive_job_title(tools["model3d.create"], ["generate", "/tmp/foto.png", "-o", "m.glb"], "fallback"),
             "foto",
         )
+
+    def test_ai_naming_imported_client_artifact(self) -> None:
+        script, model, count, base = self.make_fake_namer()
+        try:
+            with mock.patch.dict(os.environ, self.naming_env(script, model, count), clear=False):
+                status, data = self.request_json(
+                    "POST",
+                    "/api/artifacts?tool=animation.create",
+                    raw=b"glTF-animated",
+                    headers={
+                        "X-Filename": "crowd.glb",
+                        "X-Meta": urllib.parse.quote(json.dumps({"catalog_key": "human/walk"})),
+                    },
+                )
+            self.assertEqual(status, 201, data)
+            data = cast(dict[str, Any], data)
+            self.assertEqual(data["title"], "lunar_cow_herd")
+            self.assertEqual(data["title_source"], "ai")
+            artifact = data["artifacts"][0]
+            self.assertEqual(artifact["name"], "brown_cow.glb")
+            self.assertEqual(artifact["title"], "brown_cow")
+            with open(count, encoding="utf-8") as handle:
+                self.assertEqual(len([line for line in handle if line.strip()]), 2)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_cli_record_job_local_ai_naming(self) -> None:
+        import importlib.util
+
+        record_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "record_job.py"))
+        spec = importlib.util.spec_from_file_location("record_job_naming_test", record_path)
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(module)
+
+        script, model, count, base = self.make_fake_namer()
+        ws = tempfile.mkdtemp(prefix="cli-name-ws-", dir=self.workspace_dir)
+        data_dir = tempfile.mkdtemp(prefix="cli-name-data-", dir=self.data_dir)
+        output = os.path.join(ws, "cat.png")
+        with open(output, "wb") as handle:
+            handle.write(b"png")
+        env = {
+            **self.naming_env(script, model, count),
+            "AIGAMETOOLS_DATA_DIR": data_dir,
+            "AIGAMETOOLS_WORKSPACE": ws,
+        }
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                recorder = module.JobRecorder(
+                    "image.create", "/bin/true", "Criar imagem",
+                    ["generate", "a cute cat", "-o", output],
+                )
+                meta = recorder.base_meta("done")
+                meta["status"] = "done"
+                meta["output"] = output
+                meta["values"] = {"prompt": "a cute cat"}
+                paths = recorder.publish(meta)
+            self.assertEqual(len(paths), 1)
+            self.assertEqual(meta["title"], "lunar_cow_herd")
+            self.assertEqual(meta["title_source"], "ai")
+            artifact = meta["artifacts"][0]
+            self.assertEqual(artifact["name"], "brown_cow.png")
+            self.assertEqual(artifact["title"], "brown_cow")
+            self.assertEqual(artifact["title_source"], "ai")
+            self.assertTrue(os.path.isfile(os.path.join(recorder.outputs_dir, "brown_cow.png")))
+            with open(count, encoding="utf-8") as handle:
+                self.assertEqual(len([line for line in handle if line.strip()]), 2)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(ws, ignore_errors=True)
+            shutil.rmtree(data_dir, ignore_errors=True)
 
     def test_missing_reference_file_rejected(self) -> None:
         status, data = self.request_json(

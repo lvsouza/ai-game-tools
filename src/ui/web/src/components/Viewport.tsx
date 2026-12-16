@@ -22,7 +22,7 @@ import {
   IconSparkles,
 } from "./icons";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
-import { jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
+import { assetName, jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
 
 /**
@@ -244,11 +244,11 @@ function ModelSwitch({
           role="tab"
           aria-selected={model.url === selectedUrl}
           className={`model-switch-item${model.url === selectedUrl ? " active" : ""}`}
-          title={model.name}
+          title={assetName(model)}
           onClick={() => onSelect(model)}
         >
           <IconCube size={13} />
-          <span>{model.name}</span>
+          <span>{assetName(model)}</span>
         </button>
       ))}
     </div>
@@ -321,10 +321,10 @@ function ArtifactViewport({
                 key={image.url}
                 type="button"
                 className={`gallery-thumb${image.url === selected.url ? " active" : ""}`}
-                title={image.name}
+                title={assetName(image)}
                 onClick={() => selectAsset(image)}
               >
-                <img src={image.url} alt={image.name} loading="lazy" draggable={false} />
+                <img src={image.url} alt={assetName(image)} loading="lazy" draggable={false} />
                 <span className="idx">{position + 1}</span>
               </button>
             ))}
@@ -359,7 +359,7 @@ function ArtifactViewport({
     return (
       <div className="viewport-body">
         <div className="viewport-stage">
-          <LazyModel3DViewer url={selected.url} name={selected.name} />
+          <LazyModel3DViewer url={selected.url} name={assetName(selected)} />
         </div>
         {models.length > 1 && (
           <ModelSwitch models={models} selectedUrl={selected.url} onSelect={selectAsset} />
@@ -371,10 +371,10 @@ function ArtifactViewport({
                 key={image.url}
                 type="button"
                 className="strip-thumb"
-                title={image.name}
+                title={assetName(image)}
                 onClick={() => selectAsset(image)}
               >
-                <img src={image.url} alt={image.name} loading="lazy" draggable={false} />
+                <img src={image.url} alt={assetName(image)} loading="lazy" draggable={false} />
               </button>
             ))}
           </div>
@@ -390,7 +390,7 @@ function ArtifactViewport({
           <IconFile size={34} />
         </span>
         <div className="afp-info">
-          <strong>{selected.name}</strong>
+          <strong>{assetName(selected)}</strong>
           <span>
             {selected.mime || selected.type} · {formatSize(selected.size)}
           </span>
@@ -527,7 +527,7 @@ function FloatingActions({
         </div>
       )}
       {primary && primary.type === "image" && (
-        <button type="button" className="icon-btn" title="Visualizar ampliado" onClick={() => openLightbox(primary.url, primary.name)}>
+        <button type="button" className="icon-btn" title="Visualizar ampliado" onClick={() => openLightbox(primary.url, assetName(primary))}>
           <IconEye size={15} />
         </button>
       )}

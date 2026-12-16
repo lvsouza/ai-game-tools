@@ -272,6 +272,7 @@ class JobManager:
             "random_seed": {tool_id: True for tool_id in self._seed_tools()},
             "viewer": {"auto_rotate": True, "wireframe": False, "skeleton": False},
             "favorites": {},
+            "naming": {"auto": True},
         }
 
     def _load_ui_state(self) -> dict[str, Any]:
@@ -302,6 +303,9 @@ class JobManager:
                 for job_id, value in favorites.items():
                     if isinstance(job_id, str) and job_id and value is True:
                         state["favorites"][job_id] = True
+            naming = loaded.get("naming")
+            if isinstance(naming, dict) and isinstance(naming.get("auto"), bool):
+                state["naming"]["auto"] = naming["auto"]
         return state
 
     def _save_ui_state(self) -> None:
@@ -333,6 +337,9 @@ class JobManager:
                 for key in ("auto_rotate", "wireframe", "skeleton"):
                     if isinstance(viewer.get(key), bool):
                         self.ui_state["viewer"][key] = viewer[key]
+            naming = payload.get("naming")
+            if isinstance(naming, dict) and isinstance(naming.get("auto"), bool):
+                self.ui_state.setdefault("naming", {})["auto"] = naming["auto"]
             favorites = payload.get("favorites")
             if isinstance(favorites, dict):
                 current = self.ui_state.setdefault("favorites", {})
@@ -548,7 +555,7 @@ class JobManager:
 
     @staticmethod
     def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
-        keys = ("name", "type", "size", "mime", "url", "path", "primary")
+        keys = ("name", "type", "size", "mime", "url", "path", "primary", "title", "title_source")
         return {key: artifact.get(key) for key in keys}
 
     def _public_artifacts(self, job: dict[str, Any]) -> list[dict[str, Any]]:
@@ -580,6 +587,7 @@ class JobManager:
                 "tool": job["tool"],
                 "label": job.get("label", job["tool"]),
                 "title": self._job_title(job),
+                "title_source": job.get("title_source"),
                 "stage": job.get("stage", ""),
                 "pipeline_id": job.get("pipeline_id"),
                 "parent_job_id": job.get("parent_job_id"),
@@ -626,6 +634,7 @@ class JobManager:
                     "tool": job["tool"],
                     "label": job.get("label", job["tool"]),
                     "title": self._job_title(job),
+                    "title_source": job.get("title_source"),
                     "stage": job.get("stage", ""),
                     "pipeline_id": job.get("pipeline_id"),
                     "parent_job_id": job.get("parent_job_id"),
@@ -777,7 +786,9 @@ class JobManager:
             "origin": "ui",
             "client": True,
         }
-        artifacts, errors = self._publish_artifacts(job, tool_cfg)
+        planned = self._plan_artifacts(job, tool_cfg)
+        asset_names = self._apply_ai_names(job, tool_cfg, planned)
+        artifacts, errors = self._publish_artifacts(job, tool_cfg, planned, asset_names)
         job["artifacts"] = artifacts
         if errors:
             job["log"].append({"n": 0, "stream": "stderr", "text": "; ".join(errors)})
@@ -1218,9 +1229,51 @@ class JobManager:
             n += 1
         return candidate
 
-    def _publish_artifacts(
+    def _naming_module(self) -> Any | None:
+        return load_naming_module(os.path.dirname(self.cli_path), self.ui_dir)
+
+    def _apply_ai_names(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        planned: list[dict[str, Any]],
+    ) -> dict[str, str]:
+        with self.lock:
+            auto = bool((self.ui_state.get("naming") or {}).get("auto", True))
+        if not auto:
+            return {}
+        if not planned:
+            return {}
+        module = self._naming_module()
+        if module is None:
+            return {}
+        deps = getattr(self, "dependencies", None)
+        try:
+            job_name, asset_names = module.generate_names(
+                str(job.get("tool") or ""),
+                tool_cfg,
+                job.get("values") or {},
+                planned,
+                data_dir=self.data_dir,
+                runtimes_dir=getattr(deps, "runtimes_dir", None)
+                or os.path.join(self.data_dir, "runtimes"),
+                tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+                log=lambda text: self._append_log(job, "stdout", text),
+                should_stop=lambda: bool(job.get("cancel_requested")),
+            )
+        except Exception as exc:
+            self._append_log(job, "stderr", f"nomeação IA indisponível: {exc}")
+            return {}
+        if job_name:
+            with self.lock:
+                job["title"] = job_name
+                job["title_source"] = "ai"
+        return asset_names
+
+    def _plan_artifacts(
         self, job: dict[str, Any], tool_cfg: dict[str, Any]
-    ) -> tuple[list[dict[str, Any]], list[str]]:
+    ) -> list[dict[str, Any]]:
+        """Descobre e classifica os artefatos gerados sem publicá-los."""
         patterns = tool_cfg.get("artifacts") or []
         keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
         ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
@@ -1272,9 +1325,9 @@ class JobManager:
                 sources[0][0] if sources else None,
             )
 
-        slug = safe_name(str(job.get("tool") or "job").replace(".", "-"))
-        artifacts: list[dict[str, Any]] = []
-        errors: list[str] = []
+        module = self._naming_module()
+        tool_id = str(job.get("tool") or "")
+        planned: list[dict[str, Any]] = []
         for rel, path in sources:
             is_primary = rel == primary_rel
             artifact_type = self._artifact_type_for(rel, patterns)
@@ -1287,7 +1340,45 @@ class JobManager:
                 elif out_ext in {".wav", ".mp3", ".flac", ".opus", ".aac"}:
                     artifact_type = "audio"
             ext = os.path.splitext(path)[1]
-            if is_primary:
+            nameable = bool(
+                module and module.nameable_asset(tool_id, rel, artifact_type)
+            )
+            planned.append(
+                {
+                    "rel": rel,
+                    "path": path,
+                    "primary": is_primary,
+                    "artifact_type": artifact_type,
+                    "ext": ext,
+                    "nameable": nameable,
+                }
+            )
+        return planned
+
+    def _publish_artifacts(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        planned: list[dict[str, Any]] | None = None,
+        asset_names: dict[str, str] | None = None,
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        if planned is None:
+            planned = self._plan_artifacts(job, tool_cfg)
+        names = asset_names or {}
+        keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
+        slug = safe_name(str(job.get("tool") or "job").replace(".", "-"))
+        artifacts: list[dict[str, Any]] = []
+        errors: list[str] = []
+        for item in planned:
+            rel = str(item.get("rel") or "")
+            path = str(item.get("path") or "")
+            is_primary = bool(item.get("primary"))
+            artifact_type = str(item.get("artifact_type") or "file")
+            ext = str(item.get("ext") or os.path.splitext(path)[1])
+            asset_slug = names.get(rel) if item.get("nameable") else None
+            if asset_slug:
+                final_name = f"{asset_slug}{ext}" if ext else asset_slug
+            elif is_primary:
                 final_name = f"{slug}-{job['id']}{ext}" if ext else f"{slug}-{job['id']}"
             else:
                 final_name = f"{slug}-{job['id']}-{flatten_rel(rel)}"
@@ -1306,17 +1397,19 @@ class JobManager:
                 errors.append(f"falha ao publicar {rel}: {exc}")
                 target = path
                 final_name = rel
-            artifacts.append(
-                {
-                    "name": final_name,
-                    "path": os.path.abspath(target),
-                    "type": artifact_type,
-                    "size": file_size(target),
-                    "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
-                    "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
-                    "primary": is_primary and moved,
-                }
-            )
+            artifact: dict[str, Any] = {
+                "name": final_name,
+                "path": os.path.abspath(target),
+                "type": artifact_type,
+                "size": file_size(target),
+                "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
+                "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
+                "primary": is_primary and moved,
+            }
+            if asset_slug and moved:
+                artifact["title"] = asset_slug
+                artifact["title_source"] = "ai"
+            artifacts.append(artifact)
         artifacts.sort(key=lambda item: (not item.get("primary"), item["name"]))
         return artifacts, errors
 
@@ -1714,7 +1807,13 @@ class JobManager:
 
         try:
             self._collect_cli_output(job)
-            artifacts, publish_errors = self._publish_artifacts(job, tool_cfg)
+            planned = self._plan_artifacts(job, tool_cfg)
+            asset_names: dict[str, str] = {}
+            if rc == 0 and err is None and not job.get("cancel_requested"):
+                asset_names = self._apply_ai_names(job, tool_cfg, planned)
+            artifacts, publish_errors = self._publish_artifacts(
+                job, tool_cfg, planned, asset_names
+            )
         except Exception as exc:
             traceback.print_exc()
             artifacts = []
@@ -1757,6 +1856,33 @@ class JobManager:
 
 
 _INSTALLER_MODULES: dict[str, Any] = {}
+
+
+_NAMING_MODULES: dict[str, Any] = {}
+
+
+def load_naming_module(cli_dir: str, ui_dir: str = "") -> Any | None:
+    """Import cli/naming.py without requiring it on sys.path."""
+    candidates = [os.path.join(cli_dir, "naming.py")]
+    if ui_dir:
+        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "cli")), "naming.py"))
+        candidates.append(os.path.join(ui_dir, "naming.py"))
+    for path in candidates:
+        if not os.path.isfile(path):
+            continue
+        cached = _NAMING_MODULES.get(path)
+        if cached is not None:
+            return cached
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("aigametools_naming", path)
+        if spec is None or spec.loader is None:
+            continue
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _NAMING_MODULES[path] = module
+        return module
+    return None
 
 
 def load_installer_module(cli_dir: str) -> Any | None:

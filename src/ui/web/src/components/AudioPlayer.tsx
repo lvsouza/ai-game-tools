@@ -9,6 +9,7 @@ import {
   IconDownload,
   IconFile,
 } from "./icons";
+import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
 interface AudioPlayerProps {
@@ -44,7 +45,7 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
             <IconFile size={20} />
           </div>
           <div className="upload-info">
-            <div className="upload-name">{artifact.name}</div>
+            <div className="upload-name">{assetName(artifact)}</div>
             <div className="upload-size">
               {formatSize(artifact.size)} · não foi possível reproduzir no navegador — use o download
             </div>
@@ -61,7 +62,7 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
             </button>
             <span className="ap-name">
               {index !== undefined && <b style={{ marginRight: 6 }}>{index}</b>}
-              {artifact.name}
+              {assetName(artifact)}
             </span>
             <a className="icon-btn" href={`${artifact.url}?download=1`} title="Baixar áudio">
               <IconDownload size={15} />

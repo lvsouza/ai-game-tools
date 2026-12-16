@@ -29,6 +29,23 @@ As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) aparecem no rodapé do
 viewport do Shape (e de qualquer GLB), ao lado de *Rigar/Animar*: limpam o modelo
 e geram LODs com `lods.json` e normal maps. Não ocupam a barra lateral.
 
+### Nomeação local de jobs e assets (opcional)
+
+Com o pacote **Nomeador local (Bonsai 2 2B)** instalado, cada job concluído
+recebe um nome em inglês `snake_case` e cada asset de mídia (imagem, áudio,
+modelo, textura) recebe seu próprio nome, gerado após a saída existir. O nome do
+job aparece no histórico/fila/detalhes e o nome do asset nos cards, players e
+seletores do viewport; os arquivos publicados usam `<asset_slug>.<ext>`. Uma
+chamada ao modelo é feita por nome (uma para o job e uma por asset). Arquivos
+internos (`thumbnail`, `lods.json`, `*.report.json`, logs) não são nomeados.
+
+O comportamento é ligado por padrão e pode ser desativado em **Configurações →
+Geral → Nomeação de jobs e assets**. Sem o pacote instalado (ou com a opção
+desligada), nada é baixado automaticamente e os nomes continuam como antes:
+título derivado do prompt e arquivos `<tool>-<jobid>.<ext>`. No container, o
+runtime e os ~547 MB de pesos são instalados/removidos manualmente pelo card em
+**Configurações → Ferramentas**; no AppImage tudo fica embutido/offline.
+
 A mesma capacidade de animação da aba do navegador está disponível na CLI via
 `aigametools animation create`, com clipes de arquivo ou do catálogo Mesh2Motion.
 Os aliases `model3d cleanup|watertight|lod` também apontam para as ferramentas
@@ -85,6 +102,7 @@ aigametools animation catalog list --rig human --query walk
 ├── src/ui/web/          # SPA React/Vite (compila para src/ui/dist)
 └── src/tools/<tool>/    # fontes de empacotamento, Dockerfiles, patches e .env.example
     # ex.: mesh-tools = Blender headless (cleanup/watertight e LODs)
+    #      local-llm = runtime CPU (llama.cpp) + Bonsai 2 2B para nomeação
 ```
 
 Pesos, stages de build, `node_modules` e artefatos são ignorados pelo git — veja
@@ -199,9 +217,14 @@ A engrenagem da topbar abre um **modal** com duas abas:
 
 - **Geral**: versão do catálogo, modo (AppImage/container), endpoint, workspace,
   uploads/saídas, diretório de estado, espaço em disco, GPU/ROCm e arquitetura.
+- **Geral**: lê `/api/health` e `/api/ui-state`; inclui o toggle de nomeação
+  automática de jobs/assets (padrão ligado) e o aviso quando o pacote
+  `localai` não está instalado.
 - **Ferramentas**: um card por dependência, com modelo, licença, origem, status
   de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. O progresso e
-  o log aparecem no próprio card; downloads são canceláveis.
+  o log aparecem no próprio card; downloads são canceláveis. No container inclui
+  o card **Nomeador local (Bonsai 2 2B)** para baixar/gerenciar runtime
+  (`llama.cpp` CPU) e pesos sob demanda.
 
 O catálogo fica em `src/cli/dependencies.json` e as receitas em
 `src/cli/recipes/`. Cada receita baixa dos repositórios upstream fixados por

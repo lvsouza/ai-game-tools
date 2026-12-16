@@ -3,6 +3,8 @@ import { useWorkspace, useTool } from "../state/store";
 import { ArtifactThumb } from "./AssetThumb";
 import {
   artifactsForAssetFilter,
+  assetCardTitle,
+  assetName,
   jobTitle,
   statusLabel,
   visibleArtifacts,
@@ -164,7 +166,8 @@ function AssetCard({
   const { job, artifact, assetCount } = entry;
   const tool = useTool(job.tool);
   const busy = job.status === "running" || job.status === "queued";
-  const displayName = jobTitle({ title: job.title, label: job.label, tool: job.tool });
+  const displayName = assetCardTitle(job, artifact);
+  const jobDisplayName = jobTitle({ title: job.title, label: job.label, tool: job.tool });
 
   return (
     <div
@@ -193,7 +196,7 @@ function AssetCard({
         );
         event.dataTransfer.effectAllowed = "copy";
       }}
-      title={`${displayName} · ${tool?.label || job.tool} · ${job.id}`}
+      title={`${jobDisplayName}${artifact ? ` · ${assetName(artifact)}` : ""} · ${tool?.label || job.tool} · ${job.id}`}
     >
       <span className={`asset-thumb${artifact?.type === "image" ? " media" : ""}`}>
         {busy ? (

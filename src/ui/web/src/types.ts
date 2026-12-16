@@ -109,6 +109,7 @@ export interface UiState {
   random_seed: Record<string, boolean>;
   viewer: ViewerPrefs;
   favorites: Record<string, boolean>;
+  naming: { auto: boolean };
 }
 
 export interface ToolsConfig {
@@ -209,6 +210,9 @@ export type ArtifactType = "audio" | "image" | "model" | "file";
 
 export interface Artifact {
   name: string;
+  /** Nome amigável gerado pela IA local (fallback: nome do job na UI). */
+  title?: string | null;
+  title_source?: string | null;
   type: ArtifactType;
   size: number;
   mime: string;
@@ -224,6 +228,7 @@ export interface JobSummary {
   tool: string;
   label: string;
   title?: string;
+  title_source?: string | null;
   stage?: string;
   pipeline_id?: string | null;
   parent_job_id?: string | null;

@@ -3439,6 +3439,33 @@ img {
   background: var(--accent-grad);
 }
 
+.settings-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 11px;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.settings-toggle input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.settings-toggle > span {
+  display: grid;
+  gap: 3px;
+}
+.settings-toggle b {
+  color: var(--text);
+  font-weight: 600;
+}
+.settings-hint {
+  margin: 9px 0 0;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
 .settings-note {
   padding: 11px 13px;
   border: 1px solid var(--border);

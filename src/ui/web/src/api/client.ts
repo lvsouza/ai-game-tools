@@ -52,6 +52,7 @@ export const api = {
     random_seed?: Record<string, boolean>;
     viewer?: Partial<UiState["viewer"]>;
     favorites?: Record<string, boolean>;
+    naming?: Partial<UiState["naming"]>;
   }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () => request<HealthInfo>("/api/health"),

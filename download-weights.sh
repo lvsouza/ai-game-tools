@@ -23,7 +23,7 @@ Opções do wrapper:
 
 Opções repassadas ao download_weights.py:
   --all                baixar todas as ferramentas
-  --only LIST          ferramentas separadas por vírgula (ace,moss,skin,trellis,flux,piper)
+  --only LIST          ferramentas separadas por vírgula (ace,moss,skin,trellis,flux,piper,localai)
   --force              forçar re-download
   --dry-run            mostrar plano sem baixar
   --verify             somente verificar arquivos existentes

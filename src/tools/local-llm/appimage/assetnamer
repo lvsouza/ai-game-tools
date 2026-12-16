@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+#
+# assetnamer - small wrapper around llama.cpp for asset/job naming.
+#
+# Reads the naming prompt from stdin and writes the generated identifier to
+# stdout. Runs the model on CPU only and constrains the reply with a GBNF
+# grammar so callers receive a single snake_case token.
+#
+set -euo pipefail
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+SELF_DIR="$(dirname "$SELF")"
+MODEL="${ASSETNAMER_MODEL:-}"
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --model)
+      [ $# -ge 2 ] || { echo "assetnamer: --model exige um caminho" >&2; exit 2; }
+      MODEL="$2"
+      shift 2
+      ;;
+    --model=*)
+      MODEL="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      echo "uso: assetnamer --model MODELO.gguf < prompt"
+      exit 0
+      ;;
+    *)
+      shift
+      ;;
+  esac
+done
+
+[ -n "$MODEL" ] || { echo "assetnamer: modelo não informado" >&2; exit 2; }
+[ -f "$MODEL" ] || { echo "assetnamer: modelo não encontrado: $MODEL" >&2; exit 2; }
+
+LLAMA="${ASSETNAMER_LLAMA_BIN:-$SELF_DIR/llama-completion}"
+[ -x "$LLAMA" ] || { echo "assetnamer: llama-completion ausente em $LLAMA" >&2; exit 2; }
+
+export LD_LIBRARY_PATH="$SELF_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LC_ALL=C
+
+PROMPT="$(cat)"
+GRAMMAR='root ::= [a-z][a-z0-9_]{0,39}'
+SYSTEM='You name game assets. Reply with only one lowercase English snake_case identifier of 1 to 4 words using ASCII letters, digits and underscores. No quotes, punctuation, explanation or file extension.'
+THREADS="${ASSETNAMER_THREADS:-8}"
+
+exec "$LLAMA" \
+  -m "$MODEL" \
+  -ngl 0 \
+  -c 512 \
+  -n 24 \
+  -t "$THREADS" \
+  -nr \
+  -cnv -st \
+  -p "$PROMPT" \
+  -sys "$SYSTEM" \
+  --grammar "$GRAMMAR" \
+  --temp 0.7 \
+  --top-p 0.8 \
+  --top-k 20 \
+  --min-p 0 \
+  --presence-penalty 1.5 \
+  --repeat-penalty 1.0 \
+  --repeat-last-n 64 \
+  --reasoning off \
+  --reasoning-budget 0 \
+  --no-display-prompt \
+  --no-warmup \
+  --no-perf \
+  --simple-io \
+  --color off \
+  2>/dev/null

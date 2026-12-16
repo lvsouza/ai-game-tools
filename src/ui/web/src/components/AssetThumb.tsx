@@ -1,4 +1,5 @@
 import { IconCube, IconFile, IconMusic } from "./icons";
+import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
 interface ArtifactThumbProps {
@@ -10,7 +11,7 @@ interface ArtifactThumbProps {
 /** Miniatura compartilhada para imagens, modelos (thumbnail do backend) e demais assets. */
 export function ArtifactThumb({ artifact, thumbnailUrl, iconSize = 20 }: ArtifactThumbProps) {
   if (artifact.type === "image") {
-    return <img src={artifact.url} alt={artifact.name} loading="lazy" draggable={false} />;
+    return <img src={artifact.url} alt={assetName(artifact)} loading="lazy" draggable={false} />;
   }
   if (artifact.type === "model") {
     if (thumbnailUrl) {
@@ -19,7 +20,7 @@ export function ArtifactThumb({ artifact, thumbnailUrl, iconSize = 20 }: Artifac
           className="model-thumb"
           style={{ backgroundImage: `url("${thumbnailUrl}")` }}
           role="img"
-          aria-label={artifact.name}
+          aria-label={assetName(artifact)}
         />
       );
     }

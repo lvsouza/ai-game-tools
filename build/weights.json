@@ -149,6 +149,21 @@
         "en_US-hfc_female-medium.onnx",
         "en_US-hfc_female-medium.onnx.json"
       ]
+    },
+    "localai": {
+      "label": "Nomeador local (Bonsai 2 2B)",
+      "kind": "files",
+      "files": [
+        {
+          "repo": "prism-ml/Ternary-Bonsai-2-2B-gguf",
+          "filename": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+          "target_dir": "src/tools/local-llm/models"
+        }
+      ],
+      "size_gb": 0.51,
+      "required": [
+        "src/tools/local-llm/models/Ternary-Bonsai-2-2B-Q2_0.gguf"
+      ]
     }
   }
 }

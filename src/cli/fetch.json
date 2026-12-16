@@ -36,33 +36,66 @@
       "kind": "hf_snapshot",
       "repo": "OpenMOSS-Team/MOSS-SoundEffect-v2.0",
       "target": "tools/mosssfx/models/MOSS-SoundEffect-v2.0",
-      "required": ["model_index.json"]
+      "required": [
+        "model_index.json"
+      ]
     },
     "trellis2model": {
       "kind": "script",
       "script": "download_models.py",
       "cwd": "tools/trellis2model/usr/share/trellis2model/src",
-      "args": ["--pipelines", "512", "1024", "1024_cascade", "--with-shape-encoder"],
+      "args": [
+        "--pipelines",
+        "512",
+        "1024",
+        "1024_cascade",
+        "--with-shape-encoder"
+      ],
       "target": "tools/trellis2model/models/hf",
-      "env": {"HF_HOME": "$TARGET"},
-      "required": ["hub/models--microsoft--TRELLIS.2-4B"]
+      "env": {
+        "HF_HOME": "$TARGET"
+      },
+      "required": [
+        "hub/models--microsoft--TRELLIS.2-4B"
+      ]
     },
     "acestepmusic": {
       "kind": "module",
       "module": "acestep.model_downloader",
       "target": "tools/acestepmusic/models",
-      "env": {"ACESTEP_CHECKPOINTS_DIR": "$TARGET"},
-      "required": ["acestep-v15-turbo", "acestep-v15-base", "vae"]
+      "env": {
+        "ACESTEP_CHECKPOINTS_DIR": "$TARGET"
+      },
+      "required": [
+        "acestep-v15-turbo",
+        "acestep-v15-base",
+        "vae"
+      ]
     },
     "pipertts": {
       "kind": "voices",
       "target": "tools/pipertts/voices",
-      "voices": ["pt_BR-cadu-medium", "en_US-hfc_female-medium"]
+      "voices": [
+        "pt_BR-cadu-medium",
+        "en_US-hfc_female-medium"
+      ]
     },
     "skintokensrig": {
       "kind": "todo",
       "target": "tools/skintokensrig",
       "note": "SkinTokens precisa de uma cópia gravável do source em /data; será implementado quando o container tiver runtimes."
+    },
+    "localai": {
+      "kind": "files",
+      "target": "tools/localai",
+      "files": [
+        {
+          "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/main/Ternary-Bonsai-2-2B-Q2_0.gguf",
+          "file": "models/Ternary-Bonsai-2-2B-Q2_0.gguf",
+          "size": 546689504,
+          "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+        }
+      ]
     }
   }
 }
