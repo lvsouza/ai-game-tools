@@ -86,8 +86,11 @@ services:
       - sh
       - -c
       - |
-        if [ ! -x node_modules/.bin/vite ]; then
+        LOCK_HASH="$$(sha256sum package-lock.json | cut -d' ' -f1)"
+        STAMP="node_modules/.aigametools-lock-hash"
+        if [ ! -x node_modules/.bin/vite ] || [ ! -f "$$STAMP" ] || [ "$$(cat "$$STAMP" 2>/dev/null)" != "$$LOCK_HASH" ]; then
           npm ci --no-audit --no-fund
+          printf '%s\n' "$$LOCK_HASH" > "$$STAMP"
         fi
         exec npm run dev -- --host 0.0.0.0 --port 7860 --strictPort
 
