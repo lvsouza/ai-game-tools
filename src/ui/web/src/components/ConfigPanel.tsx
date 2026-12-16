@@ -45,9 +45,6 @@ export function ConfigPanel() {
             </div>
           </>
         )}
-        <button type="button" className="icon-btn" onClick={toggleConfig} title="Recolher painel">
-          <IconChevronLeft size={15} />
-        </button>
       </header>
       <div className="config-scroll">{Config && <Config key={toolId || "none"} />}</div>
       <footer className="config-foot">
