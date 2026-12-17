@@ -74,13 +74,6 @@ const WAVE_HEIGHTS = Array.from({ length: 44 }, (_, index) => {
 function WaveformSkeleton({ variant }: { variant: "speak" | "effect" | "music" }) {
   return (
     <div className={`loading-waveform loading-waveform-${variant}`} aria-hidden="true">
-      {variant === "music" && (
-        <div className="loading-beat-grid">
-          {Array.from({ length: 8 }, (_, index) => (
-            <span key={index} style={{ animationDelay: `${index * 0.12}s` }} />
-          ))}
-        </div>
-      )}
       <div className="loading-wave-bars">
         {WAVE_HEIGHTS.map((height, index) => (
           <span
@@ -92,7 +85,6 @@ function WaveformSkeleton({ variant }: { variant: "speak" | "effect" | "music" }
           />
         ))}
       </div>
-      <span className="loading-wave-play" />
     </div>
   );
 }

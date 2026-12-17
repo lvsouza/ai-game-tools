@@ -4893,6 +4893,9 @@ img {
   display: grid;
   place-items: center;
 }
+.asset-loading[data-preset^="audio-"] .asset-loading-visual {
+  background: transparent;
+}
 .asset-loading-copy {
   display: flex;
   flex-direction: column;
@@ -4946,15 +4949,18 @@ img {
   height: 100%;
   padding: 0 16px;
 }
+.loading-waveform .loading-wave-bars {
+  animation: loading-wave-group 1.8s ease-in-out infinite;
+}
 .loading-wave-bars span {
   flex: 1;
   max-width: 5px;
   min-width: 2px;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--accent-2), var(--accent));
-  opacity: 0.75;
+  opacity: 1;
   transform-origin: center;
-  animation: loading-wave 1.6s ease-in-out infinite alternate;
+  animation: loading-wave-scale 1.6s ease-in-out infinite alternate;
 }
 .loading-waveform-speak .loading-wave-bars span {
   animation-duration: 1.25s;
@@ -4962,46 +4968,9 @@ img {
 }
 .loading-waveform-effect .loading-wave-bars span {
   animation-duration: 0.85s;
-  opacity: 0.6;
 }
 .loading-waveform-music .loading-wave-bars span {
   animation-duration: 1.4s;
-}
-.loading-wave-play {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(10, 12, 18, 0.55);
-  backdrop-filter: blur(4px);
-}
-.loading-wave-play::after {
-  content: "";
-  position: absolute;
-  left: 16px;
-  top: 13px;
-  border-left: 12px solid #fff;
-  border-top: 7px solid transparent;
-  border-bottom: 7px solid transparent;
-  opacity: 0.8;
-}
-.loading-beat-grid {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 18px;
-}
-.loading-beat-grid span {
-  flex: 1;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--accent);
-  opacity: 0.45;
-  animation: loading-beat 1.4s ease-in-out infinite alternate;
 }
 
 /* loading: image create */
@@ -5428,13 +5397,13 @@ img {
   width: 36%;
 }
 
-@keyframes loading-wave {
-  from { transform: scaleY(0.42); opacity: 0.45; }
-  to { transform: scaleY(1.2); opacity: 0.95; }
+@keyframes loading-wave-scale {
+  from { transform: scaleY(0.42); }
+  to { transform: scaleY(1.2); }
 }
-@keyframes loading-beat {
-  from { opacity: 0.25; transform: scaleX(0.7); }
-  to { opacity: 0.85; transform: scaleX(1); }
+@keyframes loading-wave-group {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.4; }
 }
 @keyframes loading-blob {
   from { transform: scale(0.92) rotate(-4deg); filter: blur(46px); }
