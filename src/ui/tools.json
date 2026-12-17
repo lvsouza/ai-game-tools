@@ -1811,6 +1811,7 @@
      "positional": true,
      "accept": "image/*",
      "required": true,
+     "remove_bg": true,
      "group": "primary"
     },
     {

@@ -466,6 +466,10 @@ class UITestCase(unittest.TestCase):
         self.wait_status(job, {"canceled", "error", "done"}, timeout=15)
 
     def test_preprocessed_flags_skip_background(self) -> None:
+        create_tool = self.manager.tools["model3d.create"]
+        image_field = next(field for field in create_tool["fields"] if field["name"] == "image")
+        self.assertTrue(image_field.get("remove_bg"))
+
         shape_tool = self.manager.tools["model3d.shape"]
         commands, _ = self.manager._build_commands(
             shape_tool,

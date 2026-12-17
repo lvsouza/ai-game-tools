@@ -1,7 +1,7 @@
 /** Detecta se a imagem já possui transparência relevante (fundo removido). */
 export async function imageHasTransparency(
   source: Blob | File | string,
-  threshold = 0.005
+  threshold = 0.001
 ): Promise<boolean> {
   let objectUrl: string | null = null;
   try {
