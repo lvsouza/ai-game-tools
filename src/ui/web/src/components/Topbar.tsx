@@ -21,6 +21,7 @@ import { TypeSwitch } from "./TypeSwitch";
 export function Topbar() {
   const {
     jobs,
+    selectedJobId,
     setHistoryOpen,
     historyOpen,
     config,
@@ -38,6 +39,11 @@ export function Topbar() {
     uploads_dir?: string;
     outputs_dir?: string;
   } | null>(null);
+
+  const selectedJobName = useMemo(() => {
+    const job = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
+    return job ? jobTitle(job) : null;
+  }, [jobs, selectedJobId]);
 
   const running = useMemo(() => jobs.filter((job) => job.status === "running"), [jobs]);
   const queued = useMemo(
@@ -98,8 +104,11 @@ export function Topbar() {
           <span className="brand-mark">AI</span>
           <div>
             <span className="brand-name">AIGameTools</span>
-            <span className="brand-ws" title={health?.workspace || config?.workspace || ""}>
-              {workspaceLabel(health?.workspace || config?.workspace)}
+            <span
+              className="brand-ws"
+              title={selectedJobName || health?.workspace || config?.workspace || ""}
+            >
+              {workspaceLabel(health?.workspace || config?.workspace, selectedJobName)}
             </span>
           </div>
         </div>
@@ -334,7 +343,8 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
 }
 
 /** Compact workspace label for the topbar (folder name + "…"). */
-function workspaceLabel(path?: string | null): string {
+function workspaceLabel(path?: string | null, jobName?: string | null): string {
+  if (jobName) return `workspace · ${jobName}`;
   if (!path) return "geração local";
   const parts = path.split("/").filter(Boolean);
   const name = parts[parts.length - 1];
