@@ -1645,6 +1645,7 @@ print("fallback_name")
         self.assertEqual(errors, [])
         self.assertEqual(len(artifacts), 1, artifacts)
         self.assertEqual(artifacts[0]["type"], "image")
+        self.assertEqual(artifacts[0]["role"], "cutout")
         self.assertNotIn("input", artifacts[0]["name"])
 
     def test_texture_stage_reuses_shape_job(self) -> None:

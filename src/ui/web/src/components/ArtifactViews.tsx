@@ -5,7 +5,7 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation } from "./icons";
+import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation, IconCutout } from "./icons";
 import type { ComponentType } from "react";
 import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot } from "../types";
@@ -135,6 +135,7 @@ export function useArtifactActions(
         IconWand,
         "edit"
       );
+      chain("model3d.background", "image", "Remover fundo", IconCutout, "removeBg");
       chain("model3d.shape", "image", "Imagem para Shape 3D", IconCube, "to3d");
     } else if (artifact.type === "model") {
       const storedSource = sourceJob?.values?.source_job;

@@ -11,6 +11,7 @@ interface ArtifactGalleryProps {
 
 function roleLabel(artifact: Artifact, index: number): string {
   if (artifact.role === "texture") return "Textura";
+  if (artifact.role === "cutout") return "Sem fundo";
   if (artifact.role === "normal-map") return "Normal";
   if (artifact.role === "preview") return "Prévia";
   if (artifact.role === "lod") return "LOD";

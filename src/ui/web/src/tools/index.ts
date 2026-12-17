@@ -4,6 +4,7 @@ import { MusicTool } from "./MusicTool";
 import { SoundEffectTool } from "./SoundEffectTool";
 import { ImageCreateTool } from "./ImageCreateTool";
 import { ImageEditTool } from "./ImageEditTool";
+import { BackgroundTool } from "./BackgroundTool";
 import { Model3DTool } from "./Model3DTool";
 import { Model3DShapeTool } from "./Model3DShapeTool";
 import { Model3DTextureTool } from "./Model3DTextureTool";
@@ -21,6 +22,7 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "audio.effect": SoundEffectTool,
   "image.create": ImageCreateTool,
   "image.edit": ImageEditTool,
+  "model3d.background": BackgroundTool,
   "model3d.create": Model3DTool,
   "model3d.shape": Model3DShapeTool,
   "model3d.texture": Model3DTextureTool,

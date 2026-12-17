@@ -1410,7 +1410,7 @@ class JobManager:
         if artifact_type == "model":
             return "model" if is_primary else "mesh"
         if artifact_type == "image":
-            return "texture" if tool_id == "model3d.background" else "image"
+            return "cutout" if tool_id == "model3d.background" else "image"
         return artifact_type
 
     def _plan_artifacts(
