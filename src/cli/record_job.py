@@ -143,10 +143,15 @@ def artifact_type(rel: str, patterns: list[dict]) -> str:
 
 def artifact_internal(rel: str, patterns: list[dict]) -> bool:
     spec = artifact_spec(rel, patterns)
-    if spec is not None:
-        return bool(spec.get("internal"))
-    basename = os.path.basename(rel)
-    return basename.endswith(".report.json") or basename.endswith("lods.json")
+    if spec is not None and spec.get("internal"):
+        return True
+    lower = os.path.basename(rel).lower()
+    return (
+        lower.endswith(".json")
+        or lower.endswith("-input.png")
+        or lower.endswith("-preview.png")
+        or lower.endswith("-thumbnail.png")
+    )
 
 
 TITLE_MAX_LEN = 56

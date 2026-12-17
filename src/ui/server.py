@@ -698,10 +698,13 @@ class JobManager:
 
     @staticmethod
     def _visible_artifacts(job: dict[str, Any]) -> list[dict[str, Any]]:
+        media_types = ("image", "audio", "model")
         artifacts = [
             artifact
             for artifact in job.get("artifacts") or []
-            if isinstance(artifact, dict) and not artifact.get("internal")
+            if isinstance(artifact, dict)
+            and not artifact.get("internal")
+            and artifact.get("type") in media_types
         ]
         if job.get("tool") == "model3d.background":
             artifacts = [artifact for artifact in artifacts if artifact.get("type") == "image"]
@@ -712,12 +715,8 @@ class JobManager:
         cls, job: dict[str, Any], filter_name: str
     ) -> list[dict[str, Any]]:
         artifacts = cls._visible_artifacts(job)
-        media_types = ("image", "audio", "model")
-        if filter_name == "":
-            media = [artifact for artifact in artifacts if artifact.get("type") in media_types]
-            return media if media else artifacts
-        if filter_name == "file":
-            return [artifact for artifact in artifacts if artifact.get("type") not in media_types]
+        if filter_name in ("", "file"):
+            return artifacts if filter_name == "" else []
         return [artifact for artifact in artifacts if artifact.get("type") == filter_name]
 
     def list_asset_jobs(
@@ -1340,8 +1339,7 @@ class JobManager:
                 if re.search(fnmatch.translate(flat_pattern), name):
                     return True
         return (
-            lower.endswith(".report.json")
-            or lower.endswith("lods.json")
+            lower.endswith(".json")
             or lower.endswith("-input.png")
             or lower.endswith("-preview.png")
             or lower.endswith("-thumbnail.png")
@@ -1526,7 +1524,7 @@ class JobManager:
             is_primary = rel == primary_rel
             spec = self._artifact_spec_for(rel, patterns) or {}
             artifact_type = str(spec.get("type") or "file")
-            internal = bool(spec.get("internal")) and not is_primary
+            internal = self._artifact_internal_for(rel, patterns) and not is_primary
             if is_primary and artifact_type == "file":
                 out_ext = "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
                 if out_ext in {".glb", ".gltf", ".obj", ".fbx"}:

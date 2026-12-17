@@ -306,14 +306,17 @@ Regras obrigatórias:
   imagens e detalhes do asset. `artifact.name` continua sendo o filename real
   (`<asset_slug>.<ext>` para assets de mídia nomeados; arquivos internos como
   thumbnails, `lods.json` e `*.report.json` não recebem nome gerado).
-- Filtro **Todos**: só artifacts de mídia (`image`/`audio`/`model`); se o job
-  não tiver mídia, mostra os arquivos. Jobs sem artifacts mostram placeholder e
-  abrem o estado "Sem artefatos" (nunca tela em branco).
-- **Arquivos internos** (`.report.json`, `lods.json`, thumbnails/previews,
-  intermediários de pipeline e imagens de referência pré-processadas, marcados
-  com `"internal": true` em `tools.json`) não aparecem em nenhum filtro/card da
-  grade de Assets e não contam no chip de quantidade do card; ficam acessíveis
-  para download na seção "Arquivos internos" do popover de detalhes do job.
+- Assets são somente mídia (`image`/`audio`/`model`). O contador do card, a
+  grade de Assets e o preview/galeria do canvas consideram apenas esses
+  artifacts; arquivos `type: "file"` e JSONs/metadados não contam nem aparecem
+  no preview. Jobs sem assets de mídia mostram placeholder e abrem o estado
+  "Sem artefatos" (nunca tela em branco).
+- **Arquivos internos** (JSONs/metadados, `.report.json`, `lods.json`,
+  thumbnails/previews, intermediários de pipeline e imagens de referência
+  pré-processadas, marcados com `"internal": true` em `tools.json` ou detectados
+  automaticamente como `.json`) não aparecem em nenhum filtro/card da grade de
+  Assets e não contam no chip de quantidade do card; ficam acessíveis para
+  download na seção "Arquivos internos" do popover de detalhes do job.
 - Popover de detalhes: status, arquivo/path, ferramenta, datas, duração,
   formato, tamanho, todas as entradas usadas (prompt, arquivos-base com path
   selecionável e preview via `/api/jobs/<id>/inputs/<campo>`, jobs

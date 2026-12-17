@@ -19,7 +19,6 @@ const FILTERS: { value: AssetFilter; label: string }[] = [
   { value: "image", label: "Imagens" },
   { value: "audio", label: "Áudio" },
   { value: "model", label: "3D" },
-  { value: "file", label: "Arquivos" },
 ];
 
 /** Painel direito: biblioteca de assets (um card por job). */

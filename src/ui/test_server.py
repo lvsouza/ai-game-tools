@@ -2006,6 +2006,72 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertFalse(bg_by_name["model3d-background-legacy-bg.png"]["internal"])
         self.assertTrue(bg_by_name["model3d-background-legacy-bg-input.png"]["internal"])
 
+    def test_media_only_assets_ignore_metadata_and_files(self) -> None:
+        job_dir = tempfile.mkdtemp(prefix="ui-assets-only-media-", dir=self.data_dir)
+        with open(os.path.join(job_dir, "output.png"), "wb") as handle:
+            handle.write(b"png")
+        with open(os.path.join(job_dir, "metadata.json"), "w", encoding="utf-8") as handle:
+            json.dump({"prompt": "x"}, handle)
+        with open(os.path.join(job_dir, "notes.txt"), "w", encoding="utf-8") as handle:
+            handle.write("nota")
+        job: dict[str, Any] = {
+            "id": "assets-only-media",
+            "tool": "image.create",
+            "job_dir": job_dir,
+            "output": os.path.join(job_dir, "output.png"),
+        }
+        artifacts, errors = self.manager._publish_artifacts(
+            job, self.manager.tools["image.create"]
+        )
+        self.assertEqual(errors, [])
+        metadata = next(a for a in artifacts if a["name"].endswith(".json"))
+        self.assertTrue(metadata.get("internal"), metadata)
+        notes = next(a for a in artifacts if a["name"].endswith(".txt"))
+        self.assertFalse(notes.get("internal"), notes)
+        media = next(a for a in artifacts if a["name"].endswith(".png"))
+        self.assertFalse(media.get("internal"), media)
+
+        job["artifacts"] = artifacts
+        visible = self.manager._visible_artifacts(job)
+        self.assertEqual([a["name"] for a in visible], [media["name"]])
+        all_assets = self.manager._artifacts_for_asset_filter(job, "")
+        self.assertEqual([a["name"] for a in all_assets], [media["name"]])
+        self.assertEqual(self.manager._artifacts_for_asset_filter(job, "file"), [])
+        self.assertEqual(self.manager._artifacts_for_asset_filter(job, "image"), visible)
+
+        legacy = self.manager._normalize_meta(
+            {
+                "id": "legacy-metadata-json",
+                "tool": "image.create",
+                "job_dir": job_dir,
+                "status": "done",
+                "artifacts": [
+                    {
+                        "name": "image.png",
+                        "type": "image",
+                        "primary": True,
+                        "internal": False,
+                    },
+                    {
+                        "name": "metadata.json",
+                        "type": "file",
+                        "primary": False,
+                        "internal": False,
+                    },
+                ],
+            },
+            os.path.join(job_dir, "meta.json"),
+        )
+        assert legacy is not None
+        legacy_by_name = {a["name"]: a for a in legacy["artifacts"]}
+        self.assertTrue(legacy_by_name["metadata.json"]["internal"])
+        self.assertFalse(legacy_by_name["image.png"]["internal"])
+        self.assertEqual(
+            [a["name"] for a in self.manager._visible_artifacts(legacy)],
+            ["image.png"],
+        )
+        self.assertEqual(self.manager._artifacts_for_asset_filter(legacy, "file"), [])
+
     def test_invalid_workspace_is_rejected(self) -> None:
         data_dir = tempfile.mkdtemp(prefix="ui-invalid-", dir=BASE_TMP)
         try:

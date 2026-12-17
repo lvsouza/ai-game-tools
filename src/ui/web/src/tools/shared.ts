@@ -2,24 +2,30 @@ import type { Artifact, ToolConfig, FileMeta } from "../types";
 
 /** Arquivo interno (relatório/metadado/intermediário/referência) fora dos assets. */
 export function isInternalArtifact(artifact: Artifact): boolean {
-  if (typeof artifact.internal === "boolean") return artifact.internal;
   const base = (artifact.name || "").split("/").pop()?.toLowerCase() || "";
-  return (
-    base.endsWith(".report.json") ||
-    base === "lods.json" ||
-    base.endsWith("-lods.json") ||
+  const mime = (artifact.mime || "").toLowerCase();
+  if (
+    base.endsWith(".json") ||
+    mime === "application/json" ||
+    mime === "text/json" ||
     base.endsWith("-input.png") ||
     base.endsWith("-preview.png") ||
     base.endsWith("-thumbnail.png")
-  );
+  ) {
+    return true;
+  }
+  if (typeof artifact.internal === "boolean") return artifact.internal;
+  return false;
 }
 
-/** Esconde artifacts internos que não devem aparecer como assets. */
+/** Assets reais: somente mídia (imagem/áudio/modelo), sem arquivos internos. */
 export function visibleArtifacts(job: {
   tool: string;
   artifacts: Artifact[];
 }): Artifact[] {
-  const artifacts = job.artifacts.filter((artifact) => !isInternalArtifact(artifact));
+  const artifacts = job.artifacts.filter(
+    (artifact) => !isInternalArtifact(artifact) && isMediaArtifact(artifact)
+  );
   if (job.tool === "model3d.background") {
     return artifacts.filter((artifact) => artifact.type === "image");
   }
@@ -68,24 +74,15 @@ export function pickArtifact(
   return artifacts.find((item) => item.primary) || artifacts[0] || null;
 }
 
-export type AssetFilter = "" | "image" | "audio" | "model" | "file";
+export type AssetFilter = "" | "image" | "audio" | "model";
 
-/**
- * Artifacts que viram cards na grade de Assets. "Todos" mostra mídia
- * (imagem/áudio/modelo) e só cai para arquivos quando o job não tem mídia;
- * arquivos internos (relatórios/metadados) já foram removidos por
- * `visibleArtifacts`.
- */
+/** Assets de mídia que viram cards na grade, filtrados por tipo. */
 export function artifactsForAssetFilter(
   job: { tool: string; artifacts: Artifact[] },
   filter: AssetFilter
 ): Artifact[] {
   const artifacts = visibleArtifacts(job);
-  if (filter === "") {
-    const media = artifacts.filter(isMediaArtifact);
-    return media.length > 0 ? media : artifacts;
-  }
-  if (filter === "file") return artifacts.filter((artifact) => !isMediaArtifact(artifact));
+  if (filter === "") return artifacts;
   return artifacts.filter((artifact) => artifact.type === filter);
 }
 
