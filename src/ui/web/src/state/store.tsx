@@ -92,6 +92,7 @@ interface WorkspaceContextValue {
   /** null enquanto o primeiro status ainda não chegou (não filtra ferramentas). */
   toolReadiness: Record<string, boolean> | null;
   isToolReady: (toolId: string) => boolean;
+  localaiReady: boolean;
 
   settingsOpen: boolean;
   settingsTab: "general" | "tools";
@@ -356,6 +357,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     (id: string) => !toolReadiness || toolReadiness[id] !== false,
     [toolReadiness]
   );
+
+  const localaiReady = useMemo(() => {
+    const dep = (dependencies?.tools || []).find((item) => item.id === "localai");
+    return Boolean(dep && (dep.status === "installed" || dep.status === "embedded"));
+  }, [dependencies]);
 
   const setActiveType = useCallback((typeId: string | null) => {
     setActiveTypeState(typeId);
@@ -954,6 +960,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelDependency,
       toolReadiness,
       isToolReady,
+      localaiReady,
       settingsOpen,
       settingsTab,
       setSettingsTab,
@@ -1008,6 +1015,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelDependency,
       toolReadiness,
       isToolReady,
+      localaiReady,
       settingsOpen,
       settingsTab,
       setSettingsTab,

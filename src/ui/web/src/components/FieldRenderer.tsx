@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import type { ToolField } from "../types";
 import { useWorkspace } from "../state/store";
 import { IconChevronRight, IconDice } from "./icons";
@@ -8,6 +8,7 @@ import {
   SliderControl,
   SwitchControl,
 } from "./FormControls";
+import { PromptTextarea } from "./PromptTextarea";
 
 function Datalist({ id, values }: { id: string; values: string[] }) {
   return (
@@ -16,68 +17,6 @@ function Datalist({ id, values }: { id: string; values: string[] }) {
         <option key={value} value={value} />
       ))}
     </datalist>
-  );
-}
-
-interface PromptEditorProps {
-  field?: ToolField;
-  label?: string;
-  placeholder?: string;
-  value: string;
-  onChange: (value: string) => void;
-  minRows?: number;
-  required?: boolean;
-  counter?: boolean;
-}
-
-export function PromptEditor({
-  field,
-  label,
-  placeholder,
-  value,
-  onChange,
-  minRows = 4,
-  required,
-  counter,
-}: PromptEditorProps) {
-  const id = useId();
-  const { formRestoring } = useWorkspace();
-  const disabled = formRestoring;
-  const ref = useRef<HTMLTextAreaElement | null>(null);
-  const text = typeof value === "string" ? value : "";
-  const showCounter = counter ?? ["prompt", "text", "lyrics", "negative"].includes(field?.name || "");
-  const isRequired = required ?? field?.required;
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(Math.max(el.scrollHeight, 68), 220)}px`;
-  }, [text]);
-
-  return (
-    <FormField
-      id={id}
-      label={label || field?.label}
-      required={isRequired}
-      hint={field?.help}
-      tooltip={field?.tooltip}
-      className="prompt-field"
-    >
-      <div className="prompt-box">
-        <textarea
-          id={id}
-          ref={ref}
-          rows={minRows}
-          placeholder={placeholder ?? field?.placeholder}
-          value={text}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          spellCheck={false}
-        />
-        {showCounter && <span className="prompt-count">{text.length} caracteres</span>}
-      </div>
-    </FormField>
   );
 }
 
@@ -210,7 +149,14 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
   }
 
   if (field.type === "textarea") {
-    return <PromptEditor field={field} value={typeof value === "string" ? value : ""} onChange={onChange} />;
+    return (
+      <PromptTextarea
+        toolId={toolId || ""}
+        field={field}
+        value={typeof value === "string" ? value : ""}
+        onChange={(next) => onChange(next)}
+      />
+    );
   }
 
   return (

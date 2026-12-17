@@ -87,6 +87,16 @@ export const api = {
   cancelDependency: (id: string) =>
     post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/cancel`, {}),
 
+  translatePrompt: (payload: { text: string; tool_id?: string; field?: string }) =>
+    post<{ ok: boolean; text: string }>("/api/prompts/translate", payload).then(
+      (data) => data.text
+    ),
+
+  improvePrompt: (payload: { text: string; tool_id: string; field: string }) =>
+    post<{ ok: boolean; text: string; provider?: string }>("/api/prompts/improve", payload).then(
+      (data) => data.text
+    ),
+
   listJobs: () =>
     request<{ jobs: JobSummary[] }>("/api/jobs").then((data) => data.jobs),
 

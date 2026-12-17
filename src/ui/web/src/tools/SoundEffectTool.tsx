@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { FormSection } from "../components/ToolShell";
-import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
+import { FieldRenderer } from "../components/FieldRenderer";
+import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 
 export function SoundEffectTool() {
@@ -11,7 +12,8 @@ export function SoundEffectTool() {
 
   return (
     <>
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={{ ...fields.prompt, label: "Descreva o efeito sonoro" }}
         value={(getValue(tool.id, "prompt") as string) || ""}
         onChange={(value) => setValue(tool.id, "prompt", value)}

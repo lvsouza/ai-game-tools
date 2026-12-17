@@ -37,6 +37,9 @@ acestepmusic generate --prompt "emotional pop ballad, piano and strings" \
 acestepmusic cover song.wav --prompt "orchestral cinematic version" --cover-strength 0.7 --json
 acestepmusic repaint song.wav --start 30 --end 45 --prompt "guitar solo" --json
 
+# enhance prompt/lyrics with the native LM only (no audio generated)
+acestepmusic format-input --prompt "melancholic piano ballad" --json
+
 # analyze audio (caption, BPM, key, language, lyrics)
 acestepmusic analyze song.wav --json
 
@@ -49,6 +52,7 @@ acestepmusic generate --prompt "cinematic trailer music" --duration 90 --count 2
 | Command | Purpose |
 |---|---|
 | `generate` | text/lyrics → music (text2music) |
+| `format-input` | enhance caption/lyrics with the native LM only (no audio) |
 | `cover` / `remix` | keep structure, change style/lyrics/timbre |
 | `repaint` / `edit` | regenerate a 3–90 s region |
 | `lego` | add one track (guitar, drums, …) — base model |

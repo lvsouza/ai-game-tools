@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { FormPair, FormSection } from "../components/ToolShell";
-import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
+import { FieldRenderer } from "../components/FieldRenderer";
+import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 
 export function SpeakTool() {
@@ -11,7 +12,8 @@ export function SpeakTool() {
 
   return (
     <>
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={fields.text}
         value={(getValue(tool.id, "text") as string) || ""}
         onChange={(value) => setValue(tool.id, "text", value)}

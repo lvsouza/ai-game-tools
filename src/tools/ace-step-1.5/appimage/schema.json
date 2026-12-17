@@ -95,6 +95,12 @@
       "required": ["src-audio"],
       "model": "acestep-v15-base"
     },
+    "format-input": {
+      "summary": "Enhance caption/lyrics with the native 5Hz LM only (no audio generation).",
+      "usage": "acestepmusic format-input --prompt TEXT [--lyrics TEXT] [options] --json",
+      "options": {"prompt": {"type": "string"}, "lyrics": {"type": "string"}, "bpm": {"type": "integer"}, "keyscale": {"type": "string"}, "timesignature": {"type": "string"}, "language": {"type": "string"}, "duration": {"type": "number"}, "lm": {"type": "string"}, "temperature": {"type": "number", "default": 0.85}, "json": {"type": "boolean"}, "quiet": {"type": "boolean"}},
+      "outputs": {"stdout_json": ["ok", "command", "caption", "lyrics", "bpm", "keyscale", "timesignature", "language", "duration"]}
+    },
     "analyze": {
       "summary": "Audio -> caption, lyrics, BPM, key, time signature, language, genre.",
       "usage": "acestepmusic analyze SRC.wav [--codes-only] --json",

@@ -38,9 +38,10 @@ o rail à esquerda mostra as ferramentas do tipo ativo. A rota é sincronizada e
 
 ### Nomeação local de jobs e assets (opcional)
 
-Com o pacote **Nomeador local (Bonsai 2 2B)** instalado, cada job concluído
-recebe um nome em inglês `snake_case` e cada asset de mídia (imagem, áudio,
-modelo, textura) recebe seu próprio nome, gerado após a saída existir. O nome do
+Com o pacote **IA local (Bonsai 2 2B)** instalado, além dos botões de prompt
+descritos abaixo, cada job concluído recebe um nome em inglês `snake_case` e
+cada asset de mídia (imagem, áudio, modelo, textura) recebe seu próprio nome,
+gerado após a saída existir. O nome do
 job aparece no histórico/fila/detalhes e o nome do asset nos cards, players e
 seletores do viewport; os arquivos publicados usam `<asset_slug>.<ext>`. Uma
 chamada ao modelo é feita por nome (uma para o job e uma por asset). Arquivos
@@ -109,7 +110,7 @@ aigametools animation catalog list --rig human --query walk
 ├── src/ui/web/          # SPA React/Vite (compila para src/ui/dist)
 └── src/tools/<tool>/    # fontes de empacotamento, Dockerfiles, patches e .env.example
     # ex.: mesh-tools = Blender headless (cleanup/watertight e LODs)
-    #      local-llm = runtime CPU (llama.cpp) + Bonsai 2 2B para nomeação
+    #      local-llm = runtime CPU (llama.cpp) + Bonsai 2 2B para prompts e nomeação
 ```
 
 Pesos, stages de build, `node_modules` e artefatos são ignorados pelo git — veja
@@ -230,7 +231,7 @@ A engrenagem da topbar abre um **modal** com duas abas:
 - **Ferramentas**: um card por dependência, com modelo, licença, origem, status
   de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. O progresso e
   o log aparecem no próprio card; downloads são canceláveis. No container inclui
-  o card **Nomeador local (Bonsai 2 2B)** para baixar/gerenciar runtime
+  o card **IA local (Bonsai 2 2B)** para baixar/gerenciar runtime
   (`llama.cpp` CPU) e pesos sob demanda.
 
 O catálogo fica em `src/cli/dependencies.json` e as receitas em

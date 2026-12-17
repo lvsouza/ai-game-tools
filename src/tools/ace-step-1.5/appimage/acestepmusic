@@ -127,6 +127,7 @@ doc_topic_file() {
     troubleshooting|errors|trouble|debug) echo "70-troubleshooting.md" ;;
     external|docs|research|web|links) echo "80-external-docs.md" ;;
     generate|gen) echo "25-parameters.md" ;;
+    format-input|format_input|format|enhance) echo "10-caption.md" ;;
     server|serve|ui) echo "00-overview.md" ;;
     all) echo "ALL" ;;
     *) return 1 ;;
@@ -320,6 +321,7 @@ USAGE
   acestepmusic extract SRC.wav --track vocals
   acestepmusic complete SRC.wav --tracks drums,bass,guitar --prompt "..."
   acestepmusic stems SRC.wav [--tracks vocals,drums,bass]
+  acestepmusic format-input --prompt "..." [--lyrics "..."] --json
   acestepmusic analyze SRC.wav [--codes-only] --json
   acestepmusic annotate --audio-dir DIR --output dataset.json
   acestepmusic train preprocess|lora|lokr|estimate ...
@@ -379,6 +381,24 @@ cmd_generate() {
     return "$st"
   fi
   exec "$PY" "$SRC/cli_generate.py" "${args[@]}"
+}
+
+cmd_format_input() {
+  local timeout_s="" args=()
+  while [ $# -gt 0 ]; do case "$1" in
+    -h|--help) show_doc format-input; return 0 ;;
+    --timeout) [ $# -ge 2 ] || die "missing value for --timeout"; timeout_s="$2"; shift 2 ;;
+    --timeout=*) timeout_s="${1#*=}"; shift ;;
+    *) args+=("$1"); shift ;;
+  esac; done
+  activate_env
+  if [ -n "$timeout_s" ]; then
+    local st=0
+    timeout "${timeout_s}s" "$PY" "$SRC/cli_format.py" "${args[@]}" || st=$?
+    [ "$st" -eq 124 ] && return "$EXIT_RUNTIME"
+    return "$st"
+  fi
+  exec "$PY" "$SRC/cli_format.py" "${args[@]}"
 }
 
 cmd_serve() {
@@ -643,6 +663,7 @@ cmd_train() {
 cmd="${1:-help}"; [ $# -gt 0 ] && shift || true
 case "$cmd" in
   generate|gen)        if has_help "$@"; then show_doc generate; else cmd_generate "$@"; fi ;;
+  format-input|format_input|format|enhance) cmd_format_input "$@" ;;
   cover|remix)         cmd_task cover "$@" ;;
   repaint|edit)        cmd_task repaint "$@" ;;
   lego)                cmd_task lego "$@" ;;

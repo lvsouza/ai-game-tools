@@ -22,7 +22,7 @@ pertencem aos seus respectivos donos.
 | stable-diffusion.cpp | leejet | https://github.com/leejet/stable-diffusion.cpp | `da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723` | inferência FLUX |
 | Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | síntese de fala |
 | piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | — | vozes ONNX |
-| llama.cpp | ggml-org | https://github.com/ggml-org/llama.cpp | release `b11556` | runtime CPU do nomeador local (MIT) |
+| llama.cpp | ggml-org | https://github.com/ggml-org/llama.cpp | release `b11556` | runtime CPU da IA local (MIT) |
 
 ### Blender (GPL-3.0)
 
@@ -47,7 +47,7 @@ modelo é distribuído sob a licença indicada em seu próprio repositório.
 - FLUX.2 Klein: `leejet/FLUX.2-klein-4B-GGUF`,
   `leejet/FLUX.2-klein-base-4B-GGUF`, `unsloth/Qwen3-4B-GGUF`,
   `Comfy-Org/flux2-dev`
-- Nomeador local (opcional): `prism-ml/Ternary-Bonsai-2-2B-gguf`
+- IA local (opcional, prompts e nomeação): `prism-ml/Ternary-Bonsai-2-2B-gguf`
   (`Ternary-Bonsai-2-2B-Q2_0.gguf`) — **Apache-2.0**, derivado de
   `Qwen/Qwen3.5-2B` (Apache-2.0). O runtime `localai` usa `llama.cpp` release
   `b11556` (MIT). Os textos de licença/aviso do modelo e do llama.cpp são

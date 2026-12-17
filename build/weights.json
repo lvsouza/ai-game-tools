@@ -151,7 +151,7 @@
       ]
     },
     "localai": {
-      "label": "Nomeador local (Bonsai 2 2B)",
+      "label": "IA local (Bonsai 2 2B)",
       "kind": "files",
       "files": [
         {

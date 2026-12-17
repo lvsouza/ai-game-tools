@@ -327,8 +327,8 @@ export function SettingsModal() {
                 {!isAppImage && (
                   <p className="settings-hint">
                     {namingInstalled
-                      ? "Pacote Nomeador local instalado."
-                      : "Pacote Nomeador local não instalado — baixe em Configurações → Ferramentas."}
+                      ? "Pacote IA local instalado."
+                      : "Pacote IA local não instalado — baixe em Configurações → Ferramentas."}
                   </p>
                 )}
               </div>

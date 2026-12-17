@@ -419,8 +419,8 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
   `ConfigPanel` mostra orientação para abrir Configurações → Ferramentas.
 - `useArtifactActions` também filtra ações de cadeia (`Enviar para…`,
   `Imagem para Shape 3D`, `Texturizar`, etc.) cujo `targetToolId` não está pronto.
-- `localai` (nomeação) não possui `ui_tools` e não bloqueia nenhuma ferramenta
-  nem o botão de extensão.
+- `localai` (prompts e nomeação) não possui `ui_tools` e não bloqueia nenhuma
+  ferramenta nem o botão de extensão.
 - `settingsOpen`/`settingsTab` ficam no `WorkspaceProvider`: a engrenagem da
   Topbar abre em **Geral**; o botão **Extensões** do trilho abre em
   **Ferramentas**. `SettingsModal` é renderizado pelo `StudioLayout` e usa o
@@ -451,11 +451,38 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
 - Receitas novas: adicionar entrada no manifesto, script em
   `src/cli/recipes/`, assets pequenos no manifesto e testar status/instalação
   sem commitar pesos.
-- O pacote **`localai`** (Nomeador local) segue o mesmo card genérico, com
+- O pacote **`localai`** (IA local) segue o mesmo card genérico, com
   `ui_tools: []`: em container permite baixar/remover runtime (`llama.cpp` CPU)
   e pesos (`Ternary-Bonsai-2-2B-Q2_0.gguf`); no AppImage aparece como “Incluído”.
   Sem o pacote ou com `naming.auto=false`, o server/CLI mantém os nomes atuais
   (título do prompt e arquivos `<tool>-<jobid>.<ext>`) sem tentar baixar nada.
+
+## Editor padrão de prompts e IA local
+
+- Todos os campos `textarea` dos formulários usam `PromptTextarea`
+  (`src/ui/web/src/components/PromptTextarea.tsx`), que concentra auto-resize,
+  contador de caracteres, estado de restauração e os dois botões de IA no canto
+  inferior direito: **T** (traduzir para inglês, tooltip “Traduzir para inglês”)
+  e **Melhorar** (ícone de varinha, traduz antes de melhorar).
+- Os botões ficam desabilitados com texto vazio, durante a requisição, ao
+  restaurar um job e quando `localaiReady` é falso; nesse último caso o tooltip
+  orienta instalar o pacote em Configurações → Ferramentas. Enquanto a ação roda,
+  o textarea é bloqueado e a resposta de requisições antigas é descartada.
+- `POST /api/prompts/translate` traduz via `llama-completion` do pacote
+  `localai`; `POST /api/prompts/improve` sempre traduz primeiro e depois:
+  - em `audio.music` (`prompt`/`lyrics`), prefere o comando nativo
+    `acestepmusic format-input` (format_sample do LM da ferramenta, sem carregar
+    DiT nem gerar áudio) quando o runtime o expõe;
+  - nas demais ferramentas/campos, usa o modelo local com `PROMPT_GUIDES`
+    específicos (FLUX.2 Klein 4B, MOSS SoundEffect v2, Piper TTS, ACE-Step).
+- O campo `negative` é refinado como termos negativos, não como descrição
+  positiva; o contexto inclui `tool_id` e `field`, e o backend valida que o
+  campo existe e é `textarea`. Falhas retornam erro em toast; o resultado
+  substitui o conteúdo do campo diretamente.
+- Para o provider nativo, o wrapper `acestepmusic` expõe
+  `format-input --prompt/--lyrics [--json]`; o `cli_format.py` carrega somente o
+  `LLMHandler`/`format_sample`. Runtimes antigos sem o comando continuam usando
+  o fallback local automaticamente.
 
 ## Ambientes de execução
 

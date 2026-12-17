@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { FormSection } from "../components/ToolShell";
-import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
+import { FieldRenderer } from "../components/FieldRenderer";
+import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
@@ -16,7 +17,8 @@ export function ImageEditTool() {
       <UploadArea toolId={tool.id} field={fields.ref_image} preview label="Imagem original" />
       <CanvasSourceButton toolId={tool.id} field={fields.ref_image} types={["image"]} />
 
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={fields.prompt}
         value={(getValue(tool.id, "prompt") as string) || ""}
         onChange={(value) => setValue(tool.id, "prompt", value)}

@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { FormSection } from "../components/ToolShell";
-import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
+import { FieldRenderer } from "../components/FieldRenderer";
+import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 
@@ -11,14 +12,16 @@ export function MusicTool() {
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   return (
     <>
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={fields.prompt}
         value={(getValue(tool.id, "prompt") as string) || ""}
         onChange={(value) => setValue(tool.id, "prompt", value)}
         counter
       />
 
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={fields.lyrics}
         value={(getValue(tool.id, "lyrics") as string) || ""}
         onChange={(value) => setValue(tool.id, "lyrics", value)}

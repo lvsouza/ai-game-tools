@@ -134,6 +134,7 @@ assemble() {
   tar -C "$src" --exclude=.git --exclude=runs --exclude=cache --exclude=__pycache__ --exclude='*.pyc' \
     -cf - . | tar -C "$APPDIR/usr/share/acestepmusic/src" -xf -
   cp -f "$APPIMAGE_SRC/cli_generate.py" "$APPDIR/usr/share/acestepmusic/src/cli_generate.py"
+  cp -f "$APPIMAGE_SRC/cli_format.py" "$APPDIR/usr/share/acestepmusic/src/cli_format.py"
   cp -f "$APPIMAGE_SRC/cli_analyze.py" "$APPDIR/usr/share/acestepmusic/src/cli_analyze.py"
 
   log "model weights (~11 GB)"

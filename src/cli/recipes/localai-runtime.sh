@@ -10,7 +10,7 @@ LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/
 LLAMA_SHA256="348194375ac304784844165b0632e041d312eead817fed7f37ec53afddabe7f4"
 LLAMA_SIZE=17716049
 
-step "Nomeador local: llama.cpp $LLAMA_TAG (CPU)"
+step "IA local: llama.cpp $LLAMA_TAG (CPU)"
 fetch_file "$LLAMA_URL" "$CACHE/$LLAMA_ARCHIVE" "$LLAMA_SIZE" "$LLAMA_SHA256"
 
 rm -rf "$TARGET/usr/bin"

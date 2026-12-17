@@ -42,7 +42,7 @@ declare -A TOOL_LABEL=(
   [skintokensrig]="SkinTokens Rig (ROCm)"
   [trellis2model]="TRELLIS.2 (3D, ROCm)"
   [meshtools]="Blender (malha/LOD, CPU)"
-  [localai]="Nomeador local (Bonsai 2 2B, CPU)"
+  [localai]="IA local (Bonsai 2 2B, CPU)"
 )
 
 PREPARE=0

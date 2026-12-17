@@ -50,7 +50,7 @@ git -C "$SRC" checkout -q "$ACESTEP_COMMIT"
 step "ACE-Step: patches e wrappers"
 mkdir -p "$SRC/shims"
 cp -a "$ASSETS/acestepmusic/shims/torchaudio" "$SRC/shims/torchaudio"
-cp -a "$ASSETS/acestepmusic/cli_generate.py" "$ASSETS/acestepmusic/cli_analyze.py" "$SRC/"
+cp -a "$ASSETS/acestepmusic/cli_generate.py" "$ASSETS/acestepmusic/cli_analyze.py" "$ASSETS/acestepmusic/cli_format.py" "$SRC/"
 "$PY/bin/python3" "$ASSETS/acestepmusic/patch_source.py" "$SRC"
 
 cat > "$PY/bin/ffmpeg" <<'SH'

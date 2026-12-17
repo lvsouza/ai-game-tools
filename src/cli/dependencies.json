@@ -96,6 +96,10 @@
           "to": "acestepmusic/cli_analyze.py"
         },
         {
+          "from": "src/tools/ace-step-1.5/appimage/cli_format.py",
+          "to": "acestepmusic/cli_format.py"
+        },
+        {
           "from": "src/tools/ace-step-1.5/appimage/patch_source.py",
           "to": "acestepmusic/patch_source.py"
         },
@@ -410,8 +414,8 @@
       ]
     },
     "localai": {
-      "label": "Nomeador local (Bonsai 2 2B)",
-      "description": "Gera nomes em inglês (snake_case) para jobs e assets após a geração, em CPU. Opcional: sem o pacote, os nomes seguem o comportamento atual.",
+      "label": "IA local (Bonsai 2 2B)",
+      "description": "Traduz e melhora prompts, além de gerar nomes em inglês (snake_case) para jobs e assets após a geração, em CPU. Opcional: sem o pacote, prompts e nomes seguem o comportamento padrão.",
       "icon": "texture",
       "category": "utility",
       "ui_tools": [],

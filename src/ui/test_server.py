@@ -763,6 +763,68 @@ print("fallback_name")
             "FAKE_NAMER_MODE": mode,
         }
 
+    def make_fake_prompt_ai(self) -> tuple[str, str, str, str]:
+        base = tempfile.mkdtemp(prefix="fake-prompt-ai-", dir=BASE_TMP)
+        script = os.path.join(base, "fake-llama.py")
+        calls = os.path.join(base, "calls.jsonl")
+        model = os.path.join(base, "model.gguf")
+        with open(model, "wb") as handle:
+            handle.write(b"gguf")
+        source = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+log = os.environ.get("FAKE_PROMPT_CALLS", "")
+if log:
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"args": args}) + "\\n")
+text = ""
+system = ""
+for i, arg in enumerate(args):
+    if arg == "-p" and i + 1 < len(args):
+        text = args[i + 1]
+    elif arg == "-sys" and i + 1 < len(args):
+        system = args[i + 1]
+if "Translate the user's text" in system:
+    print("translated_" + text)
+else:
+    print("improved_prompt")
+"""
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write(source)
+        os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        return script, model, calls, base
+
+    @staticmethod
+    def make_fake_native_cli() -> tuple[str, str, str]:
+        base = tempfile.mkdtemp(prefix="fake-native-cli-", dir=BASE_TMP)
+        script = os.path.join(base, "fake-aigametools.py")
+        calls = os.path.join(base, "native.jsonl")
+        source = """#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+if "--help" in args:
+    if os.environ.get("FAKE_NATIVE_HELP_FAIL") == "1":
+        sys.exit(2)
+    print("usage: format-input --prompt TEXT --lyrics TEXT --json")
+    sys.exit(0)
+log = os.environ.get("FAKE_NATIVE_CALLS", "")
+if log:
+    with open(log, "a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"args": args}) + "\\n")
+print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyrics"}))
+"""
+        with open(script, "w", encoding="utf-8") as handle:
+            handle.write(source)
+        os.chmod(script, os.stat(script).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+        return script, calls, base
+
+    def prompt_env(self, script: str, model: str, calls: str) -> dict[str, str]:
+        return {
+            "AIGAMETOOLS_PROMPT_BIN": script,
+            "AIGAMETOOLS_NAMER_MODEL": model,
+            "FAKE_PROMPT_CALLS": calls,
+        }
+
     def test_ai_naming_names_job_and_each_media_asset(self) -> None:
         script, model, count, base = self.make_fake_namer()
         mesh = self.upload_mesh()
@@ -892,6 +954,117 @@ print("fallback_name")
         self.assertFalse(module.nameable_asset("mesh.lod", "lods.json", "file"))
         self.assertFalse(module.nameable_asset("model3d.shape", "background/x/rgba.png", "image"))
         self.assertTrue(module.nameable_asset("model3d.background", "background/x/rgba.png", "image"))
+
+
+    def test_prompt_translate_and_improve_use_local_ai_and_translate_first(self) -> None:
+        script, model, calls, base = self.make_fake_prompt_ai()
+        try:
+            with mock.patch.dict(os.environ, self.prompt_env(script, model, calls), clear=False):
+                status, data = self.request_json(
+                    "POST", "/api/prompts/translate", payload={"text": "um gato"}
+                )
+                self.assertEqual(status, 200, data)
+                self.assertEqual(data["text"], "translated_um gato")
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "um cao", "tool_id": "audio.effect", "field": "prompt"},
+                )
+                self.assertEqual(status, 200, data)
+                self.assertEqual(data["text"], "improved_prompt")
+                self.assertEqual(data["provider"], "localai")
+            with open(calls, encoding="utf-8") as handle:
+                entries = [json.loads(line) for line in handle if line.strip()]
+            self.assertEqual(len(entries), 3, entries)
+            def system_of(entry):
+                args = entry["args"]
+                return args[args.index("-sys") + 1]
+            def text_of(entry):
+                args = entry["args"]
+                return args[args.index("-p") + 1]
+            self.assertIn("Translate the user's text", system_of(entries[0]))
+            self.assertIn("Translate the user's text", system_of(entries[1]))
+            self.assertIn("MOSS SoundEffect", system_of(entries[2]))
+            self.assertEqual(text_of(entries[1]), "um cao")
+            self.assertEqual(text_of(entries[2]), "translated_um cao")
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_prompt_improve_prefers_native_acestep_and_falls_back(self) -> None:
+        script, model, calls, base = self.make_fake_prompt_ai()
+        native, native_calls, native_base = self.make_fake_native_cli()
+        previous_cli = self.manager.cli_path
+        try:
+            env = self.prompt_env(script, model, calls)
+            env["FAKE_NATIVE_CALLS"] = native_calls
+            self.manager.cli_path = native
+            with mock.patch.dict(os.environ, env, clear=False):
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "uma musica", "tool_id": "audio.music", "field": "prompt"},
+                )
+            self.assertEqual(status, 200, data)
+            self.assertEqual(data["text"], "native_caption")
+            self.assertEqual(data["provider"], "native")
+            with open(calls, encoding="utf-8") as handle:
+                local_entries = [json.loads(line) for line in handle if line.strip()]
+            self.assertEqual(len(local_entries), 1)
+            with open(native_calls, encoding="utf-8") as handle:
+                native_entries = [json.loads(line) for line in handle if line.strip()]
+            self.assertEqual(len(native_entries), 1)
+            native_args = native_entries[0]["args"]
+            self.assertIn("format-input", native_args)
+            self.assertIn("translated_uma musica", native_args)
+
+            with mock.patch.dict(
+                os.environ, {**env, "FAKE_NATIVE_HELP_FAIL": "1"}, clear=False
+            ):
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "outra musica", "tool_id": "audio.music", "field": "prompt"},
+                )
+            self.assertEqual(status, 200, data)
+            self.assertEqual(data["provider"], "localai")
+            self.assertEqual(data["text"], "improved_prompt")
+        finally:
+            self.manager.cli_path = previous_cli
+            shutil.rmtree(base, ignore_errors=True)
+            shutil.rmtree(native_base, ignore_errors=True)
+
+    def test_prompt_endpoints_validation_and_missing_ai(self) -> None:
+        status, data = self.request_json("POST", "/api/prompts/translate", payload={"text": "  "})
+        self.assertEqual(status, 400, data)
+        script, model, calls, base = self.make_fake_prompt_ai()
+        try:
+            with mock.patch.dict(os.environ, self.prompt_env(script, model, calls), clear=False):
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "oi", "tool_id": "audio.music", "field": "bpm"},
+                )
+                self.assertEqual(status, 400, data)
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "oi", "tool_id": "nao.existe", "field": "prompt"},
+                )
+                self.assertEqual(status, 400, data)
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+        env = {
+            "AIGAMETOOLS_PROMPT_BIN": "/nonexistent/llama-completion",
+            "AIGAMETOOLS_NAMER_MODEL": "/nonexistent/model.gguf",
+            "AIGAMETOOLS_PROMPT_MODEL": "/nonexistent/model.gguf",
+            "AIGAMETOOLS_TOOLS_DIR": os.path.join(BASE_TMP, "missing-tools"),
+            "AIGAMETOOLS_RUNTIMES_DIR": os.path.join(BASE_TMP, "missing-runtimes"),
+        }
+        with mock.patch.dict(os.environ, env, clear=False):
+            status, data = self.request_json(
+                "POST", "/api/prompts/translate", payload={"text": "oi"}
+            )
+        self.assertEqual(status, 503, data)
 
     def test_job_title_is_derived_from_prompt(self) -> None:
         job = self.submit(

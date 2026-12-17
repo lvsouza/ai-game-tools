@@ -70,6 +70,20 @@ loading models.
 | complete | `--src-audio`, `--prompt`, `--tracks` | base |
 | stems | `--src-audio` (optional `--tracks`) | base |
 
+## Prompt-only formatting (`format-input`)
+
+| Flag | Default | Notes |
+|---|---|---|
+| `--prompt`, `-p TEXT` | — | Caption/description to enhance (one of prompt/lyrics required). |
+| `--lyrics TEXT` | — | Lyrics to format (one of prompt/lyrics required). |
+| `--bpm N`, `--keyscale TEXT`, `--timesignature N`, `--language CODE`, `--duration S` | — | Optional metadata anchors passed to the LM. |
+| `--lm NAME` | `acestep-5Hz-lm-0.6B` | LM checkpoint. |
+| `--temperature F` | 0.85 | Sampling temperature. |
+| `--json` | off | One JSON document with `caption`, `lyrics` and metadata. |
+
+Runs ACE-Step's native `format_sample` without loading the DiT or generating
+audio. Useful for previewing/optimizing prompts and lyrics before applying them.
+
 ## Analysis (`analyze`, `annotate`)
 
 | Flag | Default | Notes |

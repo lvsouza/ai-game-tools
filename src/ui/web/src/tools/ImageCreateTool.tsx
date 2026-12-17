@@ -1,6 +1,7 @@
 import { useWorkspace, useTool } from "../state/store";
 import { FormSection } from "../components/ToolShell";
-import { PromptEditor, FieldRenderer } from "../components/FieldRenderer";
+import { FieldRenderer } from "../components/FieldRenderer";
+import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { FormField, SegmentedControl } from "../components/FormControls";
 
@@ -14,7 +15,8 @@ export function ImageCreateTool() {
 
   return (
     <>
-      <PromptEditor
+      <PromptTextarea
+        toolId={tool.id}
         field={fields.prompt}
         value={(getValue(tool.id, "prompt") as string) || ""}
         onChange={(value) => setValue(tool.id, "prompt", value)}
@@ -49,7 +51,8 @@ export function ImageCreateTool() {
       </FormSection>
 
       <FormSection title="Direção artística">
-        <PromptEditor
+        <PromptTextarea
+          toolId={tool.id}
           field={{ ...fields.negative, label: "Negative prompt (o que evitar)" }}
           value={(getValue(tool.id, "negative") as string) || ""}
           onChange={(value) => setValue(tool.id, "negative", value)}

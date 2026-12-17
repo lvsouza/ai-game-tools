@@ -254,6 +254,7 @@ class JobManager:
         self.worker.start()
         self.heartbeat = threading.Thread(target=self._heartbeat_loop, name="aigametools-heartbeat", daemon=True)
         self.heartbeat.start()
+        self.prompt_lock = threading.Lock()
         self.dependencies = DependencyManager(self)
 
     def _seed_tools(self) -> list[str]:
@@ -1358,6 +1359,56 @@ class JobManager:
     def _naming_module(self) -> Any | None:
         return load_naming_module(os.path.dirname(self.cli_path), self.ui_dir)
 
+    def _prompt_ai_module(self) -> Any | None:
+        return load_prompt_ai_module(os.path.dirname(self.cli_path), self.ui_dir)
+
+    def prompt_translate(self, payload: dict[str, Any]) -> dict[str, Any]:
+        module = self._prompt_ai_module()
+        if module is None:
+            raise RuntimeError("módulo de prompts indisponível")
+        deps = getattr(self, "dependencies", None)
+        with self.prompt_lock:
+            text = module.translate_prompt(
+                payload.get("text"),
+                data_dir=self.data_dir,
+                runtimes_dir=getattr(deps, "runtimes_dir", None),
+                tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+            )
+        return {"ok": True, "text": text}
+
+    def prompt_improve(self, payload: dict[str, Any]) -> dict[str, Any]:
+        module = self._prompt_ai_module()
+        if module is None:
+            raise RuntimeError("módulo de prompts indisponível")
+        tool_id = payload.get("tool_id")
+        field = payload.get("field")
+        if not isinstance(tool_id, str) or not tool_id:
+            raise module.PromptAIError("ferramenta inválida", 400)
+        if not isinstance(field, str) or not field:
+            raise module.PromptAIError("campo inválido", 400)
+        tool = self.tools.get(tool_id)
+        if not isinstance(tool, dict):
+            raise module.PromptAIError("ferramenta desconhecida", 400)
+        field_cfg = next(
+            (item for item in (tool.get("fields") or []) if isinstance(item, dict) and item.get("name") == field),
+            None,
+        )
+        if field_cfg is None or field_cfg.get("type") != "textarea":
+            raise module.PromptAIError("campo não aceita melhoria de prompt", 400)
+        deps = getattr(self, "dependencies", None)
+        with self.prompt_lock:
+            text, provider = module.improve_prompt(
+                payload.get("text"),
+                tool_id,
+                field,
+                data_dir=self.data_dir,
+                runtimes_dir=getattr(deps, "runtimes_dir", None),
+                tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+                cli_path=self.cli_path,
+                tool_label=str(tool.get("label") or tool_id),
+            )
+        return {"ok": True, "text": text, "provider": provider}
+
     def _apply_ai_names(
         self,
         job: dict[str, Any],
@@ -2010,6 +2061,33 @@ _INSTALLER_MODULES: dict[str, Any] = {}
 
 
 _NAMING_MODULES: dict[str, Any] = {}
+
+
+_PROMPT_AI_MODULES: dict[str, Any] = {}
+
+
+def load_prompt_ai_module(cli_dir: str, ui_dir: str = "") -> Any | None:
+    """Import cli/prompt_ai.py without requiring it on sys.path."""
+    candidates = [os.path.join(cli_dir, "prompt_ai.py")]
+    if ui_dir:
+        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "cli")), "prompt_ai.py"))
+        candidates.append(os.path.join(ui_dir, "prompt_ai.py"))
+    for path in candidates:
+        if not os.path.isfile(path):
+            continue
+        cached = _PROMPT_AI_MODULES.get(path)
+        if cached is not None:
+            return cached
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("aigametools_prompt_ai", path)
+        if spec is None or spec.loader is None:
+            continue
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _PROMPT_AI_MODULES[path] = module
+        return module
+    return None
 
 
 def load_naming_module(cli_dir: str, ui_dir: str = "") -> Any | None:
@@ -2942,6 +3020,30 @@ class UIHandler(BaseHTTPRequestHandler):
                 data = self._read_body(MAX_UPLOAD)
                 snapshot = self.manager.import_artifact(tool_id, filename, data, meta)
                 self._send_json(snapshot, 201)
+                return
+            if path == "/api/prompts/translate":
+                payload = self._read_json()
+                try:
+                    result = self.manager.prompt_translate(payload)
+                except Exception as exc:
+                    status = getattr(exc, "status", None)
+                    if isinstance(status, int):
+                        self._send_error_json(str(exc), status)
+                        return
+                    raise
+                self._send_json(result)
+                return
+            if path == "/api/prompts/improve":
+                payload = self._read_json()
+                try:
+                    result = self.manager.prompt_improve(payload)
+                except Exception as exc:
+                    status = getattr(exc, "status", None)
+                    if isinstance(status, int):
+                        self._send_error_json(str(exc), status)
+                        return
+                    raise
+                self._send_json(result)
                 return
             if path == "/api/jobs":
                 payload = self._read_json()
