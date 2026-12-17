@@ -4974,9 +4974,15 @@ img {
 }
 
 /* loading: image create */
+.asset-loading[data-preset="image-create"] .asset-loading-visual {
+  border: 0;
+  background: transparent;
+}
 .loading-image-create {
   position: absolute;
   inset: 0;
+  mask-image: radial-gradient(ellipse closest-side at center, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse closest-side at center, #000 35%, transparent 100%);
 }
 .loading-image-blob {
   position: absolute;
@@ -5022,7 +5028,6 @@ img {
   background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
   background-size: 28px 28px;
-  mask-image: radial-gradient(circle at center, #000, transparent 80%);
 }
 
 /* loading: image edit */
