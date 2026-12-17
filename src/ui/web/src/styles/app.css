@@ -152,7 +152,6 @@
   font-weight: 800;
   color: #fff;
   letter-spacing: 0.02em;
-  box-shadow: 0 4px 14px rgba(124, 108, 255, 0.35);
   flex: none;
 }
 .brand-name {
@@ -1096,7 +1095,6 @@
   display: grid;
   place-items: center;
   flex: none;
-  box-shadow: 0 4px 14px rgba(124, 108, 255, 0.35);
   transition: transform var(--t-fast) var(--ease);
 }
 .wp-play:hover {
@@ -1794,7 +1792,6 @@ img {
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: 0.01em;
-  box-shadow: 0 6px 18px rgba(124, 108, 255, 0.28);
 }
 
 .generate-clear {
@@ -2118,7 +2115,6 @@ img {
   display: grid;
   place-items: center;
   flex: none;
-  box-shadow: 0 4px 14px rgba(124, 108, 255, 0.35);
   transition: transform var(--t-fast) var(--ease), filter var(--t-fast) var(--ease);
 }
 .ap-play:hover {
@@ -5067,7 +5063,7 @@ img {
   left: 50%;
   width: 2px;
   background: #fff;
-  box-shadow: 0 0 0 1px rgba(10, 12, 18, 0.35), 0 0 18px rgba(124, 108, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(10, 12, 18, 0.35);
   animation: loading-scan-x 3.1s ease-in-out infinite alternate;
 }
 .loading-edit-scan::after {
@@ -5175,7 +5171,6 @@ img {
   inset: 0;
   border: 1px solid rgba(167, 139, 250, 0.7);
   background: rgba(124, 108, 255, 0.06);
-  box-shadow: inset 0 0 24px rgba(124, 108, 255, 0.12);
 }
 .loading-3d-face.front { transform: translateZ(59px); }
 .loading-3d-face.back { transform: rotateY(180deg) translateZ(59px); }
@@ -5189,7 +5184,6 @@ img {
   height: 6px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 10px var(--accent-2);
   animation: loading-vertex 1.8s ease-in-out infinite alternate;
 }
 .loading-3d-vertex.v1 { left: -3px; top: -3px; transform: translateZ(59px); }
@@ -5202,7 +5196,6 @@ img {
   right: 8%;
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--accent-2), transparent);
-  box-shadow: 0 0 20px rgba(124, 108, 255, 0.65);
   animation: loading-scan-y 3.2s ease-in-out infinite alternate;
 }
 .loading-shape-stage {
@@ -5228,7 +5221,6 @@ img {
   height: 3px;
   border-radius: 999px;
   background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
-  box-shadow: 0 0 24px rgba(45, 212, 191, 0.65);
   animation: loading-scan-y 2.8s ease-in-out infinite alternate;
 }
 .loading-lod-ring {
@@ -5254,7 +5246,6 @@ img {
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.9;
-  filter: drop-shadow(0 0 8px rgba(124, 108, 255, 0.6));
   pointer-events: none;
 }
 .loading-rig-skeleton path {
@@ -5278,7 +5269,6 @@ img {
   height: 3px;
   border-radius: 999px;
   background: linear-gradient(90deg, transparent, #f0b429, #f472b6, transparent);
-  box-shadow: 0 0 24px rgba(244, 114, 182, 0.6);
   animation: loading-scan-y 2.6s ease-in-out infinite alternate;
 }
 .loading-animation-ghost {
@@ -5325,7 +5315,6 @@ img {
   height: 16px;
   margin-top: -8px;
   background: var(--accent-2);
-  box-shadow: 0 0 8px var(--accent-2);
   animation: loading-timeline 2.7s ease-in-out infinite alternate;
 }
 

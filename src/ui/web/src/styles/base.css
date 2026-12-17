@@ -167,11 +167,9 @@ textarea::placeholder {
   background: var(--accent-grad);
   border: none;
   color: #fff;
-  box-shadow: 0 6px 22px rgba(124, 108, 255, 0.32);
 }
 .btn.primary:hover:not(:disabled) {
-  filter: brightness(1.08);
-  box-shadow: 0 8px 28px rgba(124, 108, 255, 0.42);
+  background: var(--accent-grad-hover);
 }
 .btn.small {
   padding: 6px 11px;

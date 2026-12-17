@@ -21,6 +21,7 @@
   --accent-2: #a78bfa;
   --accent-soft: rgba(124, 108, 255, 0.15);
   --accent-grad: linear-gradient(135deg, #7c6cff 0%, #5b8cff 100%);
+  --accent-grad-hover: linear-gradient(135deg, #8979ff 0%, #6b97ff 100%);
 
   /* category accents */
   --cat-audio: #2dd4bf;
