@@ -4864,6 +4864,11 @@ img {
 
 /* asset loading -------------------------------------------------------------- */
 .asset-loading {
+  --loading-edge-fade: radial-gradient(
+    ellipse closest-side at center,
+    #000 35%,
+    transparent 100%
+  );
   width: 100%;
   flex: 1;
   min-height: 0;
@@ -4882,15 +4887,8 @@ img {
   height: clamp(170px, 36vh, 310px);
   border-radius: 16px;
   overflow: hidden;
-  border: 1px solid var(--border);
-  background:
-    radial-gradient(circle at 50% 35%, rgba(124, 108, 255, 0.12), transparent 58%),
-    linear-gradient(180deg, #11141d, #0a0d14);
   display: grid;
   place-items: center;
-}
-.asset-loading[data-preset^="audio-"] .asset-loading-visual {
-  background: transparent;
 }
 .asset-loading-copy {
   display: flex;
@@ -4970,15 +4968,11 @@ img {
 }
 
 /* loading: image create */
-.asset-loading[data-preset="image-create"] .asset-loading-visual {
-  border: 0;
-  background: transparent;
-}
 .loading-image-create {
   position: absolute;
   inset: 0;
-  mask-image: radial-gradient(ellipse closest-side at center, #000 35%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse closest-side at center, #000 35%, transparent 100%);
+  mask-image: var(--loading-edge-fade);
+  -webkit-mask-image: var(--loading-edge-fade);
 }
 .loading-image-blob {
   position: absolute;
@@ -5032,8 +5026,14 @@ img {
   inset: 0;
   display: grid;
   place-items: center;
+}
+.loading-image-edit-media {
+  position: absolute;
+  inset: 0;
   background:
     repeating-conic-gradient(#1b202b 0% 25%, #12161f 0% 50%) 50% / 18px 18px;
+  mask-image: var(--loading-edge-fade);
+  -webkit-mask-image: var(--loading-edge-fade);
 }
 .loading-edit-before,
 .loading-edit-after {
@@ -5118,6 +5118,8 @@ img {
   inset: 0;
   opacity: 0.78;
   filter: saturate(0.55) contrast(1.06);
+  mask-image: var(--loading-edge-fade);
+  -webkit-mask-image: var(--loading-edge-fade);
 }
 .loading-embedded-model .viewer3d {
   width: 100%;
@@ -5136,6 +5138,8 @@ img {
   place-items: center;
   perspective: 760px;
   overflow: hidden;
+  mask-image: var(--loading-edge-fade);
+  -webkit-mask-image: var(--loading-edge-fade);
 }
 .loading-3d-grid {
   position: absolute;
@@ -5326,6 +5330,8 @@ img {
   overflow: hidden;
   background:
     repeating-conic-gradient(#202531 0% 25%, #151922 0% 50%) 50% / 20px 20px;
+  mask-image: var(--loading-edge-fade);
+  -webkit-mask-image: var(--loading-edge-fade);
 }
 .loading-texture-image img {
   width: 100%;

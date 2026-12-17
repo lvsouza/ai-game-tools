@@ -181,30 +181,32 @@ export function AssetLoadingStage({
     case "image-edit":
       visual = (
         <div className="loading-image-edit" aria-hidden="true">
-          <div className="loading-edit-fallback" />
-          {inputs?.imageUrl && (
-            <>
-              <img
-                className="loading-edit-before"
-                src={inputs.imageUrl}
-                alt=""
-                draggable={false}
-                onError={(event) => {
-                  event.currentTarget.style.opacity = "0";
-                }}
-              />
-              <img
-                className="loading-edit-after"
-                src={inputs.imageUrl}
-                alt=""
-                draggable={false}
-                onError={(event) => {
-                  event.currentTarget.style.opacity = "0";
-                }}
-              />
-            </>
-          )}
-          <span className="loading-edit-scan" />
+          <div className="loading-image-edit-media">
+            <div className="loading-edit-fallback" />
+            {inputs?.imageUrl && (
+              <>
+                <img
+                  className="loading-edit-before"
+                  src={inputs.imageUrl}
+                  alt=""
+                  draggable={false}
+                  onError={(event) => {
+                    event.currentTarget.style.opacity = "0";
+                  }}
+                />
+                <img
+                  className="loading-edit-after"
+                  src={inputs.imageUrl}
+                  alt=""
+                  draggable={false}
+                  onError={(event) => {
+                    event.currentTarget.style.opacity = "0";
+                  }}
+                />
+              </>
+            )}
+            <span className="loading-edit-scan" />
+          </div>
           <span className="loading-edit-label before">Original</span>
           <span className="loading-edit-label after">Editando</span>
         </div>
