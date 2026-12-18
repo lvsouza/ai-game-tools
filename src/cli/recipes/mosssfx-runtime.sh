@@ -16,14 +16,17 @@ apt_install git curl ca-certificates build-essential pkg-config tar gzip \
   python3 python3-venv libjpeg-dev zlib1g-dev libgl1 libglib2.0-0 libnuma1 \
   libdrm2 libelf1 libpciaccess0 libgomp1 libsndfile1 ffmpeg
 
-step "MOSS: Python 3.12 + PyTorch ROCm ($GPU_ARCH)"
+step "MOSS: Python 3.12 + PyTorch ($(gpu_vendor), ${GPU_ARCH:-auto})"
 python_venv 3.12 "$PY"
-"$PY/bin/python3" -m pip install --no-cache-dir \
-  --index-url https://stable.repo.amd.com/rocm/whl-next/ \
-  --extra-index-url https://pypi.org/simple \
-  "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
-  "torchaudio==${TORCHAUDIO_PIN}"
-"$PY/bin/python3" -c "import torch; assert torch.version.hip, 'ROCm não encontrado'"
+if [ "$(gpu_vendor)" = "nvidia" ]; then
+  install_torch "$PY/bin/python3" \
+    "torch==${TORCH_BASE_VERSION}" "torchaudio==${TORCHAUDIO_BASE_VERSION}"
+else
+  install_torch "$PY/bin/python3" \
+    "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
+    "torchaudio==${TORCHAUDIO_PIN}"
+fi
+torch_assert_gpu "$PY/bin/python3"
 
 cat > "$CONSTRAINTS" <<EOF
 torch==${TORCH_PIN}

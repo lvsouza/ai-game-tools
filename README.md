@@ -19,11 +19,11 @@ Há dois artefatos:
 |---|---|---|
 | `aigametools audio speak` | Piper TTS | fala (CPU) |
 | `aigametools audio music` | ACE-Step 1.5 | música (CPU) |
-| `aigametools audio effect` | MOSS SoundEffect v2 | efeitos sonoros (ROCm) |
+| `aigametools audio effect` | MOSS SoundEffect v2 | efeitos sonoros (GPU) |
 | `aigametools image create/edit` | FLUX.2 Klein 4B | imagens (Vulkan/RDNA3) |
-| `aigametools rig create` | SkinTokens | rigging automático de malhas (ROCm) |
+| `aigametools rig create` | SkinTokens | rigging automático de malhas (GPU) |
 | `aigametools rig manual` | Blender + presets Mesh2Motion | rig manual: presets, juntas, skinning e weight painting (CPU) |
-| `aigametools model3d create` | TRELLIS.2 | imagem → 3D (ROCm) |
+| `aigametools model3d create` | TRELLIS.2 | imagem → 3D (GPU) |
 | `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
 | `aigametools animation create` | Blender headless | retarget de animações (CPU) |
 
@@ -129,8 +129,8 @@ do zero.
   dados na primeira execução.
 - **Docker** apenas para o container.
 - **Node.js 20+ / npm** apenas para compilar o frontend.
-- **GPU AMD com ROCm** para FLUX, MOSS, SkinTokens e TRELLIS.2; Piper, ACE-Step e
-  Blender (malha/LOD) rodam em CPU.
+- **GPU AMD (ROCm) ou NVIDIA (CUDA 12.8+)** para FLUX, MOSS, SkinTokens e
+  TRELLIS.2; Piper, ACE-Step e Blender (malha/LOD) rodam em CPU.
 - Blender headless usa as bibliotecas X11/OpenGL do host (presentes em desktops
   Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102,
   alvo `gfx1100`).
@@ -228,7 +228,7 @@ AppImage):
 A engrenagem da topbar abre um **modal** com duas abas:
 
 - **Geral**: versão do catálogo, modo (AppImage/container), endpoint, workspace,
-  uploads/saídas, diretório de estado, espaço em disco, GPU/ROCm e arquitetura.
+  uploads/saídas, diretório de estado, espaço em disco, GPU (vendor/arquitetura).
 - **Geral**: lê `/api/health` e `/api/ui-state`; inclui o toggle de nomeação
   automática de jobs/assets (padrão ligado) e o aviso quando o pacote
   `localai` não está instalado.
@@ -251,7 +251,9 @@ RAM/VRAM/`rocm-smi` antes e depois de cada job, valida os formatos de saída e
 grava logs/saídas em `.build-aigametools/tests/`:
 
 ```bash
-build/test_appimage.sh
+build/test_appimage.sh --shell-only   # casca: info, deps status e UI (sem baixar)
+build/test_appimage.sh --deps-only    # baixa piper/mesh para o diretório de teste
+build/test_appimage.sh                # bateria completa
 build/test_appimage.sh --only trellis,ui
 build/test_appimage.sh --skip-gpu
 ```
@@ -274,11 +276,18 @@ pequenos (wrappers, recipes e licenças) são embutidos na imagem no build: apó
 adicionar/alterar uma dependência no manifesto, rode `./build-container.sh` de
 novo e recrie o container (uma imagem antiga não ganha os novos assets).
 
-Rodando com GPU AMD/ROCm + Vulkan:
+Rodando com GPU AMD (ROCm) + Vulkan:
 
 ```bash
 docker run --rm -p 7860:7860 \
   --device=/dev/kfd --device=/dev/dri --group-add video --group-add render \
+  -v aigametools-data:/data aigametools:slim
+```
+
+Com NVIDIA (nvidia-container-toolkit):
+
+```bash
+docker run --rm -p 7860:7860 --gpus all \
   -v aigametools-data:/data aigametools:slim
 ```
 
@@ -310,6 +319,28 @@ Libs Python compartilhadas entre os runtimes instalados são fixadas em
 `build/constraints-common.txt`; as exceções (mosssfx, skintokensrig) estão
 documentadas nesse arquivo.
 
+## NVIDIA (CUDA)
+
+O AppImage e o container detectam GPU NVIDIA automaticamente (`nvidia-smi` ou
+`/dev/nvidiactl`) e usam CUDA em vez de ROCm. O alvo são as placas de 8 GB mais
+comuns (Ampere `8.6`, Ada `8.9`, Blackwell `12.0`), com wheels PyTorch **cu128**
+por padrão.
+
+- A casca, a fila de downloads e as ferramentas CPU não mudam; em NVIDIA as
+  receitas instalam `torch` CUDA e, no TRELLIS.2, compilam as extensões com
+  `nvcc` vendorizado em `$AIGAMETOOLS_DATA_DIR` (nada no sistema).
+- A arquitetura CUDA é detectada via `nvidia-smi` (ex.: `8.9`); para compilar
+  para várias placas ou fixar: `TORCH_CUDA_ARCH_LIST="8.6 8.9 12.0+PTX"`.
+- Driver mais antigo: sobrescreva o índice, ex.
+  `AIGAMETOOLS_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu126`.
+- FLUX usa Vulkan por padrão (funciona com o driver NVIDIA); para compilar com
+  CUDA: `FLUX_BACKEND=cuda`.
+- Container com NVIDIA: use `--gpus all` (nvidia-container-toolkit) em vez de
+  `--device=/dev/kfd`.
+- Em 8 GB, use o perfil de baixa VRAM (`--profile low-vram`) e um job por vez.
+- A máquina de referência do projeto é AMD/ROCm; o caminho NVIDIA é mantido em
+  paralelo e deve ser validado quando houver hardware disponível.
+
 ## Desenvolvimento da UI (container dev)
 
 Padrões e regras da interface (formulários, cadeias entre ferramentas,
@@ -337,7 +368,7 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
   falta pelo menos uma, aparece o botão **Extensões** no fim do trilho, que abre
   `Configurações → Ferramentas`. `localai` é opcional e não bloqueia ferramentas.
 - **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os
-  runtimes ROCm são compilados para **gfx1102 nativo** — não definir
+  no caminho AMD os runtimes são compilados para **gfx1102 nativo** — não definir
   `HSA_OVERRIDE_GFX_VERSION` (quebra o match de code objects)
 - **Workspace**: uploads/saídas em `./.dev-workspace/.aigametools/`
 - **Estado**: volume nomeado `aigametools-dev-state` (`/data/state`); caches de

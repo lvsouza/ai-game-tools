@@ -6,7 +6,7 @@
 - AMD GPU with the `amdgpu` kernel driver; `/dev/kfd` and `/dev/dri` must be
   readable. The AppImage targets `gfx1102` (RX 7600 / 7600 XT, Navi 33).
 - ~32 GB free disk for the AppImage (~12 GB) plus the installed copy (~19 GB).
-- No Python, ROCm or PyTorch on the host: everything is embedded. Only the
+- No Python, ROCm/CUDA or PyTorch needed on the host: the shell bootstraps what is missing. Only the
   kernel driver is provided by the host.
 
 ## Install

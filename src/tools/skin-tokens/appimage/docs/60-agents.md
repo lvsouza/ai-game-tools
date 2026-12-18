@@ -19,7 +19,7 @@ clean JSON on demand, deterministic exit codes, idempotent install.
 ## Discovery
 
 ```sh
-skintokensrig info --json            # paths, mode, torch/ROCm, GPU
+skintokensrig info --json            # paths, mode, torch backend, GPU
 skintokensrig devices                # JSON device list
 skintokensrig models verify --json   # {ok, models:[{key, path, present, bytes}]}
 skintokensrig schema                 # full JSON schema (function calling)

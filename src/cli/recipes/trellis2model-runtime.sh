@@ -19,15 +19,21 @@ apt_install git curl ca-certificates build-essential pkg-config tar gzip \
   libgl1 libglib2.0-0 libnuma1 libdrm2 libelf1 libpciaccess0 libgomp1 \
   ninja-build
 
-step "TRELLIS.2: Python 3.12 + PyTorch ROCm ($GPU_ARCH)"
+step "TRELLIS.2: Python 3.12 + PyTorch ($(gpu_vendor), ${GPU_ARCH:-auto})"
 python_venv 3.12 "$PY"
-"$PY/bin/python3.12" -m pip install --no-cache-dir \
-  --index-url https://stable.repo.amd.com/rocm/whl-next/ \
-  --extra-index-url https://pypi.org/simple \
-  "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
-  "torchvision[device-${GPU_ARCH}]==${TORCHVISION_PIN}" \
-  "rocm[libraries,devel,device-${GPU_ARCH}]==${ROCM_PIN}"
-"$PY/bin/rocm-sdk" init
+if [ "$(gpu_vendor)" = "nvidia" ]; then
+  install_torch "$PY/bin/python3.12" \
+    "torch==${TORCH_BASE_VERSION}" "torchvision==${TORCHVISION_BASE_VERSION}"
+  step "TRELLIS.2: toolkit CUDA vendorizado"
+  cuda_toolkit >/dev/null
+else
+  install_torch "$PY/bin/python3.12" \
+    "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
+    "torchvision[device-${GPU_ARCH}]==${TORCHVISION_PIN}" \
+    "rocm[libraries,devel,device-${GPU_ARCH}]==${ROCM_PIN}"
+  "$PY/bin/rocm-sdk" init
+fi
+torch_assert_gpu "$PY/bin/python3.12"
 
 step "TRELLIS.2: código upstream @ $TRELLIS_COMMIT"
 mkdir -p "$WORK"

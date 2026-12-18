@@ -145,6 +145,65 @@ sha256_file() {
 }
 
 # ---------------------------------------------------------------------------
+# GPU: detecta o vendor (AMD/ROCm ou NVIDIA/CUDA) e a arquitetura
+# ---------------------------------------------------------------------------
+gpu_vendor() {
+  if [ -n "${AIGAMETOOLS_GPU_VENDOR:-}" ]; then
+    printf '%s\n' "$AIGAMETOOLS_GPU_VENDOR"
+    return 0
+  fi
+  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then
+    printf 'amd\n'
+    return 0
+  fi
+  if [ -e /dev/nvidiactl ] || [ -e /dev/nvidia0 ]; then
+    printf 'nvidia\n'
+    return 0
+  fi
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then
+    printf 'nvidia\n'
+    return 0
+  fi
+  printf 'none\n'
+}
+
+gpu_arch_for() {
+  local vendor="$1"
+  if [ -n "${GPU_ARCH:-}" ]; then
+    printf '%s\n' "$GPU_ARCH"
+    return 0
+  fi
+  case "$vendor" in
+    amd) printf 'gfx1102\n' ;;
+    nvidia)
+      local cap=""
+      if command -v nvidia-smi >/dev/null 2>&1; then
+        cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n1 | tr -d '[:space:]')"
+      fi
+      printf '%s\n' "${cap:-8.9}"
+      ;;
+    *) printf '\n' ;;
+  esac
+}
+
+ensure_gpu_env() {
+  local vendor arch
+  vendor="$(gpu_vendor)"
+  export AIGAMETOOLS_GPU_VENDOR="$vendor"
+  if [ "$vendor" = "none" ]; then
+    return 0
+  fi
+  arch="$(gpu_arch_for "$vendor")"
+  if [ -n "$arch" ]; then
+    export GPU_ARCH="$arch"
+  fi
+  if [ "$vendor" = "nvidia" ]; then
+    export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-$arch}"
+    export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+  fi
+}
+
+# ---------------------------------------------------------------------------
 # Python: usa o do host quando compatível; senão baixa um standalone portátil
 # para a pasta de dados (removível na desinstalação).
 # ---------------------------------------------------------------------------
@@ -399,6 +458,7 @@ run_tool() {
   local bin
   bin="$(tool_file "$tool")" || die "ferramenta desconhecida: $tool"
   [ -x "$bin" ] || die "payload ausente para '$tool': $bin (bundle: $BUNDLE)" "$EXIT_NOT_FOUND"
+  ensure_gpu_env
   setup_env "$tool"
   if [ "${AIGAMETOOLS_DRY_RUN:-0}" = "1" ]; then
     print_dry_run "$bin" "$@"
@@ -579,6 +639,7 @@ cmd_rig() {
 ui_main() {
   [ -f "$UI_DIR/server.py" ] || die "UI não encontrada: $UI_DIR/server.py" "$EXIT_NOT_FOUND"
   ensure_python
+  ensure_gpu_env
   local py="$AIGAMETOOLS_UI_PYTHON"
   export AIGAMETOOLS_CLI="$SELF"
   export AIGAMETOOLS_BUNDLE="$BUNDLE"
@@ -601,6 +662,7 @@ fetch_main() {
     return "$EXIT_USAGE"
   fi
   ensure_python
+  ensure_gpu_env
   local py="$AIGAMETOOLS_UI_PYTHON"
   local fetch_py="$HOME_DIR/cli/fetch.py"
   [ -f "$fetch_py" ] || fetch_py="$SELF_DIR/fetch.py"
@@ -628,6 +690,7 @@ deps_main() {
     return "$EXIT_USAGE"
   fi
   ensure_python
+  ensure_gpu_env
   local py="$AIGAMETOOLS_UI_PYTHON"
   local installer="$HOME_DIR/cli/installer.py"
   [ -f "$installer" ] || installer="$SELF_DIR/installer.py"
@@ -665,14 +728,14 @@ PRIMEIRO USO
 GRUPOS
   audio speak     texto -> fala WAV (Piper, CPU)
   audio music     texto/letra -> música (ACE-Step, CPU)
-  audio effect    texto -> efeito sonoro (MOSS, ROCm)
+  audio effect    texto -> efeito sonoro (MOSS, GPU)
   image create    texto -> imagem (FLUX.2, Vulkan)
   image edit      imagem + prompt -> imagem editada
-  model3d create  imagem -> GLB texturizado (TRELLIS.2, ROCm)
+  model3d create  imagem -> GLB texturizado (TRELLIS.2, GPU)
   animation create rig + clipes -> GLB animado (Blender, CPU)
   mesh cleanup    malha -> watertight/limpa (Blender, CPU)
   mesh lod        malha -> LODs GLB + lods.json (Blender, CPU)
-  rig create      malha -> esqueleto + skin (SkinTokens, ROCm)
+  rig create      malha -> esqueleto + skin (SkinTokens, GPU)
 
 AJUDA POR FERRAMENTA
   aigametools help audio|image|model3d|mesh|rig|animation   opções completas de cada grupo
@@ -692,7 +755,7 @@ REGISTRO E HISTÓRICO (CLI <-> UI)
 OUTROS
   aigametools tools          lista as ferramentas
   aigametools info [--json]  versões, bundle e diretório de dados
-  aigametools devices        disponibilidade de GPU/ROCm no host
+  aigametools devices        disponibilidade de GPU (ROCm/CUDA) no host
   aigametools schema [grupo] schema JSON (quando disponível)
   aigametools run <tool> ... executa um binário interno diretamente
   aigametools deps status    lista runtimes/pesos e o que falta baixar
@@ -905,7 +968,7 @@ EOF
 
 help_model3d() {
   cat <<'EOF'
-aigametools model3d — imagem para GLB (TRELLIS.2, ROCm/gfx1102)
+aigametools model3d — imagem para GLB (TRELLIS.2, GPU)
 
 Imagem para 3D:
     IMAGEM_DE_ENTRADA  *
@@ -1053,7 +1116,7 @@ Rig manual (presets Mesh2Motion, Blender headless/CPU):
     aigametools rig manual list-presets [--json]
     aigametools rig manual create MODELO.glb --preset human --scale auto -o rigged.glb
 
-Rig de malha (IA SkinTokens, ROCm/gfx1102):
+Rig de malha (IA SkinTokens, GPU):
     MALHA_(.GLB/.OBJ/.FBX)  *
     --use-skeleton
     avançados:
@@ -1230,19 +1293,28 @@ EOF
 }
 
 devices_main() {
+  ensure_gpu_env
+  local vendor="${AIGAMETOOLS_GPU_VENDOR:-none}"
+  local arch="${GPU_ARCH:-}"
   local gpu="no"
-  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then gpu="yes"; fi
+  [ "$vendor" != "none" ] && gpu="yes"
+  local kfd=false dri=false nvidia=false
+  [ -r /dev/kfd ] && kfd=true
+  [ -d /dev/dri ] && dri=true
+  { [ -e /dev/nvidiactl ] || [ -e /dev/nvidia0 ]; } && nvidia=true
   if [ "${1:-}" = "--json" ]; then
-    printf '{"gpu":{"available":%s,"kfd":%s,"dri":%s},"cpu":true}\n' \
+    printf '{"gpu":{"available":%s,"vendor":"%s","arch":"%s","kfd":%s,"dri":%s,"nvidia":%s},"cpu":true}\n' \
       "$([ "$gpu" = yes ] && printf true || printf false)" \
-      "$([ -r /dev/kfd ] && printf true || printf false)" \
-      "$([ -d /dev/dri ] && printf true || printf false)"
+      "$(json_escape "$vendor")" "$(json_escape "$arch")" \
+      "$kfd" "$dri" "$nvidia"
     return 0
   fi
   printf 'CPU: sempre disponível\n'
-  printf 'GPU/ROCm: %s (/dev/kfd: %s, /dev/dri: %s)\n' \
-    "$gpu" "$([ -r /dev/kfd ] && printf ok || printf ausente)" \
-    "$([ -d /dev/dri ] && printf ok || printf ausente)"
+  printf 'GPU: %s (vendor: %s, arquitetura: %s)\n' "$gpu" "$vendor" "${arch:-—}"
+  printf '  /dev/kfd: %s  /dev/dri: %s  /dev/nvidiactl: %s\n' \
+    "$([ "$kfd" = true ] && printf ok || printf ausente)" \
+    "$([ "$dri" = true ] && printf ok || printf ausente)" \
+    "$([ "$nvidia" = true ] && printf ok || printf ausente)"
   printf 'Detalhes por ferramenta:\n'
   printf '  aigametools audio effect devices\n'
   printf '  aigametools model3d devices\n'

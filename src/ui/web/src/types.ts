@@ -250,7 +250,15 @@ export interface HealthInfo {
     queued?: number;
   };
   disk?: { total: number; used: number; free: number } | null;
-  device?: { gpu: boolean; kfd: boolean; dri: boolean; gpu_arch: string };
+  device?: {
+    gpu: boolean;
+    vendor?: string;
+    arch?: string;
+    kfd: boolean;
+    dri: boolean;
+    nvidia?: boolean;
+    gpu_arch: string;
+  };
 }
 
 export type ArtifactType = "audio" | "image" | "model" | "file";

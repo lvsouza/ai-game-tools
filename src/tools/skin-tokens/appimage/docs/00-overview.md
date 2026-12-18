@@ -26,7 +26,7 @@ preserved; without it the output is geometry + skin only.
 
 ## Requirements
 
-- Linux x86_64, AMD GPU supported by the embedded ROCm (default `gfx1102`), `amdgpu`
+- Linux x86_64, AMD GPU with ROCm (gfx arch detected) or NVIDIA GPU with CUDA
   driver, `/dev/kfd` and `/dev/dri/renderD128`.
 - ~33 GB disk total: AppImage (~5.5 GB) + installed copy (~27 GB).
 - One GPU job at a time on an 8 GB card. Do not run `serve` and `rig` together.
@@ -35,7 +35,7 @@ preserved; without it the output is geometry + skin only.
 
 ```sh
 ./SkinTokensRig-x86_64.AppImage --install   # copies runtime + ~1.6 GB weights to ~/.local/share/skintokensrig
-skintokensrig info                          # paths, torch/ROCm, GPU
+skintokensrig info                          # paths, torch backend, GPU
 skintokensrig models verify --json          # {ok:true}
 ```
 

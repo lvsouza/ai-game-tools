@@ -23,7 +23,7 @@ BIN_INSTALL_DIR="${SKINTOKENS_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
 APP_DIR="$DATA_DIR/app"
 INSTALL_MARKER="$DATA_DIR/.installed"
 OUTPUTS_DIR="$DATA_DIR/outputs"
-GPU_ARCH="${GPU_ARCH:-gfx1102}"
+GPU_ARCH="${GPU_ARCH:-}"
 
 EXIT_OK=0
 EXIT_USAGE=2
@@ -78,6 +78,38 @@ schema_file() {
   return 1
 }
 
+detect_gpu_vendor() {
+  if [ -n "${AIGAMETOOLS_GPU_VENDOR:-}" ]; then printf '%s\n' "$AIGAMETOOLS_GPU_VENDOR"; return 0; fi
+  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then printf 'amd\n'; return 0; fi
+  if [ -e /dev/nvidiactl ] || [ -e /dev/nvidia0 ]; then printf 'nvidia\n'; return 0; fi
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then printf 'nvidia\n'; return 0; fi
+  printf 'none\n'
+}
+
+default_gpu_arch() {
+  if [ -n "${GPU_ARCH:-}" ]; then printf '%s\n' "$GPU_ARCH"; return 0; fi
+  case "$(detect_gpu_vendor)" in
+    nvidia)
+      local cap=""
+      if command -v nvidia-smi >/dev/null 2>&1; then
+        cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n1 | tr -d '[:space:]')"
+      fi
+      printf '%s\n' "${cap:-8.9}" ;;
+    *) printf 'gfx1102\n' ;;
+  esac
+}
+
+export_gpu_env() {
+  GPU_ARCH="$(default_gpu_arch)"
+  export GPU_ARCH
+  if [ "$(detect_gpu_vendor)" = "nvidia" ]; then
+    export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-$GPU_ARCH}"
+    export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+  else
+    export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
+  fi
+}
+
 activate_env() {
   resolve_layout
   export SKINTOKENS_ROOT="$ROOT"
@@ -92,20 +124,29 @@ activate_env() {
   export GRADIO_ANALYTICS_ENABLED=False
   export PATH="$PREFIX/bin:$PATH"
   export LD_LIBRARY_PATH="$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-  # An empty HSA_OVERRIDE_GFX_VERSION makes ROCm report "No HIP GPUs".
-  if [ -z "${HSA_OVERRIDE_GFX_VERSION:-}" ]; then unset HSA_OVERRIDE_GFX_VERSION || true; fi
+  export_gpu_env
+  if [ "$(detect_gpu_vendor)" = "amd" ]; then
+    # An empty HSA_OVERRIDE_GFX_VERSION makes ROCm report "No HIP GPUs".
+    if [ -z "${HSA_OVERRIDE_GFX_VERSION:-}" ]; then unset HSA_OVERRIDE_GFX_VERSION || true; fi
+    export PYTORCH_HIP_ALLOC_CONF="${PYTORCH_HIP_ALLOC_CONF:-expandable_segments:True}"
+  fi
   mkdir -p "$OUTPUTS_DIR" "$DATA_DIR/cache/hf" "$DATA_DIR/cache/triton" "$DATA_DIR/cache/torchinductor"
   cd "$SRC"
 }
 
 require_gpu() {
   case "${RIG_DEVICE:-auto}" in
-    cpu) : ;;
-    *)
-      [ -r /dev/kfd ] && [ -d /dev/dri ] || \
-        die "GPU not accessible: need /dev/kfd and /dev/dri (amdgpu driver). Use --device cpu for a very slow CPU fallback." "$EXIT_NOT_ALLOWED"
-      ;;
+    cpu) return 0 ;;
   esac
+  if [ -n "${PY:-}" ] && [ -x "$PY" ] &&
+     "$PY" -c 'import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)' >/dev/null 2>&1; then
+    return 0
+  fi
+  case "$(detect_gpu_vendor)" in
+    amd) [ -r /dev/kfd ] && [ -d /dev/dri ] && return 0 ;;
+    nvidia) return 0 ;;
+  esac
+  die "GPU not accessible: nenhum dispositivo AMD (ROCm) ou NVIDIA (CUDA) encontrado. Use --device cpu para um fallback lento." "$EXIT_NOT_ALLOWED"
 }
 
 run_py() {
@@ -331,7 +372,7 @@ ENVIRONMENT
   SKINTOKENS_DATA_DIR   install/data dir (default ~/.local/share/skintokensrig)
   SKINTOKENS_BIN_DIR    command dir (default ~/.local/bin)
   RIG_DEVICE            auto|cuda|cpu (default auto)
-  GPU_ARCH              default gfx1102
+  GPU_ARCH              default: detectado (gfx1102 ou compute capability)
 EOF
 }
 
@@ -568,7 +609,7 @@ cmd_devices() {
   activate_env
   "$PY" - <<'PY'
 import json, torch
-out = {"torch": torch.__version__, "hip": torch.version.hip, "devices": []}
+out = {"torch": torch.__version__, "hip": torch.version.hip, "backend": "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU"), "devices": []}
 if torch.cuda.is_available():
     for i in range(torch.cuda.device_count()):
         p = torch.cuda.get_device_properties(i)
@@ -589,7 +630,7 @@ out = {"version": sys.argv[1], "root": sys.argv[2], "mode": sys.argv[3],
        "data": sys.argv[4], "models": sys.argv[5], "python": sys.argv[6], "gpu_arch": sys.argv[7]}
 try:
     import torch
-    out["torch"] = torch.__version__; out["hip"] = torch.version.hip
+    out["torch"] = torch.__version__; out["hip"] = torch.version.hip; out["backend"] = "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")
     if torch.cuda.is_available():
         p = torch.cuda.get_device_properties(0)
         out["gpu"] = {"name": p.name, "arch": getattr(p, "gcnArchName", ""), "vram_gib": round(p.total_memory / 2**30, 1)}
@@ -608,7 +649,7 @@ PY
   printf 'gpu_arch:    %s\n' "$GPU_ARCH"
   "$PY" - <<'PY' 2>/dev/null || true
 import torch
-print("torch:       %s (hip %s)" % (torch.__version__, torch.version.hip))
+print("torch:       %s (%s)" % (torch.__version__, "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")))
 if torch.cuda.is_available():
     p = torch.cuda.get_device_properties(0)
     print("gpu:         %s %s (%.1f GiB)" % (p.name, getattr(p, "gcnArchName", ""), p.total_memory / 2**30))

@@ -187,7 +187,7 @@ PERFORMANCE / VRAM
       --offload-to-cpu         Keep weights in RAM and stream to VRAM (default: on)
       --no-offload             Disable weight offload (needs more VRAM)
       --flash-attn MODE        on | off | auto (default: auto)
-      --backend ASSIGN         e.g. diffusion=vulkan0,te=cpu,vae=vulkan0
+      --backend ASSIGN         e.g. diffusion=vulkan0 (AMD) / cuda0 (NVIDIA), te=cpu, vae=vulkan0
       --params-backend ASSIGN  e.g. disk, cpu, diffusion=disk
       --vae-tiling             Enable VAE tiling
       --vae-tile-size N        VAE tile size

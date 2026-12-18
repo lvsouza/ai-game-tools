@@ -387,13 +387,15 @@ export function SettingsModal() {
                 <h3>Dispositivo</h3>
                 <dl className="settings-kv">
                   <div>
-                    <dt>GPU / ROCm</dt>
+                    <dt>GPU</dt>
                     <dd className={device?.gpu ? "ok" : "warn"}>
-                      {device?.gpu ? "disponível" : "não detectada"}
+                      {device?.gpu
+                        ? `disponível (${device.vendor === "nvidia" ? "NVIDIA/CUDA" : device.vendor === "amd" ? "AMD/ROCm" : "GPU"})`
+                        : "não detectada"}
                     </dd>
                   </div>
                   <div>
-                    <dt>/dev/kfd</dt>
+                    <dt>/dev/kfd (AMD)</dt>
                     <dd className="mono">{device?.kfd ? "ok" : "ausente"}</dd>
                   </div>
                   <div>
@@ -401,8 +403,12 @@ export function SettingsModal() {
                     <dd className="mono">{device?.dri ? "ok" : "ausente"}</dd>
                   </div>
                   <div>
-                    <dt>Arquitetura ROCm</dt>
-                    <dd className="mono">{device?.gpu_arch || "gfx1102"}</dd>
+                    <dt>/dev/nvidiactl</dt>
+                    <dd className="mono">{device?.nvidia ? "ok" : "ausente"}</dd>
+                  </div>
+                  <div>
+                    <dt>Arquitetura GPU</dt>
+                    <dd className="mono">{device?.arch || device?.gpu_arch || "—"}</dd>
                   </div>
                 </dl>
               </div>

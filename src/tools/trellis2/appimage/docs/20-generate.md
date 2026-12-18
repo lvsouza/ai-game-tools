@@ -36,7 +36,7 @@ mode for agents. `--dry-run` prints the underlying Python command without runnin
 |---|---|---|---|
 | `--profile` | `low-vram` | `low-vram`, `all-gpu` | `low-vram` loads models to the GPU one at a time (required for 8 GB). `all-gpu` keeps everything resident (more VRAM). |
 | `--stream` / `--no-stream` | on | `--stream`, `--no-stream` | Weight streaming reads weights from disk straight to VRAM while a model runs, keeping RAM/VRAM low (default). `--no-stream` requires `--profile all-gpu` and more memory. |
-| `--attn` | `sdpa` (ROCm) | `auto`, `flash_attn`, `sdpa` | Attention backend. On ROCm `flash_attn` is not used; keep `sdpa` or `auto`. |
+| `--attn` | `sdpa` (ROCm) | `auto`, `flash_attn`, `sdpa` | Attention backend. `auto` picks flash_attn on CUDA when available and sdpa otherwise; on ROCm keep sdpa/auto. |
 | `--decode-tiles` | `auto` | `auto`, `off`, `force` | Tiled decoding of the last VAE levels: same output, lower VRAM peak on large objects. `auto` tiles when the object is large; `force` always; `off` decodes whole (more VRAM). |
 | `--decode-tile-voxels` | auto | number | Estimated last-level voxels per decoder tile (default from usable VRAM, 250k–2M). Lower it if you hit OOM; raise for speed. |
 | `--max-chart-faces` | engine default | integer, `0` = never | Split UV clusters larger than this before xatlas. Smaller = more charts, faster/more robust unwrap; `0` disables splitting (may be slow/problematic on huge charts). |

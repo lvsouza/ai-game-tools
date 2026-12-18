@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# mosssfx - MOSS-SoundEffect v2.0 CLI (AppImage self-contained, AMD ROCm gfx1102).
+# mosssfx - MOSS-SoundEffect v2.0 CLI (AppImage self-contained, AMD ROCm / NVIDIA CUDA).
 #
 # Interface principal: CLI. A UI web por ferramenta foi removida; use aigametools ui.
 #
@@ -20,7 +20,7 @@ MODELS_DIR="$(realpath -m "$MODELS_DIR")"
 BIN_INSTALL_DIR="${MOSSSFX_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
 APP_DIR="$DATA_DIR/app"
 INSTALL_MARKER="$DATA_DIR/.installed"
-GPU_ARCH="${GPU_ARCH:-gfx1102}"
+GPU_ARCH="${GPU_ARCH:-}"
 
 EXIT_USAGE=2
 EXIT_NOT_FOUND=3
@@ -80,6 +80,38 @@ schema_file() {
   return 1
 }
 
+detect_gpu_vendor() {
+  if [ -n "${AIGAMETOOLS_GPU_VENDOR:-}" ]; then printf '%s\n' "$AIGAMETOOLS_GPU_VENDOR"; return 0; fi
+  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then printf 'amd\n'; return 0; fi
+  if [ -e /dev/nvidiactl ] || [ -e /dev/nvidia0 ]; then printf 'nvidia\n'; return 0; fi
+  if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; then printf 'nvidia\n'; return 0; fi
+  printf 'none\n'
+}
+
+default_gpu_arch() {
+  if [ -n "${GPU_ARCH:-}" ]; then printf '%s\n' "$GPU_ARCH"; return 0; fi
+  case "$(detect_gpu_vendor)" in
+    nvidia)
+      local cap=""
+      if command -v nvidia-smi >/dev/null 2>&1; then
+        cap="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -n1 | tr -d '[:space:]')"
+      fi
+      printf '%s\n' "${cap:-8.9}" ;;
+    *) printf 'gfx1102\n' ;;
+  esac
+}
+
+export_gpu_env() {
+  GPU_ARCH="$(default_gpu_arch)"
+  export GPU_ARCH
+  if [ "$(detect_gpu_vendor)" = "nvidia" ]; then
+    export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-$GPU_ARCH}"
+    export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+  else
+    export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
+  fi
+}
+
 activate_env() {
   resolve_layout
   export MOSSSFX_ROOT="$ROOT"
@@ -90,14 +122,15 @@ activate_env() {
   export HF_HOME="$DATA_DIR/hf-cache"
   export HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
   export TRITON_CACHE_DIR="$DATA_DIR/cache/triton"
-  export GPU_ARCH
-  export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
+  export_gpu_env
   export TORCHDYNAMO_DISABLE=1
-  export TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+  if [ "$(detect_gpu_vendor)" = "amd" ]; then
+    export TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+    export PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
+  fi
   export CPU_VAE=1
   export NORMALIZE=1 NORMALIZE_DBFS="${NORMALIZE_DBFS:--1.0}"
   export MAX_INFERENCE_SECONDS="${MAX_INFERENCE_SECONDS:-30}"
-  export PYTORCH_HIP_ALLOC_CONF=expandable_segments:True
   export MALLOC_ARENA_MAX=2
   export GRADIO_ANALYTICS_ENABLED=False
   export PATH="$PREFIX/bin:$PATH"
@@ -105,7 +138,15 @@ activate_env() {
 }
 
 require_gpu() {
-  [ -r /dev/kfd ] && [ -d /dev/dri ] || die "GPU not accessible: need /dev/kfd and /dev/dri (amdgpu, render group)" "$EXIT_NOT_ALLOWED"
+  if [ -n "${PY:-}" ] && [ -x "$PY" ] &&
+     "$PY" -c 'import torch, sys; sys.exit(0 if torch.cuda.is_available() else 1)' >/dev/null 2>&1; then
+    return 0
+  fi
+  case "$(detect_gpu_vendor)" in
+    amd) [ -r /dev/kfd ] && [ -d /dev/dri ] && return 0 ;;
+    nvidia) return 0 ;;
+  esac
+  die "GPU not accessible: nenhum dispositivo AMD (ROCm) ou NVIDIA (CUDA) encontrado" "$EXIT_NOT_ALLOWED"
 }
 
 run_py() {
@@ -137,7 +178,7 @@ Documentation topics (mosssfx help <topic>; full manual: mosssfx docs):
   serve             local web UI (--serve)
   models            embedded weights
   info              info/devices discovery
-  devices           GPU/HIP discovery
+  devices           GPU discovery (ROCm/CUDA)
   schema            JSON contract for function calling
   install           install/uninstall/force
   help              help/docs topics
@@ -195,7 +236,7 @@ cmd_docs() {
   local dir="$DOCS_DIR"
   [ -d "$dir" ] || die "docs not found in the payload" "$EXIT_NOT_FOUND"
   printf '# mosssfx — Complete Manual (v%s)\n\n' "$MOSSSFX_VERSION"
-  printf 'MOSS-SoundEffect v2.0 · AMD ROCm gfx1102 · upstream `%s`\n\n' "$MOSSSFX_UPSTREAM_COMMIT"
+  printf 'MOSS-SoundEffect v2.0 · GPU (ROCm/CUDA) · upstream `%s`\n\n' "$MOSSSFX_UPSTREAM_COMMIT"
   printf '> For AI agents: this is the complete manual. Use `mosssfx help <topic>` for one topic and `mosssfx schema` for the JSON contract.\n\n'
   [ -f "$dir/README.md" ] && cat "$dir/README.md"
   local f
@@ -348,7 +389,7 @@ cmd_bootstrap() {
 # ---------------------------------------------------------------------------
 usage() {
   cat <<'EOF'
-mosssfx - MOSS-SoundEffect v2.0 text-to-sound-effect (AMD ROCm / gfx1102)
+mosssfx - MOSS-SoundEffect v2.0 text-to-sound-effect (AMD ROCm / NVIDIA CUDA)
 
 USAGE
   mosssfx generate "PROMPT" [-o out.wav] [options]
@@ -382,7 +423,7 @@ ENVIRONMENT
   MOSSSFX_DATA_DIR    instalação/dados (default ~/.local/share/mosssfx)
   MOSSSFX_MODELS_DIR  pesos (default $DATA_DIR/models)
   MOSSSFX_BIN_DIR     diretório do comando (default ~/.local/bin)
-  GPU_ARCH            default gfx1102
+  GPU_ARCH            default: detectado (gfx1102 ou compute capability)
 EOF
 }
 
@@ -456,7 +497,7 @@ cmd_devices() {
   activate_env
   "$PY" - <<'PY'
 import json, torch
-out = {"torch": torch.__version__, "hip": getattr(torch.version, "hip", None), "devices": []}
+out = {"torch": torch.__version__, "hip": getattr(torch.version, "hip", None), "backend": "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU"), "devices": []}
 if torch.cuda.is_available():
     for i in range(torch.cuda.device_count()):
         p = torch.cuda.get_device_properties(i)
@@ -480,7 +521,7 @@ out = {"version": sys.argv[1], "root": sys.argv[2], "mode": sys.argv[3],
        "gpu_arch": sys.argv[7], "upstream_commit": sys.argv[8]}
 try:
     import torch
-    out["torch"] = torch.__version__; out["hip"] = getattr(torch.version, "hip", None)
+    out["torch"] = torch.__version__; out["hip"] = getattr(torch.version, "hip", None); out["backend"] = "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")
     if torch.cuda.is_available():
         p = torch.cuda.get_device_properties(0)
         out["gpu"] = {"name": p.name, "arch": getattr(p, "gcnArchName", ""),
@@ -501,7 +542,7 @@ PY
   printf 'upstream:    %s\n' "$MOSSSFX_UPSTREAM_COMMIT"
   "$PY" - <<'PY' 2>/dev/null || true
 import torch
-print("torch:       %s (hip %s)" % (torch.__version__, getattr(torch.version, "hip", None)))
+print("torch:       %s (%s)" % (torch.__version__, "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")))
 if torch.cuda.is_available():
     p = torch.cuda.get_device_properties(0)
     print("gpu:         %s %s (%.1f GiB)" % (p.name, getattr(p, "gcnArchName", ""), p.total_memory / 2**30))

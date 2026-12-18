@@ -450,6 +450,19 @@ class UITestCase(unittest.TestCase):
             deps.state_path = old["state_path"]
             shutil.rmtree(base, ignore_errors=True)
 
+    def test_gpu_device_info_vendors(self) -> None:
+        amd = server.gpu_device_info(kfd=True, dri=True, nvidia=False, arch="gfx1102")
+        self.assertEqual(amd["vendor"], "amd")
+        self.assertTrue(amd["gpu"])
+        self.assertEqual(amd["arch"], "gfx1102")
+        nvidia = server.gpu_device_info(kfd=False, dri=False, nvidia=True, arch="8.9")
+        self.assertEqual(nvidia["vendor"], "nvidia")
+        self.assertTrue(nvidia["gpu"])
+        self.assertEqual(nvidia["arch"], "8.9")
+        none = server.gpu_device_info(kfd=False, dri=False, nvidia=False, arch="")
+        self.assertEqual(none["vendor"], "none")
+        self.assertFalse(none["gpu"])
+
     def test_static_and_tools(self) -> None:
         status, body, headers = self.request("GET", "/")
         self.assertEqual(status, 200)

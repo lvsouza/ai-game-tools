@@ -4,6 +4,14 @@
 #   ./build-container.sh --dev-logs   # acompanhar logs
 #   ./build-container.sh --dev-down   # derrubar
 #
+# NVIDIA: remova `devices`/`group_add` do serviço backend e use
+#   deploy:
+#     resources:
+#       reservations:
+#         devices:
+#           - { driver: nvidia, count: all, capabilities: [gpu] }
+# (requer nvidia-container-toolkit).
+#
 name: aigametools-dev
 
 services:

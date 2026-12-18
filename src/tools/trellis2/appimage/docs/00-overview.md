@@ -89,7 +89,7 @@ trellis2model serve --host 127.0.0.1 --port 7860   # alias: --server
 
 ## Requirements
 
-- Linux x86_64, AMD GPU supported by the embedded ROCm (`gfx1102` here), `amdgpu`
+- Linux x86_64, AMD GPU with ROCm (gfx arch detected) or NVIDIA GPU with CUDA
   driver, `/dev/kfd` and `/dev/dri/renderD128`.
 - ~25 GB disk for the installed copy.
 - One generation at a time: the GPU is shared, so do **not** run `--server` and

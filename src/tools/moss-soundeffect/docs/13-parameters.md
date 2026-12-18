@@ -12,8 +12,8 @@ All flags belong to `mosssfx generate`.
 | `--seed` | int | `-1` | any int | `-1` = random. Fix for reproducibility. |
 | `--negative-prompt` | string | empty | — | What to discourage, e.g. `music, speech, hiss`. |
 | `--max-inference-seconds` | int | `30` | `1`–`30` | Denoised latent window. Keep 30 for quality. |
-| `--device` | enum | `cuda` | `cuda`, `cpu` | `cuda` uses the embedded ROCm. `cpu` is a slow fallback. |
-| `--dtype` | enum | `bfloat16` | `bfloat16`, `float16`, `float32` | Use bf16 on ROCm; fp16 can overflow (NaN). |
+| `--device` | enum | `cuda` | `cuda`, `cpu` | `cuda` uses the GPU (ROCm on AMD, CUDA on NVIDIA). `cpu` is a slow fallback. |
+| `--dtype` | enum | `bfloat16` | `bfloat16`, `float16`, `float32` | Use bf16 (ROCm/CUDA); fp16 can overflow (NaN). |
 | `--json` | flag | off | — | Print one JSON document on stdout. |
 | `--dry-run` | flag | off | — | Print the plan without loading the model. |
 | `--quiet, -q` | flag | off | — | Print only the output path. |

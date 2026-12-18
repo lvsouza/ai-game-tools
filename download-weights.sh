@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
-# download-weights.sh - download all model weights needed by the AppImage build.
+# download-weights.sh - legacy weight downloader for development.
 #
-# Uses a tiny Docker image with huggingface_hub and mounts this project at /work.
-# No tool runtime is built here.
+# The AppImage/container download runtimes and weights on demand from the UI;
+# this helper stays available to pre-populate the per-tool caches described in
+# build/weights.json. Uses a tiny Docker image with huggingface_hub.
 #
 set -euo pipefail
 

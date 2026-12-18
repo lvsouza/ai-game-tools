@@ -8,8 +8,8 @@ GPU not accessible: need /dev/kfd and /dev/dri (amdgpu driver). Use --device cpu
 
 - Confirm the devices exist: `/dev/kfd` and `/dev/dri/renderD128`.
 - If they belong to the `render`/`video` group, run as a user in those groups.
-- The host needs the `amdgpu` kernel driver; ROCm user-space is embedded in the
-  AppImage, so you do **not** install ROCm on the host.
+- On AMD the host needs the `amdgpu` kernel driver; on NVIDIA a recent
+  proprietary driver. ROCm/CUDA user-space comes with the installed runtime.
 - Check with `skintokensrig devices`.
 
 ## Out of memory (OOM)

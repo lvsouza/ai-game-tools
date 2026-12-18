@@ -3,11 +3,11 @@
   "name": "skintokensrig",
   "version": "1.0.0",
   "commit": "273b691d35989d71cd17ff2895fdc735097b92d1",
-  "description": "SkinTokens/TokenRig auto-rigging CLI. One 3D mesh in, a rigged mesh (skeleton hierarchy + per-vertex skin weights) out. Optionally preserves the original texture and scale via transfer. Runs offline on AMD ROCm (gfx1102) from an AppImage; the runtime and model weights are embedded.",
+  "description": "SkinTokens/TokenRig auto-rigging CLI. One 3D mesh in, a rigged mesh (skeleton hierarchy + per-vertex skin weights) out. Optionally preserves the original texture and scale via transfer. Runs on AMD (ROCm) or NVIDIA (CUDA) GPUs; the runtime and model weights are installed on demand.",
   "stdout": "With --json, every command prints exactly one JSON document on stdout. Progress and logs go to stderr.",
   "requirements": {
     "platform": "Linux x86_64",
-    "gpu": "AMD GPU supported by the embedded ROCm (default gfx1102), amdgpu kernel driver",
+    "gpu": "AMD GPU with ROCm (gfx arch detected) or NVIDIA GPU with CUDA",
     "devices": ["/dev/kfd", "/dev/dri/renderD128"],
     "disk_gib": 33,
     "network": "not required at runtime",
@@ -30,7 +30,7 @@
         "temperature": {"type": "number", "default": 1.0, "minimum": 0.1, "maximum": 2.0, "description": "Sampling temperature. Lower is more conservative, higher more varied."},
         "repetition-penalty": {"type": "number", "default": 2.0, "minimum": 0.5, "maximum": 3.0, "description": "Penalty against repeating token patterns."},
         "num-beams": {"type": "integer", "default": 10, "minimum": 1, "maximum": 20, "description": "Beam-search width. Higher can improve rig quality but is slower and uses more VRAM; 1 is fastest and lowest memory."},
-        "device": {"type": "enum", "enum": ["auto", "cuda", "cpu"], "default": "auto", "description": "Execution device. cuda = ROCm/HIP on the AMD GPU. cpu is a very slow fallback."},
+        "device": {"type": "enum", "enum": ["auto", "cuda", "cpu"], "default": "auto", "description": "Execution device. cuda = GPU (ROCm/HIP on AMD, CUDA on NVIDIA). cpu is a very slow fallback."},
         "auto-cpu-fallback": {"type": "boolean", "default": true, "description": "If the GPU runs out of memory during generation, move the model to CPU and retry automatically (much slower). Disable with --no-auto-cpu-fallback."},
         "output": {"type": "string", "aliases": ["-o"], "description": "Output GLB path (or directory for batch input)."},
         "json": {"type": "boolean", "description": "Print one JSON report on stdout; logs go to stderr."},
@@ -74,11 +74,11 @@
       "examples": ["skintokensrig models verify --json", "skintokensrig models path"]
     },
     "devices": {
-      "summary": "Print torch/ROCm version and the available GPU(s) as JSON.",
+      "summary": "Print the torch backend and the available GPU(s) as JSON.",
       "usage": "skintokensrig devices"
     },
     "info": {
-      "summary": "Print install paths, mode, python, GPU arch, torch/ROCm and GPU details.",
+      "summary": "Print install paths, mode, python, GPU arch, torch backend and GPU details.",
       "usage": "skintokensrig info [--json]"
     },
     "schema": {

@@ -3,7 +3,7 @@
   "name": "mosssfx",
   "version": "1.0.0",
   "upstream_commit": "6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0",
-  "description": "MOSS-SoundEffect v2.0 text-to-sound-effect CLI. English/Chinese prompts in, 48 kHz mono WAV out. Runs offline on AMD ROCm (gfx1102) from an AppImage; all weights are embedded.",
+  "description": "MOSS-SoundEffect v2.0 text-to-sound-effect CLI. English/Chinese prompts in, 48 kHz mono WAV out. Runs on AMD (ROCm) or NVIDIA (CUDA) GPUs; runtimes and weights are installed on demand.",
   "language": {
     "supported": ["en", "zh"],
     "recommended": "en",

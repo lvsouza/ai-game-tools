@@ -455,7 +455,7 @@
   "audio.effect": {
    "label": "Efeito sonoro",
    "category": "audio",
-   "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. ROCm/gfx1102.",
+   "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. GPU (ROCm/CUDA).",
    "command": [
     "audio",
     "effect"
@@ -566,9 +566,9 @@
      ],
      "default": "cuda",
      "group": "advanced",
-     "tooltip": "cuda = GPU ROCm (rápido); cpu = mais lento e estável.",
+     "tooltip": "cuda = GPU (ROCm/CUDA, rápido); cpu = mais lento e estável.",
      "optionLabels": {
-      "cuda": "GPU (ROCm)",
+      "cuda": "GPU (ROCm/CUDA)",
       "cpu": "CPU"
      }
     },
@@ -1782,7 +1782,7 @@
    "label": "3D rápido",
    "category": "model3d",
    "stage": "full",
-   "description": "Imagem para GLB texturizado em uma passada (sem etapas salvas). ROCm/gfx1102.",
+   "description": "Imagem para GLB texturizado em uma passada (sem etapas salvas). GPU (ROCm/CUDA).",
    "command": [
     "model3d",
     "create"
@@ -2957,7 +2957,7 @@
    "label": "Rig automático",
    "category": "rig",
    "stage": "rig",
-   "description": "Malha 3D para esqueleto + skin com SkinTokens. ROCm/gfx1102.",
+   "description": "Malha 3D para esqueleto + skin com SkinTokens. GPU (ROCm/CUDA).",
    "command": [
     "rig",
     "create"
@@ -3082,7 +3082,7 @@
      "group": "advanced",
      "optionLabels": {
       "auto": "Automático",
-      "cuda": "GPU (ROCm)",
+      "cuda": "GPU (ROCm/CUDA)",
       "cpu": "CPU"
      }
     },

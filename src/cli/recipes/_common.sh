@@ -320,6 +320,82 @@ python_venv() {
   [ -x "$dest/bin/python3" ] || "$uv" venv --seed --python "$version" "$dest"
 }
 
+# ---------------------------------------------------------------------------
+# GPU: PyTorch por vendor (AMD/ROCm ou NVIDIA/CUDA)
+# ---------------------------------------------------------------------------
+TORCH_BASE_VERSION="${TORCH_BASE_VERSION:-2.14.0}"
+TORCHVISION_BASE_VERSION="${TORCHVISION_BASE_VERSION:-0.29.2}"
+TORCHAUDIO_BASE_VERSION="${TORCHAUDIO_BASE_VERSION:-2.11.1}"
+CUDA_VERSION="${CUDA_VERSION:-12.8}"
+
+gpu_vendor() {
+  printf '%s\n' "${AIGAMETOOLS_GPU_VENDOR:-amd}"
+}
+
+torch_index_url() {
+  case "$(gpu_vendor)" in
+    nvidia) printf '%s\n' "${AIGAMETOOLS_CUDA_INDEX_URL:-https://download.pytorch.org/whl/cu128}" ;;
+    *) printf '%s\n' "${AIGAMETOOLS_ROCM_INDEX_URL:-https://stable.repo.amd.com/rocm/whl-next/}" ;;
+  esac
+}
+
+install_torch() {
+  local py="$1"
+  shift
+  "$py" -m pip install --no-cache-dir \
+    --index-url "$(torch_index_url)" \
+    --extra-index-url https://pypi.org/simple "$@"
+}
+
+torch_assert_gpu() {
+  local py="$1"
+  "$py" - <<'PY'
+import os
+import torch
+vendor = os.environ.get("AIGAMETOOLS_GPU_VENDOR", "amd")
+if vendor == "nvidia" and not torch.version.cuda:
+    raise SystemExit("PyTorch instalado sem CUDA (wheel errado?)")
+if vendor == "amd" and not torch.version.hip:
+    raise SystemExit("PyTorch instalado sem ROCm (wheel errado?)")
+if not torch.cuda.is_available():
+    raise SystemExit("GPU não visível pelo PyTorch")
+backend = "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")
+props = torch.cuda.get_device_properties(0)
+arch = getattr(props, "gcnArchName", None) or "%d.%d" % torch.cuda.get_device_capability(0)
+print(f"torch {torch.__version__} | {backend} | {torch.cuda.get_device_name(0)} ({arch})")
+PY
+}
+
+cuda_toolkit() {
+  local with_blas=0
+  [ "${1:-}" = "--blas" ] && with_blas=1
+  local -a specs=(cuda-nvcc cuda-cudart-dev cuda-cccl "cuda-version=${CUDA_VERSION}")
+  [ "$with_blas" = "1" ] && specs+=(libcublas-dev)
+  hostdep_conda "${specs[@]}" || return 1
+  local prefix
+  prefix="$(hostdep_prefix)"
+  export CUDA_HOME="$prefix" CUDA_PATH="$prefix"
+  export PATH="$prefix/bin:$PATH"
+  export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-${GPU_ARCH:-8.9}}"
+  if [ -n "${CC:-}" ]; then
+    export NVCC_PREPEND_FLAGS="${NVCC_PREPEND_FLAGS:--ccbin $CC}"
+  fi
+  printf '%s\n' "$prefix"
+}
+
+cuda_cmake_architectures() {
+  local list="${TORCH_CUDA_ARCH_LIST:-${GPU_ARCH:-8.9}}"
+  list="${list//;/ }"
+  local out="" item arch
+  for item in $list; do
+    arch="${item%%+*}"
+    arch="${arch//./}"
+    [ -n "$out" ] && out="$out;"
+    out="$out$arch"
+  done
+  printf '%s\n' "$out"
+}
+
 hf_python() {
   local candidate="${PY:-}"
   if [ -n "$candidate" ] && [ -x "$candidate" ] &&

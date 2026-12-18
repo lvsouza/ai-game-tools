@@ -18,14 +18,17 @@ apt_install git curl ca-certificates build-essential pkg-config python3 python3-
   libxkbcommon0 libxxf86vm1 libsm6 libice6 libtbb12 libusb-1.0-0 libudev1 \
   libdrm2 libelf1 libpciaccess0 libnuma1
 
-step "SkinTokens: Python 3.11 + PyTorch ROCm ($GPU_ARCH)"
+step "SkinTokens: Python 3.11 + PyTorch ($(gpu_vendor), ${GPU_ARCH:-auto})"
 python_venv 3.11 "$PY"
-"$PY/bin/python3.11" -m pip install --no-cache-dir \
-  --index-url https://stable.repo.amd.com/rocm/whl-next/ \
-  --extra-index-url https://pypi.org/simple \
-  "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
-  "torchvision==${TORCHVISION_PIN}"
-"$PY/bin/python3.11" -c "import torch; assert torch.version.hip, 'ROCm não encontrado'"
+if [ "$(gpu_vendor)" = "nvidia" ]; then
+  install_torch "$PY/bin/python3.11" \
+    "torch==${TORCH_BASE_VERSION}" "torchvision==${TORCHVISION_BASE_VERSION}"
+else
+  install_torch "$PY/bin/python3.11" \
+    "torch[device-${GPU_ARCH}]==${TORCH_PIN}" \
+    "torchvision==${TORCHVISION_PIN}"
+fi
+torch_assert_gpu "$PY/bin/python3.11"
 
 step "SkinTokens: código upstream @ $SKIN_COMMIT"
 if [ ! -d "$SRC/.git" ]; then

@@ -119,7 +119,7 @@
     },
     "mosssfx": {
       "label": "MOSS SoundEffect v2",
-      "description": "Efeitos sonoros com MOSS; PyTorch ROCm.",
+      "description": "Efeitos sonoros com MOSS; PyTorch (ROCm/CUDA).",
       "icon": "sfx",
       "category": "audio",
       "ui_tools": [
@@ -226,7 +226,7 @@
     },
     "trellis2model": {
       "label": "TRELLIS.2",
-      "description": "Imagem→3D texturizado; PyTorch ROCm e extensões HIP.",
+      "description": "Imagem→3D texturizado; PyTorch (ROCm/CUDA) e extensões GPU.",
       "icon": "model3d",
       "category": "model3d",
       "ui_tools": [
@@ -299,7 +299,7 @@
     },
     "skintokensrig": {
       "label": "SkinTokens",
-      "description": "Rigging automático de malhas; PyTorch ROCm + bpy.",
+      "description": "Rigging automático de malhas; PyTorch (ROCm/CUDA) + bpy.",
       "icon": "rig",
       "category": "rig",
       "ui_tools": [

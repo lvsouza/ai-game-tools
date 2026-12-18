@@ -87,13 +87,25 @@ host_snapshot() {
 }
 
 gpu_idle_check() {
-  [ -r /dev/kfd ] && [ -d /dev/dri ] || die "GPU indisponível: /dev/kfd e /dev/dri"
-  local out
-  out="$(rocm-smi --showpids 2>&1 || true)"
-  if ! printf '%s' "$out" | grep -q 'No KFD PIDs currently running'; then
-    printf '%s\n' "$out" >&2
-    die "há processos KFD ativos; recusando rodar teste em paralelo"
+  if [ -r /dev/kfd ] && [ -d /dev/dri ]; then
+    local out
+    out="$(rocm-smi --showpids 2>&1 || true)"
+    if ! printf '%s' "$out" | grep -q 'No KFD PIDs currently running'; then
+      printf '%s\n' "$out" >&2
+      die "há processos KFD ativos; recusando rodar teste em paralelo"
+    fi
+    return 0
   fi
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    local procs
+    procs="$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null || true)"
+    if [ -n "$procs" ]; then
+      printf '%s\n' "$procs" >&2
+      die "há processos CUDA ativos; recusando rodar teste em paralelo"
+    fi
+    return 0
+  fi
+  die "GPU indisponível: nem /dev/kfd+/dev/dri (AMD) nem nvidia-smi (NVIDIA)"
 }
 
 wait_after_job() {

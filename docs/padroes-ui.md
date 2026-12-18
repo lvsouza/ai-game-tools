@@ -438,7 +438,7 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
   backdrop; body com scroll, header/tabs fixos.
 - Abas **Geral** e **Ferramentas**.
 - **Geral** lê `/api/health` e `/api/ui-state`: modo, versão, endpoint,
-  workspace, uploads, saídas, data dir, runtimes dir, disco, GPU/ROCm,
+  workspace, uploads, saídas, data dir, runtimes dir, disco, GPU (vendor/arquitetura),
   arquitetura e o toggle `naming.auto` (nomear jobs/assets automaticamente com
   o modelo local Bonsai 2 2B; padrão ligado).
 - **Ferramentas** lê `/api/dependencies` e mostra um card por pacote do

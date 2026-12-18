@@ -32,6 +32,17 @@ API Python (`bpy`) e são disponibilizados sob **GPL-3.0-or-later** para manter 
 compatibilidade. O conteúdo gerado pelos scripts (GLBs, relatórios, normal maps)
 não é afetado pela licença do Blender.
 
+## Toolchain baixado em tempo de execução
+
+Quando o host não tem Python 3.10+, o AppImage baixa um CPython portátil do
+[python-build-standalone](https://github.com/astral-sh/python-build-standalone)
+(MPL-2.0). As receitas usam [`uv`](https://github.com/astral-sh/uv) (Astral,
+Apache-2.0/MIT) e, em hosts sem root, [`micromamba`](https://github.com/mamba-org/micromamba-releases)
+(BSD-3-Clause) com pacotes do conda-forge (cada pacote mantém sua licença) para
+vendorizar bibliotecas nativas em `$AIGAMETOOLS_DATA_DIR`. PyTorch
+(BSD-3-Clause) e os demais wheels seguem as licenças dos seus projetos,
+incluindo as bibliotecas CUDA da NVIDIA (EULA da NVIDIA) quando aplicável.
+
 ## Pesos e modelos
 
 Os pesos são baixados dos repositórios abaixo e não são versionados. Cada

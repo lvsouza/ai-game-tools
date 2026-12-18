@@ -90,6 +90,33 @@ def file_size(path: str) -> int:
         return 0
 
 
+def gpu_device_info(
+    kfd: bool | None = None,
+    dri: bool | None = None,
+    nvidia: bool | None = None,
+    arch: str | None = None,
+) -> dict[str, Any]:
+    """AMD (ROCm) or NVIDIA (CUDA) presence, without importing torch."""
+    if kfd is None:
+        kfd = os.path.exists("/dev/kfd")
+    if dri is None:
+        dri = os.path.isdir("/dev/dri")
+    if nvidia is None:
+        nvidia = os.path.exists("/dev/nvidiactl") or os.path.exists("/dev/nvidia0")
+    vendor = "amd" if kfd and dri else ("nvidia" if nvidia else "none")
+    if arch is None:
+        arch = os.environ.get("GPU_ARCH") or ("gfx1102" if vendor == "amd" else "")
+    return {
+        "gpu": vendor != "none",
+        "vendor": vendor,
+        "arch": arch,
+        "kfd": kfd,
+        "dri": dri,
+        "nvidia": nvidia,
+        "gpu_arch": arch,
+    }
+
+
 WORKSPACE_DIR_NAME = ".aigametools"
 TITLE_MAX_LEN = 56
 UUID_PREFIX_RE = re.compile(r"^[0-9a-f]{32}-", re.IGNORECASE)
@@ -3192,12 +3219,7 @@ class UIHandler(BaseHTTPRequestHandler):
                             "tools_count": len(self.manager.tools),
                             "dependencies": self.manager.dependencies.summary(),
                             "disk": disk_payload,
-                            "device": {
-                                "gpu": os.path.exists("/dev/kfd") and os.path.isdir("/dev/dri"),
-                                "kfd": os.path.exists("/dev/kfd"),
-                                "dri": os.path.isdir("/dev/dri"),
-                                "gpu_arch": os.environ.get("GPU_ARCH", "gfx1102"),
-                            },
+                            "device": gpu_device_info(),
                         }
                     )
                     return

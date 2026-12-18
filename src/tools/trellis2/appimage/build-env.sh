@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # Build the relocatable TRELLIS.2 runtime into PREFIX.
 #
-# PREFIX must already contain the standalone CPython with torch/torchvision/ROCm
-# (installed by build-appimage.sh / Dockerfile.build). This script installs the
-# lock dependencies, clones the pinned third_party sources, applies the ROCm
-# patches, builds the HIP extensions for GPU_ARCH and drops the ROCm devel tree
-# (only needed for compiling) after verifying the runtime still imports.
+# PREFIX must already contain the standalone CPython with torch/torchvision
+# (ROCm or CUDA). This script installs the lock dependencies, clones the pinned
+# third_party sources, applies the patches and builds the GPU extensions for
+# GPU_ARCH. On AMD it drops the ROCm devel tree (compile-time only) after
+# verifying the runtime still imports.
 #
-# Env: PREFIX, WORK, GPU_ARCH (default gfx1102), MAX_JOBS (default 8)
+# Env: PREFIX, WORK, AIGAMETOOLS_GPU_VENDOR (amd|nvidia), GPU_ARCH,
+#      CUDA_HOME (NVIDIA), MAX_JOBS (default 8)
 set -euo pipefail
 
 PREFIX="${PREFIX:?PREFIX is required}"
 WORK="${WORK:?WORK is required}"
-GPU_ARCH="${GPU_ARCH:-gfx1102}"
+GPU_VENDOR="${AIGAMETOOLS_GPU_VENDOR:-amd}"
+if [ -z "${GPU_ARCH:-}" ]; then
+  if [ "$GPU_VENDOR" = "nvidia" ]; then GPU_ARCH=8.9; else GPU_ARCH=gfx1102; fi
+fi
 MAX_JOBS="${MAX_JOBS:-8}"
 SRC="$WORK/src"
 TP="$SRC/third_party"
@@ -27,13 +31,22 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ -x "$PY" ] || die "missing python: $PY"
 [ -d "$SRC" ] || die "missing source checkout: $SRC"
-[ -d "$ROCM_DEVEL" ] || die "missing ROCm devel tree: $ROCM_DEVEL (run rocm-sdk init first)"
 
-export PATH="$ROCM_DEVEL/bin:$PREFIX/bin:$PATH"
-export ROCM_HOME="$ROCM_DEVEL" ROCM_PATH="$ROCM_DEVEL" HIP_PATH="$ROCM_DEVEL" HIP_HOME="$ROCM_DEVEL" CUDA_HOME="$ROCM_DEVEL"
-export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
-export GPU_ARCHS="$GPU_ARCH" FORCE_CUDA=1 BUILD_TARGET=rocm MAX_JOBS
-export TORCH_BLAS_PREFER_HIPBLASLT=0 TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+if [ "$GPU_VENDOR" = "nvidia" ]; then
+  [ -n "${CUDA_HOME:-}" ] && [ -x "$CUDA_HOME/bin/nvcc" ] ||     die "missing CUDA toolkit: set CUDA_HOME with bin/nvcc (install the nvidia runtime deps first)"
+  export PATH="$CUDA_HOME/bin:$PREFIX/bin:$PATH"
+  export CUDA_PATH="$CUDA_HOME"
+  export TORCH_CUDA_ARCH_LIST="${TORCH_CUDA_ARCH_LIST:-$GPU_ARCH}"
+  export FORCE_CUDA=1 MAX_JOBS
+  export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
+else
+  [ -d "$ROCM_DEVEL" ] || die "missing ROCm devel tree: $ROCM_DEVEL (run rocm-sdk init first)"
+  export PATH="$ROCM_DEVEL/bin:$PREFIX/bin:$PATH"
+  export ROCM_HOME="$ROCM_DEVEL" ROCM_PATH="$ROCM_DEVEL" HIP_PATH="$ROCM_DEVEL" HIP_HOME="$ROCM_DEVEL" CUDA_HOME="$ROCM_DEVEL"
+  export PYTORCH_ROCM_ARCH="$GPU_ARCH" AMDGPU_TARGETS="$GPU_ARCH" HCC_AMDGPU_TARGET="$GPU_ARCH"
+  export GPU_ARCHS="$GPU_ARCH" FORCE_CUDA=1 BUILD_TARGET=rocm MAX_JOBS
+  export TORCH_BLAS_PREFER_HIPBLASLT=0 TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+fi
 
 if [ -f "$PATCH_RUNS" ]; then
   "$PY" "$PATCH_RUNS" "$SRC"
@@ -73,7 +86,7 @@ for spec in "${SOURCES[@]}"; do
   echo "   $name @ $commit"
 done
 
-log "HIP extensions for $GPU_ARCH (this can take a while)"
+log "GPU extensions for $GPU_ARCH ($GPU_VENDOR, this can take a while)"
 for name in CuMesh FlexGEMM TRELLIS.2/o-voxel; do
   echo "   $name"
   rm -rf "$TP/$name/build" "$TP/$name"/*.egg-info
@@ -111,28 +124,31 @@ open(path, "w", encoding="utf-8").write(text)
 PYEOF
 fi
 
-log "runtime import check (with ROCm devel)"
+log "runtime import check"
 PYTHONPATH="$SRC:$TP/TRELLIS.2:$SRC/shims" "$PY" - <<'PY'
 import torch, cumesh, flex_gemm, o_voxel, o_voxel.postprocess, utils3d
 if torch.cuda.is_available():
     p = torch.cuda.get_device_properties(0)
-    print("torch", torch.__version__, "| gpu", p.name, p.gcnArchName)
+    arch = getattr(p, "gcnArchName", None) or "%d.%d" % torch.cuda.get_device_capability(0)
+    print("torch", torch.__version__, "| gpu", p.name, arch)
 else:
-    print("torch", torch.__version__, "| GPU not available during Docker build")
+    print("torch", torch.__version__, "| GPU not available during build")
 print("extensions import OK")
 PY
 
-log "dropping the ROCm devel tree (compile-time only) and re-checking"
-mv "$ROCM_DEVEL" "$ROCM_DEVEL.off"
-if PYTHONPATH="$SRC:$TP/TRELLIS.2:$SRC/shims" "$PY" - <<'PY'
+if [ "$GPU_VENDOR" != "nvidia" ]; then
+  log "dropping the ROCm devel tree (compile-time only) and re-checking"
+  mv "$ROCM_DEVEL" "$ROCM_DEVEL.off"
+  if PYTHONPATH="$SRC:$TP/TRELLIS.2:$SRC/shims" "$PY" - <<'PY'
 import torch, cumesh, flex_gemm, o_voxel, o_voxel.postprocess
 print("runtime import OK without devel")
 PY
-then
-  rm -rf "$ROCM_DEVEL.off"
-else
-  mv "$ROCM_DEVEL.off" "$ROCM_DEVEL"
-  die "extensions need the ROCm devel tree at runtime; keeping it"
+  then
+    rm -rf "$ROCM_DEVEL.off"
+  else
+    mv "$ROCM_DEVEL.off" "$ROCM_DEVEL"
+    die "extensions need the ROCm devel tree at runtime; keeping it"
+  fi
 fi
 
 echo

@@ -19,7 +19,7 @@ clean JSON on demand, deterministic exit codes, idempotent install.
 ## Discovery
 
 ```sh
-trellis2model info --json          # paths, torch/ROCm, GPU
+trellis2model info --json          # paths, torch backend, GPU
 trellis2model devices              # JSON device list
 trellis2model models verify --json # {ok, models:[{key, present, ...}]}
 trellis2model schema               # full JSON schema (function calling)
