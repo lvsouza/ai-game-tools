@@ -67,7 +67,10 @@ export const api = {
 
   getHealth: () => request<HealthInfo>("/api/health"),
 
-  listDependencies: () => request<DependenciesStatus>("/api/dependencies"),
+  listDependencies: (since?: number) =>
+    request<DependenciesStatus>(
+      `/api/dependencies${typeof since === "number" ? `?since=${since}` : ""}`
+    ),
 
   installDependency: (
     id: string,
@@ -79,13 +82,26 @@ export const api = {
       mirror: Boolean(opts.mirror),
     }),
 
-  removeDependency: (id: string, parts: string | string[] = "all") =>
+  removeDependency: (id: string, parts: string | string[] = "all", purge = false) =>
     post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/remove`, {
       parts,
+      purge,
     }),
 
   cancelDependency: (id: string) =>
     post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/cancel`, {}),
+
+  cancelOperation: (opId: string) =>
+    post<DependenciesStatus>(
+      `/api/dependencies/operations/${encodeURIComponent(opId)}/cancel`,
+      {}
+    ),
+
+  pauseDependency: (id: string) =>
+    post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/pause`, {}),
+
+  resumeDependency: (id: string) =>
+    post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/resume`, {}),
 
   translatePrompt: (payload: { text: string; tool_id?: string; field?: string }) =>
     post<{ ok: boolean; text: string }>("/api/prompts/translate", payload).then(

@@ -57,10 +57,21 @@ else
   MODE="container"
 fi
 
-# Runtimes instalados sob demanda (container). Mantidos separados do bundle
-# para que o AppImage continue 100% offline e imutável.
+# EMBEDDED=1 apenas para o AppImage antigo/offline, que carrega runtimes e pesos
+# no próprio bundle. A casca (AppImage slim) e o container instalam sob demanda.
+if [ -n "${AIGAMETOOLS_EMBEDDED:-}" ]; then
+  EMBEDDED="$AIGAMETOOLS_EMBEDDED"
+elif [ "$MODE" = "appimage" ] && [ -d "$TOOLS_DIR" ] && [ -n "$(ls -A "$TOOLS_DIR" 2>/dev/null)" ]; then
+  EMBEDDED=1
+else
+  EMBEDDED=0
+fi
+export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
+
+# Runtimes instalados sob demanda ficam fora do bundle (pasta de dados
+# gravável), para que o AppImage permaneça somente leitura.
 RUNTIMES_DIR="${AIGAMETOOLS_RUNTIMES_DIR:-}"
-if [ -z "$RUNTIMES_DIR" ] && [ "$MODE" = "container" ]; then
+if [ -z "$RUNTIMES_DIR" ] && [ "$EMBEDDED" = "0" ]; then
   RUNTIMES_DIR="$DATA_DIR/runtimes"
 fi
 
@@ -122,22 +133,180 @@ read_version() {
   sed -n 's/^[A-Z0-9_]*_VERSION="\([^"]*\)".*/\1/p' "$file" | head -n1
 }
 
+sha256_file() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | awk '{print $1}'
+  else
+    printf 'error: sha256sum/shasum ausente para validar downloads\n' >&2
+    return 1
+  fi
+}
+
+# ---------------------------------------------------------------------------
+# Python: usa o do host quando compatível; senão baixa um standalone portátil
+# para a pasta de dados (removível na desinstalação).
+# ---------------------------------------------------------------------------
+PYTHON_MIN_MAJOR=3
+PYTHON_MIN_MINOR=10
+
+python_ok() {
+  local candidate="${1:-}"
+  [ -n "$candidate" ] && [ -x "$candidate" ] || return 1
+  "$candidate" -c "import sys; raise SystemExit(0 if sys.version_info >= (${PYTHON_MIN_MAJOR}, ${PYTHON_MIN_MINOR}) else 1)" >/dev/null 2>&1
+}
+
+python_prefix() {
+  printf '%s\n' "${AIGAMETOOLS_PYTHON_DIR:-$DATA_DIR/toolchain/python}"
+}
+
+find_python() {
+  local candidate
+  local prefix
+  prefix="$(python_prefix)"
+  for candidate in "${AIGAMETOOLS_UI_PYTHON:-}" "$prefix/bin/python3" "$(command -v python3 2>/dev/null || true)"; do
+    if python_ok "$candidate"; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR" ]; then
+    for candidate in "$RUNTIMES_DIR"/*/usr/python/bin/python3 "$RUNTIMES_DIR"/*/usr/share/*/python/bin/python3*; do
+      if python_ok "$candidate"; then
+        printf '%s\n' "$candidate"
+        return 0
+      fi
+    done
+  fi
+  return 1
+}
+
+python_runtime_config() {
+  local config="${AIGAMETOOLS_PYTHON_RUNTIME_CONFIG:-}"
+  local candidate
+  if [ -z "$config" ]; then
+    for candidate in "$HOME_DIR/cli/python-runtime.env" "$SELF_DIR/python-runtime.env"; do
+      if [ -f "$candidate" ]; then config="$candidate"; break; fi
+    done
+  fi
+  [ -f "$config" ] || die "Python 3.10+ não encontrado e configuração de bootstrap ausente (python-runtime.env)"
+  # shellcheck disable=SC1090
+  . "$config"
+  [ -n "${PYTHON_RUNTIME_URL:-}" ] && [ -n "${PYTHON_RUNTIME_SHA256:-}" ] \
+    || die "python-runtime.env inválido"
+}
+
+download_with_progress() {
+  local url="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if command -v curl >/dev/null 2>&1; then
+    if [ -t 2 ]; then
+      curl -fL --retry 5 --retry-delay 3 -o "$dest.part" "$url"
+    else
+      curl -fsSL --retry 5 --retry-delay 3 -o "$dest.part" "$url"
+    fi
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$dest.part" "$url"
+  else
+    die "curl ou wget é necessário para baixar o Python"
+  fi
+  mv "$dest.part" "$dest"
+}
+
+bootstrap_python() {
+  python_runtime_config
+  local prefix dest cache archive lock
+  prefix="$(python_prefix)"
+  dest="$prefix"
+  cache="$DATA_DIR/toolchain/download"
+  archive="$cache/${PYTHON_RUNTIME_ARCHIVE:-python-runtime.tar.gz}"
+  lock="$DATA_DIR/toolchain/.bootstrap-lock"
+  mkdir -p "$cache"
+
+  if python_ok "$dest/bin/python3"; then
+    printf '%s\n' "$dest/bin/python3"
+    return 0
+  fi
+
+  local have_lock=0
+  if command -v flock >/dev/null 2>&1; then
+    exec 9>"$lock"
+    if flock -w 300 9; then
+      have_lock=1
+    else
+      exec 9>&-
+      die "outra instância está preparando o Python há mais de 5 minutos"
+    fi
+  fi
+
+  if ! python_ok "$dest/bin/python3"; then
+    printf 'Python 3.10+ não encontrado; baixando runtime portátil (%s)…\n' \
+      "${PYTHON_RUNTIME_VERSION:-standalone}" >&2
+    if command -v notify-send >/dev/null 2>&1; then
+      notify-send "aigametools" "Baixando o Python necessário (primeira execução)…" || true
+    fi
+    [ -f "$archive" ] || download_with_progress "$PYTHON_RUNTIME_URL" "$archive"
+    local sha
+    sha="$(sha256_file "$archive")" || die "não foi possível validar o Python baixado"
+    if [ "$sha" != "$PYTHON_RUNTIME_SHA256" ]; then
+      rm -f "$archive"
+      die "sha256 inválido para o Python baixado"
+    fi
+    rm -rf "$cache/extract"
+    mkdir -p "$cache/extract"
+    tar -xzf "$archive" -C "$cache/extract"
+    [ -x "$cache/extract/python/bin/python3" ] || die "pacote do Python inválido"
+    rm -rf "$dest"
+    mkdir -p "$(dirname "$dest")"
+    mv "$cache/extract/python" "$dest"
+    rm -rf "$cache/extract"
+    if command -v notify-send >/dev/null 2>&1; then
+      notify-send "aigametools" "Python pronto." || true
+    fi
+  fi
+
+  if [ "$have_lock" = "1" ]; then
+    flock -u 9 2>/dev/null || true
+    exec 9>&-
+  fi
+  python_ok "$dest/bin/python3" || die "falha ao preparar o Python"
+  printf '%s\n' "$dest/bin/python3"
+}
+
+ensure_python() {
+  local py
+  if py="$(find_python)"; then
+    :
+  else
+    py="$(bootstrap_python)"
+  fi
+  export AIGAMETOOLS_UI_PYTHON="$py"
+  PATH="$(dirname "$py"):$PATH"
+  export PATH
+}
+
 setup_env() {
   local tool="$1"
-  local root data app
+  local root data app installed=0
   root="$(tool_root "$tool")" || return 1
   data="$DATA_DIR/tools/$tool"
+  if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR/$tool" ]; then
+    installed=1
+  fi
   export AIGAMETOOLS_ROOT="$BUNDLE"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
   export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
   export PYTHONDONTWRITEBYTECODE=1
 
-  # Container mode: build a lightweight installed-layout overlay in /data so the
-  # tool CLIs resolve their runtime from the image and their weights from /data.
-  if [ "$MODE" = "container" ] && [ "$tool" != "pipertts" ]; then
+  # Installed layout (container or slim AppImage): build a lightweight overlay
+  # in the data dir so the tool CLI resolves its runtime from the installed
+  # prefix and its weights from the writable data dir.
+  if [ "$installed" = "1" ] && [ "$tool" != "pipertts" ]; then
     app="$data/app"
     mkdir -p "$app/usr/bin" "$app/usr/share" "$data/models"
     # Symlink every binary of usr/bin: some tools ship companion executables
@@ -162,7 +331,7 @@ setup_env() {
     meshtools) export MESHTOOLS_ROOT="$root" MESHTOOLS_DATA_DIR="$data" ;;
     *) return 1 ;;
   esac
-  if [ "$MODE" = "container" ]; then
+  if [ "$installed" = "1" ]; then
     mkdir -p "$data/models" "$data/voices"
     case "$tool" in
       acestepmusic) export ACESTEPMUSIC_MODELS_DIR="$data/models" ;;
@@ -247,11 +416,16 @@ run_tool() {
 
   # registro no histórico compartilhado CLI↔UI (desligável com
   # AIGAMETOOLS_RECORD_JOBS=0 ou --no-record)
-  if [ "${AIGAMETOOLS_RECORD_JOBS:-1}" != "0" ]; then
+  local no_record=0
+  for arg in "$@"; do
+    [ "$arg" = "--no-record" ] && no_record=1
+  done
+  if [ "${AIGAMETOOLS_RECORD_JOBS:-1}" != "0" ] && [ "$no_record" = "0" ]; then
     local ui_tool sub recorder
     sub="${1:-}"
     if ui_tool="$(ui_tool_for "$tool" "$sub")" && has_output_arg "-o" "$@"; then
       recorder="$SELF_DIR/record_job.py"
+      [ -f "$recorder" ] || recorder="$HOME_DIR/cli/record_job.py"
       [ -f "$recorder" ] || recorder="$BUNDLE/usr/bin/aigametools-record-job"
       if [ -f "$recorder" ]; then
         local py="${AIGAMETOOLS_UI_PYTHON:-python3}"
@@ -404,80 +578,69 @@ cmd_rig() {
 # ---------------------------------------------------------------------------
 ui_main() {
   [ -f "$UI_DIR/server.py" ] || die "UI não encontrada: $UI_DIR/server.py" "$EXIT_NOT_FOUND"
-  local py="${AIGAMETOOLS_UI_PYTHON:-}"
-  if [ -z "$py" ]; then
-    local bundled="$TOOLS_DIR/pipertts/usr/python/bin/python3"
-    if [ "$MODE" = "container" ] && command -v python3 >/dev/null 2>&1; then
-      py="python3"
-    elif [ -x "$bundled" ]; then
-      py="$bundled"
-    elif command -v python3 >/dev/null 2>&1; then
-      py="python3"
-    else
-      die "python3 não encontrado para iniciar a UI" "$EXIT_NOT_FOUND"
-    fi
-  fi
+  ensure_python
+  local py="$AIGAMETOOLS_UI_PYTHON"
   export AIGAMETOOLS_CLI="$SELF"
   export AIGAMETOOLS_BUNDLE="$BUNDLE"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
   export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
   export AIGAMETOOLS_WORKSPACE="${AIGAMETOOLS_WORKSPACE:-$PWD}"
   exec "$py" "$UI_DIR/server.py" "$@"
 }
 
 # ---------------------------------------------------------------------------
-# fetch (container mode)
+# fetch (pesos sob demanda)
 # ---------------------------------------------------------------------------
 fetch_main() {
-  if [ "$MODE" = "appimage" ]; then
-    printf 'fetch indisponível no AppImage (100%% offline).\n' >&2
+  if [ "$EMBEDDED" = "1" ]; then
+    printf 'fetch indisponível: os pesos já estão embutidos neste AppImage.\n' >&2
     return "$EXIT_USAGE"
   fi
-  local py="${AIGAMETOOLS_FETCH_PYTHON:-}"
-  if [ -z "$py" ]; then
-    if command -v python3 >/dev/null 2>&1; then
-      py="python3"
-    else
-      die "python3 não encontrado para baixar pesos" "$EXIT_NOT_FOUND"
-    fi
-  fi
+  ensure_python
+  local py="$AIGAMETOOLS_UI_PYTHON"
+  local fetch_py="$HOME_DIR/cli/fetch.py"
+  [ -f "$fetch_py" ] || fetch_py="$SELF_DIR/fetch.py"
+  [ -f "$fetch_py" ] || die "fetch.py não encontrado" "$EXIT_NOT_FOUND"
   local -a args=("$@")
   if [ ${#args[@]} -gt 0 ] && [ "${args[0]}" = "all" ]; then
     args=(--all "${args[@]:1}")
   fi
+  local tools_dir="$TOOLS_DIR"
+  if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR" ]; then
+    tools_dir="$RUNTIMES_DIR"
+  fi
   export AIGAMETOOLS_HOME="$HOME_DIR" AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
   export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR" AIGAMETOOLS_MODE="$MODE"
-  exec "$py" "$HOME_DIR/cli/fetch.py" --data-dir "$DATA_DIR" --tools-dir "$TOOLS_DIR" "${args[@]}"
+  exec "$py" "$fetch_py" --data-dir "$DATA_DIR" --tools-dir "$tools_dir" "${args[@]}"
 }
 
 # ---------------------------------------------------------------------------
-# deps (container mode): runtimes, pesos e catálogo sob demanda
+# deps: runtimes, pesos e catálogo sob demanda
 # ---------------------------------------------------------------------------
 deps_main() {
-  if [ "$MODE" = "appimage" ]; then
+  if [ "$EMBEDDED" = "1" ]; then
     printf 'dependências já embutidas no AppImage (offline).\n' >&2
     return "$EXIT_USAGE"
   fi
-  local py="${AIGAMETOOLS_UI_PYTHON:-}"
-  if [ -z "$py" ] || [ ! -x "$py" ]; then
-    if command -v python3 >/dev/null 2>&1; then
-      py="python3"
-    else
-      die "python3 não encontrado para instalar dependências" "$EXIT_NOT_FOUND"
-    fi
-  fi
+  ensure_python
+  local py="$AIGAMETOOLS_UI_PYTHON"
   local installer="$HOME_DIR/cli/installer.py"
-  [ -f "$installer" ] || die "instalador não encontrado: $installer" "$EXIT_NOT_FOUND"
+  [ -f "$installer" ] || installer="$SELF_DIR/installer.py"
+  [ -f "$installer" ] || die "instalador não encontrado" "$EXIT_NOT_FOUND"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_MODE="$MODE"
+  export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
   export AIGAMETOOLS_DATA_DIR="$DATA_DIR"
   export AIGAMETOOLS_RUNTIMES_DIR="$RUNTIMES_DIR"
   export AIGAMETOOLS_TOOLS_DIR="$TOOLS_DIR"
-  exec "$py" "$installer" --data-dir "$DATA_DIR" --runtimes-dir "$RUNTIMES_DIR" "$@"
+  export AIGAMETOOLS_INSTALL_ASSETS="${AIGAMETOOLS_INSTALL_ASSETS:-$HOME_DIR/cli/installers}"
+  exec "$py" "$installer" --data-dir "$DATA_DIR" --runtimes-dir "$RUNTIMES_DIR" \
+    --assets-dir "$AIGAMETOOLS_INSTALL_ASSETS" "$@"
 }
 
 # ---------------------------------------------------------------------------
@@ -490,6 +653,14 @@ aigametools - suíte local de geração com IA em um único AppImage
 USO
   aigametools <grupo> <ação> [opções]
   aigametools ui [--host 127.0.0.1] [--port 7860] [--workspace DIR] [--open]
+
+PRIMEIRO USO
+  Este AppImage é uma casca: runtimes, pesos e o catálogo de animações são
+  baixados sob demanda. Abra `aigametools ui` e use Configurações → Ferramentas
+  para baixar só o que for usar. Ferramentas com modelo gated pedem um token
+  próprio (Hugging Face) na hora do download; o token não é salvo.
+  Tudo é instalado em ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}, que
+  pode ser apagado para desinstalar runtimes, pesos e caches.
 
 GRUPOS
   audio speak     texto -> fala WAV (Piper, CPU)
@@ -541,8 +712,9 @@ EXEMPLOS
   aigametools rig modelo.glb -o modelo_rigged.glb
   aigametools ui --open
 
-O AppImage roda tudo diretamente do bundle.
-Estado/cache/fila: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+O AppImage contém apenas nosso código; os runtimes e pesos são baixados
+sob demanda em Configurações → Ferramentas (ou via `aigametools deps`).
+Estado/cache/fila/runtimes: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
 Saídas (CLI e UI): <diretório invocado>/.aigametools/outputs
 Nenhum payload é copiado no primeiro uso.
 EOF
@@ -913,8 +1085,12 @@ EOF
 tool_models_dir() {
   local tool="$1" root
   root="$(tool_root "$tool")" || return 1
-  if [ "$MODE" = "container" ]; then
-    printf '%s\n' "$DATA_DIR/tools/$tool/models"
+  if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR/$tool" ]; then
+    if [ "$tool" = "pipertts" ]; then
+      printf '%s\n' "$DATA_DIR/tools/pipertts"
+    else
+      printf '%s\n' "$DATA_DIR/tools/$tool/models"
+    fi
   else
     case "$tool" in
       acestepmusic) printf '%s\n' "$root/usr/share/acestepmusic/models" ;;
@@ -960,13 +1136,21 @@ tool_models_present() {
       [ -f "$root/usr/share/pipertts/catalog.tsv" ] && [ -n "$(find "$root/usr/share/pipertts/voices" -maxdepth 1 -name '*.onnx' -print -quit 2>/dev/null)" ]
       ;;
     skintokensrig)
-      base="$(tool_models_dir "$tool")"
+      if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR/$tool" ]; then
+        base="$DATA_DIR/tools/skintokensrig/src"
+      else
+        base="$(tool_models_dir "$tool")"
+      fi
       [ -s "$base/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt" ] || return 1
       [ -s "$base/experiments/skin_vae_2_10_32768/last.ckpt" ] || return 1
       ;;
     trellis2model)
       base="$(tool_models_dir "$tool")"
-      [ -d "$base/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
+      if [ -n "$RUNTIMES_DIR" ] && [ -d "$RUNTIMES_DIR/$tool" ]; then
+        [ -d "$base/hf/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
+      else
+        [ -d "$base/hub/models--microsoft--TRELLIS.2-4B" ] || return 1
+      fi
       ;;
     meshtools) return 0 ;;
     *) return 1 ;;
@@ -979,8 +1163,11 @@ info_main() {
   [ "${1:-}" = "--json" ] && json=1
   local tools=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model meshtools)
   if [ $json -eq 1 ]; then
-    printf '{"version":"%s","mode":"%s","bundle":"%s","home":"%s","tools_dir":"%s","data_dir":"%s","tools":[' \
-      "$(json_escape "$AIGAMETOOLS_VERSION")" "$(json_escape "$MODE")" "$(json_escape "$BUNDLE")" \
+    printf '{"version":"%s","mode":"%s","embedded":%s,"installable":%s,"bundle":"%s","home":"%s","tools_dir":"%s","data_dir":"%s","tools":[' \
+      "$(json_escape "$AIGAMETOOLS_VERSION")" "$(json_escape "$MODE")" \
+      "$([ "$EMBEDDED" = "1" ] && printf true || printf false)" \
+      "$([ "$EMBEDDED" = "1" ] && printf false || printf true)" \
+      "$(json_escape "$BUNDLE")" \
       "$(json_escape "$HOME_DIR")" "$(json_escape "$TOOLS_DIR")" "$(json_escape "$DATA_DIR")"
     local first=1 tool bin version present models_present
     for tool in "${tools[@]}"; do
@@ -1001,6 +1188,7 @@ info_main() {
   fi
   printf 'aigametools %s\n' "$AIGAMETOOLS_VERSION"
   printf 'mode:     %s\n' "$MODE"
+  printf 'embedded: %s\n' "$([ "$EMBEDDED" = "1" ] && printf sim || printf nao)"
   printf 'bundle:   %s\n' "$BUNDLE"
   printf 'home:     %s\n' "$HOME_DIR"
   printf 'tools:    %s\n' "$TOOLS_DIR"
@@ -1036,8 +1224,8 @@ Comandos:
   animation create|catalog|inspect
   rig create
   ui
-  deps status|install|remove   (somente no container)
-  fetch [tool|all]   (somente no container; apenas pesos)
+  deps status|install|remove   (runtimes e pesos sob demanda)
+  fetch [tool|all]   (apenas pesos; alias legado)
 EOF
 }
 
@@ -1068,7 +1256,34 @@ schema_main() {
     "") if [ -f "$BUNDLE/usr/share/aigametools/schema.json" ]; then
           cat "$BUNDLE/usr/share/aigametools/schema.json"
         else
-          printf 'schema agregado indisponível; use: aigametools schema <grupo>\n'
+          local py="${AIGAMETOOLS_UI_PYTHON:-python3}"
+          local base="$HOME_DIR/cli/installers"
+          if command -v "$py" >/dev/null 2>&1 && [ -d "$base" ]; then
+            "$py" - "$base" <<'PY'
+import json, os, sys
+base = sys.argv[1]
+tools = {}
+for name in sorted(os.listdir(base)):
+    path = os.path.join(base, name, "schema.json")
+    if not os.path.isfile(path):
+        continue
+    try:
+        with open(path, encoding="utf-8") as handle:
+            tools[name] = json.load(handle)
+    except Exception as exc:
+        tools[name] = {"error": str(exc)}
+merged = {
+    "schema_version": "1.0",
+    "name": "aigametools",
+    "description": "Unified local AI generation suite (audio, image, 3D, rigging).",
+    "tools": tools,
+}
+json.dump(merged, sys.stdout, indent=1, ensure_ascii=False)
+sys.stdout.write("\n")
+PY
+          else
+            printf 'schema agregado indisponível; use: aigametools schema <grupo>\n'
+          fi
         fi ;;
     audio)
       local sub="${1:-}"

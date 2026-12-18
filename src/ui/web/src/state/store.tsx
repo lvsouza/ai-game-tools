@@ -87,8 +87,15 @@ interface WorkspaceContextValue {
     id: string,
     opts?: { parts?: string | string[]; token?: string; mirror?: boolean }
   ) => Promise<DependenciesStatus>;
-  removeDependency: (id: string, parts?: string | string[]) => Promise<DependenciesStatus>;
+  removeDependency: (
+    id: string,
+    parts?: string | string[],
+    purge?: boolean
+  ) => Promise<DependenciesStatus>;
   cancelDependency: (id: string) => Promise<DependenciesStatus>;
+  cancelOperation: (opId: string) => Promise<DependenciesStatus>;
+  pauseDependency: (id: string) => Promise<DependenciesStatus>;
+  resumeDependency: (id: string) => Promise<DependenciesStatus>;
   /** null enquanto o primeiro status ainda não chegou (não filtra ferramentas). */
   toolReadiness: Record<string, boolean> | null;
   isToolReady: (toolId: string) => boolean;
@@ -288,8 +295,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const depsBusyRef = useRef(false);
+  useEffect(() => {
+    depsBusyRef.current = Boolean(
+      dependencies?.active || (dependencies?.queue && dependencies.queue.length > 0)
+    );
+  }, [dependencies]);
+
   useEffect(() => {
     let alive = true;
+    let timer = 0;
     const tick = async () => {
       try {
         const data = await api.listDependencies();
@@ -300,14 +315,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         setDependenciesError(error instanceof Error ? error.message : String(error));
       } finally {
-        if (alive) setDependenciesLoading(false);
+        if (alive) {
+          setDependenciesLoading(false);
+          const delay = document.hidden ? 10000 : depsBusyRef.current ? 1000 : 3000;
+          timer = window.setTimeout(tick, delay);
+        }
       }
     };
     void tick();
-    const timer = window.setInterval(tick, 2000);
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -325,8 +343,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const removeDependency = useCallback(
-    async (id: string, parts: string | string[] = "all") => {
-      const data = await api.removeDependency(id, parts);
+    async (id: string, parts: string | string[] = "all", purge = false) => {
+      const data = await api.removeDependency(id, parts, purge);
       setDependencies(data);
       setDependenciesError(null);
       return data;
@@ -336,6 +354,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const cancelDependency = useCallback(async (id: string) => {
     const data = await api.cancelDependency(id);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const cancelOperation = useCallback(async (opId: string) => {
+    const data = await api.cancelOperation(opId);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const pauseDependency = useCallback(async (id: string) => {
+    const data = await api.pauseDependency(id);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const resumeDependency = useCallback(async (id: string) => {
+    const data = await api.resumeDependency(id);
     setDependencies(data);
     setDependenciesError(null);
     return data;
@@ -958,6 +997,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       installDependency,
       removeDependency,
       cancelDependency,
+      cancelOperation,
+      pauseDependency,
+      resumeDependency,
       toolReadiness,
       isToolReady,
       localaiReady,
@@ -1013,6 +1055,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       installDependency,
       removeDependency,
       cancelDependency,
+      cancelOperation,
+      pauseDependency,
+      resumeDependency,
       toolReadiness,
       isToolReady,
       localaiReady,

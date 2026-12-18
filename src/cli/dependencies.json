@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Dependências externas instaladas sob demanda no modo container. O AppImage embute tudo e ignora este arquivo.",
+  "description": "Dependências externas instaladas sob demanda no container e no AppImage casca. O AppImage offline antigo (embedded) ignora este arquivo.",
   "tools": {
     "pipertts": {
       "label": "Piper TTS",

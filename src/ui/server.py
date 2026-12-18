@@ -220,6 +220,7 @@ class JobManager:
         self.cli_path = cli_path or os.path.abspath(os.path.join(self.ui_dir, "..", "cli", "aigametools"))
         self.mock = mock
         self.mode = os.environ.get("AIGAMETOOLS_MODE", "")
+        self.embedded = os.environ.get("AIGAMETOOLS_EMBEDDED", "").strip() == "1"
         self.fetch_on_job = (
             os.environ.get("AIGAMETOOLS_FETCH_ON_JOB", "1" if self.mode == "container" else "0") == "1"
         )
@@ -2132,11 +2133,14 @@ def load_installer_module(cli_dir: str) -> Any | None:
 
 
 class DependencyManager:
-    """Owns on-demand runtime/model installs for the slim container."""
+    """Owns the on-demand runtime/model install queue (container and AppImage shell)."""
+
+    ACTIVE_STATES = ("queued", "running", "paused")
 
     def __init__(self, manager: "JobManager") -> None:
         self.manager = manager
         self.mode = manager.mode or "container"
+        self.embedded = bool(getattr(manager, "embedded", False))
         self.data_dir = manager.data_dir
         base_cli_dir = os.path.dirname(manager.cli_path)
         cli_candidates = [
@@ -2165,15 +2169,110 @@ class DependencyManager:
         self.recipes_dir = os.path.join(self.cli_dir, "recipes")
         self.log_dir = os.path.join(self.data_dir, "setup", "logs")
         self.cancel_file = os.path.join(self.data_dir, "setup", "cancel")
+        self.state_path = os.path.join(self.data_dir, "setup", "state.json")
         os.makedirs(self.log_dir, exist_ok=True)
         self.lock = threading.RLock()
+        self.worker_lock = threading.Lock()
         self.active: dict[str, Any] | None = None
+        self.queue: list[dict[str, Any]] = []
+        self.history: list[dict[str, Any]] = []
+        self.tokens: dict[str, str] = {}
+        self.worker: threading.Thread | None = None
+        self.monitor_stop: threading.Event | None = None
         self.proc: subprocess.Popen[str] | None = None
         self._manifest: dict[str, Any] | None = None
+        self._load_state()
 
     # ------------------------------------------------------------ manifest/status
     def module(self) -> Any | None:
         return load_installer_module(self.cli_dir)
+
+    # ------------------------------------------------------------ state/queue
+    def _op_snapshot(self, op: dict[str, Any] | None) -> dict[str, Any] | None:
+        if op is None:
+            return None
+        keys = (
+            "id", "kind", "tool", "parts", "status", "progress", "bytes_done",
+            "bytes_total", "speed", "eta", "step", "error", "created", "started",
+            "finished", "cancel_requested", "paused", "mirror", "purge", "log_path",
+        )
+        return {key: op.get(key) for key in keys if key in op}
+
+    def _persist(self) -> None:
+        with self.lock:
+            payload = {
+                "active": self._op_snapshot(self.active),
+                "queue": [self._op_snapshot(op) for op in self.queue],
+                "history": [self._op_snapshot(op) for op in self.history[:20]],
+                "pid": self.proc.pid if self.proc is not None and self.proc.poll() is None else None,
+            }
+        tmp = self.state_path + ".tmp"
+        try:
+            os.makedirs(os.path.dirname(self.state_path), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, indent=1, ensure_ascii=False)
+            os.replace(tmp, self.state_path)
+        except OSError:
+            pass
+
+    def _load_state(self) -> None:
+        try:
+            with open(self.state_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except Exception:
+            return
+        if not isinstance(data, dict):
+            return
+        history = data.get("history")
+        if isinstance(history, list):
+            self.history = [op for op in history if isinstance(op, dict)][:20]
+        leftovers: list[dict[str, Any]] = []
+        active = data.get("active")
+        if isinstance(active, dict):
+            leftovers.append(active)
+        queue = data.get("queue")
+        if isinstance(queue, list):
+            leftovers.extend(op for op in queue if isinstance(op, dict))
+        for op in leftovers:
+            op = dict(op)
+            op["status"] = "interrupted"
+            op["finished"] = op.get("finished") or now_iso()
+            op["error"] = op.get("error") or "interrompido ao reiniciar o servidor"
+            op.pop("logs", None)
+            self.history.insert(0, op)
+        del self.history[20:]
+        pid = data.get("pid")
+        if isinstance(pid, int) and pid > 0:
+            self._kill_orphan(pid)
+        if leftovers:
+            self._persist()
+
+    def _kill_orphan(self, pid: int) -> None:
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as handle:
+                cmdline = handle.read().decode("utf-8", "replace")
+        except OSError:
+            return
+        if "installer.py" not in cmdline:
+            return
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
+
+    @staticmethod
+    def _path_size(path: str) -> int:
+        total = 0
+        for root, _dirs, files in os.walk(path, onerror=lambda _exc: None):
+            for name in files:
+                try:
+                    total += os.lstat(os.path.join(root, name)).st_size
+                except OSError:
+                    continue
+        return total
 
     def manifest(self) -> dict[str, Any]:
         with self.lock:
@@ -2236,14 +2335,16 @@ class DependencyManager:
         return {
             "ok": True,
             "mode": "appimage",
+            "embedded": True,
+            "installable": False,
             "data_dir": self.data_dir,
             "runtimes_dir": self.runtimes_dir,
             "tools": tools,
         }
 
-    def status(self) -> dict[str, Any]:
+    def status(self, since: int | None = None) -> dict[str, Any]:
         manifest = self.manifest()
-        if self.mode == "appimage":
+        if self.embedded:
             payload = self._embedded_status(manifest)
         else:
             module = self.module()
@@ -2254,12 +2355,31 @@ class DependencyManager:
                 Path(self.data_dir),
                 Path(self.runtimes_dir),
                 self.mode,
+                embedded=False,
             )
         with self.lock:
-            active = json.loads(json.dumps(self.active)) if self.active else None
-        payload["active"] = active
-        payload["canceled"] = bool(active and active.get("status") == "canceled")
+            active = self._public_op(self.active, since)
+            queued = [self._public_op(op, None) for op in self.queue]
+            history = [self._public_op(op, None) for op in self.history[:8]]
+            payload["embedded"] = self.embedded
+            payload["installable"] = not self.embedded
+            payload["active"] = active
+            payload["queue"] = queued
+            payload["history"] = history
+            payload["canceled"] = bool(active and active.get("status") == "canceled")
         return payload
+
+    def _public_op(self, op: dict[str, Any] | None, since: int | None) -> dict[str, Any] | None:
+        if op is None:
+            return None
+        with self.lock:
+            data = {key: value for key, value in op.items() if key != "logs"}
+            logs = [entry for entry in op.get("logs", []) if isinstance(entry, dict)]
+            if since is not None:
+                logs = [entry for entry in logs if int(entry.get("n") or 0) > since]
+            data["logs"] = [entry.get("text", "") for entry in logs]
+            data["log_seq"] = int(op.get("log_seq") or 0)
+        return data
 
     def tool_metadata(self, tool_id: str) -> dict[str, Any] | None:
         cfg = self.manifest().get("tools", {}).get(tool_id)
@@ -2271,19 +2391,26 @@ class DependencyManager:
         try:
             payload = self.status()
         except Exception:
-            return {"total": 0, "installed": 0, "missing": 0, "active": 0}
+            return {"total": 0, "installed": 0, "missing": 0, "active": 0, "queued": 0}
         tools = payload.get("tools", [])
         installed = sum(1 for item in tools if item.get("status") in ("installed", "embedded"))
         missing = sum(1 for item in tools if item.get("status") in ("missing", "partial"))
-        active = 1 if payload.get("active") and payload["active"].get("status") in ("running", "queued") else 0
-        return {"total": len(tools), "installed": installed, "missing": missing, "active": active}
+        active = 1 if payload.get("active") and payload["active"].get("status") in self.ACTIVE_STATES else 0
+        queued = len(payload.get("queue") or [])
+        return {
+            "total": len(tools),
+            "installed": installed,
+            "missing": missing,
+            "active": active,
+            "queued": queued,
+        }
 
     # ------------------------------------------------------------ runtime readiness
     def runtime_tool_for(self, ui_tool: str) -> str | None:
         return self.manager._fetch_tool_for(ui_tool)
 
     def missing_dependencies(self, ui_tool: str) -> list[str]:
-        if self.mode == "appimage":
+        if self.embedded:
             return []
         tool_id = self.runtime_tool_for(ui_tool)
         if not tool_id:
@@ -2343,52 +2470,93 @@ class DependencyManager:
             raise ValueError(cfg.get("token_hint") or f"{tool_id} requer um token externo")
         return requested, needs_token
 
+    def _new_op(
+        self,
+        kind: str,
+        tool_id: str,
+        parts: list[str],
+        mirror: bool = False,
+        purge: bool = False,
+    ) -> dict[str, Any]:
+        op: dict[str, Any] = {
+            "id": uuid.uuid4().hex,
+            "kind": kind,
+            "tool": tool_id,
+            "parts": parts,
+            "status": "queued",
+            "progress": 0.0,
+            "bytes_done": 0,
+            "bytes_total": 0,
+            "speed": 0.0,
+            "eta": None,
+            "step": "preparando" if kind == "install" else "preparando remoção",
+            "file": None,
+            "file_done": 0,
+            "file_total": 0,
+            "logs": [],
+            "log_seq": 0,
+            "error": None,
+            "created": now_iso(),
+            "started": None,
+            "finished": None,
+            "cancel_requested": False,
+            "paused": False,
+            "mirror": mirror,
+            "purge": purge,
+        }
+        op["log_path"] = os.path.join(
+            self.log_dir,
+            f"{kind}-{tool_id}-{time.strftime('%Y%m%d-%H%M%S')}-{op['id'][:6]}.log",
+        )
+        return op
+
+    def _find_queued(self, target: str) -> dict[str, Any] | None:
+        for op in self.queue:
+            if target in (op.get("tool"), op.get("id")):
+                return op
+        return None
+
+    def _kick_worker(self) -> None:
+        with self.worker_lock:
+            if self.worker is not None and self.worker.is_alive():
+                return
+            self.worker = threading.Thread(
+                target=self._worker_loop, name="aigametools-deps-queue", daemon=True
+            )
+            self.worker.start()
+
     def start_install(
         self, tool_id: str, parts: Any, token: str | None, mirror: bool
     ) -> dict[str, Any]:
-        if self.mode == "appimage":
-            raise ValueError("o AppImage já inclui todas as dependências")
+        if self.embedded:
+            raise ValueError("este AppImage já inclui todas as dependências")
         requested, _ = self._validate(tool_id, parts, token, mirror)
+        op = self._new_op("install", tool_id, requested, mirror=mirror)
         with self.lock:
-            if self.active and self.active.get("status") in ("queued", "running"):
-                raise ValueError("já existe uma instalação em andamento")
+            pending = [self.active, *self.queue]
+            if any(
+                item
+                and item.get("tool") == tool_id
+                and item.get("kind") == "install"
+                and item.get("status") in self.ACTIVE_STATES
+                for item in pending
+            ):
+                raise ValueError(f"{tool_id} já está na fila")
             os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
             try:
                 os.unlink(self.cancel_file)
             except FileNotFoundError:
                 pass
-            self.active = {
-                "id": uuid.uuid4().hex,
-                "kind": "install",
-                "tool": tool_id,
-                "parts": requested,
-                "status": "queued",
-                "progress": 0.0,
-                "step": "preparando",
-                "logs": [],
-                "error": None,
-                "started": now_iso(),
-                "finished": None,
-                "cancel_requested": False,
-            }
-            log_path = os.path.join(
-                self.log_dir, f"{tool_id}-{time.strftime('%Y%m%d-%H%M%S')}.log"
-            )
-            self.active["log_path"] = log_path
-        args = ["install", tool_id, "--parts", ",".join(requested)]
-        if mirror:
-            args.append("--mirror")
-        threading.Thread(
-            target=self._run,
-            args=(args, token),
-            name="aigametools-deps",
-            daemon=True,
-        ).start()
+            if token:
+                self.tokens[op["id"]] = token
+            self.queue.append(op)
+            self._persist()
+        self._kick_worker()
         return self.status()
 
-    def start_remove(self, tool_id: str, parts: Any) -> dict[str, Any]:
-        if self.mode == "appimage":
-            raise ValueError("o AppImage é imutável e não permite remover dependências")
+    def start_remove(self, tool_id: str, parts: Any, purge: bool = False) -> dict[str, Any]:
+        if self.embedded:
+            raise ValueError("este AppImage não permite remover dependências embutidas")
         module = self.module()
         cfg = self.tool_metadata(tool_id)
         if module is None or cfg is None:
@@ -2398,40 +2566,30 @@ class DependencyManager:
         else:
             parts_arg = str(parts or "all")
         requested = module.requested_parts(cfg, parts_arg)
+        op = self._new_op("remove", tool_id, requested, purge=purge)
         with self.lock:
-            if self.active and self.active.get("status") in ("queued", "running"):
-                raise ValueError("já existe uma instalação em andamento")
-            self.active = {
-                "id": uuid.uuid4().hex,
-                "kind": "remove",
-                "tool": tool_id,
-                "parts": requested,
-                "status": "queued",
-                "progress": 0.0,
-                "step": "preparando remoção",
-                "logs": [],
-                "error": None,
-                "started": now_iso(),
-                "finished": None,
-                "cancel_requested": False,
-            }
-        threading.Thread(
-            target=self._run,
-            args=(["remove", tool_id, "--parts", ",".join(requested)], None),
-            name="aigametools-deps",
-            daemon=True,
-        ).start()
+            pending = [self.active, *self.queue]
+            if any(
+                item
+                and item.get("tool") == tool_id
+                and item.get("status") in self.ACTIVE_STATES
+                for item in pending
+            ):
+                raise ValueError(f"{tool_id} já está na fila")
+            self.queue.append(op)
+            self._persist()
+        self._kick_worker()
         return self.status()
 
-    def _append_log(self, text: str) -> None:
+    def _append_log(self, op: dict[str, Any], text: str) -> None:
         with self.lock:
-            if not self.active:
-                return
-            logs = self.active.setdefault("logs", [])
-            logs.append(text[:4000])
+            seq = int(op.get("log_seq") or 0) + 1
+            op["log_seq"] = seq
+            logs = op.setdefault("logs", [])
+            logs.append({"n": seq, "text": text[:4000]})
             if len(logs) > 400:
                 del logs[:100]
-            path = self.active.get("log_path")
+            path = op.get("log_path")
         if path:
             try:
                 with open(path, "a", encoding="utf-8") as handle:
@@ -2439,48 +2597,113 @@ class DependencyManager:
             except OSError:
                 pass
 
-    def _handle_event(self, event: dict[str, Any]) -> None:
+    def _handle_line(self, op: dict[str, Any], text: str) -> None:
+        if not text:
+            return
+        if text.startswith("{"):
+            try:
+                event = json.loads(text)
+            except json.JSONDecodeError:
+                event = None
+            if isinstance(event, dict) and event.get("event"):
+                self._handle_event(op, event)
+                return
+        self._append_log(op, text)
+
+    def _handle_event(self, op: dict[str, Any], event: dict[str, Any]) -> None:
         name = event.get("event")
         log_text: str | None = None
         with self.lock:
-            if not self.active:
+            if self.active is not op:
                 return
             if name == "step":
-                self.active["step"] = str(event.get("name") or "")
-                self.active["status"] = "running"
-                log_text = f"==> {self.active['step']}"
+                op["step"] = str(event.get("name") or "")
+                if not op.get("paused"):
+                    op["status"] = "running"
+                log_text = f"==> {op['step']}"
             elif name == "progress":
                 value = event.get("percent")
-                if isinstance(value, (int, float)):
-                    self.active["progress"] = max(0.0, min(100.0, float(value)))
+                if isinstance(value, (int, float)) and not op.get("bytes_total"):
+                    op["progress"] = max(0.0, min(100.0, float(value)))
                 if event.get("message"):
-                    self.active["step"] = str(event["message"])
-                    log_text = f"==> {self.active['step']}"
+                    op["step"] = str(event["message"])
+                    log_text = f"==> {op['step']}"
+            elif name == "file":
+                try:
+                    op["file_done"] = int(event.get("done") or 0)
+                    op["file_total"] = int(event.get("total") or 0)
+                except (TypeError, ValueError):
+                    pass
+                op["file"] = str(event.get("name") or "")
+                if op["file"]:
+                    op["step"] = f"baixando {op['file']}"
             elif name == "log":
                 text = str(event.get("text") or "")
                 if text:
-                    self._append_log(text)
+                    self._append_log(op, text)
                 return
             elif name == "done":
-                self.active["status"] = "done"
-                self.active["progress"] = 100.0
-                self.active["result"] = event
+                if not op.get("cancel_requested"):
+                    op["status"] = "done"
+                    op["progress"] = 100.0
             elif name == "error":
-                self.active["status"] = "error"
-                self.active["error"] = str(event.get("error") or "falha na instalação")
-                log_text = f"[error] {self.active['error']}"
+                op["status"] = "error"
+                op["error"] = str(event.get("error") or "falha na instalação")
+                log_text = f"[error] {op['error']}"
         if log_text:
-            self._append_log(log_text)
+            self._append_log(op, log_text)
 
-    def _run(self, args: list[str], token: str | None) -> None:
-        module = self.module()
-        if module is None:
+    @staticmethod
+    def _signal_group(proc: subprocess.Popen[str], sig: int) -> None:
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            try:
+                os.kill(proc.pid, sig)
+            except OSError:
+                pass
+
+    def _worker_loop(self) -> None:
+        while True:
             with self.lock:
-                if self.active:
-                    self.active["status"] = "error"
-                    self.active["error"] = "instalador não encontrado"
-                    self.active["finished"] = now_iso()
-            return
+                if not self.queue:
+                    self.worker = None
+                    return
+                op = self.queue.pop(0)
+                if op.get("status") not in ("queued", "paused"):
+                    continue
+                self.active = op
+                op["status"] = "running"
+                op["started"] = now_iso()
+                token = self.tokens.pop(op["id"], None)
+                self._persist()
+            try:
+                self._run_op(op, token)
+            except Exception as exc:
+                with self.lock:
+                    if op.get("status") not in ("done", "canceled", "error"):
+                        op["status"] = "error"
+                        op["error"] = str(exc)
+            finally:
+                with self.lock:
+                    if op.get("status") in ("running", "paused"):
+                        op["status"] = "canceled" if op.get("cancel_requested") else "error"
+                        if op["status"] == "error":
+                            op["error"] = op.get("error") or "operação interrompida"
+                    op["finished"] = now_iso()
+                    op["paused"] = False
+                    if self.active is op:
+                        self.active = None
+                    self.history.insert(0, op)
+                    del self.history[20:]
+                    self._persist()
+
+    def _run_op(self, op: dict[str, Any], token: str | None) -> None:
+        args = [op["kind"], op["tool"], "--parts", ",".join(op["parts"])]
+        if op["kind"] == "remove" and op.get("purge"):
+            args.append("--purge")
+        if op.get("mirror"):
+            args.append("--mirror")
         cmd = [
             sys.executable,
             self.installer_path,
@@ -2501,6 +2724,7 @@ class DependencyManager:
         ]
         env = os.environ.copy()
         env["AIGAMETOOLS_MODE"] = self.mode
+        env["AIGAMETOOLS_EMBEDDED"] = "1" if self.embedded else "0"
         env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
         env["AIGAMETOOLS_RUNTIMES_DIR"] = self.runtimes_dir
         env["AIGAMETOOLS_INSTALL_ASSETS"] = self.assets_dir
@@ -2508,97 +2732,212 @@ class DependencyManager:
         env.pop("HF_TOKEN", None)
         if token:
             env["HF_TOKEN"] = token
-        with self.lock:
-            if self.active:
-                self.active["status"] = "running"
-        try:
-            proc = subprocess.Popen(
-                cmd,
-                env=env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                text=True,
-                bufsize=1,
-                start_new_session=True,
-            )
-            with self.lock:
-                self.proc = proc
-            assert proc.stdout is not None
-            for line in proc.stdout:
-                text = line.rstrip("\n")
-                if not text:
-                    continue
-                if text.startswith("{"):
-                    try:
-                        self._handle_event(json.loads(text))
-                        continue
-                    except json.JSONDecodeError:
-                        pass
-                self._append_log(text)
-            rc = proc.wait()
-            with self.lock:
-                if self.active:
-                    if self.active.get("cancel_requested"):
-                        self.active["status"] = "canceled"
-                    elif rc != 0 and self.active.get("status") not in ("error",):
-                        self.active["status"] = "error"
-                        self.active["error"] = self.active.get("error") or f"instalador terminou com código {rc}"
-                    elif rc == 0 and self.active.get("status") not in ("error",):
-                        self.active["status"] = "done"
-                        self.active["progress"] = 100.0
-                    self.active["finished"] = now_iso()
-        except Exception as exc:
-            with self.lock:
-                if self.active:
-                    self.active["status"] = "error"
-                    self.active["error"] = str(exc)
-                    self.active["finished"] = now_iso()
-        finally:
-            with self.lock:
-                self.proc = None
-            try:
-                os.unlink(self.cancel_file)
-            except FileNotFoundError:
-                pass
 
-    def cancel(self) -> dict[str, Any]:
+        proc = subprocess.Popen(
+            cmd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+        )
         with self.lock:
-            if not self.active or self.active.get("status") not in ("queued", "running"):
-                raise ValueError("nenhuma instalação em andamento")
-            self.active["cancel_requested"] = True
-            self.active["step"] = "cancelando"
+            self.proc = proc
+            op["pid"] = proc.pid
+            paused = bool(op.get("paused"))
+            self._persist()
+        if paused:
+            self._signal_group(proc, signal.SIGSTOP)
+        self.monitor_stop = threading.Event()
+        monitor = None
+        if op["kind"] == "install":
+            monitor = threading.Thread(
+                target=self._monitor,
+                args=(op, proc),
+                name="aigametools-deps-progress",
+                daemon=True,
+            )
+            monitor.start()
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            self._handle_line(op, line.rstrip("\n"))
+        proc.stdout.close()
+        rc = proc.wait()
+        if self.monitor_stop is not None:
+            self.monitor_stop.set()
+        if monitor is not None:
+            monitor.join(timeout=3)
+        with self.lock:
+            if op.get("cancel_requested"):
+                op["status"] = "canceled"
+            elif rc != 0 and op.get("status") != "error":
+                op["status"] = "error"
+                op["error"] = op.get("error") or f"instalador terminou com código {rc}"
+            elif rc == 0 and op.get("status") != "error":
+                op["status"] = "done"
+                op["progress"] = 100.0
+            self.proc = None
+        try:
+            os.unlink(self.cancel_file)
+        except FileNotFoundError:
+            pass
+
+    def _part_targets(self, op: dict[str, Any]) -> list[tuple[str, int]]:
+        module = self.module()
+        cfg = self.tool_metadata(op["tool"]) or {}
+        targets: list[tuple[str, int]] = []
+        for part in op.get("parts") or []:
+            part_cfg = cfg.get(part)
+            if not isinstance(part_cfg, dict):
+                continue
+            try:
+                target = (
+                    module.resolve_part_target(
+                        Path(self.data_dir), Path(self.runtimes_dir), part_cfg
+                    )
+                    if module
+                    else Path(self.data_dir)
+                )
+            except Exception:
+                continue
+            targets.append((str(target), int(part_cfg.get("size") or 0)))
+        return targets
+
+    def _monitor(self, op: dict[str, Any], proc: subprocess.Popen[str]) -> None:
+        targets = self._part_targets(op)
+        if not targets:
+            return
+        total = sum(size for _, size in targets)
+        with self.lock:
+            op["bytes_total"] = total
+        last_done = 0
+        last_time = time.time()
+        speed = 0.0
+        while self.monitor_stop is not None and not self.monitor_stop.wait(1.0):
+            if proc.poll() is not None:
+                break
+            with self.lock:
+                if self.active is not op:
+                    break
+                if op.get("paused"):
+                    last_time = time.time()
+                    continue
+            done = 0
+            for target, size in targets:
+                current = self._path_size(target)
+                done += min(current, size) if size > 0 else current
+            now = time.time()
+            elapsed = max(0.001, now - last_time)
+            instant = max(0, done - last_done) / elapsed
+            speed = instant if speed <= 0 else speed * 0.7 + instant * 0.3
+            last_done = done
+            last_time = now
+            with self.lock:
+                op["bytes_done"] = done
+                op["speed"] = speed
+                if total > 0:
+                    op["progress"] = max(
+                        float(op.get("progress") or 0), min(99.0, done * 100.0 / total)
+                    )
+                    op["eta"] = int((total - done) / speed) if speed > 0 and total > done else None
+
+    def pause(self, target: str | None = None) -> dict[str, Any]:
+        with self.lock:
+            op = self.active
+            if op is None or (target and target not in (op.get("tool"), op.get("id"))):
+                raise ValueError("nenhuma operação em andamento")
+            if op.get("status") not in ("queued", "running"):
+                raise ValueError("operação não pode ser pausada agora")
+            op["paused"] = True
+            op["status"] = "paused"
+            op["step"] = "pausado pelo usuário"
             proc = self.proc
+            self._persist()
+        if proc is not None and proc.poll() is None:
+            self._signal_group(proc, signal.SIGSTOP)
+        return self.status()
+
+    def resume(self, target: str | None = None) -> dict[str, Any]:
+        with self.lock:
+            op = self.active
+            if op is None or (target and target not in (op.get("tool"), op.get("id"))):
+                raise ValueError("nenhuma operação em andamento")
+            if op.get("status") != "paused":
+                raise ValueError("operação não está pausada")
+            op["paused"] = False
+            op["status"] = "running"
+            op["step"] = "retomando"
+            proc = self.proc
+            self._persist()
+        if proc is not None and proc.poll() is None:
+            self._signal_group(proc, signal.SIGCONT)
+        return self.status()
+
+    def cancel(self, target: str | None = None) -> dict[str, Any]:
+        with self.lock:
+            op = self.active
+            if target and (op is None or target not in (op.get("tool"), op.get("id"))):
+                queued = self._find_queued(target)
+                if queued is None:
+                    raise ValueError("operação não encontrada")
+                self.queue.remove(queued)
+                queued["status"] = "canceled"
+                queued["finished"] = now_iso()
+                self.history.insert(0, queued)
+                del self.history[20:]
+                self.tokens.pop(queued["id"], None)
+                self._persist()
+                return self.status()
+            if op is None:
+                raise ValueError("nenhuma operação em andamento")
+            op["cancel_requested"] = True
+            op["step"] = "cancelando"
+            proc = self.proc
+            self._persist()
         os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
         try:
             Path(self.cancel_file).touch()
         except OSError:
             pass
         if proc is not None and proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            self._signal_group(proc, signal.SIGCONT)
+            self._signal_group(proc, signal.SIGTERM)
 
             def force() -> None:
                 time.sleep(15)
                 with self.lock:
                     current = self.proc
                 if current is not None and current.poll() is None:
-                    try:
-                        os.killpg(current.pid, signal.SIGKILL)
-                    except ProcessLookupError:
-                        pass
+                    self._signal_group(current, signal.SIGKILL)
 
             threading.Thread(target=force, name="aigametools-deps-kill", daemon=True).start()
         return self.status()
 
     def stop(self) -> None:
-        try:
-            if self.active and self.active.get("status") in ("queued", "running"):
-                self.cancel()
-        except Exception:
-            pass
+        with self.lock:
+            active = self.active
+            queued = list(self.queue)
+            self.queue.clear()
+            for op in queued:
+                op["status"] = "canceled"
+                op["finished"] = now_iso()
+                self.history.insert(0, op)
+                self.tokens.pop(op["id"], None)
+            del self.history[20:]
+        if active is not None and active.get("status") in self.ACTIVE_STATES:
+            try:
+                self.cancel(active.get("tool"))
+            except Exception:
+                pass
+        worker = self.worker
+        if worker is not None and worker.is_alive():
+            worker.join(timeout=5)
+        with self.lock:
+            current = self.proc
+        if current is not None and current.poll() is None:
+            self._signal_group(current, signal.SIGKILL)
 
 
 class UIHandler(BaseHTTPRequestHandler):
@@ -2842,6 +3181,8 @@ class UIHandler(BaseHTTPRequestHandler):
                             "ok": True,
                             "time": now_iso(),
                             "mode": self.manager.mode or "container",
+                            "embedded": self.manager.embedded,
+                            "installable": not self.manager.embedded,
                             "version": self.manager.config.get("version"),
                             "workspace": self.manager.workspace_dir,
                             "uploads_dir": self.manager.uploads_dir,
@@ -2861,7 +3202,13 @@ class UIHandler(BaseHTTPRequestHandler):
                     )
                     return
                 if path == "/api/dependencies":
-                    self._send_json(self.manager.dependencies.status())
+                    since_raw = query.get("since", [None])[0]
+                    try:
+                        since = int(since_raw) if since_raw not in (None, "") else None
+                    except ValueError:
+                        self._send_error_json("since inválido", 400)
+                        return
+                    self._send_json(self.manager.dependencies.status(since))
                     return
                 match = re.fullmatch(r"/api/dependencies/([^/]+)", path)
                 if match:
@@ -3077,13 +3424,30 @@ class UIHandler(BaseHTTPRequestHandler):
                 payload = self._read_json()
                 tool_id = urllib.parse.unquote(match.group(1))
                 self._send_json(
-                    self.manager.dependencies.start_remove(tool_id, payload.get("parts", "all")),
+                    self.manager.dependencies.start_remove(
+                        tool_id, payload.get("parts", "all"), bool(payload.get("purge"))
+                    ),
                     202,
                 )
                 return
+            match = re.fullmatch(r"/api/dependencies/operations/([^/]+)/cancel", path)
+            if match:
+                op_id = urllib.parse.unquote(match.group(1))
+                self._send_json(self.manager.dependencies.cancel(op_id), 202)
+                return
+            match = re.fullmatch(r"/api/dependencies/([^/]+)/(pause|resume)", path)
+            if match:
+                tool_id = urllib.parse.unquote(match.group(1))
+                deps = self.manager.dependencies
+                if match.group(2) == "pause":
+                    self._send_json(deps.pause(tool_id), 202)
+                else:
+                    self._send_json(deps.resume(tool_id), 202)
+                return
             match = re.fullmatch(r"/api/dependencies/([^/]+)/cancel", path)
             if match:
-                self._send_json(self.manager.dependencies.cancel(), 202)
+                tool_id = urllib.parse.unquote(match.group(1))
+                self._send_json(self.manager.dependencies.cancel(tool_id), 202)
                 return
             self._send_error_json("rota não encontrada", 404)
         except ValueError as exc:

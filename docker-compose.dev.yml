@@ -18,25 +18,19 @@ services:
       # mesmas envs do Dockerfile de produção
       AIGAMETOOLS_HOME: /opt/aigametools
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
-      # O staging do AppImage fica :ro em /opt/aigametools/staging; o dev-seed
-      # cria symlinks em /data/state (runtimes/modelos) e remove/redownload
-      # operam em diretórios reais no volume gravável.
       AIGAMETOOLS_RUNTIMES_DIR: /data/state/runtimes
       AIGAMETOOLS_DATA_DIR: /data/state
       AIGAMETOOLS_WORKSPACE: /data/workspace
       AIGAMETOOLS_MODE: container
+      AIGAMETOOLS_EMBEDDED: "0"
       AIGAMETOOLS_UI_PYTHON: /usr/bin/python3
       AIGAMETOOLS_FETCH_ON_JOB: "0"
       AIGAMETOOLS_INSTALL_ASSETS: /opt/aigametools/cli/installers
-      AIGAMETOOLS_STAGING_TOOLS_DIR: /opt/aigametools/staging
-      AIGAMETOOLS_STAGING_ANIMATION_CATALOG: /opt/aigametools/staging-animation-catalog
-      # geração REAL: os runtimes e pesos vêm do staging do AppImage (volumes
-      # abaixo). Não há mock: ferramenta sem runtime falha o job com erro claro.
+      # geração REAL: runtimes e pesos são baixados pela UI
+      # (Configurações → Ferramentas) no volume /data/state.
       AIGAMETOOLS_UI_MOCK: "0"
-      # Não definir HSA_OVERRIDE_GFX_VERSION: os runtimes ROCm do AppImage foram
-      # compilados para gfx1102 nativo (RX 7600) e cada wrapper exporta o seu
-      # próprio GPU_ARCH/PYTORCH_ROCM_ARCH. Override para gfx1100 quebra o match
-      # de code objects (hipErrorInvalidKernelFile).
+      # Não definir HSA_OVERRIDE_GFX_VERSION: cada wrapper exporta o próprio
+      # GPU_ARCH/PYTORCH_ROCM_ARCH para o alvo do runtime instalado.
     devices:
       # GPU: ROCm (/dev/kfd) + Vulkan (/dev/dri/renderD*)
       - /dev/kfd:/dev/kfd
@@ -50,20 +44,14 @@ services:
       - ./src/ui:/opt/aigametools/ui
       - ./src/cli:/opt/aigametools/cli
       - ./.build-aigametools/installers:/opt/aigametools/cli/installers:ro
-      - ./build/dev-seed.py:/opt/aigametools/dev-seed.py:ro
       - ./.dev-workspace:/data/workspace
       - aigametools-dev-state:/data/state
-      # staging do AppImage é somente leitura; o dev-seed cria symlinks em
-      # /data/state (runtimes/modelos) e remove/redownload operam no volume
-      - ./.build-aigametools/AppDir/usr/share/aigametools/tools:/opt/aigametools/staging:ro
-      - ./src/ui/web/public/animation-catalog:/opt/aigametools/staging-animation-catalog:ro
     ports:
       - "7861:7861"
     command:
       - sh
       - -c
       - |
-        python3 /opt/aigametools/dev-seed.py
         exec watchfiles --ignore-paths /opt/aigametools/ui/web,/opt/aigametools/ui/.aigametools "python3 /opt/aigametools/ui/server.py --host 0.0.0.0 --port 7861" /opt/aigametools/ui
 
   frontend:

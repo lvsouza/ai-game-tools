@@ -411,10 +411,11 @@ Ferramentas que rodam no navegador usam `ui.client: true` em `tools.json`:
 
 ## Prontidão de ferramentas e modal de configurações
 
-- O status de dependências vive no `WorkspaceProvider` (polling ~2 s de
-  `/api/dependencies`), compartilhado por `ToolRail`, ações de cadeia e
-  `SettingsModal`. Um pacote está pronto quando `status` é `installed` ou
-  `embedded`; cada `ui_tools` do pacote herda esse estado.
+- O status de dependências vive no `WorkspaceProvider` (polling adaptativo de
+  `/api/dependencies`: ~1 s com download ativo, ~3 s ocioso, 10 s com a aba
+  oculta), compartilhado por `ToolRail`, ações de cadeia e `SettingsModal`. Um
+  pacote está pronto quando `status` é `installed` ou `embedded`; cada `ui_tools`
+  do pacote herda esse estado.
 - O `ToolRail` lista diretamente as ferramentas prontas (`isToolReady`) do
   `activeType`; o switch do topo desabilita tipos sem nenhuma ferramenta
   pronta. Se a ferramenta ativa ficar indisponível, seleciona a primeira pronta
@@ -443,14 +444,20 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
 - **Ferramentas** lê `/api/dependencies` e mostra um card por pacote do
   `src/cli/dependencies.json`: modelo/licença/origem, partes `runtime` e
   `models`, tamanho, status, progresso e log.
-- Ações por card: baixar runtime/modelos/tudo, reinstalar, remover (confirmação)
-  e cancelar. Enquanto uma operação está ativa, as demais ficam desabilitadas.
+- Gerenciador de downloads no topo da aba: operação ativa com barra de
+  progresso, bytes, velocidade, ETA, etapa e botões **Pausar/Retomar/Cancelar**;
+  fila de operações com posição e remoção.
+- Ações por card: baixar runtime/modelos/tudo, reinstalar, remover (confirmação,
+  com limpeza de cache) e cancelar. Downloads são enfileirados e executados um
+  por vez; o card mostra “Na fila”, “Baixando” ou “Pausado”.
 - Token externo (TRELLIS.2/DINOv3) é pedido **no card** ao iniciar o download,
   em campo `password`; não é persistido. Espelho público é opcional.
-- No AppImage as ações somem e o status é “Incluído”.
-- Status é polling leve (`/api/dependencies`, ~2 s) e o backend serializa
-  instalações com lock próprio; jobs não instalam runtimes silenciosamente
-  (`AIGAMETOOLS_FETCH_ON_JOB=0` no container slim).
+- As ações só somem quando o pacote está realmente embutido (`embedded`), como
+  no AppImage offline antigo; a casca do AppImage e o container são
+  `installable`.
+- Status é polling leve (`/api/dependencies`, com `since` para logs) e o backend
+  serializa instalações numa fila persistente (`setup/state.json`); jobs não
+  instalam runtimes silenciosamente (`AIGAMETOOLS_FETCH_ON_JOB=0`).
 - Receitas novas: adicionar entrada no manifesto, script em
   `src/cli/recipes/`, assets pequenos no manifesto e testar status/instalação
   sem commitar pesos.
@@ -489,8 +496,10 @@ A engrenagem da Topbar abre `SettingsModal` (modal, nunca popover):
 
 ## Ambientes de execução
 
-- **Dev**: `./build-container.sh --dev` — backend real em :7860 (runtimes e
-  pesos montados do staging do AppImage, GPU RDNA3), frontend com HMR em
-  :5173. Sem mock (`AIGAMETOOLS_UI_MOCK=0`).
+- **Dev**: `./build-container.sh --dev` — backend real em :7861 (runtimes e
+  pesos baixados pela UI no volume `/data/state`, GPU RDNA3), frontend Vite com
+  HMR em :7860. Sem mock (`AIGAMETOOLS_UI_MOCK=0`).
 - **Compilado/AppImage**: `dist` gerado com `npm run build` (dentro do
-  container dev ele grava no host) — servido por `server.py`.
+  container dev ele grava no host) — servido por `server.py`. O AppImage é uma
+  casca: usa o Python do host quando compatível ou baixa um portátil, e as
+  dependências vão para `~/.local/share/aigametools`.

@@ -64,8 +64,8 @@ export function AnimationCatalog() {
       <div className="catalog-notice">
         <p className="anim-error">{error}</p>
         <p className="hint">
-          No container, instale em <b>Configurações → Ferramentas → Catálogo de
-          animações</b>. No checkout de desenvolvimento, gere com{" "}
+          Instale em <b>Configurações → Ferramentas → Catálogo de animações</b>. No
+          checkout de desenvolvimento, gere com{" "}
           <code>python3 build/vendor-mesh2motion-animations.py</code>.
         </p>
       </div>

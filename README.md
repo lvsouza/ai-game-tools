@@ -5,11 +5,13 @@ Suíte local de geração de mídia com sete ferramentas de IA, uma CLI unificad
 
 Há dois artefatos:
 
-- **AppImage completo/offline** (`AIGameTools-x86_64.AppImage`): runtimes, pesos
-  e catálogo embutidos, sem download em tempo de execução.
-- **Container slim**: somente nosso código (server/UI/CLI/instalador). O usuário
-  escolhe, em **Configurações → Ferramentas**, quais runtimes, pesos e animações
-  baixar dos repositórios upstream.
+- **AppImage (casca)**: somente nosso código (CLI, server, UI compilada,
+  instalador, receitas e assets pequenos). O usuário escolhe, em
+  **Configurações → Ferramentas**, quais runtimes, pesos e animações baixar dos
+  repositórios upstream; ferramentas com modelo gated pedem o token do próprio
+  usuário na hora do download.
+- **Container slim**: o mesmo modelo, rodando em Docker, com estado persistido
+  em `/data`.
 
 ## Ferramentas
 
@@ -50,9 +52,9 @@ internos (`thumbnail`, `lods.json`, `*.report.json`, logs) não são nomeados.
 O comportamento é ligado por padrão e pode ser desativado em **Configurações →
 Geral → Nomeação de jobs e assets**. Sem o pacote instalado (ou com a opção
 desligada), nada é baixado automaticamente e os nomes continuam como antes:
-título derivado do prompt e arquivos `<tool>-<jobid>.<ext>`. No container, o
-runtime e os ~547 MB de pesos são instalados/removidos manualmente pelo card em
-**Configurações → Ferramentas**; no AppImage tudo fica embutido/offline.
+título derivado do prompt e arquivos `<tool>-<jobid>.<ext>`. No AppImage e no
+container, o runtime e os ~547 MB de pesos são instalados/removidos manualmente
+pelo card em **Configurações → Ferramentas**.
 
 A mesma capacidade de animação da aba do navegador está disponível na CLI via
 `aigametools animation create`, com clipes de arquivo ou do catálogo Mesh2Motion.
@@ -72,7 +74,8 @@ editado na UI pode ser reproduzido no CLI via `rig-layout.json`; consulte o
 [guia completo do rig manual via CLI](docs/rig-manual-cli.md).
 
 O catálogo embute 342 animações CC0 do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
-(~21 MB de GLBs + thumbnails SVG), vendorizadas no AppImage. Para regenerar:
+(thumbnails SVG e metadados no pacote; os GLBs ~21 MB são baixados em
+**Configurações → Ferramentas → Catálogo de animações**). Para regenerar:
 
 ```bash
 python3 build/vendor-mesh2motion-animations.py           # baixa/monta thumbnails
@@ -99,12 +102,13 @@ aigametools animation catalog list --rig human --query walk
 ```
 .
 ├── appimage/            # AppRun, .desktop e ícone do AppImage unificado
-├── build/               # download/verificação de pesos, manifesto e testes
-├── build-appimage.sh    # build principal (staging + frontend + squashfs)
+├── build/               # manifesto, testes e utilitários de build
+├── build-appimage.sh    # build do AppImage casca (CLI + UI + instalador)
 ├── build-container.sh   # builda a imagem slim (contexto montado + Dockerfile)
-├── download-weights.sh  # baixa/verifica os pesos via Docker (build do AppImage)
+├── download-weights.sh  # legado: baixa/verifica pesos via Docker (dev)
 ├── src/cli/             # dispatcher, fetch e instalador de dependências
 │   ├── dependencies.json  # catálogo de runtimes/pesos/animações e receitas
+│   ├── python-runtime.env # Python portátil usado se o host não tiver 3.10+
 │   └── recipes/           # receitas shell por ferramenta
 ├── src/ui/              # backend Python (server.py, tools.json) + dist compilado
 ├── src/ui/web/          # SPA React/Vite (compila para src/ui/dist)
@@ -120,22 +124,22 @@ do zero.
 ## Requisitos
 
 - Linux x86_64.
-- **Docker** para construir os runtimes e baixar/verificar pesos.
-- **Node.js 20+ / npm** para compilar o frontend.
+- **Python 3.10+** no host é opcional: o AppImage usa o `python3` do sistema
+  quando compatível e, se não houver, baixa um Python portátil para a pasta de
+  dados na primeira execução.
+- **Docker** apenas para o container.
+- **Node.js 20+ / npm** apenas para compilar o frontend.
 - **GPU AMD com ROCm** para FLUX, MOSS, SkinTokens e TRELLIS.2; Piper, ACE-Step e
   Blender (malha/LOD) rodam em CPU.
 - Blender headless usa as bibliotecas X11/OpenGL do host (presentes em desktops
-  Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102, alvo
-  `gfx1100`).
-- Espaço em disco: o build do AppImage exige no mínimo 120 GB livres por padrão
-  (`--min-free-gb`); pesos ~65 GB + staging/AppImage ~55 GB.
-- Rede no build (imagens base, pacotes Python e clones upstream fixados por commit)
-  e também na instalação sob demanda do container.
-- No container slim, instalar tudo pode ocupar ~80 GB em `/data/state`; baixe só
-  o que for usar.
-- Opcional: `HF_TOKEN` para repositórios gated. O downloader do build lê o token
-  de `src/tools/trellis2/.env` (ignorado pelo git). No container, o token é
-  solicitado na hora do download do TRELLIS.2 e não é persistido.
+  Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102,
+  alvo `gfx1100`).
+- Espaço: o AppImage tem poucos MB; runtimes e pesos baixados ocupam a pasta de
+  dados (instalar tudo pode passar de ~80 GB). Baixe só o que for usar.
+- Rede na primeira utilização (download das dependências) e no build (imagens
+  base, pacotes Python e frontend).
+- Opcional: `HF_TOKEN` para repositórios gated. Na UI, o token é solicitado no
+  card da ferramenta e não é persistido.
 
 ## Rebuild em uma máquina nova
 
@@ -143,17 +147,15 @@ do zero.
 git clone <URL_DESTE_REPO> aigametools
 cd aigametools
 
-# configurações locais (não versionadas)
+# configurações locais (não versionadas), quando usar o container
 cp src/tools/flux2-klein-4b/.env.example src/tools/flux2-klein-4b/.env
-# opcional: ajuste os .env de ace/moss/trellis a partir dos .env.example
 
-# 1) baixa e verifica todos os pesos (Docker)
-./download-weights.sh --all
-
-# 2) compila frontend + runtimes + empacota o AppImage
+# 1) compila o frontend + empacota o AppImage casca (sem Docker)
 ./build-appimage.sh
 
-# 3) bateria de testes sequencial (um job por vez)
+# 2) testes da casca (e, opcionalmente, geração)
+build/test_appimage.sh --shell-only
+build/test_appimage.sh --deps-only   # baixa piper/mesh para o diretório de teste
 build/test_appimage.sh
 ```
 
@@ -163,11 +165,8 @@ necessário) e grava o AppImage na raiz. Todo o resto é gerado em
 
 ```bash
 ./build-appimage.sh --prepare        # valida dependências e mostra o plano
-./build-appimage.sh --only pipertts  # constrói só uma ferramenta
-./build-appimage.sh --stage-only     # staging, sem empacotar
-./build-appimage.sh --skip-build     # reempacota o staging existente
-./build-appimage.sh --cleanup-docker # remove imagens de build ao final
-./build-appimage.sh --cpu-limit 16   # limita builds Docker/MAX_JOBS/mksquashfs a 16 núcleos
+./build-appimage.sh --skip-web       # reempacota usando src/ui/dist existente
+./build-appimage.sh --cpu-limit 16   # limita mksquashfs a 16 núcleos
 ```
 
 ## Uso
@@ -210,8 +209,13 @@ Na mesma máquina (AppImage), CLI e UI compartilham fila e histórico:
 
 ## Pesos
 
-`build/weights.json` descreve repos Hugging Face, arquivos, tamanhos e SHA-256.
-O downloader é idempotente:
+Os pesos são baixados sob demanda pela UI (**Configurações → Ferramentas**) ou
+pela CLI (`aigametools deps install <tool>`). Tudo fica em
+`$AIGAMETOOLS_DATA_DIR` (AppImage/CLI) ou `/data/state` (container).
+
+`build/weights.json` + `download-weights.sh` continuam disponíveis como
+utilitário de desenvolvimento para pré-popular caches (legado, fora do fluxo do
+AppImage):
 
 ```bash
 ./download-weights.sh --all
@@ -229,10 +233,11 @@ A engrenagem da topbar abre um **modal** com duas abas:
   automática de jobs/assets (padrão ligado) e o aviso quando o pacote
   `localai` não está instalado.
 - **Ferramentas**: um card por dependência, com modelo, licença, origem, status
-  de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. O progresso e
-  o log aparecem no próprio card; downloads são canceláveis. No container inclui
-  o card **IA local (Bonsai 2 2B)** para baixar/gerenciar runtime
-  (`llama.cpp` CPU) e pesos sob demanda.
+  de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. Os downloads
+  entram numa **fila** (uma instalação por vez) com **pausar/retomar/cancelar**,
+  progresso real (bytes, velocidade, ETA), etapa atual e log no próprio card.
+  Vale igualmente no AppImage e no container, incluindo o card **IA local
+  (Bonsai 2 2B)** para baixar/gerenciar runtime (`llama.cpp` CPU) e pesos.
 
 O catálogo fica em `src/cli/dependencies.json` e as receitas em
 `src/cli/recipes/`. Cada receita baixa dos repositórios upstream fixados por
@@ -299,8 +304,9 @@ apenas para aquela execução; há também a opção de usar o espelho público.
 `AIGAMETOOLS_FETCH_ON_JOB` fica `0` no container slim: jobs de uma ferramenta
 sem runtime falham com uma mensagem apontando para Configurações → Ferramentas.
 
-O **AppImage** continua sendo o artefato completo/offline (`./build-appimage.sh`).
-Libs Python compartilhadas entre os runtimes do AppImage são fixadas em
+O **AppImage** segue o mesmo modelo de casca (`./build-appimage.sh`), rodando
+direto no host e guardando runtime/pesos/caches em `~/.local/share/aigametools`.
+Libs Python compartilhadas entre os runtimes instalados são fixadas em
 `build/constraints-common.txt`; as exceções (mosssfx, skintokensrig) estão
 documentadas nesse arquivo.
 
@@ -315,21 +321,17 @@ Ambiente dev com o código montado por bind mount, recarga em tempo real e
 
 - **Frontend**: Vite com HMR em <http://localhost:7860>
 - **Backend**: `server.py` em <http://localhost:7861>, reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
-- **Runtimes e pesos reais**: o staging do AppImage é montado read-only em
-  `/opt/aigametools/staging`; no boot, `build/dev-seed.py` cria symlinks em
-  `/data/state/runtimes/<tool>` e `/data/state/tools/<tool>` (além do catálogo
-  em `/data/state/animation-catalog`). Os cards podem remover (desfazendo o
-  symlink/diretório real e gravando marcador em `/data/state/.removed`) e
-  baixar de novo para diretórios reais no volume, sem tocar no staging. Sem mock
-  (`AIGAMETOOLS_UI_MOCK=0`); as 6 ferramentas geram de verdade no container
+- **Runtimes e pesos reais**: baixados pela UI em **Configurações →
+  Ferramentas** (ou `deps install`), gravando em `/data/state/runtimes/<tool>`
+  e `/data/state/tools/<tool>`. Sem mock (`AIGAMETOOLS_UI_MOCK=0`); as
+  ferramentas geram de verdade no container depois do download
 - **Assets do instalador**: `./build-container.sh --dev` estágio
   `.build-aigametools/installers` e monta em `/opt/aigametools/cli/installers` —
   assim o card de qualquer dependência encontra recipes/wrappers no dev
-- **Catálogo de animações**: no dev o catálogo vendorizado em
-  `src/ui/web/public/animation-catalog` é a fonte do symlink
-  `/data/state/animation-catalog` e é servido pelo backend; o card aparece como
-  instalado sem baixar de novo (no slim puro o download continua necessário e
-  pode ser removido/baixado de novo normalmente)
+- **Catálogo de animações**: baixado em **Configurações → Ferramentas →
+  Catálogo de animações** para `/data/state/animation-catalog` (no navegador o
+  catálogo de desenvolvimento em `src/ui/web/public/animation-catalog` continua
+  servido pelo Vite)
 - **Sidebar por prontidão**: ferramentas cujo pacote de runtime/modelos não está
   `installed`/`embedded` não aparecem nos menus do trilho nem nas ações de cadeia; quando
   falta pelo menos uma, aparece o botão **Extensões** no fim do trilho, que abre
@@ -359,10 +361,12 @@ backend e o empacotamento do AppImage).
 
 O projeto separa estado interno de arquivos gerados:
 
-- **Estado de execução** (fila, metadados de jobs, logs, caches e dependências
-  baixadas no container): `~/.local/share/aigametools` (respeita
+- **Estado de execução** (fila, metadados de jobs, logs, caches, Python portátil
+  e dependências baixadas): `~/.local/share/aigametools` (respeita
   `XDG_DATA_HOME`), configurável por `AIGAMETOOLS_DATA_DIR`. No container slim:
-  `/data/state`, com `runtimes/<tool>`, `tools/<tool>` e `animation-catalog/`.
+  `/data/state`, com `runtimes/<tool>`, `tools/<tool>`, `animation-catalog/`,
+  `cache/`, `toolchain/` e `setup/`. Apagar essa pasta desinstala tudo o que o
+  app baixou (runtimes, pesos, Python, caches e histórico de downloads).
 - **Conteúdo da UI** (uploads, resultados e previews/artefatos):
   `<workspace>/.aigametools/`. O workspace é a pasta onde `aigametools ui` foi
   chamado (cwd), ou `--workspace`/`AIGAMETOOLS_WORKSPACE`. Um `.gitignore` com

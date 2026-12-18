@@ -16,6 +16,7 @@ LOGS="$TESTS/logs"
 UI_PORT="${AIGAMETOOLS_TEST_UI_PORT:-17880}"
 PYTHON="${PYTHON:-python3}"
 LOCK="$TESTS/.lock"
+STATE="$DATA/state"
 
 mkdir -p "$OUT" "$DATA" "$LOGS"
 
@@ -31,6 +32,8 @@ Uso: build/test_appimage.sh [opções]
   --only LIST       piper,flux,ace,moss,skin,trellis,mesh,ui
   --no-ui           não roda o teste da UI
   --skip-gpu        não roda flux/moss/skin/trellis
+  --shell-only      testa só a casca (info, deps status e UI), sem gerar
+  --deps-only       só baixa/instala dependências das ferramentas em $STATE
   -h, --help        esta ajuda
 EOF
 }
@@ -38,6 +41,8 @@ EOF
 ONLY=""
 WITH_UI=1
 SKIP_GPU=0
+SHELL_ONLY=0
+DEPS_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --appimage) [ $# -ge 2 ] || die "--appimage exige valor"; APPIMAGE="$2"; shift 2 ;;
@@ -46,6 +51,8 @@ while [ $# -gt 0 ]; do
     --only=*) ONLY="${1#*=}"; shift ;;
     --no-ui) WITH_UI=0; shift ;;
     --skip-gpu) SKIP_GPU=1; shift ;;
+    --shell-only) SHELL_ONLY=1; shift ;;
+    --deps-only) DEPS_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "opção desconhecida: $1" ;;
   esac
@@ -139,7 +146,7 @@ run_piper() {
   selected piper || return 0
   log "Piper (CPU)"
   host_snapshot "piper antes"
-  local dir="$OUT/piper" data="$DATA/piper"
+  local dir="$OUT/piper" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed piper 120 \
     "$APPIMAGE" audio speak --text "Teste de build do aigametools." --language pt \
@@ -154,7 +161,7 @@ run_flux() {
   log "FLUX (Vulkan/GPU)"
   gpu_idle_check
   host_snapshot "flux antes"
-  local dir="$OUT/flux" data="$DATA/flux"
+  local dir="$OUT/flux" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed flux 900 \
     "$APPIMAGE" image create --prompt "a small red cube on a white background" \
@@ -169,7 +176,7 @@ run_ace() {
   selected ace || return 0
   log "ACE-Step (CPU)"
   host_snapshot "ace antes"
-  local dir="$OUT/ace" data="$DATA/ace"
+  local dir="$OUT/ace" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed ace 1800 \
     "$APPIMAGE" audio music --prompt "short calm piano melody" --duration 10 \
@@ -189,7 +196,7 @@ run_moss() {
   log "MOSS SoundEffect (ROCm)"
   gpu_idle_check
   host_snapshot "moss antes"
-  local dir="$OUT/moss" data="$DATA/moss"
+  local dir="$OUT/moss" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed moss 1200 \
     "$APPIMAGE" audio effect "A camera shutter click." --seconds 2 --steps 10 \
@@ -205,7 +212,7 @@ run_skin() {
   log "SkinTokens (ROCm)"
   gpu_idle_check
   host_snapshot "skin antes"
-  local dir="$OUT/skin" data="$DATA/skin"
+  local dir="$OUT/skin" data="$STATE"
   mkdir -p "$dir" "$data"
   local input="$ROOT_DIR/src/tools/skin-tokens/examples/cow.glb"
   [ -f "$input" ] || die "input do skin ausente: $input"
@@ -230,7 +237,7 @@ run_trellis() {
   log "TRELLIS.2 (ROCm)"
   gpu_idle_check
   host_snapshot "trellis antes"
-  local dir="$OUT/trellis" data="$DATA/trellis"
+  local dir="$OUT/trellis" data="$STATE"
   mkdir -p "$dir" "$data"
   local input="$ROOT_DIR/src/tools/trellis2/example/cozy_cow_left.jpeg"
   [ -f "$input" ] || die "input do trellis ausente: $input"
@@ -251,7 +258,7 @@ run_trellis() {
 
 run_mesh() {
   selected mesh || return 0
-  local dir="$OUT/mesh" data="$DATA/mesh" input
+  local dir="$OUT/mesh" data="$STATE" input
   mkdir -p "$dir"
   input="$OUT/trellis/cow.glb"
   [ -f "$input" ] || input="$ROOT_DIR/src/tools/trellis2/data/outputs/cozy_cow_left.glb"
@@ -282,7 +289,7 @@ run_ui() {
   selected ui || return 0
   [ "$WITH_UI" = "1" ] || return 0
   log "UI real (Piper, fila)"
-  local data="$DATA/ui"
+  local data="$STATE"
   local workspace="$OUT/ui-workspace"
   mkdir -p "$data" "$workspace"
   local log="$LOGS/ui.log"
@@ -314,6 +321,13 @@ if health.get("outputs_dir") != outputs:
     raise SystemExit(f"outputs_dir inesperado: {health.get('outputs_dir')} != {outputs}")
 if health.get("uploads_dir") != uploads:
     raise SystemExit(f"uploads_dir inesperado: {health.get('uploads_dir')} != {uploads}")
+deps=req("GET","/api/dependencies")
+if deps.get("mode") != "appimage" or not deps.get("installable"):
+    raise SystemExit(f"dependências não instaláveis no AppImage: {deps.get('mode')} installable={deps.get('installable')}")
+piper=next((t for t in deps.get("tools",[]) if t["id"]=="pipertts"), None)
+if not piper or piper.get("status") not in ("installed","embedded"):
+    print("ui health OK (jobs pulados: pipertts não instalado; use --deps-only)")
+    raise SystemExit(0)
 first=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"primeiro job da UI","language":"pt"},"advanced":""})
 second=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"segundo job da UI","language":"pt"},"advanced":""})
 queued=req("GET",f"/api/jobs/{second['id']}")
@@ -351,15 +365,29 @@ main() {
   "$PYTHON" - "$LOGS/info.json" <<'PY'
 import json,sys
 d=json.load(open(sys.argv[1]))
-bad=[t["id"] for t in d.get("tools",[]) if not t.get("present") or not t.get("models_present")]
-if bad:
-    raise SystemExit("ferramentas/pesos ausentes: "+", ".join(bad))
-print("info: todas as ferramentas e pesos OK")
+if d.get("mode") != "appimage" or d.get("embedded") is not False or d.get("installable") is not True:
+    raise SystemExit(f"AppImage não é a casca esperada: {d}")
+present=[t["id"] for t in d.get("tools",[]) if t.get("present") and t.get("models_present")]
+print("info: casca OK; ferramentas completas instaladas:", ", ".join(present) or "nenhuma")
 PY
+
+  if [ "$DEPS_ONLY" = "1" ]; then
+    mkdir -p "$STATE"
+    AIGAMETOOLS_DATA_DIR="$STATE" "$APPIMAGE" deps install pipertts --parts runtime,models
+    AIGAMETOOLS_DATA_DIR="$STATE" "$APPIMAGE" deps install meshtools --parts runtime
+    exit 0
+  fi
+
+  if [ "$SHELL_ONLY" = "1" ]; then
+    run_ui
+    log "resumo"
+    cat "$TESTS/summary.txt"
+    exit 0
+  fi
 
   for tool in acestepmusic fluximage mosssfx skintokensrig trellis2model meshtools; do
     if "$APPIMAGE" run "$tool" schema >/dev/null 2>&1; then :; else
-      printf 'warning: schema de %s falhou\n' "$tool" >&2
+      printf 'warning: schema de %s falhou (runtime não instalado?)\n' "$tool" >&2
     fi
   done
 

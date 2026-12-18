@@ -319,6 +319,23 @@ class UITestCase(unittest.TestCase):
     def test_dependencies_appimage_embedded(self) -> None:
         deps = self.manager.dependencies
         old_mode = deps.mode
+        old_embedded = deps.embedded
+        deps.mode = "appimage"
+        deps.embedded = True
+        try:
+            status, data = self.request_json("GET", "/api/dependencies")
+        finally:
+            deps.mode = old_mode
+            deps.embedded = old_embedded
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["mode"], "appimage")
+        self.assertFalse(data["installable"])
+        self.assertTrue(all(item["status"] == "embedded" for item in data["tools"]))
+
+    def test_dependencies_appimage_shell_is_installable(self) -> None:
+        deps = self.manager.dependencies
+        old_mode = deps.mode
         deps.mode = "appimage"
         try:
             status, data = self.request_json("GET", "/api/dependencies")
@@ -327,7 +344,9 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200, data)
         data = cast(dict[str, Any], data)
         self.assertEqual(data["mode"], "appimage")
-        self.assertTrue(all(item["status"] == "embedded" for item in data["tools"]))
+        self.assertTrue(data["installable"])
+        self.assertFalse(data["embedded"])
+        self.assertEqual(data["queue"], [])
 
     def test_dependencies_token_required(self) -> None:
         status, data = self.request_json(
@@ -337,6 +356,99 @@ class UITestCase(unittest.TestCase):
         )
         self.assertEqual(status, 400, data)
         self.assertIn("token", str(data.get("error", "")).lower())
+
+    def test_dependencies_queue_pause_resume_cancel(self) -> None:
+        deps = self.manager.dependencies
+        old = {
+            "manifest_path": deps.manifest_path,
+            "manifest": deps._manifest,
+            "recipes_dir": deps.recipes_dir,
+            "assets_dir": deps.assets_dir,
+            "data_dir": deps.data_dir,
+            "runtimes_dir": deps.runtimes_dir,
+            "log_dir": deps.log_dir,
+            "cancel_file": deps.cancel_file,
+            "state_path": deps.state_path,
+        }
+        base = tempfile.mkdtemp(prefix="deps-queue-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "data"
+            runtimes = data / "runtimes"
+            recipes = Path(base) / "recipes"
+            assets = Path(base) / "installers"
+            recipes.mkdir(parents=True)
+            (assets / "common").mkdir(parents=True)
+            (recipes / "fake-runtime.sh").write_text(
+                "#!/usr/bin/env bash\nset -euo pipefail\n"
+                'mkdir -p "$TARGET/usr/bin"\n'
+                'printf x > "$TARGET/usr/bin/faketool"\n'
+                "sleep 30\n",
+                encoding="utf-8",
+            )
+            manifest = {
+                "tools": {
+                    "faketool": {
+                        "label": "Fake",
+                        "runtime": {
+                            "label": "Runtime fake",
+                            "size": 10,
+                            "recipe": "fake-runtime.sh",
+                            "target": "runtimes/faketool",
+                            "required": ["usr/bin/faketool"],
+                        },
+                        "models": None,
+                        "assets": [],
+                    }
+                }
+            }
+            manifest_path = Path(base) / "dependencies.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            deps.manifest_path = str(manifest_path)
+            deps._manifest = manifest
+            deps.recipes_dir = str(recipes)
+            deps.assets_dir = str(assets)
+            deps.data_dir = str(data)
+            deps.runtimes_dir = str(runtimes)
+            deps.log_dir = os.path.join(base, "logs")
+            deps.cancel_file = os.path.join(base, "setup", "cancel")
+            deps.state_path = os.path.join(base, "setup", "state.json")
+            os.makedirs(deps.log_dir, exist_ok=True)
+
+            def wait_for(predicate, timeout: float = 20.0) -> bool:
+                deadline = time.time() + timeout
+                while time.time() < deadline:
+                    if predicate():
+                        return True
+                    time.sleep(0.05)
+                return False
+
+            deps.start_install("faketool", "runtime", None, False)
+            self.assertTrue(
+                wait_for(lambda: deps.active and deps.active.get("status") == "running")
+            )
+            deps.pause("faketool")
+            self.assertEqual((deps.active or {}).get("status"), "paused")
+            deps.resume("faketool")
+            self.assertEqual((deps.active or {}).get("status"), "running")
+            deps.cancel("faketool")
+            self.assertTrue(wait_for(lambda: deps.active is None))
+            self.assertEqual(deps.history[0]["status"], "canceled")
+            self.assertFalse((runtimes / "faketool" / ".installed.json").exists())
+        finally:
+            try:
+                deps.stop()
+            except Exception:
+                pass
+            deps.manifest_path = old["manifest_path"]
+            deps._manifest = old["manifest"]
+            deps.recipes_dir = old["recipes_dir"]
+            deps.assets_dir = old["assets_dir"]
+            deps.data_dir = old["data_dir"]
+            deps.runtimes_dir = old["runtimes_dir"]
+            deps.log_dir = old["log_dir"]
+            deps.cancel_file = old["cancel_file"]
+            deps.state_path = old["state_path"]
+            shutil.rmtree(base, ignore_errors=True)
 
     def test_static_and_tools(self) -> None:
         status, body, headers = self.request("GET", "/")

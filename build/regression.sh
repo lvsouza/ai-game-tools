@@ -48,10 +48,8 @@ fi
 
 mkdir -p "$REG_DIR"
 
-# Metrics snapshot. du -sb double-counts hardlinks shared between tools, but the
-# same rule applied to baseline and current keeps the diff meaningful. The
-# AppDir total counts shared blocks once (its own tree), so it is the honest
-# number for the final package.
+# Metrics snapshot for the shell AppImage: AppDir and final AppImage size.
+# Runtimes/weights live in the user data dir and are not part of the artifact.
 collect() {
   local out="$1"
   local appimage="${APPIMAGE_OVERRIDE:-$APPIMAGE_DEFAULT}"
@@ -60,14 +58,6 @@ import json, os, subprocess, sys, datetime
 
 root, out, appimage = sys.argv[1], sys.argv[2], sys.argv[3]
 build = os.path.join(root, ".build-aigametools")
-tools = {
-    "acestepmusic": "acestepmusic",
-    "fluximage": "fluximage",
-    "mosssfx": "mosssfx",
-    "pipertts": "pipertts",
-    "skintokensrig": "skintokensrig",
-    "trellis2model": "trellis2model",
-}
 
 def du_bytes(path: str) -> int | None:
     if not os.path.isdir(path):
@@ -78,40 +68,15 @@ def du_bytes(path: str) -> int | None:
 def size_of(path: str) -> int | None:
     return os.path.getsize(path) if os.path.isfile(path) else None
 
-def human_bytes(v) -> int | None:
-    return int(v) if v is not None else None
-
 appdir = os.path.join(build, "AppDir")
 appdir_bytes = du_bytes(appdir)
-
-tool_metrics = {}
-for tool, sub in tools.items():
-    payload = os.path.join(build, "tools", tool, "usr", "share", sub)
-    runtime = os.path.join(payload, "python")
-    models = os.path.join(payload, "models")
-    entry = {
-        "payload_bytes": du_bytes(payload),
-        "runtime_bytes": du_bytes(runtime),
-        "models_bytes": du_bytes(models),
-    }
-    site = None
-    if runtime and os.path.isdir(runtime):
-        lib = os.path.join(runtime, "lib")
-        if os.path.isdir(lib):
-            for name in sorted(os.listdir(lib)):
-                sp = os.path.join(lib, name, "site-packages")
-                if os.path.isdir(sp):
-                    site = sp
-                    break
-    entry["site_packages_bytes"] = du_bytes(site) if site else None
-    tool_metrics[tool] = entry
 
 metrics = {
     "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     "appdir_bytes": appdir_bytes,
     "appimage_bytes": size_of(appimage),
     "appimage_path": appimage if os.path.isfile(appimage) else None,
-    "tools": tool_metrics,
+    "tools": {},
 }
 with open(out, "w", encoding="utf-8") as fh:
     json.dump(metrics, fh, indent=1)
@@ -150,12 +115,5 @@ appdir_b, appdir_c = base.get("appdir_bytes"), cur.get("appdir_bytes")
 print(f"{'AppDir (total)':22} {human(appdir_b)} {human(appdir_c)} {human((appdir_c or 0)-(appdir_b or 0))}")
 img_b, img_c = base.get("appimage_bytes"), cur.get("appimage_bytes")
 print(f"{'AppImage':22} {human(img_b)} {human(img_c)} {human((img_c or 0)-(img_b or 0))}")
-print()
-for tool, entry in base.get("tools", {}).items():
-    c = cur.get("tools", {}).get(tool, {})
-    for key in ("payload_bytes", "runtime_bytes", "models_bytes", "site_packages_bytes"):
-        b, v = entry.get(key), c.get(key)
-        label = f"{tool}.{key.split('_')[0]}"
-        print(f"{label:22} {human(b)} {human(v)} {human((v or 0)-(b or 0))}")
 print()
 PY

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""On-demand runtime/model installer for the slim container.
+"""On-demand runtime/model installer for the slim container and AppImage shell.
 
-The AppImage embeds every runtime and weight and never uses this module. In the
-container, the web UI and the CLI call it to install only what the user chooses.
+Both the container and the slim AppImage use this module to install only what
+the user chooses. An old full/offline AppImage sets AIGAMETOOLS_EMBEDDED=1 and
+never installs anything.
 
 Recipes are small shell scripts under ``recipes/``. They receive a normalized
 asset directory with the project wrappers/patches and write only inside the
@@ -20,6 +21,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any, Iterator
@@ -141,13 +143,20 @@ def mode_from_env() -> str:
     return "container"
 
 
+def embedded_from_env() -> bool:
+    return os.environ.get("AIGAMETOOLS_EMBEDDED", "").strip() == "1"
+
+
 def status_payload(
     manifest: dict[str, Any],
     data_dir: Path,
     runtimes_dir: Path,
     mode: str,
     only: list[str] | None = None,
+    embedded: bool | None = None,
 ) -> dict[str, Any]:
+    if embedded is None:
+        embedded = embedded_from_env()
     tools = manifest.get("tools", {})
     selected = only or list(tools.keys())
     result: list[dict[str, Any]] = []
@@ -173,7 +182,7 @@ def status_payload(
             "status": "missing",
             "installed_size": 0,
             "total_size": 0,
-            "embedded": mode == "appimage",
+            "embedded": embedded,
         }
         statuses: list[str] = []
         for key in PART_KEYS:
@@ -182,7 +191,7 @@ def status_payload(
                 entry["parts"][key] = {"required": False, "status": "not-required"}
                 continue
             target = resolve_part_target(data_dir, runtimes_dir, part)
-            state = "embedded" if mode == "appimage" and target.exists() else part_status(part, target)
+            state = "embedded" if embedded and target.exists() else part_status(part, target)
             statuses.append(state)
             size = int(part.get("size") or 0)
             installed = target.exists()
@@ -206,7 +215,7 @@ def status_payload(
         if not statuses:
             entry["status"] = "not-required"
         elif all(state in ("installed", "embedded") for state in statuses):
-            entry["status"] = "embedded" if mode == "appimage" else "installed"
+            entry["status"] = "embedded" if embedded else "installed"
         elif any(state in ("installed", "embedded") for state in statuses):
             entry["status"] = "partial"
         else:
@@ -215,6 +224,8 @@ def status_payload(
     return {
         "ok": True,
         "mode": mode,
+        "embedded": embedded,
+        "installable": not embedded,
         "data_dir": str(data_dir),
         "runtimes_dir": str(runtimes_dir),
         "tools": result,
@@ -346,15 +357,22 @@ def recipe_env(
 ) -> dict[str, str]:
     target = resolve_target(data_dir, str(part_cfg.get("target") or ""))
     env = os.environ.copy()
+    cache = data_dir / "cache"
     env.update(
         {
             "PYTHONUNBUFFERED": "1",
             "PYTHONDONTWRITEBYTECODE": "1",
-            "AIGAMETOOLS_MODE": "container",
+            "AIGAMETOOLS_MODE": env.get("AIGAMETOOLS_MODE", "container"),
             "AIGAMETOOLS_DATA_DIR": str(data_dir),
             "AIGAMETOOLS_RUNTIMES_DIR": str(runtimes_dir),
             "AIGAMETOOLS_INSTALL_ASSETS": str(assets),
             "AIGAMETOOLS_COMMON_ASSETS": str(common),
+            "HF_HOME": str(cache / "hf"),
+            "HF_HUB_CACHE": str(cache / "hf" / "hub"),
+            "PIP_CACHE_DIR": str(cache / "pip"),
+            "UV_CACHE_DIR": str(cache / "uv"),
+            "XDG_CACHE_HOME": str(cache / "xdg"),
+            "TMPDIR": str(cache / "tmp"),
             "TOOL_ID": tool,
             "TOOL_LABEL": str(cfg.get("label") or tool),
             "PART": part,
@@ -384,15 +402,17 @@ class EventWriter:
     def __init__(self, enabled: bool) -> None:
         self.enabled = enabled
         self.started = time.time()
+        self.lock = threading.Lock()
 
     def emit(self, event: str, **payload: Any) -> None:
-        if self.enabled:
-            data = {"event": event, **payload}
-            print(json.dumps(data, ensure_ascii=False), flush=True)
-        elif event == "log":
-            print(payload.get("text", ""), flush=True)
-        elif event == "step":
-            print(f"==> {payload.get('name', '')}", flush=True)
+        with self.lock:
+            if self.enabled:
+                data = {"event": event, **payload}
+                print(json.dumps(data, ensure_ascii=False), flush=True)
+            elif event == "log":
+                print(payload.get("text", ""), flush=True)
+            elif event == "step":
+                print(f"==> {payload.get('name', '')}", flush=True)
 
     def log(self, text: str) -> None:
         if not text:
@@ -417,6 +437,28 @@ def stream_process(
         start_new_session=True,
     )
     assert proc.stdout is not None
+    stop_watch = threading.Event()
+
+    def request_stop() -> None:
+        try:
+            os.killpg(proc.pid, signal.SIGCONT)
+        except ProcessLookupError:
+            return
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+    def watch_cancel() -> None:
+        while not stop_watch.wait(1.0):
+            if cancel_file is not None and cancel_file.exists():
+                request_stop()
+                return
+
+    watcher = None
+    if cancel_file is not None:
+        watcher = threading.Thread(target=watch_cancel, name="aigametools-cancel", daemon=True)
+        watcher.start()
     try:
         for line in proc.stdout:
             text = line.rstrip("\n")
@@ -430,20 +472,23 @@ def stream_process(
                 except ValueError:
                     percent = None
                 writer.emit("progress", percent=percent, message=message.strip())
+            elif text.startswith("@@FILE "):
+                rest = text[7:].strip()
+                done, _, remainder = rest.partition(" ")
+                total, _, name = remainder.partition(" ")
+                writer.emit("file", done=done, total=total, name=name.strip())
             else:
                 writer.log(text)
             if cancel_file is not None and cancel_file.exists():
-                try:
-                    os.killpg(proc.pid, signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                request_stop()
+        proc.stdout.close()
         return proc.wait()
     finally:
+        stop_watch.set()
+        if proc.stdout is not None and not proc.stdout.closed:
+            proc.stdout.close()
         if proc.poll() is None:
-            try:
-                os.killpg(proc.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+            request_stop()
             try:
                 proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
@@ -567,6 +612,7 @@ def remove(
     data_dir: Path,
     runtimes_dir: Path,
     writer: EventWriter,
+    purge: bool = False,
 ) -> dict[str, Any]:
     cfg = tool_config(manifest, tool)
     parts = requested_parts(cfg, parts_arg)
@@ -590,7 +636,15 @@ def remove(
                     target.unlink()
             mark_removed(data_dir, tool, part)
             removed.append({"part": part, "target": str(target)})
-    return {"tool": tool, "parts": removed, "status": "removed"}
+        if purge:
+            for extra in (data_dir / "cache" / "installers" / tool, data_dir / "cache" / tool):
+                if extra.is_symlink():
+                    extra.unlink()
+                elif extra.is_dir():
+                    shutil.rmtree(extra, ignore_errors=True)
+                elif extra.exists():
+                    extra.unlink()
+    return {"tool": tool, "parts": removed, "status": "removed", "purged": purge}
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -624,6 +678,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     rem = sub.add_parser("remove")
     rem.add_argument("tool")
     rem.add_argument("--parts", default="all")
+    rem.add_argument("--purge", action="store_true", help="remover também caches da ferramenta")
     rem.add_argument("--json", action="store_true")
 
     return parser.parse_args(argv)
@@ -656,8 +711,8 @@ def main(argv: list[str] | None = None) -> int:
             payload = status_payload(manifest, data_dir, runtimes_dir, mode, list(args.tools) or None)
             print(json.dumps(payload, indent=1 if not args.json else None, ensure_ascii=False))
             return 0
-        if mode == "appimage":
-            raise RuntimeError("o AppImage é offline e já inclui todas as dependências")
+        if mode == "appimage" and embedded_from_env():
+            raise RuntimeError("este AppImage é offline e já inclui todas as dependências")
         if args.command == "install":
             writer.emit("start", tool=args.tool, data_dir=str(data_dir))
             token = args.token or os.environ.get("HF_TOKEN") or None
@@ -671,7 +726,9 @@ def main(argv: list[str] | None = None) -> int:
             writer.emit("done", **result)
             return 0
         if args.command == "remove":
-            result = remove(manifest, args.tool, args.parts, data_dir, runtimes_dir, writer)
+            result = remove(
+                manifest, args.tool, args.parts, data_dir, runtimes_dir, writer, args.purge
+            )
             if args.json and not args.events:
                 print(json.dumps(result, indent=1, ensure_ascii=False))
             writer.emit("done", **result)

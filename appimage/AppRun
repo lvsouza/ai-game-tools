@@ -4,5 +4,6 @@ set -eu
 HERE="$(dirname "$(readlink -f "$0")")"
 export AIGAMETOOLS_BUNDLE="$HERE"
 export AIGAMETOOLS_APPIMAGE="${APPIMAGE:-}"
+export AIGAMETOOLS_MODE="${AIGAMETOOLS_MODE:-appimage}"
 
 exec "$HERE/usr/bin/aigametools" "$@"

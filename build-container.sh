@@ -37,7 +37,7 @@ montado em .build-aigametools/slim-context com:
   installers/  apenas wrappers/patches/docs nossos
 
 Compile o frontend antes: (cd src/ui/web && npm ci && npm run build)
-O AppImage continua sendo o artefato completo/offline: ./build-appimage.sh.
+O AppImage segue o mesmo modelo slim: ./build-appimage.sh.
 EOF
 }
 
@@ -53,7 +53,7 @@ while [ $# -gt 0 ]; do
     --dev-logs) DEV_MODE="logs"; shift ;;
     --runtimes)
       printf 'error: --runtimes foi removido; o container é slim por padrão e baixa tudo pela UI.\n' >&2
-      printf '       Para o artefato completo/offline use ./build-appimage.sh.\n' >&2
+      printf '       Para a casca executável no host use ./build-appimage.sh.\n' >&2
       exit 2
       ;;
     -h|--help) usage; exit 0 ;;

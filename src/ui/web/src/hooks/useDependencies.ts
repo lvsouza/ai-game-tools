@@ -13,6 +13,8 @@ export interface DependencyActions {
   ) => Promise<DependenciesStatus>;
   remove: (id: string, parts?: string | string[]) => Promise<DependenciesStatus>;
   cancel: (id: string) => Promise<DependenciesStatus>;
+  pause: (id: string) => Promise<DependenciesStatus>;
+  resume: (id: string) => Promise<DependenciesStatus>;
 }
 
 export function useDependencies(enabled: boolean): DependencyActions {
@@ -82,5 +84,19 @@ export function useDependencies(enabled: boolean): DependencyActions {
     return data;
   }, []);
 
-  return { status, loading, error, refresh, install, remove, cancel };
+  const pause = useCallback(async (id: string) => {
+    const data = await api.pauseDependency(id);
+    setStatus(data);
+    setError(null);
+    return data;
+  }, []);
+
+  const resume = useCallback(async (id: string) => {
+    const data = await api.resumeDependency(id);
+    setStatus(data);
+    setError(null);
+    return data;
+  }, []);
+
+  return { status, loading, error, refresh, install, remove, cancel, pause, resume };
 }

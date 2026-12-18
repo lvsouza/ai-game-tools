@@ -187,24 +187,45 @@ export interface DependencyOperation {
   kind: "install" | "remove" | string;
   tool: string;
   parts: string[];
-  status: "queued" | "running" | "done" | "error" | "canceled";
+  status:
+    | "queued"
+    | "running"
+    | "paused"
+    | "done"
+    | "error"
+    | "canceled"
+    | "interrupted";
   progress: number;
+  bytes_done?: number;
+  bytes_total?: number;
+  speed?: number;
+  eta?: number | null;
   step: string;
+  file?: string | null;
+  file_done?: number;
+  file_total?: number;
   logs: string[];
+  log_seq?: number;
   error: string | null;
+  created?: string;
   started: string;
   finished: string | null;
   cancel_requested?: boolean;
+  paused?: boolean;
   log_path?: string;
 }
 
 export interface DependenciesStatus {
   ok: boolean;
   mode: "container" | "appimage" | string;
+  embedded?: boolean;
+  installable?: boolean;
   data_dir: string;
   runtimes_dir: string;
   tools: DependencyTool[];
   active: DependencyOperation | null;
+  queue?: DependencyOperation[];
+  history?: DependencyOperation[];
   canceled?: boolean;
 }
 
@@ -212,6 +233,8 @@ export interface HealthInfo {
   ok: boolean;
   time: string;
   mode?: string;
+  embedded?: boolean;
+  installable?: boolean;
   version?: string;
   workspace?: string;
   uploads_dir?: string;
@@ -219,7 +242,13 @@ export interface HealthInfo {
   data_dir?: string;
   runtimes_dir?: string;
   tools_count?: number;
-  dependencies?: { total: number; installed: number; missing: number; active: number };
+  dependencies?: {
+    total: number;
+    installed: number;
+    missing: number;
+    active: number;
+    queued?: number;
+  };
   disk?: { total: number; used: number; free: number } | null;
   device?: { gpu: boolean; kfd: boolean; dri: boolean; gpu_arch: string };
 }

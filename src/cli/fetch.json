@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Fontes de pesos para o modo container. O AppImage embute tudo e não usa este arquivo.",
+  "description": "Fontes de pesos do fluxo legado de fetch (container e AppImage casca).",
   "tools": {
     "fluximage": {
       "kind": "files",
