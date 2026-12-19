@@ -10,6 +10,17 @@ import {
 } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import {
+  DEFAULT_LOCALE,
+  detectBrowserLocale,
+  normalizeLocale,
+  readStoredLocale,
+  storeLocale,
+  translate,
+  type Locale,
+  type LocaleParams,
+} from "../i18n";
+import { applyToolsOverlay, type ToolsLocalizationOverlay } from "../i18n/tools";
 import type {
   DependenciesStatus,
   FileMeta,
@@ -96,7 +107,7 @@ interface WorkspaceContextValue {
   cancelOperation: (opId: string) => Promise<DependenciesStatus>;
   pauseDependency: (id: string) => Promise<DependenciesStatus>;
   resumeDependency: (id: string) => Promise<DependenciesStatus>;
-  /** null enquanto o primeiro status ainda não chegou (não filtra ferramentas). */
+  /** null until the first status arrives (does not filter tools). */
   toolReadiness: Record<string, boolean> | null;
   isToolReady: (toolId: string) => boolean;
   localaiReady: boolean;
@@ -110,6 +121,12 @@ interface WorkspaceContextValue {
   toasts: ToastItem[];
   toast: (message: string, kind?: ToastItem["kind"]) => void;
   dismissToast: (id: number) => void;
+
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: (key: string, params?: LocaleParams) => string;
+  onboardingOpen: boolean;
+  suggestedLocale: Locale | null;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -170,9 +187,52 @@ function writeStorage(key: string, value: string) {
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<ToolsConfig | null>(null);
+  const [baseConfig, setBaseConfig] = useState<ToolsConfig | null>(null);
+  const [toolsOverlay, setToolsOverlay] = useState<ToolsLocalizationOverlay | null>(null);
+  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale() ?? DEFAULT_LOCALE);
+  const [languageChosen, setLanguageChosen] = useState<boolean>(
+    () => readStoredLocale() !== null
+  );
+  const [suggestedLocale] = useState<Locale | null>(() => detectBrowserLocale());
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [configError, setConfigError] = useState<string | null>(null);
+
+  const config = useMemo(
+    () => (baseConfig ? applyToolsOverlay(baseConfig, toolsOverlay, locale) : null),
+    [baseConfig, toolsOverlay, locale]
+  );
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next);
+    storeLocale(next);
+    setLanguageChosen(true);
+    void api.updateUiState({ language: next }).catch(() => undefined);
+  }, []);
+
+  const t = useCallback(
+    (key: string, params?: LocaleParams) => translate(locale, key, params),
+    [locale]
+  );
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
+
+  useEffect(() => {
+    if (locale !== "pt-BR" || toolsOverlay) return;
+    let alive = true;
+    fetch("/tools.pt-BR.json")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (alive && data && typeof data === "object") {
+          setToolsOverlay(data as ToolsLocalizationOverlay);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [locale, toolsOverlay]);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -249,8 +309,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const data = await api.getTools();
         const uiState = await api.getUiState().catch(() => null);
         if (!alive) return;
-        setConfig(data);
+        setBaseConfig(data);
         if (uiState) {
+          const serverLocale = normalizeLocale(uiState.language);
+          if (serverLocale) {
+            setLocaleState(serverLocale);
+            storeLocale(serverLocale);
+            setLanguageChosen(true);
+          } else if (readStoredLocale()) {
+            setLanguageChosen(true);
+            void api
+              .updateUiState({ language: readStoredLocale() as Locale })
+              .catch(() => undefined);
+          }
           setConfigOpen(uiState.sidebars.config);
           setAssetsOpen(uiState.sidebars.assets);
           setRandomSeeds(uiState.random_seed || {});
@@ -537,25 +608,27 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           return reverted;
         });
         toast(
-          `Falha ao favoritar job: ${error instanceof Error ? error.message : error}`,
+          t("Failed to favorite job: {error}", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
           "error"
         );
       });
     },
-    [favorites, toast]
+    [favorites, t, toast]
   );
 
   const cancelJob = useCallback(
     async (jobId: string) => {
       try {
         await api.cancelJob(jobId);
-        toast("Cancelamento solicitado.", "info");
+        toast(t("Cancellation requested."), "info");
         await refreshJobs();
       } catch (error) {
         toast(error instanceof Error ? error.message : String(error), "error");
       }
     },
-    [refreshJobs, toast]
+    [refreshJobs, t, toast]
   );
 
   const deleteJob = useCallback(
@@ -579,17 +652,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setFormRestoring(false);
         }
         await refreshJobs();
-        toast("Job removido.", "ok");
+        toast(t("Job removed."), "ok");
         return true;
       } catch (error) {
         toast(
-          `Falha ao remover job: ${error instanceof Error ? error.message : error}`,
+          t("Failed to remove job: {error}", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
           "error"
         );
         return false;
       }
     },
-    [formJobId, refreshJobs, selectedJobId, toast]
+    [formJobId, refreshJobs, selectedJobId, t, toast]
   );
 
   const getFile = useCallback((id: string, field: string) => filesRef[id]?.[field], [filesRef]);
@@ -658,7 +733,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           const response = await fetch(url);
           if (!response.ok) {
             throw new Error(
-              `falha ao carregar ${field.label || field.name} (HTTP ${response.status})`
+              t("Failed to load {field} (HTTP {status})", {
+                field: field.label || field.name,
+                status: response.status,
+              })
             );
           }
           const blob = await response.blob();
@@ -704,12 +782,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         setFormRestoring(false);
         setFormJobId(null);
         toast(
-          `Falha ao restaurar parâmetros do asset: ${error instanceof Error ? error.message : error}`,
+          t("Failed to restore asset parameters: {error}", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
           "error"
         );
       }
     },
-    [jobs, toast]
+    [jobs, t, toast]
   );
 
   const selectJob = useCallback(
@@ -951,6 +1031,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     navigate,
   ]);
 
+  const onboardingOpen = !loadingConfig && !languageChosen;
+
   const value = useMemo<WorkspaceContextValue>(
     () => ({
       config,
@@ -1011,6 +1093,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toasts,
       toast,
       dismissToast,
+      locale,
+      setLocale,
+      t,
+      onboardingOpen,
+      suggestedLocale,
     }),
     [
       config,
@@ -1069,6 +1156,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       toasts,
       toast,
       dismissToast,
+      locale,
+      setLocale,
+      t,
+      onboardingOpen,
+      suggestedLocale,
     ]
   );
 
@@ -1077,7 +1169,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
 export function useWorkspace(): WorkspaceContextValue {
   const context = useContext(WorkspaceContext);
-  if (!context) throw new Error("useWorkspace deve ser usado dentro de WorkspaceProvider");
+  if (!context) throw new Error("useWorkspace must be used inside WorkspaceProvider");
   return context;
 }
 

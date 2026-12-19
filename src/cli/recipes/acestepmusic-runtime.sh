@@ -9,7 +9,7 @@ SRC="$TARGET/usr/share/acestepmusic/src"
 PY="$TARGET/usr/share/acestepmusic/python"
 CONSTRAINTS="$COMMON_ASSETS/constraints-common.txt"
 
-step "ACE-Step: dependências do sistema"
+step "ACE-Step: system dependencies"
 apt_install git curl ca-certificates build-essential pkg-config tar gzip xz-utils \
   libsndfile1 ffmpeg libgomp1 python3 python3-venv
 
@@ -27,8 +27,8 @@ step "ACE-Step: PyTorch CPU 2.14.0"
   --extra-index-url https://pypi.org/simple \
   "torch==2.14.0+cpu"
 
-step "ACE-Step: dependências Python"
-[ -f "$CONSTRAINTS" ] || die "constraints-common.txt ausente"
+step "ACE-Step: Python dependencies"
+[ -f "$CONSTRAINTS" ] || die "constraints-common.txt missing"
 "$PY/bin/python3" -m pip install --no-cache-dir -c "$CONSTRAINTS" \
   "transformers>=4.51.0,<4.58.0" "diffusers" "matplotlib>=3.7.5" \
   "scipy>=1.10.1" "soundfile>=0.13.1" "loguru>=0.7.3" "einops>=0.8.1" \
@@ -40,7 +40,7 @@ step "ACE-Step: dependências Python"
   "pywavelets>=1.9.0" "xxhash" "pyyaml" "setuptools>=77,<81" "imageio-ffmpeg"
 "$PY/bin/python3" -m pip uninstall -y -q gradio gradio_client >/dev/null 2>&1 || true
 
-step "ACE-Step: código upstream @ $ACESTEP_COMMIT"
+step "ACE-Step: upstream code @ $ACESTEP_COMMIT"
 if [ ! -d "$SRC/.git" ]; then
   rm -rf "$SRC"
   git clone --quiet https://github.com/ACE-Music/ACE-Step-1.5.git "$SRC"
@@ -64,4 +64,4 @@ install_wrapper "$TARGET/usr/bin/acestepmusic"
 cp -a "$ASSETS/acestepmusic/schema.json" "$TARGET/usr/share/acestepmusic/schema.json"
 mkdir -p "$TARGET/usr/share/acestepmusic/docs"
 cp -a "$ASSETS/acestepmusic/docs/." "$TARGET/usr/share/acestepmusic/docs/"
-progress 100 "runtime instalado"
+progress 100 "runtime installed"

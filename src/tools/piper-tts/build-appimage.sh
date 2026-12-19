@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 #
-# build-appimage.sh - Gera o AppImage do pipertts com vozes embutidas.
+# build-appimage.sh - Build the pipertts AppImage with embedded voices.
 #
-# O AppImage embute um CPython portátil + o pacote piper-tts (que já inclui o
-# espeak-ng), permitindo usar as vozes atuais do HuggingFace. O catálogo de
-# vozes é gerado a partir do voices.json oficial.
+# The AppImage embeds a portable CPython + the piper-tts package (which already
+# includes espeak-ng), allowing the current HuggingFace voices to be used. The
+# voice catalog is generated from the official voices.json.
 #
-# Uso:
+# Usage:
 #   ./build-appimage.sh
 #
-# Variáveis opcionais:
-#   PIPER_ARCH         x86_64 | aarch64 (padrão: detectado)
-#   PIPER_TTS_VERSION  versão do pacote piper-tts (padrão: 1.9.0)
-#   PYTHON_VERSION     versão do CPython portátil (padrão: 3.12.16)
-#   PYTHON_BUILD_TAG   tag do python-build-standalone (padrão: 20261201)
-#   PIPER_MODELS       lista "pais|idioma|voz|qualidade" (padrão: pt_BR cadu + en_US hfc_female)
+# Optional variables:
+#   PIPER_ARCH         x86_64 | aarch64 (default: detected)
+#   PIPER_TTS_VERSION  piper-tts package version (default: 1.9.0)
+#   PYTHON_VERSION     portable CPython version (default: 3.12.16)
+#   PYTHON_BUILD_TAG   python-build-standalone tag (default: 20261201)
+#   PIPER_MODELS       "country|language|voice|quality" list (default: pt_BR cadu + en_US hfc_female)
 #
 set -euo pipefail
 
@@ -75,7 +75,7 @@ log() {
 }
 
 die() {
-    printf 'erro: %s\n' "$*" >&2
+    printf 'error: %s\n' "$*" >&2
     exit 1
 }
 
@@ -94,7 +94,7 @@ download() {
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O "$dest.part" "$url"
     else
-        die "é necessário curl ou wget"
+        die "curl or wget is required"
     fi
 
     mv "$dest.part" "$dest"
@@ -110,24 +110,24 @@ check_deps() {
     command -v curl >/dev/null 2>&1 || command -v wget >/dev/null 2>&1 || missing+=("curl|wget")
 
     if (( ${#missing[@]} > 0 )); then
-        die "dependências ausentes: ${missing[*]}"
+        die "missing dependencies: ${missing[*]}"
     fi
 
     case "$PIPER_ARCH" in
         x86_64|aarch64) ;;
-        *) die "arquitetura '$PIPER_ARCH' não suportada (use x86_64 ou aarch64)" ;;
+        *) die "architecture '$PIPER_ARCH' not supported (use x86_64 or aarch64)" ;;
     esac
 }
 
 fetch_models() {
-    log "baixando vozes embutidas"
+    log "downloading embedded voices"
     local model country language voice quality id ext url
 
     for model in $PIPER_MODELS; do
         IFS='|' read -r country language voice quality <<< "$model"
 
         [[ -n "${country:-}" && -n "${language:-}" && -n "${voice:-}" && -n "${quality:-}" ]] \
-            || die "PIPER_MODELS inválido: '$model' (use pais|idioma|voz|qualidade)"
+            || die "invalid PIPER_MODELS: '$model' (use country|language|voice|quality)"
 
         id="${language}-${voice}-${quality}"
 
@@ -139,7 +139,7 @@ fetch_models() {
 }
 
 fetch_catalog() {
-    log "gerando catálogo de vozes"
+    log "generating voice catalog"
     download "$VOICES_JSON_URL" "$BUILD_DIR/voices.json"
 
     python3 - "$BUILD_DIR/voices.json" > "$BUILD_DIR/catalog.tsv" <<'PY'
@@ -175,11 +175,11 @@ for row in sorted(rows):
     print(row)
 PY
 
-    [[ -s "$BUILD_DIR/catalog.tsv" ]] || die "catálogo gerado está vazio"
+    [[ -s "$BUILD_DIR/catalog.tsv" ]] || die "generated catalog is empty"
 }
 
 prepare_python_runtime() {
-    log "preparando CPython portátil ${PYTHON_VERSION}"
+    log "preparing portable CPython ${PYTHON_VERSION}"
     local tarball="$BUILD_DIR/python-${PYTHON_VERSION}-${PYTHON_BUILD_TAG}-${PYTHON_RELEASE_ARCH}.tar.gz"
 
     download "$PYTHON_URL" "$tarball"
@@ -190,11 +190,11 @@ prepare_python_runtime() {
         tar -xzf "$tarball" --strip-components=1 -C "$PYTHON_RUNTIME_DIR"
     fi
 
-    [[ -x "$PYTHON_RUNTIME_DIR/bin/python3" ]] || die "não foi possível extrair o CPython portátil"
+    [[ -x "$PYTHON_RUNTIME_DIR/bin/python3" ]] || die "could not extract the portable CPython"
 }
 
 prepare_pylib() {
-    log "instalando piper-tts ${PIPER_TTS_VERSION}"
+    log "installing piper-tts ${PIPER_TTS_VERSION}"
     local py="$PYTHON_RUNTIME_DIR/bin/python3"
 
     if [[ ! -d "$PYLIB_DIR/piper_tts" ]]; then
@@ -218,14 +218,14 @@ prepare_pylib() {
 
     PYTHONPATH="$PYLIB_DIR" PYTHONDONTWRITEBYTECODE=1 \
         "$py" -c 'import piper_tts, onnxruntime' \
-        || die "falha ao validar a instalação do piper-tts"
+        || die "failed to validate the piper-tts installation"
 
     PYTHONPATH="$PYLIB_DIR" PYTHONDONTWRITEBYTECODE=1 \
         "$py" -c 'import importlib.metadata as m; print("piper-tts", m.version("piper-tts"))'
 }
 
 assemble_appdir() {
-    log "montando AppDir"
+    log "assembling AppDir"
     rm -rf "$APPDIR"
 
     mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/pipertts/voices"
@@ -258,18 +258,18 @@ build_appimage() {
         log "skipping AppImage (SKIP_APPIMAGE=1)"
         return 0
     fi
-    log "baixando appimagetool"
+    log "downloading appimagetool"
     download "$APPIMAGETOOL_URL" "$APPIMAGETOOL"
     chmod +x "$APPIMAGETOOL"
 
-    log "gerando $OUTPUT"
+    log "building $OUTPUT"
     rm -f "$OUTPUT"
 
     ARCH="$APPIMAGE_ARCH" "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream "$APPDIR" "$OUTPUT"
 
     chmod +x "$OUTPUT"
-    log "pronto: $OUTPUT"
-    printf 'tamanho: %s\n' "$(du -h "$OUTPUT" | awk '{print $1}')"
+    log "done: $OUTPUT"
+    printf 'size: %s\n' "$(du -h "$OUTPUT" | awk '{print $1}')"
 }
 
 main() {

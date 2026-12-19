@@ -1,11 +1,11 @@
-"""Backend compartilhado para o MOSS-SoundEffect v2.0 em ROCm (gfx1102).
+"""Shared backend for MOSS-SoundEffect v2.0 on ROCm (gfx1102).
 
-Objetivo: caber em 8 GB de VRAM sem perder qualidade.
-- O DiT e carregado em CPU e convertido para bf16 (o codigo upstream nao faz
-  esse cast e acabaria usando ~5.7 GB so de pesos em fp32).
-- O encoder de texto (Qwen3, bf16) e o VAE (fp32, para qualidade) ficam na RAM
-  e so vao para a GPU na fase em que sao usados (CPU offload do diffsynth).
-- Pico de VRAM fica em ~3-4 GB, deixando folga no RX 7600 de 8 GB.
+Goal: fit in 8 GB of VRAM without losing quality.
+- The DiT is loaded on CPU and converted to bf16 (the upstream code does not do
+  this cast and would end up using ~5.7 GB just for fp32 weights).
+- The text encoder (Qwen3, bf16) and the VAE (fp32, for quality) stay in RAM
+  and only move to the GPU during the phase where they are used (diffsynth CPU offload).
+- VRAM peak stays around ~3-4 GB, leaving headroom on the 8 GB RX 7600.
 """
 
 import math
@@ -26,7 +26,7 @@ MAX_INFERENCE_SECONDS = int(os.environ.get("MAX_INFERENCE_SECONDS", "30"))
 OUTPUT_DIR = os.environ.get("OUTPUT_DIR", "/data/outputs")
 NORMALIZE = os.environ.get("NORMALIZE", "1") not in ("0", "false", "no")
 NORMALIZE_DBFS = float(os.environ.get("NORMALIZE_DBFS", "-1.0"))
-# No ROCm o decode do VAE na GPU (MIOpen) gera artefatos/NaN; CPU/float32 é estável.
+# On ROCm the GPU VAE decode (MIOpen) produces artifacts/NaN; CPU/float32 is stable.
 CPU_VAE_ENV = os.environ.get("CPU_VAE", "")
 
 _DTYPE_MAP = {
@@ -111,11 +111,11 @@ def _cast_floating(module, dtype):
 
 
 def _use_cpu_vae(engine):
-    """Mantem o DAC VAE na CPU em float32.
+    """Keep the DAC VAE on CPU in float32.
 
-    No ROCm o decode do VAE na GPU usa um solver generico do MIOpen, fica ~20x
-    mais lento e produz artefatos/NaN. Decodificar na CPU e estavel e barato
-    (acontece uma vez por geracao).
+    On ROCm the GPU VAE decode uses a generic MIOpen solver, is ~20x
+    slower and produces artifacts/NaN. Decoding on CPU is stable and cheap
+    (happens once per generation).
     """
     if getattr(engine, "_cpu_vae_configured", False):
         return
@@ -155,20 +155,20 @@ def load_pipeline(force_reload=False):
     print(f"[backend] Carregando {MODEL_ID} (device={device}, dtype={dtype}) ...", file=sys.stderr, flush=True)
     from moss_soundeffect_v2 import MossSoundEffectPipeline
 
-    # Carrega tudo na CPU para nunca estourar a VRAM durante o startup.
+    # Load everything on CPU so VRAM never overflows during startup.
     pipe = MossSoundEffectPipeline.from_pretrained(
         MODEL_ID,
         torch_dtype=dtype,
         device="cpu",
     )
 
-    # O DiT e materializado em fp32 pelo upstream; converte para o dtype alvo.
+    # The DiT is materialized in fp32 by upstream; convert it to the target dtype.
     _cast_floating(pipe.engine.dit, dtype)
-    # O Qwen3 ja vem em bf16 (dtype nativo; nao aumentar para fp32).
-    # O VAE fica em fp32 de proposito (qualidade de decode).
+    # Qwen3 already comes in bf16 (native dtype; do not raise to fp32).
+    # The VAE stays in fp32 on purpose (decode quality).
 
     if device.type == "cuda":
-        # Só o componente em uso vai para a GPU; o resto fica na RAM.
+        # Only the component in use goes to the GPU; the rest stays in RAM.
         pipe.engine.vram_management_enabled = True
 
     pipe.engine.device = device

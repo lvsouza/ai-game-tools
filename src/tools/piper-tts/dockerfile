@@ -1,14 +1,14 @@
 FROM python:3.10-slim
 
 # -------------------------
-# Configuração do Piper
+# Piper configuration
 # -------------------------
 ENV PIPER_VERSION=2023.11.14-2
 ENV PIPER_ARCH=x86_64
 ENV PIPER_URL=https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION}/piper_linux_${PIPER_ARCH}.tar.gz
 
 # -------------------------
-# Modelos (CUSTOMIZÁVEL)
+# Models (CUSTOMIZABLE)
 # Formato:
 # country|language|voice|quality
 # -------------------------
@@ -19,7 +19,7 @@ pt|pt_BR|cadu|medium\
 "
 
 # -------------------------
-# Dependências
+# Dependencies
 # -------------------------
 RUN apt-get update && apt-get install -y \
     ca-certificates \
@@ -30,7 +30,7 @@ RUN apt-get update && apt-get install -y \
 WORKDIR /app
 
 # -------------------------
-# Instala Piper
+# Install Piper
 # -------------------------
 RUN wget -O /tmp/piper.tar.gz ${PIPER_URL} && \
     tar -xvf /tmp/piper.tar.gz -C /tmp && \
@@ -42,12 +42,12 @@ RUN wget -O /tmp/piper.tar.gz ${PIPER_URL} && \
     rm -rf /tmp/piper /tmp/piper.tar.gz
 
 # -------------------------
-# Diretórios
+# Directories
 # -------------------------
 RUN mkdir -p /app/voices
 
 # -------------------------
-# Download dos modelos
+# Download the models
 # -------------------------
 RUN set -eux; \
     BASE_URL="https://huggingface.co/rhasspy/piper-voices/resolve/main"; \
@@ -74,13 +74,13 @@ RUN set -eux; \
         fi; \
     done
 # -------------------------
-# Código
+# Code
 # -------------------------
 COPY main.py ./main.py
 COPY voice_manager.py ./voice_manager.py
 
 # -------------------------
-# Execução (API agora)
+# Run (API for now)
 # -------------------------
 RUN pip install fastapi uvicorn
 

@@ -28,7 +28,7 @@ function isAudioFile(field: ToolField, filename?: string): boolean {
   return filename ? AUDIO_EXT.test(filename) : false;
 }
 
-/** Payload customizado de um asset arrastado do painel de Assets. */
+/** Custom payload for an asset dragged from the Assets panel. */
 export const ASSET_DRAG_TYPE = "application/x-aigametools-asset";
 
 interface AssetDragPayload {
@@ -52,14 +52,14 @@ function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetD
       };
     }
   } catch {
-    /* não é um asset arrastado */
+    /* not a dragged asset */
   }
   return null;
 }
 
-/** Drag & drop de um asset do painel de Assets: baixa e envia via /api/upload. */
+/** Drag & drop of an asset from the Assets panel: downloads and sends it via /api/upload. */
 function useAssetDrop() {
-  const { toast } = useWorkspace();
+  const { toast, t } = useWorkspace();
   return async (
     payload: AssetDragPayload,
     apply: (
@@ -74,25 +74,27 @@ function useAssetDrop() {
       const file = new File([blob], payload.name, { type: blob.type || "application/octet-stream" });
       const result = await api.upload(file, file.name);
       await apply(result, payload.thumbnail);
-      toast(`${payload.name} aplicado do painel de assets.`, "ok");
+      toast(t("{name} applied from the assets panel.", { name: payload.name }), "ok");
     } catch (error) {
       toast(
-        `Falha ao usar o asset arrastado: ${error instanceof Error ? error.message : error}`,
+        t("Failed to use the dragged asset: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     }
   };
 }
 
-/** Drag-and-drop upload zone wired to POST /api/upload; aceita também assets arrastados do painel de Assets. */
+/** Drag-and-drop upload zone wired to POST /api/upload; also accepts assets dragged from the Assets panel. */
 export function UploadArea({ toolId, field, compact, label, preview }: UploadAreaProps) {
-  const { getFile, setFile, setValue, toast, formRestoring } = useWorkspace();
+  const { getFile, setFile, setValue, toast, formRestoring, t } = useWorkspace();
   const locked = formRestoring;
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [phase, setPhase] = useState("Enviando…");
+  const [phase, setPhase] = useState(() => t("Sending…"));
   const assetDrop = useAssetDrop();
   const removeBackground = useRemoveBackground();
 
@@ -141,37 +143,37 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         applyFile(result, blobUrl, thumbnailUrl);
         return;
       }
-      setPhase("Verificando transparência…");
+      setPhase(t("Checking transparency…"));
       const alreadyCutout = detectionSource
         ? await imageHasTransparency(detectionSource)
         : false;
       if (alreadyCutout) {
         applyFile(result, blobUrl, thumbnailUrl, true);
-        toast("A imagem já está sem fundo.", "info");
+        toast(t("The image already has no background."), "info");
         return;
       }
-      setPhase("Removendo fundo…");
+      setPhase(t("Removing background…"));
       try {
         const { upload: processed, artifact } = await removeBackground(result);
         applyFile(processed, artifact.url, artifact.url, true);
       } catch (error) {
         applyFile(result, blobUrl, undefined, false);
         toast(
-          `Não foi possível remover o fundo: ${
-            error instanceof Error ? error.message : error
-          }. Usando a imagem original.`,
+          t("Could not remove the background: {error}. Using the original image.", {
+            error: error instanceof Error ? error.message : String(error),
+          }),
           "error"
         );
       }
     },
-    [applyFile, field.remove_bg, removeBackground, toast]
+    [applyFile, field.remove_bg, removeBackground, toast, t]
   );
 
   const upload = useCallback(
     async (file: File) => {
       if (locked) return;
       setUploading(true);
-      setPhase("Enviando…");
+      setPhase(t("Sending…"));
       const blobUrl =
         IMAGE_EXT.test(file.name) ||
         file.type.startsWith("image/") ||
@@ -187,14 +189,17 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       } catch (error) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);
         toast(
-          `Falha no upload de ${file.name}: ${error instanceof Error ? error.message : error}`,
+          t("Failed to upload {name}: {error}", {
+            name: file.name,
+            error: error instanceof Error ? error.message : String(error),
+          }),
           "error"
         );
       } finally {
         setUploading(false);
       }
     },
-    [field, finishUpload, toast, locked]
+    [field, finishUpload, toast, locked, t]
   );
 
   const onDrop = useCallback(
@@ -205,7 +210,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       const asset = readAssetPayload(event.dataTransfer);
       if (asset) {
         setUploading(true);
-        setPhase("Enviando…");
+        setPhase(t("Sending…"));
         void assetDrop(asset, async (result, thumbnail) => {
           await finishUpload(
             result,
@@ -219,7 +224,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       const file = event.dataTransfer.files?.[0];
       if (file) void upload(file);
     },
-    [assetDrop, finishUpload, upload, locked]
+    [assetDrop, finishUpload, upload, locked, t]
   );
 
   if (meta) {
@@ -256,7 +261,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               <div className="upload-name" title={meta.name}>
                 {meta.name}
               </div>
-              <div className="upload-size">{formatSize(meta.size)} · enviado</div>
+              <div className="upload-size">{formatSize(meta.size)} · {t("uploaded")}</div>
               {isAudioFile(field, meta.name) && meta.blobUrl && (
                 <audio
                   className="upload-audio"
@@ -271,8 +276,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               <button
                 type="button"
                 className="icon-btn"
-                title="Trocar arquivo"
-                aria-label="Trocar arquivo"
+                title={t("Replace file")}
+                aria-label={t("Replace file")}
                 disabled={locked}
                 onClick={() => inputRef.current?.click()}
               >
@@ -281,8 +286,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               <button
                 type="button"
                 className="icon-btn"
-                title="Remover"
-                aria-label="Remover arquivo"
+                title={t("Remove")}
+                aria-label={t("Remove file")}
                 disabled={locked}
                 onClick={() => {
                   if (locked) return;
@@ -337,9 +342,11 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           <>
             <IconUploadCloud size={compact ? 18 : 20} />
             <span className="upload-copy">
-              <span className="upload-title">Enviar arquivo</span>
+              <span className="upload-title">{t("Upload file")}</span>
               <span className="upload-sub">
-                {field.accept ? `Formatos: ${field.accept}` : "Arraste ou clique para escolher"}
+                {field.accept
+                  ? t("Formats: {accept}", { accept: field.accept })
+                  : t("Drag or click to choose")}
               </span>
             </span>
           </>

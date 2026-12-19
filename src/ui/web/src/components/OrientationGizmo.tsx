@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { useWorkspace } from "../state/store";
 import type { ViewAxis } from "./canvas/viewerNavigation";
 
 const SIZE = 116;
@@ -43,6 +44,7 @@ export function OrientationGizmo({
   onZoom,
   onReset,
 }: OrientationGizmoProps) {
+  const { t } = useWorkspace();
   const [positions, setPositions] =
     useState<Record<ViewAxis, { x: number; y: number; z: number }>>(INITIAL_POSITIONS);
   const lastKeyRef = useRef("");
@@ -109,7 +111,7 @@ export function OrientationGizmo({
     <div
       ref={containerRef}
       className="orientation-gizmo"
-      aria-label="Gizmo de orientação 3D"
+      aria-label={t("3D orientation gizmo")}
       onPointerDown={(event) => {
         if ((event.target as HTMLElement).closest("button")) return;
         event.preventDefault();
@@ -168,8 +170,8 @@ export function OrientationGizmo({
               top: point.top,
               zIndex: point.depth > 0 ? 4 : 2,
             }}
-            title={`Vista ${label}`}
-            aria-label={`Vista ${label}`}
+            title={t("View {label}", { label })}
+            aria-label={t("View {label}", { label })}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
@@ -185,8 +187,8 @@ export function OrientationGizmo({
         <button
           type="button"
           className="orientation-center-btn"
-          title="Enquadrar vista"
-          aria-label="Enquadrar vista"
+          title={t("Frame view")}
+          aria-label={t("Frame view")}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();

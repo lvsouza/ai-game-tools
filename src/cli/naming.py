@@ -30,7 +30,7 @@ MAX_VALUE_LEN = 320
 
 
 def auto_enabled(data_dir: str) -> bool:
-    """Lê `naming.auto` de ui-state.json; default é ligado."""
+    """Read `naming.auto` from ui-state.json; defaults to enabled."""
     try:
         with open(os.path.join(data_dir, "ui-state.json"), encoding="utf-8") as handle:
             state = json.load(handle)
@@ -49,11 +49,11 @@ def resolve_runtime(
     runtimes_dir: str | None = None,
     tools_dir: str | None = None,
 ) -> tuple[str, str] | None:
-    """Localiza o wrapper `assetnamer` e o GGUF do Bonsai.
+    """Locate the `assetnamer` wrapper and the Bonsai GGUF.
 
-    Respeita overrides `AIGAMETOOLS_NAMER_BIN` / `AIGAMETOOLS_NAMER_MODEL` (úteis
-    em testes e desenvolvimento) e os layouts AppImage (`tools/localai/usr/...`)
-    e container (`runtimes/localai` + `tools/localai/models`).
+    Honors `AIGAMETOOLS_NAMER_BIN` / `AIGAMETOOLS_NAMER_MODEL` overrides (useful
+    in tests and development) and the AppImage (`tools/localai/usr/...`) and
+    container (`runtimes/localai` + `tools/localai/models`) layouts.
     """
     data_dir = os.path.abspath(data_dir) if data_dir else ""
     runtimes_dir = runtimes_dir or os.environ.get("AIGAMETOOLS_RUNTIMES_DIR") or (
@@ -101,7 +101,7 @@ def resolve_runtime(
 
 
 def normalize_name(raw: Any) -> str | None:
-    """Valida/sanitiza a resposta do modelo para um slug snake_case."""
+    """Validate/sanitize the model reply into a snake_case slug."""
     text = ANSI_RE.sub("", str(raw or ""))
     text = re.sub(r".*?</think>", " ", text, flags=re.I | re.S)
     text = re.sub(r"\[end of text\]", " ", text, flags=re.I)
@@ -119,7 +119,7 @@ def normalize_name(raw: Any) -> str | None:
         cleaned = re.sub(r"_+", "_", cleaned).strip("_")
         if cleaned:
             candidates.append(cleaned)
-        # Linhas com explicação: tenta os tokens snake_case do fim da linha.
+        # Lines with an explanation: try the snake_case tokens at the end.
         for token in reversed(re.findall(r"[A-Za-z][A-Za-z0-9_]{1,39}", line)):
             token = re.sub(r"_+", "_", token.lower()).strip("_")
             if token:
@@ -152,7 +152,7 @@ def unique_slug(slug: str, used: set[str]) -> str:
 
 
 def nameable_asset(tool_id: str, rel: str, artifact_type: str) -> bool:
-    """Assets de mídia recebem nome próprio; arquivos internos não."""
+    """Media assets get their own name; internal files do not."""
     if artifact_type not in ("image", "audio", "model"):
         return False
     relative = str(rel or "").replace("\\", "/")
@@ -347,7 +347,7 @@ def generate_names(
     log: Callable[[str], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
 ) -> tuple[str | None, dict[str, str]]:
-    """Gera o nome do job e um nome por asset de mídia (uma chamada cada)."""
+    """Generate the job name and one name per media asset (one call each)."""
     if not planned or not auto_enabled(data_dir):
         return None, {}
     runtime = resolve_runtime(data_dir, runtimes_dir, tools_dir)
@@ -368,9 +368,9 @@ def generate_names(
         if slug:
             job_name = unique_slug(slug, used)
             if log:
-                log(f"nomeação IA: job = {job_name}")
+                log(f"AI naming: job = {job_name}")
         elif log:
-            log("nomeação IA: falhou ao gerar nome do job; mantendo o título atual")
+            log("AI naming: failed to generate the job name; keeping the current title")
 
     media = [item for item in planned if item.get("nameable", False)]
     for index, descriptor in enumerate(media):
@@ -385,7 +385,7 @@ def generate_names(
             slug = unique_slug(slug, used)
             asset_names[rel] = slug
             if log:
-                log(f"nomeação IA: asset {rel} = {slug}")
+                log(f"AI naming: asset {rel} = {slug}")
         elif log:
-            log(f"nomeação IA: falhou ao gerar nome do asset {rel}; mantendo o nome atual")
+            log(f"AI naming: failed to generate a name for asset {rel}; keeping the current name")
     return job_name, asset_names

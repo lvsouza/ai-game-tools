@@ -21,7 +21,7 @@ PY
 
 total="$(wc -l < "$CACHE/animation-files.tsv" | tr -d '[:space:]')"
 done_count=0
-step "Animações: baixando $total clipes CC0"
+step "Animations: downloading $total CC0 clips"
 while IFS=$'\t' read -r file size; do
   [ -n "$file" ] || continue
   dest="$TARGET/$file"
@@ -37,7 +37,7 @@ while IFS=$'\t' read -r file size; do
   fi
   if [ "$size" != "0" ] && [ "$(stat -c %s "$tmp")" != "$size" ]; then
     rm -f "$tmp"
-    die "tamanho inesperado: $file"
+    die "unexpected size: $file"
   fi
   mv "$tmp" "$dest"
   done_count=$((done_count + 1))
@@ -45,4 +45,4 @@ while IFS=$'\t' read -r file size; do
     progress "$((done_count * 100 / total))" "$done_count/$total"
   fi
 done < "$CACHE/animation-files.tsv"
-progress 100 "animações instaladas"
+progress 100 "animations installed"

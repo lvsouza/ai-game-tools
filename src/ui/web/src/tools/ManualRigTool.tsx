@@ -17,11 +17,11 @@ import { handVariantLabel, type HandVariant } from "../rig/presets";
 import type { WeightPaintMode } from "../rig/weight-painting/interfaces/WeightPaintMode";
 
 const STEPS: { id: RigStep; label: string }[] = [
-  { id: "model", label: "Modelo" },
+  { id: "model", label: "Model" },
   { id: "preset", label: "Preset" },
-  { id: "joints", label: "Juntas" },
-  { id: "weights", label: "Pesos" },
-  { id: "test", label: "Testar" },
+  { id: "joints", label: "Joints" },
+  { id: "weights", label: "Weights" },
+  { id: "test", label: "Test" },
 ];
 
 const HAND_VARIANTS: HandVariant[] = [
@@ -32,20 +32,20 @@ const HAND_VARIANTS: HandVariant[] = [
 ];
 
 const EDIT_MODES = [
-  { value: "drag", label: "Arrastar", title: "Arrastar na malha" },
+  { value: "drag", label: "Drag", title: "Drag on the mesh" },
   { value: "gizmo", label: "Gizmo", title: "Gizmo" },
-  { value: "model", label: "Modelo", title: "Mover modelo" },
+  { value: "model", label: "Model", title: "Move model" },
 ] as const;
 
 const WEIGHT_MODES: { value: WeightPaintMode; label: string }[] = [
-  { value: "add", label: "Adicionar" },
-  { value: "subtract", label: "Subtrair" },
-  { value: "smooth", label: "Suavizar" },
+  { value: "add", label: "Add" },
+  { value: "subtract", label: "Subtract" },
+  { value: "smooth", label: "Smooth" },
 ];
 
 export function ManualRigTool() {
   const tool = useTool("rig.manual");
-  const { getFile, toast } = useWorkspace();
+  const { getFile, toast, t } = useWorkspace();
   const state = useManualRigState();
   const [boneFilter, setBoneFilter] = useState("");
   const loadedUrlRef = useRef<string | null>(null);
@@ -64,7 +64,7 @@ export function ManualRigTool() {
   useEffect(() => {
     if (!modelUrl || loadedUrlRef.current === modelUrl) return;
     loadedUrlRef.current = modelUrl;
-    void manualRigEngine.loadModel(modelUrl, modelMeta?.name || "modelo.glb");
+    void manualRigEngine.loadModel(modelUrl, modelMeta?.name || "model.glb");
   }, [modelUrl, modelMeta?.name]);
 
   const filteredBones = useMemo(() => {
@@ -80,7 +80,7 @@ export function ManualRigTool() {
     setBinding(true);
     try {
       await manualRigEngine.bindSkin();
-      if (manualRigEngine.getState().skinReady) toast("Pesos calculados e modelo vinculado.", "ok");
+      if (manualRigEngine.getState().skinReady) toast(t("Weights calculated and model bound."), "ok");
     } finally {
       setBinding(false);
     }
@@ -97,24 +97,26 @@ export function ManualRigTool() {
     link.download = "rig-layout.json";
     link.click();
     URL.revokeObjectURL(url);
-    toast("Layout exportado como rig-layout.json.", "ok");
+    toast(t("Layout exported as rig-layout.json."), "ok");
   };
 
   const importLayout = async (file: File) => {
     try {
       const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
       await manualRigEngine.importLayout(parsed);
-      toast("Layout importado.", "ok");
+      toast(t("Layout imported."), "ok");
     } catch (error) {
       toast(
-        `Falha ao importar layout: ${error instanceof Error ? error.message : error}`,
+        t("Failed to import layout: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     }
   };
 
   const copyCliCommand = async () => {
-    const modelName = modelMeta?.name || "modelo.glb";
+    const modelName = modelMeta?.name || "model.glb";
     const base = modelName.replace(/\.(glb|gltf|fbx)$/i, "");
     const preset = state.presetId || "human";
     const clips = state.selectedClipIds.length
@@ -123,7 +125,7 @@ export function ManualRigTool() {
     const command = `aigametools rig manual create ${modelName} --preset ${preset} --hand ${state.handType} --layout rig-layout.json${clips} -o ${base}-rigged.glb`;
     try {
       await navigator.clipboard.writeText(command);
-      toast("Comando CLI copiado.", "ok");
+      toast(t("CLI command copied."), "ok");
     } catch {
       toast(command, "info");
     }
@@ -134,7 +136,7 @@ export function ManualRigTool() {
     setClearingWeights(true);
     try {
       await manualRigEngine.clearWeightPaint();
-      toast("Pintura manual limpa; pesos automáticos recalculados.", "info");
+      toast(t("Manual painting cleared; automatic weights recalculated."), "info");
     } finally {
       setClearingWeights(false);
     }
@@ -143,17 +145,17 @@ export function ManualRigTool() {
   return (
     <>
       <Tabs
-        tabs={STEPS}
+        tabs={STEPS.map((step) => ({ ...step, label: t(step.label) }))}
         value={state.step}
         onChange={(step) => manualRigEngine.setStep(step)}
-        ariaLabel="Etapas do rig manual"
+        ariaLabel={t("Manual rig steps")}
         className="rig-steps"
       />
 
       {state.error && <p className="hint anim-error">{state.error}</p>}
       {state.status === "loading" && (
         <p className="hint">
-          <span className="spinner" /> {state.message || "Carregando…"}
+          <span className="spinner" /> {state.message || t("Loading…")}
         </p>
       )}
 
@@ -162,7 +164,7 @@ export function ManualRigTool() {
           <UploadArea
             toolId={tool.id}
             field={fields.model}
-            label="Modelo para rigar (.glb/.gltf/.fbx)"
+            label={t("Model to rig (.glb/.gltf/.fbx)")}
             preview
           />
           <CanvasSourceButton
@@ -171,11 +173,12 @@ export function ManualRigTool() {
             types={["model"]}
           />
           <p className="hint">
-            Envie uma malha sem rig. O esqueleto escolhido será ajustado dentro dela com
-            posicionamento manual e binding de pesos.
+            {t(
+              "Send a mesh without a rig. The chosen skeleton will be fitted inside it with manual positioning and weight binding."
+            )}
           </p>
           {state.modelLoaded && (
-            <FormSection title="Modelo carregado">
+            <FormSection title={t("Model loaded")}>
               <p className="hint">{state.modelName}</p>
               <FormActions>
                 <button
@@ -183,7 +186,7 @@ export function ManualRigTool() {
                   className="btn subtle small"
                   onClick={() => manualRigEngine.setEditMode("model")}
                 >
-                  Mover modelo no viewport
+                  {t("Move model in viewport")}
                 </button>
               </FormActions>
             </FormSection>
@@ -211,7 +214,7 @@ export function ManualRigTool() {
             ))}
           </div>
           {state.presetId === "human" && (
-            <FormField id="rig-hand-variant" label="Variante de mão">
+            <FormField id="rig-hand-variant" label={t("Hand variant")}>
               <select
                 id="rig-hand-variant"
                 value={state.handType}
@@ -221,20 +224,23 @@ export function ManualRigTool() {
               >
                 {HAND_VARIANTS.map((variant) => (
                   <option key={variant} value={variant}>
-                    {handVariantLabel(variant)}
+                    {t(handVariantLabel(variant))}
                   </option>
                 ))}
               </select>
             </FormField>
           )}
           {state.skeletonLoaded && (
-            <FormSection title="Escala do esqueleto">
+            <FormSection title={t("Skeleton scale")}>
               <FormField
                 id="rig-skeleton-scale"
-                label="Escala"
+                label={t("Scale")}
                 hint={
                   selectedPreset
-                    ? `Preset: ${selectedPreset.label} · osso de rastreamento: ${selectedPreset.position_bone}`
+                    ? t("Preset: {preset} · tracking bone: {bone}", {
+                        preset: selectedPreset.label,
+                        bone: selectedPreset.position_bone,
+                      })
                     : undefined
                 }
               >
@@ -255,14 +261,14 @@ export function ManualRigTool() {
                   className="btn subtle small"
                   onClick={() => manualRigEngine.autoFitSkeleton()}
                 >
-                  Ajustar ao modelo
+                  {t("Fit to model")}
                 </button>
                 <button
                   type="button"
                   className="btn subtle small"
                   onClick={() => manualRigEngine.resetSkeleton()}
                 >
-                  Resetar
+                  {t("Reset")}
                 </button>
               </FormActions>
             </FormSection>
@@ -273,27 +279,31 @@ export function ManualRigTool() {
       {state.step === "joints" && (
         <>
           {!state.skeletonLoaded || !state.modelLoaded ? (
-            <p className="hint">Carregue o modelo e escolha um preset antes de posicionar as juntas.</p>
+            <p className="hint">{t("Load the model and choose a preset before positioning the joints.")}</p>
           ) : (
             <>
-              <FormSection title="Modo de edição">
+              <FormSection title={t("Edit mode")}>
                 <SegmentedControl
-                  options={EDIT_MODES}
+                  options={EDIT_MODES.map((mode) => ({
+                    ...mode,
+                    label: t(mode.label),
+                    title: t(mode.title),
+                  }))}
                   value={state.editMode}
                   onChange={(mode) => manualRigEngine.setEditMode(mode)}
-                  ariaLabel="Modo de edição das juntas"
+                  ariaLabel={t("Joint edit mode")}
                 />
                 <SwitchControl
                   checked={state.mirrorMode}
                   onChange={(checked) => manualRigEngine.setMirrorMode(checked)}
-                  label="Espelhar lados"
-                  description="Copia movimento/rotação para o osso oposto."
+                  label={t("Mirror sides")}
+                  description={t("Copies movement/rotation to the opposite bone.")}
                 />
                 <SwitchControl
                   checked={state.independentMovement}
                   onChange={(checked) => manualRigEngine.setIndependentMovement(checked)}
-                  label="Mover filho independente"
-                  description="Filhos ficam parados ao mover o pai."
+                  label={t("Move child independently")}
+                  description={t("Children stay still when moving the parent.")}
                 />
                 <FormActions>
                   <button
@@ -317,17 +327,17 @@ export function ManualRigTool() {
                     className="btn subtle small"
                     onClick={() => manualRigEngine.autoFitSkeleton()}
                   >
-                    Alinhar
+                    {t("Align")}
                   </button>
                 </FormActions>
               </FormSection>
 
-              <FormSection title={`Ossos (${state.bones.length})`}>
-                <FormField id="rig-bone-filter" label="Filtrar">
+              <FormSection title={t("Bones ({count})", { count: state.bones.length })}>
+                <FormField id="rig-bone-filter" label={t("Filter")}>
                   <input
                     id="rig-bone-filter"
                     type="text"
-                    placeholder="Nome do osso…"
+                    placeholder={t("Bone name…")}
                     value={boneFilter}
                     onChange={(event) => setBoneFilter(event.target.value)}
                   />
@@ -356,8 +366,10 @@ export function ManualRigTool() {
                   disabled={binding || state.skinning}
                 >
                   {state.skinning
-                    ? `Calculando… ${Math.round(state.skinProgress * 100)}%`
-                    : "Calcular pesos e vincular"}
+                    ? t("Calculating… {percent}%", {
+                        percent: Math.round(state.skinProgress * 100),
+                      })
+                    : t("Calculate weights and bind")}
                 </button>
               </FormActions>
             </>
@@ -370,17 +382,18 @@ export function ManualRigTool() {
           {!state.skinReady ? (
             <>
               <p className="hint">
-                Gere os pesos automáticos antes de pintar manualmente. Você pode ativar a
-                correção de cabeça para personagens com cabeça grande.
+                {t(
+                  "Generate the automatic weights before painting manually. You can enable head correction for characters with a large head."
+                )}
               </p>
               <SwitchControl
                 checked={state.headCorrection}
                 disabled={state.presetId !== "human"}
                 onChange={(checked) => manualRigEngine.setHeadCorrection(checked)}
-                label="Correção de peso da cabeça"
-                description="Disponível para preset Humano."
+                label={t("Head weight correction")}
+                description={t("Available for the Human preset.")}
               />
-              <FormField id="rig-head-plane" label="Altura do plano de corte da cabeça">
+              <FormField id="rig-head-plane" label={t("Head cut plane height")}>
                 <input
                   id="rig-head-plane"
                   type="number"
@@ -399,8 +412,10 @@ export function ManualRigTool() {
                   disabled={binding || state.skinning}
                 >
                   {state.skinning
-                    ? `Calculando… ${Math.round(state.skinProgress * 100)}%`
-                    : "Calcular pesos (Bind)"}
+                    ? t("Calculating… {percent}%", {
+                        percent: Math.round(state.skinProgress * 100),
+                      })
+                    : t("Calculate weights (Bind)")}
                 </button>
               </FormActions>
             </>
@@ -408,7 +423,7 @@ export function ManualRigTool() {
             <>
               {state.skinDirty && (
                 <p className="hint anim-error">
-                  O esqueleto foi alterado depois do bind. Recalcule os pesos para atualizar.
+                  {t("The skeleton changed after binding. Recalculate the weights to update.")}
                 </p>
               )}
               <FormActions>
@@ -418,14 +433,16 @@ export function ManualRigTool() {
                   onClick={() => void bind()}
                   disabled={binding || state.skinning}
                 >
-                  Recalcular pesos
+                  {t("Recalculate weights")}
                 </button>
                 <button
                   type="button"
                   className="btn subtle small"
                   onClick={() => manualRigEngine.setWeightPreview(!state.weightPreview)}
                 >
-                  Cores de peso: {state.weightPreview ? "on" : "off"}
+                  {t("Weight colors: {value}", {
+                    value: state.weightPreview ? "on" : "off",
+                  })}
                 </button>
               </FormActions>
               <FormSection title="Weight painting">
@@ -437,10 +454,10 @@ export function ManualRigTool() {
                       manualRigEngine.setWeightPaintEnabled(!state.weightPaintEnabled)
                     }
                   >
-                    {state.weightPaintEnabled ? "Parar de pintar" : "Iniciar pintura"}
+                    {state.weightPaintEnabled ? t("Stop painting") : t("Start painting")}
                   </button>
                 </FormActions>
-                <FormField id="rig-weight-bone" label="Osso">
+                <FormField id="rig-weight-bone" label={t("Bone")}>
                   <select
                     id="rig-weight-bone"
                     value={state.weightPaintBone || ""}
@@ -448,7 +465,7 @@ export function ManualRigTool() {
                       manualRigEngine.setWeightPaintBone(event.target.value || null)
                     }
                   >
-                    <option value="">selecione…</option>
+                    <option value="">{t("select…")}</option>
                     {state.bones
                       .filter((bone) => !bone.leaf && bone.name !== "root")
                       .map((bone) => (
@@ -459,12 +476,12 @@ export function ManualRigTool() {
                   </select>
                 </FormField>
                 <SegmentedControl
-                  options={WEIGHT_MODES}
+                  options={WEIGHT_MODES.map((mode) => ({ ...mode, label: t(mode.label) }))}
                   value={state.weightPaintMode}
                   onChange={(mode) => manualRigEngine.setWeightPaintMode(mode)}
-                  ariaLabel="Modo de pintura"
+                  ariaLabel={t("Paint mode")}
                 />
-                <FormField id="rig-brush-radius" label="Raio do brush">
+                <FormField id="rig-brush-radius" label={t("Brush radius")}>
                   <SliderControl
                     id="rig-brush-radius"
                     min={6}
@@ -476,7 +493,7 @@ export function ManualRigTool() {
                     }
                   />
                 </FormField>
-                <FormField id="rig-brush-strength" label="Força">
+                <FormField id="rig-brush-strength" label={t("Strength")}>
                   <SliderControl
                     id="rig-brush-strength"
                     min={0.05}
@@ -491,8 +508,8 @@ export function ManualRigTool() {
                 <SwitchControl
                   checked={state.weightMirror}
                   onChange={(checked) => manualRigEngine.setWeightMirror(checked)}
-                  label="Espelhar pintura"
-                  description="Pinta o lado oposto com o osso espelhado."
+                  label={t("Mirror painting")}
+                  description={t("Paints the opposite side with the mirrored bone.")}
                 />
                 <FormActions>
                   <button
@@ -517,12 +534,14 @@ export function ManualRigTool() {
                     disabled={clearingWeights}
                     onClick={() => void clearWeights()}
                   >
-                    Limpar pintura
+                    {t("Clear painting")}
                   </button>
                 </FormActions>
                 <p className="hint">
-                  {state.weightPaintedCount} vértice(s) com pintura manual. Modo suavizar não
-                  depende do osso selecionado.
+                  {t(
+                    "{count} vertex(es) with manual painting. Smooth mode does not depend on the selected bone.",
+                    { count: state.weightPaintedCount }
+                  )}
                 </p>
               </FormSection>
             </>
@@ -533,10 +552,10 @@ export function ManualRigTool() {
       {state.step === "test" && (
         <>
           {!state.skinReady ? (
-            <p className="hint">Faça o bind/skinning antes de testar animações.</p>
+            <p className="hint">{t("Bind/skin before testing animations.")}</p>
           ) : (
             <>
-              <FormSection title={`Clipes do preset (${state.clips.length})`}>
+              <FormSection title={t("Preset clips ({count})", { count: state.clips.length })}>
                 <div className="rig-clip-list">
                   {state.clips.map((clip) => (
                     <div key={clip.id} className="rig-clip-row">
@@ -544,13 +563,13 @@ export function ManualRigTool() {
                         type="checkbox"
                         checked={state.selectedClipIds.includes(clip.id)}
                         onChange={() => manualRigEngine.toggleClipSelection(clip.id)}
-                        title="Incluir no GLB exportado"
+                        title={t("Include in exported GLB")}
                       />
                       <button
                         type="button"
                         className={`anim-clip-name${state.previewClipId === clip.id ? " active" : ""}`}
                         onClick={() => void manualRigEngine.previewClip(clip.id)}
-                        title="Pré-visualizar clipe"
+                        title={t("Preview clip")}
                       >
                         {clip.name}
                       </button>
@@ -558,7 +577,7 @@ export function ManualRigTool() {
                     </div>
                   ))}
                   {state.clips.length === 0 && (
-                    <p className="hint">Nenhum clipe encontrado para este preset.</p>
+                    <p className="hint">{t("No clip found for this preset.")}</p>
                   )}
                 </div>
                 {state.previewClipId && (
@@ -568,14 +587,15 @@ export function ManualRigTool() {
                       className="btn subtle small"
                       onClick={() => manualRigEngine.stopPreview()}
                     >
-                      Parar preview
+                      {t("Stop preview")}
                     </button>
                   </FormActions>
                 )}
               </FormSection>
               <p className="hint">
-                Selecione os clipes que devem entrar no GLB exportado e use o botão de ação
-                no rodapé para exportar.
+                {t(
+                  "Select the clips that should go into the exported GLB and use the action button at the bottom to export."
+                )}
               </p>
             </>
           )}
@@ -586,22 +606,24 @@ export function ManualRigTool() {
         <DisclosureSection title="Layout / CLI">
           <FormActions>
             <button type="button" className="btn subtle small" onClick={exportLayout}>
-              Exportar layout JSON
+              {t("Export layout JSON")}
             </button>
             <button
               type="button"
               className="btn subtle small"
               onClick={() => layoutInputRef.current?.click()}
             >
-              Importar layout JSON
+              {t("Import layout JSON")}
             </button>
             <button type="button" className="btn subtle small" onClick={() => void copyCliCommand()}>
-              Copiar comando CLI
+              {t("Copy CLI command")}
             </button>
           </FormActions>
           <p className="hint">
-            O layout guarda preset, juntas, opções de skin, pesos pintados e clipes para
-            reproduzir o resultado via <code>aigametools rig manual</code>.
+            {t(
+              "The layout stores preset, joints, skin options, painted weights and clips to reproduce the result via"
+            )}{" "}
+            <code>aigametools rig manual</code>.
           </p>
           <input
             ref={layoutInputRef}

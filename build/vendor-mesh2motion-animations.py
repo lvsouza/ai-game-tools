@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Vendoriza as animações do Mesh2Motion (CC0) para o catálogo da UI.
+"""Vendor Mesh2Motion animations (CC0) into the UI catalog.
 
-Baixa os GLBs de animação do commit fixado e monta `catalog.json`. Em seguida
-chama `src/ui/web/scripts/render-mesh2motion-thumbs.mjs`, que usa o
-GLTFLoader + MeshoptDecoder do three para:
-  - ler a duração real de cada clipe (alguns GLBs usam EXT_meshopt_compression);
-  - desenhar um thumbnail SVG (silhueta do esqueleto) no frame expressivo.
+Download the animation GLBs from the pinned commit and assemble `catalog.json`.
+Then call `src/ui/web/scripts/render-mesh2motion-thumbs.mjs`, which uses
+three's GLTFLoader + MeshoptDecoder to:
+  - read the real duration of each clip (some GLBs use EXT_meshopt_compression);
+  - draw an SVG thumbnail (skeleton silhouette) at the expressive frame.
 
-Os assets gerados (GLBs, catalog.json, thumbs) são versionados no repositório.
+The generated assets (GLBs, catalog.json, thumbs) are versioned in the repository.
 
-Uso:
+Usage:
     python3 build/vendor-mesh2motion-animations.py
     python3 build/vendor-mesh2motion-animations.py --force
     python3 build/vendor-mesh2motion-animations.py --only human,fox
@@ -39,15 +39,15 @@ WEB = ROOT / "src" / "ui" / "web"
 NODE_SCRIPT = WEB / "scripts" / "render-mesh2motion-thumbs.mjs"
 
 RIG_LABELS = {
-    "human": "Humano",
-    "fox": "Raposa",
-    "bird": "Pássaro",
-    "dragon": "Dragão",
-    "horse": "Cavalo",
+    "human": "Human",
+    "fox": "Fox",
+    "bird": "Bird",
+    "dragon": "Dragon",
+    "horse": "Horse",
     "kaiju": "Kaiju",
-    "shark": "Peixe",
-    "snake": "Cobra",
-    "spider": "Aranha",
+    "shark": "Fish",
+    "snake": "Snake",
+    "spider": "Spider",
 }
 
 
@@ -75,12 +75,12 @@ def thumb_path(rig: str, rel: str) -> str:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Vendoriza animações do Mesh2Motion")
-    parser.add_argument("--force", action="store_true", help="rebaixar/regenerar tudo")
-    parser.add_argument("--only", default="", help="rigs separados por vírgula")
-    parser.add_argument("--verify", action="store_true", help="só valida os arquivos existentes")
+    parser = argparse.ArgumentParser(description="Vendor Mesh2Motion animations")
+    parser.add_argument("--force", action="store_true", help="re-download/regenerate everything")
+    parser.add_argument("--only", default="", help="comma-separated rigs")
+    parser.add_argument("--verify", action="store_true", help="only validate existing files")
     parser.add_argument("--jobs", type=int, default=8)
-    parser.add_argument("--no-thumbs", action="store_true", help="não chama o renderizador Node")
+    parser.add_argument("--no-thumbs", action="store_true", help="do not call the Node renderer")
     args = parser.parse_args()
 
     only = {item.strip() for item in args.only.split(",") if item.strip()}
@@ -95,7 +95,7 @@ def main() -> int:
         if only and rig not in only:
             continue
         for animation in info.get("animations", []):
-            rel = animation["file"]  # ex.: human/animations/walk.glb
+            rel = animation["file"]  # e.g.: human/animations/walk.glb
             tasks.append((rig, animation, rel, OUT / rel))
 
     if args.verify:
@@ -103,20 +103,20 @@ def main() -> int:
         for rig, animation, rel, target in tasks:
             thumb = OUT / thumb_path(rig, rel).removeprefix("/animation-catalog/")
             if not target.is_file():
-                log(f"FALTA glb: {rel}")
+                log(f"MISSING glb: {rel}")
                 missing += 1
             if not thumb.is_file():
-                log(f"FALTA thumb: {thumb.relative_to(OUT)}")
+                log(f"MISSING thumb: {thumb.relative_to(OUT)}")
                 missing += 1
         catalog_path = OUT / "catalog.json"
         total = 0
         if catalog_path.is_file():
             total = len(json.loads(catalog_path.read_text(encoding="utf-8")).get("clips", []))
-        log(f"verificação: {len(tasks)} clipes esperados, {total} no catalog.json, {missing} faltando")
+        log(f"verification: {len(tasks)} expected clips, {total} in catalog.json, {missing} missing")
         return 1 if missing or total != len(tasks) else 0
 
     pending = [t for t in tasks if args.force or not t[3].is_file()]
-    log(f"clipes: {len(tasks)} | baixar: {len(pending)}")
+    log(f"clips: {len(tasks)} | to download: {len(pending)}")
 
     def fetch(task):
         _rig, _animation, rel, target = task
@@ -130,9 +130,9 @@ def main() -> int:
         with ThreadPoolExecutor(max_workers=max(1, args.jobs)) as pool:
             for index, error in enumerate(pool.map(fetch, pending), 1):
                 if error:
-                    log(f"erro ao baixar {error}")
+                    log(f"error downloading {error}")
                 elif index % 25 == 0 or index == len(pending):
-                    log(f"  baixados {index}/{len(pending)}")
+                    log(f"  downloaded {index}/{len(pending)}")
 
     clips = []
     rig_list = []
@@ -145,7 +145,7 @@ def main() -> int:
             rel = animation["file"]
             target = OUT / rel
             if not target.is_file():
-                log(f"pulando (ausente): {rel}")
+                log(f"skipping (missing): {rel}")
                 continue
             stem = Path(rel).stem
             clips.append(
@@ -173,7 +173,7 @@ def main() -> int:
                 "count": count,
             }
         )
-        log(f"  {rig}: {count} clipes")
+        log(f"  {rig}: {count} clips")
 
     catalog = {
         "version": 1,
@@ -186,29 +186,29 @@ def main() -> int:
     }
     catalog_path = OUT / "catalog.json"
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1), encoding="utf-8")
-    log(f"catalog.json: {len(clips)} clipes")
+    log(f"catalog.json: {len(clips)} clips")
 
     license_path = OUT / "LICENSE-CC0.MD"
     if args.force or not license_path.is_file():
         try:
             license_path.write_bytes(http_get(LICENSE_URL))
         except Exception as exc:  # noqa: BLE001
-            log(f"aviso: não foi possível baixar LICENSE-CC0.MD: {exc}")
+            log(f"warning: could not download LICENSE-CC0.MD: {exc}")
 
     if not args.no_thumbs:
         if NODE_SCRIPT.is_file() and (WEB / "node_modules").is_dir():
-            log("gerando thumbnails/durações (three + MeshoptDecoder)…")
+            log("generating thumbnails/durations (three + MeshoptDecoder)…")
             result = subprocess.run(
                 ["node", str(NODE_SCRIPT), str(catalog_path), str(OUT)],
                 cwd=str(WEB),
                 check=False,
             )
             if result.returncode != 0:
-                log(f"aviso: renderizador retornou {result.returncode}")
+                log(f"warning: renderer returned {result.returncode}")
         else:
-            log("aviso: node_modules/three ausente; thumbnails não gerados (rode npm ci)")
+            log("warning: node_modules/three missing; thumbnails not generated (run npm ci)")
 
-    log("pronto.")
+    log("done.")
     return 0
 
 

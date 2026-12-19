@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkspace } from "../state/store";
 
 /**
  * Real audio waveform: decodes the artifact with WebAudio, draws min/max peaks
@@ -17,6 +18,7 @@ export function Waveform({
   onSeek?: (ratio: number) => void;
   height?: number;
 }) {
+  const { t } = useWorkspace();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const peaksRef = useRef<number[] | null>(null);
   const [ready, setReady] = useState(false);
@@ -124,8 +126,8 @@ export function Waveform({
       }
     >
       <canvas ref={canvasRef} style={{ width: "100%", height: "100%", display: "block" }} />
-      {!ready && !failed && <span className="waveform-loading">analisando áudio…</span>}
-      {failed && <span className="waveform-loading">forma de onda indisponível</span>}
+      {!ready && !failed && <span className="waveform-loading">{t("analyzing audio…")}</span>}
+      {failed && <span className="waveform-loading">{t("waveform unavailable")}</span>}
     </div>
   );
 }

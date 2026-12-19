@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Helpers compartilhados pelas receitas de instalação sob demanda.
+# Helpers shared by the on-demand installation recipes.
 set -euo pipefail
 
-: "${TARGET:?TARGET não definido}"
-: "${DATA:?DATA não definido}"
-: "${CACHE:?CACHE não definido}"
-: "${ASSETS:?ASSETS não definido}"
-: "${COMMON_ASSETS:?COMMON_ASSETS não definido}"
+: "${TARGET:?TARGET not set}"
+: "${DATA:?DATA not set}"
+: "${CACHE:?CACHE not set}"
+: "${ASSETS:?ASSETS not set}"
+: "${COMMON_ASSETS:?COMMON_ASSETS not set}"
 
 log() { printf '==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*" >&2; }
@@ -33,13 +33,13 @@ download_url() {
   elif have wget; then
     wget -q -O "$dest.part" "$url"
   else
-    die "curl ou wget é necessário para baixar dependências"
+    die "curl or wget is required to download dependencies"
   fi
   mv "$dest.part" "$dest"
 }
 
 # ---------------------------------------------------------------------------
-# Dependências de sistema vendorizadas em $CACHE/hostdeps (sem root).
+# System dependencies vendored into $CACHE/hostdeps (no root).
 # ---------------------------------------------------------------------------
 HOSTDEPS_DIR="$CACHE/hostdeps"
 MICROMAMBA_VERSION="${MICROMAMBA_VERSION:-2.10.0-0}"
@@ -88,11 +88,11 @@ micromamba_bin() {
     return 0
   fi
   mkdir -p "$HOSTDEPS_DIR"
-  info "baixando micromamba $MICROMAMBA_VERSION"
+  info "downloading micromamba $MICROMAMBA_VERSION"
   download_url "$MICROMAMBA_URL" "$bin"
   if ! printf '%s  %s\n' "$MICROMAMBA_SHA256" "$bin" | sha256sum -c - >/dev/null 2>&1; then
     rm -f "$bin"
-    die "sha256 inválido do micromamba"
+    die "invalid micromamba sha256"
   fi
   chmod 755 "$bin"
   printf '%s\n' "$bin"
@@ -112,7 +112,7 @@ hostdep_conda() {
   mm="$(micromamba_bin)" || return 1
   prefix="$(hostdep_prefix)"
   mkdir -p "$HOSTDEPS_DIR/mamba" "$HOSTDEPS_DIR/pkgs"
-  info "vendorizando: ${missing[*]}"
+  info "vendoring: ${missing[*]}"
   if [ -d "$prefix/conda-meta" ]; then
     MAMBA_ROOT_PREFIX="$HOSTDEPS_DIR/mamba" CONDA_PKGS_DIRS="$HOSTDEPS_DIR/pkgs" \
       "$mm" install -y -q -p "$prefix" --override-channels -c conda-forge "${missing[@]}" || return 1
@@ -214,7 +214,7 @@ apt_install() {
     hostdep_provide "$pkg" || unresolved+=("$pkg")
   done
   if [ ${#unresolved[@]} -gt 0 ]; then
-    die "dependências de sistema ausentes: ${unresolved[*]}; instale com: sudo apt-get install -y ${unresolved[*]}"
+    die "missing system dependencies: ${unresolved[*]}; install with: sudo apt-get install -y ${unresolved[*]}"
   fi
 }
 
@@ -240,7 +240,7 @@ fetch_file() {
     attempt=$((attempt + 1))
     local -a resume=()
     if [ -s "$tmp" ]; then
-      info "retomando $name"
+      info "resuming $name"
       resume=(-C -)
     fi
     if have curl; then
@@ -248,7 +248,7 @@ fetch_file() {
     elif have wget; then
       wget -q -c -O "$tmp" "$url" &
     else
-      die "curl ou wget é necessário para baixar $name"
+      die "curl or wget is required to download $name"
     fi
     local pid=$!
     (
@@ -279,7 +279,7 @@ fetch_file() {
     fi
     sleep 2
   done
-  die "falha ao baixar $name"
+  die "failed to download $name"
 }
 
 UV_VERSION="${UV_VERSION:-0.14.0}"
@@ -295,14 +295,14 @@ uv_bin() {
     [ -f "$archive" ] || download_url "$UV_URL" "$archive"
     if ! printf '%s  %s\n' "$UV_SHA256" "$archive" | sha256sum -c - >/dev/null 2>&1; then
       rm -f "$archive"
-      die "sha256 inválido do uv"
+      die "invalid uv sha256"
     fi
     rm -rf "$extract"
     mkdir -p "$extract"
     tar -xzf "$archive" -C "$extract"
     local found
     found="$(find "$extract" -type f -name uv -perm -u+x | head -n1)"
-    [ -n "$found" ] || die "binário uv não encontrado no pacote"
+    [ -n "$found" ] || die "uv binary not found in the package"
     mkdir -p "$(dirname "$bin")"
     cp -a "$found" "$bin"
     chmod 755 "$bin"
@@ -321,7 +321,7 @@ python_venv() {
 }
 
 # ---------------------------------------------------------------------------
-# GPU: PyTorch por vendor (AMD/ROCm ou NVIDIA/CUDA)
+# GPU: PyTorch per vendor (AMD/ROCm or NVIDIA/CUDA)
 # ---------------------------------------------------------------------------
 TORCH_BASE_VERSION="${TORCH_BASE_VERSION:-2.14.0}"
 TORCHVISION_BASE_VERSION="${TORCHVISION_BASE_VERSION:-0.29.2}"
@@ -354,11 +354,11 @@ import os
 import torch
 vendor = os.environ.get("AIGAMETOOLS_GPU_VENDOR", "amd")
 if vendor == "nvidia" and not torch.version.cuda:
-    raise SystemExit("PyTorch instalado sem CUDA (wheel errado?)")
+    raise SystemExit("PyTorch installed without CUDA (wrong wheel?)")
 if vendor == "amd" and not torch.version.hip:
-    raise SystemExit("PyTorch instalado sem ROCm (wheel errado?)")
+    raise SystemExit("PyTorch installed without ROCm (wrong wheel?)")
 if not torch.cuda.is_available():
-    raise SystemExit("GPU não visível pelo PyTorch")
+    raise SystemExit("GPU not visible to PyTorch")
 backend = "ROCm" if torch.version.hip else ("CUDA" if torch.version.cuda else "CPU")
 props = torch.cuda.get_device_properties(0)
 arch = getattr(props, "gcnArchName", None) or "%d.%d" % torch.cuda.get_device_capability(0)
@@ -458,7 +458,7 @@ hf_cache_mirror() {
   local py
   py="$(hf_python)"
   mkdir -p "$hub"
-  info "cache HF (espelho): $mirror -> $official"
+  info "HF cache (mirror): $mirror -> $official"
   "$py" - "$mirror" "$official" "$hub" <<'PY'
 import os, shutil, sys
 from huggingface_hub import snapshot_download
@@ -469,7 +469,7 @@ official_dir = os.path.join(hub, "models--" + official.replace("/", "--"))
 if os.path.isdir(official_dir):
     shutil.rmtree(official_dir)
 if not os.path.isdir(mirror_dir):
-    raise SystemExit(f"mirror cache não encontrado: {mirror_dir}")
+    raise SystemExit(f"mirror cache not found: {mirror_dir}")
 os.replace(mirror_dir, official_dir)
 PY
 }
@@ -479,7 +479,7 @@ hf_file() {
   local py
   py="$(hf_python)"
   mkdir -p "$(dirname "$dest")"
-  info "arquivo HF: $repo/$filename"
+  info "HF file: $repo/$filename"
   HF_HUB_ENABLE_HF_TRANSFER=1 "$py" - "$repo" "$filename" "$dest" "$revision" <<'PY'
 import os, shutil, sys
 from huggingface_hub import hf_hub_download
@@ -499,7 +499,7 @@ PY
 
 copy_asset() {
   local rel="$1" dest="$2"
-  [ -e "$ASSETS/$rel" ] || die "asset ausente: $ASSETS/$rel"
+  [ -e "$ASSETS/$rel" ] || die "missing asset: $ASSETS/$rel"
   mkdir -p "$(dirname "$dest")"
   cp -a "$ASSETS/$rel" "$dest"
 }

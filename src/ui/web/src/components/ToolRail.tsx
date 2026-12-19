@@ -56,6 +56,7 @@ export function ToolRail() {
     toolReadiness,
     isToolReady,
     openSettings,
+    t,
   } = useWorkspace();
 
   const tools = useMemo(() => {
@@ -90,7 +91,7 @@ export function ToolRail() {
         <nav
           key={activeType || "none"}
           className="rail-nav rail-tools"
-          aria-label="Ferramentas"
+          aria-label={t("Tools")}
         >
           {tools.map((tool, index) => {
             const Icon = iconFor(tool.id, tool.ui?.icon);
@@ -108,7 +109,7 @@ export function ToolRail() {
                 <span className="rail-icon">
                   <Icon size={17} />
                   {runningTools.has(tool.id) && (
-                    <span className="rail-running" title="Job ativo" />
+                    <span className="rail-running" title={t("Active job")} />
                   )}
                 </span>
                 <span className="rail-label">{tool.label}</span>
@@ -116,7 +117,7 @@ export function ToolRail() {
             );
           })}
           {tools.length === 0 && (
-            <p className="rail-empty">Nenhuma ferramenta pronta neste tipo.</p>
+            <p className="rail-empty">{t("No tool ready in this type.")}</p>
           )}
         </nav>
       </div>
@@ -126,13 +127,13 @@ export function ToolRail() {
             type="button"
             className="rail-tool rail-extension"
             onClick={() => openSettings("tools")}
-            title="Adicionar ou gerenciar ferramentas"
-            aria-label="Adicionar ou gerenciar ferramentas"
+            title={t("Add or manage tools")}
+            aria-label={t("Add or manage tools")}
           >
             <span className="rail-icon">
               <IconPuzzle size={17} />
             </span>
-            <span className="rail-label">Extensões</span>
+            <span className="rail-label">{t("Extensions")}</span>
           </button>
         </div>
       )}

@@ -18,7 +18,7 @@ interface CanvasWorkbenchProps {
 }
 
 export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
-  const { selectJob, getFile, config, jobs } = useWorkspace();
+  const { selectJob, getFile, config, jobs, t } = useWorkspace();
   const artifacts = useMemo(() => visibleArtifacts(job), [job]);
   const selected = artifact || artifacts.find((item) => item.primary) || artifacts[0] || null;
   const [compareOn, setCompareOn] = useState(false);
@@ -39,7 +39,7 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
   if (!selected) {
     return (
       <div className="viewport-body">
-        <p className="hint">Nenhum artefato disponível para este job.</p>
+        <p className="hint">{t("No artifacts available for this job.")}</p>
       </div>
     );
   }
@@ -50,9 +50,9 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
   const multiple = artifacts.length > 1;
   const canCompare = Boolean(compareCandidate && selected.type === "image");
   const viewControls = canCompare ? (
-    <SceneToolGroup label="Comparar">
+    <SceneToolGroup label={t("Compare")}>
       <SceneToolButton
-        title="Comparar original e resultado"
+        title={t("Compare original and result")}
         text="A/B"
         active={compareOn}
         onClick={() => setCompareOn((value) => !value)}
@@ -111,7 +111,7 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
             </span>
           </div>
           <a className="btn subtle small" href={`${selected.url}?download=1`} download>
-            <IconDownload size={14} /> Baixar
+            <IconDownload size={14} /> {t("Download")}
           </a>
         </div>
       </div>

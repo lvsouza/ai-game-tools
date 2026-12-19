@@ -8,10 +8,10 @@ interface GenerateBarProps {
   busy?: boolean;
 }
 
-/** Prominent generation button + contextual clear; cancelamento fica na fila da topbar. */
+/** Prominent generation button + contextual clear; cancellation lives in the topbar queue. */
 export function GenerateBar({ toolId }: GenerateBarProps) {
   const tool = useTool(toolId);
-  const { formLocked, formRestoring, clearToolForm } = useWorkspace();
+  const { formLocked, formRestoring, clearToolForm, t } = useWorkspace();
   const submit = useSubmitJob(tool);
   const [sending, setSending] = useState(false);
 
@@ -19,8 +19,10 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
 
   const linked = formLocked && !formRestoring;
   const label = linked
-    ? `Gerar ${tool.ui?.generateAgain === "outra" ? "outra" : "outro"}`
-    : "Gerar";
+    ? tool.ui?.generateAgain === "outra"
+      ? t("Generate another")
+      : t("Generate new")
+    : t("Generate");
 
   const handleClick = async () => {
     if (formRestoring || sending) return;
@@ -41,15 +43,15 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
         disabled={sending || formRestoring}
         title={
           formRestoring
-            ? "Carregando os parâmetros do asset selecionado…"
+            ? t("Loading the selected asset parameters…")
             : linked
-              ? "Gerar novamente com os campos atuais do formulário"
-              : "Gerar"
+              ? t("Generate again with the current form fields")
+              : t("Generate")
         }
       >
         {sending ? (
           <>
-            <IconLoader size={17} className="spinner" /> Enviando…
+            <IconLoader size={17} className="spinner" /> {t("Sending…")}
           </>
         ) : (
           <>
@@ -62,9 +64,9 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
         className="btn subtle generate-clear"
         onClick={() => clearToolForm(tool.id)}
         disabled={sending || formRestoring}
-        title="Limpar campos do formulário"
+        title={t("Clear form fields")}
       >
-        <IconRefresh size={15} /> Limpar
+        <IconRefresh size={15} /> {t("Clear")}
       </button>
     </div>
   );

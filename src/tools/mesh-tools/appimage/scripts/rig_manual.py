@@ -76,7 +76,7 @@ def find_presets_dir(explicit: str | None = None) -> Path:
         if (path / "catalog.json").is_file():
             return path
     raise mt.MeshToolsError(
-        "rig presets não encontrados; rode build/vendor-mesh2motion-rig-presets.py ou passe --preset-dir"
+        "rig presets not found; run build/vendor-mesh2motion-rig-presets.py or pass --preset-dir"
     )
 
 
@@ -220,7 +220,7 @@ def apply_layout_bones(armature, layout: dict) -> None:
         if not head or len(head) < 3:
             continue
         updates[name] = y_up_to_blender(head)
-    # passa 1: move cabeças preservando o vetor até a cauda
+    # pass 1: move heads while preserving the vector to the tail
     for name, world_head in updates.items():
         bone = ebones.get(name)
         if bone is None:
@@ -229,7 +229,7 @@ def apply_layout_bones(armature, layout: dict) -> None:
         delta = new_head - bone.head
         bone.head = new_head
         bone.tail = bone.tail + delta
-    # passa 2: alinha a cauda do pai à cabeça do filho quando existir
+    # pass 2: align the parent tail to the child head when it exists
     for name, world_head in updates.items():
         bone = ebones.get(name)
         if bone is None:
@@ -300,12 +300,12 @@ def solve_weights(armature, skeleton_type: str, head_plane: float) -> list[dict[
         positions = [mat @ v.co for v in obj.data.vertices]
         active = [b for b in bones if not b["root"] and not b["leaf"]]
         if not active:
-            raise mt.MeshToolsError("nenhum osso utilizável para skinning")
+            raise mt.MeshToolsError("no usable bone for skinning")
         if np is not None and count > 0:
             verts = np.array([[p.x, p.y, p.z] for p in positions], dtype=float)
             mids = np.array([[b["midpoint"].x, b["midpoint"].y, b["midpoint"].z] for b in active], dtype=float)
             dist = np.linalg.norm(verts[:, None, :] - mids[None, :, :], axis=2)
-            # heurística do Mesh2Motion para humanos: pelve não deve capturar pernas abaixo dela
+            # Mesh2Motion heuristic for humans: the pelvis should not capture legs below it
             if skeleton_type == "human":
                 for bi, bone in enumerate(active):
                     if "hips" in bone["name"].lower() or "pelvis" in bone["name"].lower():
@@ -330,7 +330,7 @@ def solve_weights(armature, skeleton_type: str, head_plane: float) -> list[dict[
         adjacency = build_adjacency(obj)
         cat_by_name = {b["name"]: b["category"] for b in bones}
         parent_by_name = {b["name"]: b["parent"] for b in bones}
-        # Suavização de fronteiras (torso/standard 50/50; limb só no lado filho; extremidade rígida)
+        # Boundary smoothing (torso/standard 50/50; limb only on the child side; rigid extremity)
         blended: list[tuple[int, int, str, str, str]] = []
         seen = set()
         for i in range(count):
@@ -400,7 +400,7 @@ def apply_overrides(
         except Exception:
             continue
         if mesh_index < 0 or mesh_index >= len(weights_by_mesh):
-            log(f"aviso: override para geometria {mesh_key} ignorado (fora do intervalo)")
+            log(f"warning: override for geometry {mesh_key} ignored (out of range)")
             continue
         if not isinstance(vertices, dict):
             continue
@@ -567,7 +567,7 @@ def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: s
             source = anim.source_empty_rig(source_em, clip.get("name") or clip_id)
         actions = source_new_actions or anim.action_list(source_em, source_arm)
         if not actions:
-            log(f"aviso: clipe sem actions: {clip_id}")
+            log(f"warning: clip without actions: {clip_id}")
             continue
         mapping = anim.auto_map(list(source.bones), list(target.bones))
         if not mapping:
@@ -657,7 +657,7 @@ def list_presets(args) -> int:
         print(f"presets: {base} ({len(rigs)})")
         for rig in rigs:
             hands = ",".join(rig.get("hand_variants") or []) or "-"
-            print(f"  {rig['id']:10s} | {rig.get('label',''):18s} | {rig.get('kind',''):10s} | mãos: {hands}")
+            print(f"  {rig['id']:10s} | {rig.get('label',''):18s} | {rig.get('kind',''):10s} | hands: {hands}")
     return 0
 
 
@@ -668,13 +668,13 @@ def create_command(args) -> int:
     if args.layout:
         layout_path = Path(args.layout)
         if not layout_path.is_file():
-            raise mt.MeshToolsError(f"layout não encontrado: {args.layout}")
+            raise mt.MeshToolsError(f"layout not found: {args.layout}")
         layout = json.loads(layout_path.read_text(encoding="utf-8"))
     preset_id = args.preset or layout.get("preset")
     if not preset_id:
-        raise mt.MeshToolsError("informe --preset (ou use --layout com preset)")
+        raise mt.MeshToolsError("provide --preset (or use --layout with a preset)")
     if preset_id not in rigs:
-        raise mt.MeshToolsError(f"preset desconhecido: {preset_id} (use list-presets)")
+        raise mt.MeshToolsError(f"unknown preset: {preset_id} (use list-presets)")
     rig = rigs[preset_id]
     hand = args.hand or layout.get("hand_variant") or "all-fingers"
     if args.scale is not None:
@@ -693,14 +693,14 @@ def create_command(args) -> int:
     before_objects = set(bpy.data.objects)
     skeleton_path = preset_dir / preset_id / "skeleton.glb"
     if not skeleton_path.is_file():
-        raise mt.MeshToolsError(f"skeleton.glb ausente para preset {preset_id}: {skeleton_path}")
+        raise mt.MeshToolsError(f"skeleton.glb missing for preset {preset_id}: {skeleton_path}")
     bpy.ops.import_scene.gltf(filepath=str(skeleton_path))
     imported = [obj for obj in bpy.data.objects if obj not in before_objects]
     armatures = [obj for obj in imported if obj.type == "ARMATURE"]
     if not armatures:
         armatures = mt.armatures()
     if not armatures:
-        raise mt.MeshToolsError("preset sem armature")
+        raise mt.MeshToolsError("preset has no armature")
     armature = armatures[0]
     apply_hand_variant(armature, hand)
 
@@ -799,13 +799,13 @@ def create_command(args) -> int:
         ]
     else:
         weights_by_mesh = solve_weights(armature, preset_id, head_plane)
-    # head correction para humano: reatribui vértices acima do plano de ossos de braço para a cabeça
+    # head correction for humans: reassign vertices above the arm-bone plane to the head
     if args.auto_weights is not False and head_correction and preset_id == "human":
         bones = bones_master(armature)
         head_bone = next((b for b in bones if b["name"].lower() == "head"), None)
         if head_bone:
             arm_names = {b["name"] for b in bones if any(k in b["name"].lower() for k in ("arm", "shoulder", "hand", "finger", "thumb", "index", "middle", "ring", "pinky"))}
-            # plano em coordenadas Y-up; Blender z = y_up
+            # plane in Y-up coordinates; Blender z = y_up
             plane_z = head_plane
             for mesh_index, obj in enumerate(meshes):
                 mat = obj.matrix_world
@@ -823,7 +823,7 @@ def create_command(args) -> int:
     if args.weights:
         weights_path = Path(args.weights)
         if not weights_path.is_file():
-            raise mt.MeshToolsError(f"weights json não encontrado: {args.weights}")
+            raise mt.MeshToolsError(f"weights json not found: {args.weights}")
         loaded = json.loads(weights_path.read_text(encoding="utf-8"))
         if isinstance(loaded, dict) and "weight_overrides" in loaded:
             loaded = loaded["weight_overrides"]
@@ -835,12 +835,12 @@ def create_command(args) -> int:
     if args.paint_script:
         paint_path = Path(args.paint_script)
         if not paint_path.is_file():
-            raise mt.MeshToolsError(f"paint script não encontrado: {args.paint_script}")
+            raise mt.MeshToolsError(f"paint script not found: {args.paint_script}")
         paint_applied = apply_paint_script(
             weights_by_mesh, json.loads(paint_path.read_text(encoding="utf-8")), meshes, armature
         )
     if args.auto_weights is False:
-        log("--no-auto-weights: usando apenas overrides do layout")
+        log("--no-auto-weights: using only the layout overrides")
     assign_skin(armature, weights_by_mesh)
 
     clip_spec = args.clips
@@ -894,12 +894,12 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="meshtools rig", description="Manual rig with Mesh2Motion presets")
     sub = ap.add_subparsers(dest="command")
 
-    lp = sub.add_parser("list-presets", aliases=["presets", "list"], help="lista presets de esqueleto disponíveis")
+    lp = sub.add_parser("list-presets", aliases=["presets", "list"], help="list available skeleton presets")
     lp.add_argument("--preset-dir")
     lp.add_argument("--json", action="store_true")
 
-    create = sub.add_parser("create", help="cria rig manual/skinning e exporta GLB")
-    create.add_argument("model", help="malha de entrada (.glb/.gltf/.obj/.fbx)")
+    create = sub.add_parser("create", help="create manual rig/skinning and export GLB")
+    create.add_argument("model", help="input mesh (.glb/.gltf/.obj/.fbx)")
     create.add_argument("-o", "--output")
     create.add_argument("--job")
     create.add_argument("--out-dir")
@@ -909,17 +909,17 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--layout")
     create.add_argument("--weights")
     create.add_argument("--paint-script")
-    create.add_argument("--scale", default=None, help="auto ou número")
+    create.add_argument("--scale", default=None, help="auto or a number")
     create.add_argument("--head-correction", action=argparse.BooleanOptionalAction, default=None)
     create.add_argument("--head-plane", type=float, default=None)
     create.add_argument("--auto-weights", action=argparse.BooleanOptionalAction, default=True)
     create.add_argument("--skeleton-offset", help="x,y,z (Y-up)")
-    create.add_argument("--skeleton-rotation", help="rx,ry,rz graus (Y-up)")
-    create.add_argument("--bone-pos", action="append", default=[], help="Osso=x,y,z (Y-up; repetível)")
-    create.add_argument("--bone-rot", action="append", default=[], help="Osso=rx,ry,rz graus (repetível)")
-    create.add_argument("--bone-quat", action="append", default=[], help="Osso=x,y,z,w (repetível)")
+    create.add_argument("--skeleton-rotation", help="rx,ry,rz degrees (Y-up)")
+    create.add_argument("--bone-pos", action="append", default=[], help="Bone=x,y,z (Y-up; repeatable)")
+    create.add_argument("--bone-rot", action="append", default=[], help="Bone=rx,ry,rz degrees (repeatable)")
+    create.add_argument("--bone-quat", action="append", default=[], help="Bone=x,y,z,w (repeatable)")
     create.add_argument("--clips", default=None, help="all|none|id,id")
-    create.add_argument("--clips-all", action="store_true", help="alias para --clips all")
+    create.add_argument("--clips-all", action="store_true", help="alias for --clips all")
     create.add_argument("--catalog-dir")
     create.add_argument("--json", action="store_true")
     return ap

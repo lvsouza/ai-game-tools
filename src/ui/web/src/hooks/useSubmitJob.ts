@@ -9,7 +9,7 @@ import type { ToolConfig } from "../types";
  * posts the job and selects it so the result panel follows it live.
  */
 export function useSubmitJob(tool: ToolConfig | null) {
-  const { getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast } =
+  const { getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast, t } =
     useWorkspace();
 
   return useCallback(async () => {
@@ -18,7 +18,7 @@ export function useSubmitJob(tool: ToolConfig | null) {
       getFile(tool.id, f)
     );
     if (missing.length > 0) {
-      toast(`Preencha os campos obrigatórios: ${missing.join(", ")}`, "error");
+      toast(t("Fill in the required fields: {fields}", { fields: missing.join(", ") }), "error");
       return false;
     }
 
@@ -43,8 +43,8 @@ export function useSubmitJob(tool: ToolConfig | null) {
       selectJob(job.id, { preserveForm: true });
       toast(
         usedSeed === null
-          ? "Job enviado para a fila."
-          : `Job enviado para a fila (seed ${usedSeed}).`,
+          ? t("Job submitted to the queue.")
+          : t("Job submitted to the queue (seed {seed}).", { seed: usedSeed }),
         "ok"
       );
       void refreshJobs();
@@ -53,5 +53,5 @@ export function useSubmitJob(tool: ToolConfig | null) {
       toast(error instanceof Error ? error.message : String(error), "error");
       return false;
     }
-  }, [tool, getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast]);
+  }, [tool, getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast, t]);
 }

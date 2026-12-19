@@ -15,13 +15,13 @@ const TOOL_ID = "animation.create";
 type SourceTab = "upload" | "catalog";
 
 /**
- * Animação — editor client-side com duas abas de fonte: upload de um arquivo
- * animado ou catálogo de animações prontas (Mesh2Motion). O preview é ao vivo
- * no viewport; o resultado é exportado como GLB.
+ * Animation — client-side editor with two source tabs: upload of an animated
+ * file or a catalog of ready-made animations (Mesh2Motion). The preview is live
+ * in the viewport; the result is exported as GLB.
  */
 export function AnimationTool() {
   const tool = useTool(TOOL_ID);
-  const { getFile, getValue, setValue } = useWorkspace();
+  const { getFile, getValue, setValue, t } = useWorkspace();
   const state = useAnimationState();
   const [tab, setTab] = useState<SourceTab>("upload");
   const toolId = tool?.id ?? TOOL_ID;
@@ -67,17 +67,17 @@ export function AnimationTool() {
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
+      <UploadArea toolId={tool.id} field={fields.target} label={t("Rigged model")} />
       <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
 
       <Tabs
         tabs={[
           { id: "upload", label: "Upload" },
-          { id: "catalog", label: "Catálogo" },
+          { id: "catalog", label: t("Catalog") },
         ]}
         value={tab}
         onChange={setTab}
-        ariaLabel="Fonte da animação"
+        ariaLabel={t("Animation source")}
       />
 
       {tab === "upload" ? (
@@ -85,7 +85,7 @@ export function AnimationTool() {
           <UploadArea
             toolId={tool.id}
             field={fields.animation_source}
-            label="Animação (GLB/GLTF/FBX)"
+            label={t("Animation (GLB/GLTF/FBX)")}
           />
           <CanvasSourceButton
             toolId={tool.id}
@@ -93,9 +93,9 @@ export function AnimationTool() {
             types={["model"]}
           />
           <p className="hint">
-            Envie um arquivo com clipes (inclusive rigs/arquivos animados feitos no
-            Mixamo) para aplicar ao modelo acima. A animação é usada na hora e não é
-            adicionada ao catálogo.
+            {t(
+              "Send a file with clips (including rigs/animated files made in Mixamo) to apply to the model above. The animation is used on the fly and is not added to the catalog."
+            )}
           </p>
         </>
       ) : (
@@ -110,20 +110,27 @@ export function AnimationTool() {
 
       {state.catalogKey && (
         <p className="hint">
-          Fonte: catálogo · {state.sourceName}
+          {t("Source: catalog · {name}", { name: state.sourceName ?? "" })}
           {state.sourceRig ? ` (${state.sourceRig})` : ""}
         </p>
       )}
 
       {state.targetBones.length > 0 && state.sourceBones.length > 0 && (
         <p className={`hint${state.usableClips === 0 ? " anim-error" : ""}`}>
-          Mapeamento: {state.mappedBones} ossos · {state.usableClips} clipe
-          {state.usableClips === 1 ? "" : "s"} com tracks.
+          {state.usableClips === 1
+            ? t("Mapping: {bones} bones · {clips} clip with tracks.", {
+                bones: state.mappedBones,
+                clips: state.usableClips,
+              })
+            : t("Mapping: {bones} bones · {clips} clips with tracks.", {
+                bones: state.mappedBones,
+                clips: state.usableClips,
+              })}
           {state.mappingSource === "position"
-            ? " Auto-mapeamento por posição aplicado — revise no painel."
+            ? ` ${t("Auto-mapping by position applied — review in the panel.")}`
             : ""}
           {state.usableClips === 0
-            ? " Nenhum track gerado: use Nomes/Posição ou mapeie manualmente."
+            ? ` ${t("No track generated: use Names/Position or map manually.")}`
             : ""}
         </p>
       )}
@@ -151,7 +158,11 @@ export function AnimationTool() {
 
       {state.clips.length > 0 && (
         <FormSection
-          title={`Animações (${selectedCount} selecionada${selectedCount === 1 ? "" : "s"})`}
+          title={
+            selectedCount === 1
+              ? t("Animations (1 selected)")
+              : t("Animations ({count} selected)", { count: selectedCount })
+          }
         >
           <div className="anim-clip-list">
             {state.clips.map((clip) => (
@@ -163,18 +174,18 @@ export function AnimationTool() {
                   type="checkbox"
                   checked={clip.selected}
                   onChange={() => animationEngine.toggleClip(clip.key)}
-                  title="Incluir no preview e na exportação"
+                  title={t("Include in preview and export")}
                 />
                 <button
                   type="button"
                   className="anim-clip-name"
                   onClick={() => animationEngine.setActiveClip(clip.key)}
-                  title="Pré-visualizar este clipe"
+                  title={t("Preview this clip")}
                 >
                   {clip.name}
                 </button>
                 <span className="anim-clip-origin">
-                  {clip.origin === "source" ? "origem" : "rig"}
+                  {clip.origin === "source" ? t("source") : "rig"}
                 </span>
                 <span className="anim-clip-duration">{clip.duration.toFixed(2)}s</span>
               </div>

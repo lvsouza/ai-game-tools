@@ -1,67 +1,67 @@
-# Rig manual via CLI — guia completo (presets Mesh2Motion)
+# Manual rig via CLI — complete guide (Mesh2Motion presets)
 
-Este guia explica como usar todos os recursos de **rig manual** (`rig.manual`)
-pela CLI: presets de esqueleto do Mesh2Motion, ajuste de juntas, binding/skinning
-automático, weight painting determinístico por JSON e inclusão de clipes do
-catálogo. A mesma engine roda no navegador (`aigametools ui` → Rig → Manual);
-na UI você edita visualmente e exporta um `rig-layout.json` para reproduzir no
+This guide explains how to use all **manual rig** (`rig.manual`) features from
+the CLI: Mesh2Motion skeleton presets, joint adjustment, automatic
+binding/skinning, deterministic weight painting via JSON and inclusion of
+catalog clips. The same engine runs in the browser (`aigametools ui` → Rig → Manual);
+in the UI you edit visually and export a `rig-layout.json` to reproduce in the
 CLI.
 
-## 1. Dois modos de riggin no AIGameTools
+## 1. Two rigging modes in AIGameTools
 
-| Comando | Motor | Quando usar |
+| Command | Engine | When to use |
 |---|---|---|
-| `aigametools rig create` | SkinTokens (IA, ROCm) | Gerar esqueleto + skin automaticamente por IA. |
-| `aigametools rig manual create` | Blender headless + presets Mesh2Motion (CPU) | Você quer escolher um rig conhecido (humano, raposa, pássaro, dragão, kaiju, aranha, cobra, peixe, cavalo), posicionar ossos manualmente, controlar pesos e pintar/ajustar weights. |
+| `aigametools rig create` | SkinTokens (AI, ROCm) | Generate skeleton + skin automatically with AI. |
+| `aigametools rig manual create` | Blender headless + Mesh2Motion presets (CPU) | You want to choose a known rig (human, fox, bird, dragon, kaiju, spider, snake, fish, horse), position bones manually, control weights and paint/adjust weights. |
 
-Os presets são os mesmos do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
-(assets CC0). A UI e o CLI compartilham o diretório `rig-presets`.
+The presets are the same as [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
+(CC0 assets). The UI and the CLI share the `rig-presets` directory.
 
-## 2. Requisitos e ambiente
+## 2. Requirements and environment
 
-- **AppImage**: tudo incluso (`meshtools` + Blender + presets + catálogo).
-- **Container/dev**: baixe o runtime do meshtools e o catálogo de animações em
-  **Configurações → Ferramentas**, ou via deps:
+- **AppImage**: everything included (`meshtools` + Blender + presets + catalog).
+- **Container/dev**: download the meshtools runtime and the animation catalog in
+  **Settings → Tools**, or via deps:
   ```bash
   aigametools deps install meshtools --parts runtime
   aigametools deps install animationcatalog --parts models
   ```
-- Não precisa de GPU. O rig manual usa CPU via Blender headless.
+- No GPU needed. The manual rig uses CPU via Blender headless.
 
-## 3. Conceitos
+## 3. Concepts
 
-- **Preset**: esqueleto base (`human`, `fox`, `bird`, `dragon`, `kaiju`,
+- **Preset**: base skeleton (`human`, `fox`, `bird`, `dragon`, `kaiju`,
   `spider`, `snake`, `shark`, `horse`).
-- **Variante de mão** (humano): `all-fingers`, `thumb-and-index`,
+- **Hand variant** (human): `all-fingers`, `thumb-and-index`,
   `simplified-hand`, `single-bone`.
-- **Escala/auto-fit**: `--scale auto` mede a malha e o esqueleto e encaixa
-  (altura, centro e chão).
-- **Layout (`rig-layout.json`)**: snapshot reproduzível do rig: preset, mão,
-  escala/offset/rotação, posições dos ossos, opções de skin, overrides de pesos
-  e clipes. Exportado da UI ou escrito à mão.
-- **Skinning**: pesos automáticos com o mesmo pipeline do Mesh2Motion (distância
-  por midpoint de osso, correção de extremidades, suavização categorizada,
-  normalização e correção opcional de cabeça para humanos).
-- **Weight painting**: o CLI aplica overrides determinísticos
-  (`--weights`) e/ou operações declarativas (`--paint-script`). A pintura com
-  brush interativo é feita na UI; exporte o layout para reproduzir o resultado.
-- **Clipes**: opcionalmente importa clipes do catálogo Mesh2Motion (mesmos nomes
-  de ossos do preset) e exporta o GLB já com animações.
+- **Scale/auto-fit**: `--scale auto` measures the mesh and the skeleton and fits
+  them (height, center and floor).
+- **Layout (`rig-layout.json`)**: reproducible snapshot of the rig: preset, hand,
+  scale/offset/rotation, bone positions, skin options, weight overrides
+  and clips. Exported from the UI or written by hand.
+- **Skinning**: automatic weights with the same Mesh2Motion pipeline (distance
+  by bone midpoint, extremity correction, categorized smoothing,
+  normalization and optional head correction for humans).
+- **Weight painting**: the CLI applies deterministic overrides
+  (`--weights`) and/or declarative operations (`--paint-script`). Interactive
+  brush painting is done in the UI; export the layout to reproduce the result.
+- **Clips**: optionally imports clips from the Mesh2Motion catalog (same bone
+  names as the preset) and exports the GLB already with animations.
 
-## 4. Fluxo recomendado (passo a passo)
+## 4. Recommended flow (step by step)
 
-### 4.1 Listar presets
+### 4.1 List presets
 
 ```bash
 aigametools rig manual list-presets
 aigametools rig manual list-presets --json
 ```
 
-As imagens de referência de cada preset ficam em
-`src/ui/web/public/rig-presets/<preset>/reference.png` (ou no payload do
-runtime).
+The reference images of each preset are in
+`src/ui/web/public/rig-presets/<preset>/reference.png` (or in the runtime
+payload).
 
-### 4.2 Criar um rig base com auto-fit
+### 4.2 Create a base rig with auto-fit
 
 ```bash
 aigametools rig manual create personagem.glb \
@@ -71,12 +71,12 @@ aigametools rig manual create personagem.glb \
   -o personagem-rigged.glb
 ```
 
-Resultado: GLB com armature do preset, malha vinculada (skin), pesos automáticos
-e preview 3D no Assets/Histórico da UI.
+Result: GLB with the preset armature, bound mesh (skin), automatic weights
+and 3D preview in the UI Assets/History.
 
-### 4.3 Ajustar juntas manualmente
+### 4.3 Adjust joints manually
 
-Use flags diretas para ajustes pontuais (coordenadas em **glTF/Three Y-up**):
+Use direct flags for targeted adjustments (coordinates in **glTF/Three Y-up**):
 
 ```bash
 aigametools rig manual create personagem.glb \
@@ -89,26 +89,26 @@ aigametools rig manual create personagem.glb \
   -o personagem-rigged.glb
 ```
 
-- `--bone-pos OSSO=x,y,z`: move a cabeça do osso no mundo.
-- `--bone-rot OSSO=rx,ry,rz`: incrementa rotação em graus (pose).
-- `--bone-quat OSSO=x,y,z,w`: define quaternion de pose.
-- `--skeleton-offset x,y,z` / `--skeleton-rotation rx,ry,rz`: desloca/rotaciona o
-  esqueleto inteiro.
-- Opcionalmente `--head-correction --head-plane 1.4` para personagens com cabeça
-  grande (preset humano).
+- `--bone-pos BONE=x,y,z`: moves the bone head in world space.
+- `--bone-rot BONE=rx,ry,rz`: increments rotation in degrees (pose).
+- `--bone-quat BONE=x,y,z,w`: sets the pose quaternion.
+- `--skeleton-offset x,y,z` / `--skeleton-rotation rx,ry,rz`: offsets/rotates the
+  whole skeleton.
+- Optionally `--head-correction --head-plane 1.4` for characters with a large
+  head (human preset).
 
-> Para ajustes visuais precisos, o fluxo mais produtivo é abrir **Rig → Manual**
-> na UI, posicionar com gizmo/arrastar na malha, exportar `rig-layout.json` e
-> usar `--layout rig-layout.json` no CLI.
+> For precise visual adjustments, the most productive flow is to open **Rig → Manual**
+> in the UI, position with the gizmo/drag on the mesh, export `rig-layout.json` and
+> use `--layout rig-layout.json` in the CLI.
 
-### 4.4 Reproduzir um layout exportado da UI
+### 4.4 Reproduce a layout exported from the UI
 
-Na UI:
-1. Ajuste preset, escala, juntas, skin, pesos e clipes.
-2. Em **Layout / CLI**, clique **Exportar layout JSON** (`rig-layout.json`).
-3. Opcionalmente clique **Copiar comando CLI** para copiar o comando pronto.
+In the UI:
+1. Adjust preset, scale, joints, skin, weights and clips.
+2. In **Layout / CLI**, click **Export layout JSON** (`rig-layout.json`).
+3. Optionally click **Copy CLI command** to copy the ready command.
 
-No terminal:
+In the terminal:
 
 ```bash
 aigametools rig manual create personagem.glb \
@@ -116,15 +116,14 @@ aigametools rig manual create personagem.glb \
   -o personagem-rigged.glb
 ```
 
-O `--layout` já contém `preset`, `hand_variant`, `skeleton`, `skinning`,
-`weight_overrides` e `clips`; as flags explícitas sobrescrevem o que for
-informado.
+The `--layout` already contains `preset`, `hand_variant`, `skeleton`, `skinning`,
+`weight_overrides` and `clips`; explicit flags override what is provided.
 
-### 4.5 Weight painting pelo CLI
+### 4.5 Weight painting from the CLI
 
-#### a) Aplicar overrides exportados da UI / escritos à mão
+#### a) Apply overrides exported from the UI / written by hand
 
-Formato (`weights.json`):
+Format (`weights.json`):
 
 ```json
 {
@@ -142,7 +141,7 @@ Formato (`weights.json`):
 }
 ```
 
-Uso:
+Usage:
 
 ```bash
 aigametools rig manual create personagem.glb \
@@ -151,15 +150,15 @@ aigametools rig manual create personagem.glb \
   -o personagem-rigged.glb
 ```
 
-A chave de primeiro nível é o **índice da geometria/malha** (ordem de importação;
-para modelos de uma malha é sempre `"0"`) e o segundo nível é o **índice do
-vértice**. Os pesos são normalizados e limitados às 4 maiores influências
+The first-level key is the **geometry/mesh index** (import order;
+for single-mesh models it is always `"0"`) and the second level is the
+**vertex index**. Weights are normalized and limited to the 4 largest influences
 (glTF).
 
-#### b) Script de pintura declarativo (`--paint-script`)
+#### b) Declarative paint script (`--paint-script`)
 
-Permite adicionar/subtrair/suavizar pesos sem UI. Cada operação pode agir em
-vértices explícitos ou numa esfera no espaço do modelo (Y-up):
+Lets you add/subtract/smooth weights without the UI. Each operation can act on
+explicit vertices or on a sphere in model space (Y-up):
 
 ```json
 {
@@ -197,14 +196,14 @@ aigametools rig manual create personagem.glb \
   -o personagem-rigged.glb
 ```
 
-- `add`: aproxima o peso do osso de `1.0`; `subtract`: reduz em direção a `0`;
-  `smooth`: mistura com a média dos vértices vizinhos.
-- `vertices`: lista de índices ou `{index, falloff}` (falloff 0..1).
-- `center` + `radius`: seleciona vértices por distância no espaço 3D (falloff
-  smoothstep).
-- Após cada alteração os pesos são renaturalizados e limitados a 4 influências.
+- `add`: moves the bone weight toward `1.0`; `subtract`: reduces toward `0`;
+  `smooth`: blends with the average of neighboring vertices.
+- `vertices`: list of indices or `{index, falloff}` (falloff 0..1).
+- `center` + `radius`: selects vertices by distance in 3D space (smoothstep
+  falloff).
+- After each change the weights are renormalized and limited to 4 influences.
 
-### 4.6 Incluir clipes do catálogo no GLB
+### 4.6 Include catalog clips in the GLB
 
 ```bash
 aigametools rig manual create personagem.glb \
@@ -213,15 +212,15 @@ aigametools rig manual create personagem.glb \
   -o personagem-animado.glb
 ```
 
-- `--clips none`: exporta apenas o rig.
-- `--clips all`: inclui todos os clipes do preset.
-- `--clips id1,id2`: lista específica; consulte com
+- `--clips none`: exports only the rig.
+- `--clips all`: includes all clips of the preset.
+- `--clips id1,id2`: specific list; check with
   `aigametools animation catalog list --rig human --query walk`.
-- O catálogo precisa estar disponível no runtime/`AIGAMETOOLS_HOME` ou informe
+- The catalog must be available in the runtime/`AIGAMETOOLS_HOME` or provide
   `--catalog-dir`.
 
-Se precisar retarget de um esqueleto diferente do preset, exporte o rig sem
-clipes e use o CLI de animação:
+If you need to retarget from a skeleton different from the preset, export the rig without
+clips and use the animation CLI:
 
 ```bash
 aigametools animation create personagem-rigged.glb \
@@ -232,12 +231,12 @@ aigametools animation create personagem-rigged.glb \
   -o personagem-final.glb
 ```
 
-`--bone-map` aceita pares `origem=destino`; `--mapping-file` aceita JSON
-`{ "origem": "destino" }` (o preset de mapeamento de ossos salvo na UI). Use
-`--map names|position|auto`, `--mode retarget|simple` e `--clips` /
-`--target-clips` conforme necessário.
+`--bone-map` accepts `source=target` pairs; `--mapping-file` accepts JSON
+`{ "source": "target" }` (the bone mapping preset saved in the UI). Use
+`--map names|position|auto`, `--mode retarget|simple` and `--clips` /
+`--target-clips` as needed.
 
-## 5. Esquema do `rig-layout.json`
+## 5. `rig-layout.json` schema
 
 ```json
 {
@@ -268,74 +267,74 @@ aigametools animation create personagem-rigged.glb \
 }
 ```
 
-- `head` está em coordenadas **Y-up** (mesmas do glTF/Three).
-- `position`, `quaternion` e `scale` são transforms locais do osso (usados ao
-  importar de volta na UI).
-- `weight_overrides` usa os índices de geometria/vértice descritos acima.
+- `head` is in **Y-up** coordinates (same as glTF/Three).
+- `position`, `quaternion` and `scale` are local bone transforms (used when
+  importing back in the UI).
+- `weight_overrides` uses the geometry/vertex indices described above.
 
-## 6. Boas práticas para melhores resultados
+## 6. Best practices for better results
 
-1. **Pose de entrada**: envie o modelo em T-pose ou A-pose, ereto, com braços
-   afastados do tronco e pernas separadas. Isso melhora bastante os pesos
-   automáticos.
-2. **Escolha do preset**: use o mais próximo da anatomia (humano, quadrúpede,
-   ave, peixe, cobra etc.); confira a imagem de referência em
+1. **Input pose**: send the model in T-pose or A-pose, upright, with arms
+   away from the torso and legs apart. This greatly improves automatic
+   weights.
+2. **Preset choice**: use the one closest to the anatomy (human, quadruped,
+   bird, fish, snake etc.); check the reference image at
    `rig-presets/<preset>/reference.png`.
-3. **Escala/auto-fit**: deixe `--scale auto` como padrão; use `--scale N` apenas
-   para compensar modelos com unidades inesperadas.
-4. **Juntas**: no CLI, use `--layout` produzido pela UI para posicionamento
-   fino. Ajustes manuais de juntas no CLI são boas para correções pequenas e
-   reprodutibilidade.
-5. **Mãos**: no humano, `all-fingers` preserva todos os dedos;
-   `thumb-and-index`, `simplified-hand` e `single-bone` reduzem ossos e deixam o
-   skinning mais simples/rápido.
-6. **Cabeça grande**: ative `--head-correction` e ajuste `--head-plane` para a
-   altura do pescoço (em Y-up). Vérebices acima do plano deixam de ser puxados
-   pelos braços.
-7. **Weight painting**: comece pelos pesos automáticos; use `subtract`/`smooth`
-   em ombros, quadril, joelhos e pescoço; use `weights.json` para correções
-   pontuais e versionáveis.
-8. **Clipes**: se o preset é o mesmo do catálogo, inclua direto com `--clips`;
-   se o rig foi editado manualmente e algum osso foi removido, verifique o
-   resultado na aba Animação.
-9. **Reprodutibilidade**: salve `rig-layout.json`, `weights.json` e
-   `paint.json` junto do modelo no controle de versão; o mesmo comando gera o
-   mesmo rig/weights.
+3. **Scale/auto-fit**: leave `--scale auto` as default; use `--scale N` only
+   to compensate for models with unexpected units.
+4. **Joints**: in the CLI, use `--layout` produced by the UI for fine
+   positioning. Manual joint adjustments in the CLI are good for small corrections and
+   reproducibility.
+5. **Hands**: in the human, `all-fingers` preserves all fingers;
+   `thumb-and-index`, `simplified-hand` and `single-bone` reduce bones and make
+   skinning simpler/faster.
+6. **Large head**: enable `--head-correction` and set `--head-plane` to the
+   neck height (in Y-up). Vertices above the plane stop being pulled
+   by the arms.
+7. **Weight painting**: start from automatic weights; use `subtract`/`smooth`
+   on shoulders, hips, knees and neck; use `weights.json` for targeted,
+   versionable corrections.
+8. **Clips**: if the preset is the same as the catalog, include directly with `--clips`;
+   if the rig was manually edited and some bone was removed, check the
+   result in the Animation tab.
+9. **Reproducibility**: save `rig-layout.json`, `weights.json` and
+   `paint.json` with the model in version control; the same command generates the
+   same rig/weights.
 
-## 7. Documentação auxiliar e troubleshooting
+## 7. Auxiliary documentation and troubleshooting
 
-- **Presets não encontrados**: rode
-  `python3 build/vendor-mesh2motion-rig-presets.py --verify` no checkout ou
-  passe `--preset-dir`.
-- **Catálogo não encontrado**: instale `animationcatalog` nas dependências ou
-  passe `--catalog-dir`; no checkout,
+- **Presets not found**: run
+  `python3 build/vendor-mesh2motion-rig-presets.py --verify` in the checkout or
+  pass `--preset-dir`.
+- **Catalog not found**: install `animationcatalog` in the dependencies or
+  pass `--catalog-dir`; in the checkout,
   `node src/ui/web/scripts/decompress-animation-catalog.mjs`.
-- **Modelo com várias malhas**: os overrides de pesos usam o índice da malha na
-  ordem importada; prefira um mesh por arquivo ou valide os índices.
-- **Vértices sem peso**: o solver garante ao menos uma influência; se um osso
-  foi removido pela variante de mão, pesos antigos desse osso são ignorados.
-- **GLB com `EXT_meshopt_compression`**: o Blender não importa compressão
-  meshopt; use o catálogo CLI descomprimido ou um GLB sem compressão.
-- **Jobs e histórico**: todo comando com `-o` registra job no histórico/Assets da
-  UI (mesma fila compartilhada); `--no-record` desliga o registro.
+- **Model with multiple meshes**: weight overrides use the mesh index in
+  import order; prefer one mesh per file or validate the indices.
+- **Vertices without weight**: the solver guarantees at least one influence; if a bone
+  was removed by the hand variant, old weights of that bone are ignored.
+- **GLB with `EXT_meshopt_compression`**: Blender doesn't import meshopt
+  compression; use the decompressed CLI catalog or a GLB without compression.
+- **Jobs and history**: every command with `-o` records a job in the UI history/Assets
+  (same shared queue); `--no-record` disables recording.
 
-## 8. Exemplos completos
+## 8. Complete examples
 
 ```bash
-# Humano T-pose com auto-fit e correção de cabeça
+# Human T-pose with auto-fit and head correction
 aigametools rig manual create heroi.glb \
   --preset human --hand all-fingers --scale auto \
   --head-correction --head-plane 1.45 \
   -o heroi-rigged.glb
 
-# Layout da UI + overrides de peso + clipes
+# UI layout + weight overrides + clips
 aigametools rig manual create heroi.glb \
   --layout rig-layout.json \
   --weights weights.json \
   --clips human/idle,human/walk \
   -o heroi-final.glb
 
-# Quadrúpede com ajuste de juntas e depois animação
+# Quadruped with joint adjustment and then animation
 aigametools rig manual create lobo.glb \
   --preset fox --scale auto \
   --bone-pos head=0,0.95,0.55 \

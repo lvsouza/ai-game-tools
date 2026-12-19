@@ -1,6 +1,5 @@
 
 
-
 Build docker image
 ```
 docker build -t piper-tts .
@@ -13,7 +12,7 @@ pt-BR
 docker run --rm \
   -v $(pwd)/voices:/app/voices \
   -v $(pwd)/output:/app/output \
-  piper-tts "Olá, este é um teste de geração de áudio."
+  piper-tts "Hello, this is an audio generation test."
 ```
 
 en-US
@@ -25,9 +24,9 @@ docker run --rm \
 ```
 
 
-Alterar as vozes:
+Changing the voices:
 
-> Ache mais vozes aqui: https://huggingface.co/rhasspy/piper-voices/tree/main
+> Find more voices here: https://huggingface.co/rhasspy/piper-voices/tree/main
 
 ```py
 MODEL_NAME = "pt_BR-cadu.onnx"
@@ -37,63 +36,63 @@ CONFIG_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/
 
 ---
 
-## AppImage (CLI com vozes embutidas)
+## AppImage (CLI with embedded voices)
 
-Gera um AppImage portátil com as vozes `pt_BR-cadu-medium` e
-`en_US-hfc_female-medium` embutidas, além de um catálogo com todas as vozes
-oficiais para download sob demanda.
+Generates a portable AppImage with the `pt_BR-cadu-medium` and
+`en_US-hfc_female-medium` voices embedded, plus a catalog with all the
+official voices for on-demand download.
 
 ### Build
 
-Requisitos: `bash`, `tar`, `python3`, `curl` ou `wget`.
+Requirements: `bash`, `tar`, `python3`, `curl` or `wget`.
 
 ```sh
 ./build-appimage.sh
 ```
 
-Saída: `PiperTTS-x86_64.AppImage` (as vozes baixadas ficam fora do AppImage,
-em `~/.local/share/pipertts`).
+Output: `PiperTTS-x86_64.AppImage` (downloaded voices are kept outside the
+AppImage, in `~/.local/share/pipertts`).
 
-Se o FUSE não estiver disponível no sistema:
+If FUSE is not available on the system:
 
 ```sh
 ./PiperTTS-x86_64.AppImage --appimage-extract-and-run --help
 ```
 
-Instale o comando `pipertts` no PATH (execute de dentro da pasta onde o
-AppImage está):
+Install the `pipertts` command into PATH (run it from inside the folder where
+the AppImage is located):
 
 ```sh
 ./PiperTTS-x86_64.AppImage --path-install
 ```
 
-Isso cria/atualiza o symlink `~/.local/bin/pipertts` apontando para o AppImage
-no local atual. Se `~/.local/bin` não estiver no PATH, o comando adiciona um
-bloco idempotente no rc do shell (`~/.bashrc`, `~/.zshrc` ou `~/.profile`).
-Depois de mover o AppImage, rode `--path-install` novamente para atualizar o
-link. Para remover:
+This creates/updates the `~/.local/bin/pipertts` symlink pointing to the AppImage
+in the current location. If `~/.local/bin` is not in PATH, the command adds an
+idempotent block to the shell rc file (`~/.bashrc`, `~/.zshrc` or `~/.profile`).
+After moving the AppImage, run `--path-install` again to update the link. To
+remove it:
 
 ```sh
 ./PiperTTS-x86_64.AppImage --path-uninstall
 ```
 
-Para usar outro destino: `PIPERTTS_BIN_DIR=/caminho/bin ./PiperTTS... --path-install`.
+To use another destination: `PIPERTTS_BIN_DIR=/caminho/bin ./PiperTTS... --path-install`.
 
-### Uso básico
+### Basic usage
 
 ```sh
-pipertts speak --text "Olá, tudo bem?" --language pt -o fala.wav
+pipertts speak --text "Hello there!" --language en -o speech.wav
 pipertts speak -t "Hello" --language en -o hello.wav
 echo "texto" | pipertts speak --language pt_BR -o saida.wav
-pipertts speak -t "texto" -o - > fala.wav   # WAV no stdout
-pipertts speak -t "texto" --language pt     # salva pipertts-<timestamp>.wav no diretório atual
+pipertts speak -t "texto" -o - > fala.wav   # WAV to stdout
+pipertts speak -t "texto" --language pt     # saves pipertts-<timestamp>.wav in the current directory
 pipertts help
 ```
 
-### Vozes
+### Voices
 
-O app consulta o catálogo e lista os IDs disponíveis; o download é feito pelo
-próprio app e salvo na pasta do usuário.
+The app queries the catalog and lists the available IDs; the download is done by
+the app itself and saved to the user's folder.
 
 ```sh
 pipertts voices list --language pt
@@ -102,23 +101,22 @@ pipertts voices download pt_BR-faber-medium
 pipertts voices list --installed
 pipertts voices remove pt_BR-faber-medium
 pipertts voices clean --dry-run
-pipertts voices refresh        # atualiza o catálogo pela internet
+pipertts voices refresh        # updates the catalog from the internet
 ```
 
-- Vozes baixadas: `${XDG_DATA_HOME:-$HOME/.local/share}/pipertts/voices`
-- Vozes embutidas são somente leitura (não podem ser removidas).
-- `voices refresh` baixa o `voices.json` e regenera o catálogo local.
+- Downloaded voices: `${XDG_DATA_HOME:-$HOME/.local/share}/pipertts/voices`
+- Embedded voices are read-only (they cannot be removed).
+- `voices refresh` downloads `voices.json` and regenerates the local catalog.
 
-### Para agentes de IA
+### For AI agents
 
-- Use `--json` em `voices list`, `voices search`, `info`, `--path-install` e `--path-uninstall`.
-- Erros vão para `stderr`; códigos de saída: `0` ok, `2` uso inválido,
-  `3` não encontrado, `4` falha de download, `5` operação não permitida,
-  `6` falha ao instalar/remover o comando no PATH.
-- Nenhum comando pede confirmação interativa.
-- Sem `-o`, a saída é `pipertts-<timestamp>.wav` no diretório atual.
-- Fluxo recomendado:
+- Use `--json` with `voices list`, `voices search`, `info`, `--path-install` and `--path-uninstall`.
+- Errors go to `stderr`; exit codes: `0` ok, `2` invalid usage,
+  `3` not found, `4` download failure, `5` operation not allowed,
+  `6` failed to install/remove the command in PATH.
+- No command asks for interactive confirmation.
+- Without `-o`, the output is `pipertts-<timestamp>.wav` in the current directory.
+- Recommended flow:
   1. `pipertts voices list --language pt --json`
   2. `pipertts voices download <id>`
   3. `pipertts speak --text "..." --voice <id> -o arquivo.wav`
-

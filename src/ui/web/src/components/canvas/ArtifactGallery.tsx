@@ -1,4 +1,5 @@
 import { assetName } from "../../tools/shared";
+import { useWorkspace } from "../../state/store";
 import type { Artifact, JobSummary } from "../../types";
 import { IconCube, IconFile, IconWave } from "../icons";
 
@@ -9,17 +10,19 @@ interface ArtifactGalleryProps {
   onSelect: (artifact: Artifact) => void;
 }
 
-function roleLabel(artifact: Artifact, index: number): string {
-  if (artifact.role === "texture") return "Textura";
-  if (artifact.role === "cutout") return "Sem fundo";
+type Translate = (key: string, params?: Record<string, string | number>) => string;
+
+function roleLabel(artifact: Artifact, index: number, t: Translate): string {
+  if (artifact.role === "texture") return t("Texture");
+  if (artifact.role === "cutout") return t("No background");
   if (artifact.role === "normal-map") return "Normal";
-  if (artifact.role === "preview") return "Prévia";
+  if (artifact.role === "preview") return t("Preview");
   if (artifact.role === "lod") return "LOD";
-  if (artifact.role === "model") return "Modelo";
-  if (artifact.type === "image") return `Variação ${index + 1}`;
-  if (artifact.type === "audio") return "Áudio";
-  if (artifact.type === "model") return "Modelo";
-  return "Arquivo";
+  if (artifact.role === "model") return t("Model");
+  if (artifact.type === "image") return t("Variation {index}", { index: index + 1 });
+  if (artifact.type === "audio") return t("Audio");
+  if (artifact.type === "model") return t("Model");
+  return t("File");
 }
 
 function isTextureLike(artifact: Artifact, job?: Pick<JobSummary, "tool"> | null): boolean {
@@ -35,12 +38,13 @@ export function ArtifactGallery({
   job,
   onSelect,
 }: ArtifactGalleryProps) {
+  const { t } = useWorkspace();
   return (
-    <div className="artifact-gallery artifact-gallery-dock" role="listbox" aria-label="Assets do job">
+    <div className="artifact-gallery artifact-gallery-dock" role="listbox" aria-label={t("Job assets")}>
       {artifacts.map((artifact, index) => {
         const selected = artifact.url === selectedUrl;
         const texture = isTextureLike(artifact, job);
-        const label = roleLabel(artifact, index);
+        const label = roleLabel(artifact, index, t);
         return (
           <button
             key={artifact.url}

@@ -146,7 +146,7 @@ require_gpu() {
     amd) [ -r /dev/kfd ] && [ -d /dev/dri ] && return 0 ;;
     nvidia) return 0 ;;
   esac
-  die "GPU not accessible: nenhum dispositivo AMD (ROCm) ou NVIDIA (CUDA) encontrado. Use --device cpu para um fallback lento." "$EXIT_NOT_ALLOWED"
+  die "GPU not accessible: no AMD (ROCm) or NVIDIA (CUDA) device found. Use --device cpu for a slow fallback." "$EXIT_NOT_ALLOWED"
 }
 
 run_py() {
@@ -474,7 +474,7 @@ cmd_rig() {
   [ $quiet -eq 1 ] && export SKINTOKENS_QUIET=1
   export RIG_DEVICE="$device" RIG_AUTO_CPU_FALLBACK="$auto_fb"
   activate_env; require_gpu
-  # Cada rig usa uma porta livre para o bpy_server (evita colisão com processos
+  # Each rig uses a free port for bpy_server (avoids collisions with processes
   # antigos). O pai (demo.py) e o filho leem SKINTOKENS_BPY_PORT via spec.py.
   if [ -z "${SKINTOKENS_BPY_PORT:-}" ]; then
     SKINTOKENS_BPY_PORT="$("$PY" - <<'PY'

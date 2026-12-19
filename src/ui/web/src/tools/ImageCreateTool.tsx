@@ -7,7 +7,7 @@ import { FormField, SegmentedControl } from "../components/FormControls";
 
 export function ImageCreateTool() {
   const tool = useTool("image.create");
-  const { getValue, setValue, formRestoring } = useWorkspace();
+  const { getValue, setValue, formRestoring, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const aspectValue = String(getValue(tool.id, "aspect") || "");
@@ -23,8 +23,8 @@ export function ImageCreateTool() {
         counter
       />
 
-      <FormSection title="Formato da geração">
-        <FormField label="Proporção" htmlFor={false}>
+      <FormSection title={t("Generation format")}>
+        <FormField label={t("Aspect ratio")} htmlFor={false}>
           <SegmentedControl
             options={(fields.aspect?.options || []).map((option) => ({
               value: option,
@@ -32,7 +32,7 @@ export function ImageCreateTool() {
             }))}
             value={aspectValue}
             disabled={locked}
-            ariaLabel="Proporção"
+            ariaLabel={t("Aspect ratio")}
             onChange={(option) => {
               if (!locked) setValue(tool.id, "aspect", aspectValue === option ? "" : option);
             }}
@@ -50,10 +50,10 @@ export function ImageCreateTool() {
         />
       </FormSection>
 
-      <FormSection title="Direção artística">
+      <FormSection title={t("Art direction")}>
         <PromptTextarea
           toolId={tool.id}
-          field={{ ...fields.negative, label: "Negative prompt (o que evitar)" }}
+          field={{ ...fields.negative, label: t("Negative prompt (what to avoid)") }}
           value={(getValue(tool.id, "negative") as string) || ""}
           onChange={(value) => setValue(tool.id, "negative", value)}
           minRows={2}

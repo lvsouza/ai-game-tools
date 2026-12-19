@@ -15,13 +15,13 @@ import { IconFile, IconStar, IconStop, IconTrash, IconX } from "./icons";
 import type { Artifact, JobSummary } from "../types";
 
 const FILTERS: { value: AssetFilter; label: string }[] = [
-  { value: "", label: "Todos" },
-  { value: "image", label: "Imagens" },
-  { value: "audio", label: "Áudio" },
+  { value: "", label: "All" },
+  { value: "image", label: "Images" },
+  { value: "audio", label: "Audio" },
   { value: "model", label: "3D" },
 ];
 
-/** Painel direito: biblioteca de assets (um card por job). */
+/** Right panel: asset library (one card per job). */
 export function AssetsPanel() {
   return (
     <aside className="assets-panel">
@@ -59,6 +59,7 @@ function AssetsGrid() {
     toggleFavorite,
     deleteJob,
     cancelJob,
+    t,
   } = useWorkspace();
   const [filter, setFilter] = useState<AssetFilter>("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -181,7 +182,7 @@ function AssetsGrid() {
             className={`chip${filter === option.value ? " active" : ""}`}
             onClick={() => setFilter(option.value)}
           >
-            {option.label}
+            {t(option.label)}
           </button>
         ))}
         <button
@@ -190,14 +191,14 @@ function AssetsGrid() {
           aria-pressed={favoritesOnly}
           onClick={() => setFavoritesOnly((value) => !value)}
         >
-          <IconStar size={12} fill={favoritesOnly ? "currentColor" : "none"} /> Favoritos
+          <IconStar size={12} fill={favoritesOnly ? "currentColor" : "none"} /> {t("Favorites")}
         </button>
       </div>
       <div className="assets-grid" ref={gridRef}>
         {loading && entries.length === 0 && !error && (
           <div className="assets-empty">
             <span className="spinner" />
-            <p>Carregando assets…</p>
+            <p>{t("Loading assets…")}</p>
           </div>
         )}
         {!loading && !error && entries.length === 0 && (
@@ -205,21 +206,21 @@ function AssetsGrid() {
             <IconFile size={22} />
             <p>
               {favoritesOnly
-                ? "Nenhum job favorito ainda."
-                : "Nenhum asset ainda. Gere algo e aparece aqui."}
+                ? t("No favorite jobs yet.")
+                : t("No assets yet. Generate something and it will appear here.")}
             </p>
           </div>
         )}
         {error && entries.length === 0 && (
           <div className="assets-empty">
             <IconFile size={22} />
-            <p>Falha ao carregar assets: {error}</p>
+            <p>{t("Failed to load assets: {error}", { error })}</p>
             <button
               type="button"
               className="btn subtle small"
               onClick={() => setReloadTick((value) => value + 1)}
             >
-              Tentar novamente
+              {t("Try again")}
             </button>
           </div>
         )}
@@ -244,20 +245,20 @@ function AssetsGrid() {
           <div ref={sentinelRef} className="assets-sentinel">
             {loading && (
               <>
-                <span className="spinner" /> Carregando…
+                <span className="spinner" /> {t("Loading…")}
               </>
             )}
           </div>
         )}
         {error && entries.length > 0 && (
           <div className="assets-sentinel">
-            Falha ao carregar mais.
+            {t("Failed to load more.")}
             <button
               type="button"
               className="btn subtle small"
               onClick={() => void loadMore()}
             >
-              Tentar novamente
+              {t("Try again")}
             </button>
           </div>
         )}
@@ -292,6 +293,7 @@ function AssetCard({
   onCancel,
   onDelete,
 }: AssetCardProps) {
+  const { t } = useWorkspace();
   const { job, artifact, assetCount } = entry;
   const tool = useTool(job.tool);
   const busy = job.status === "running" || job.status === "queued";
@@ -336,7 +338,7 @@ function AssetCard({
           <IconFile size={20} />
         )}
         {assetCount > 1 && (
-          <span className="asset-count" title={`${assetCount} assets neste job`}>
+          <span className="asset-count" title={t("{count} assets in this job", { count: assetCount })}>
             {assetCount}
           </span>
         )}
@@ -346,8 +348,8 @@ function AssetCard({
           <button
             type="button"
             className="asset-action-btn"
-            title="Cancelar job"
-            aria-label={`Cancelar job ${displayName}`}
+            title={t("Cancel job")}
+            aria-label={t("Cancel job {name}", { name: displayName })}
             draggable={false}
             onClick={(event) => {
               event.stopPropagation();
@@ -361,8 +363,12 @@ function AssetCard({
             <button
               type="button"
               className={`asset-action-btn favorite${favorite ? " active" : ""}`}
-              title={favorite ? "Remover dos favoritos" : "Favoritar job"}
-              aria-label={favorite ? `Remover ${displayName} dos favoritos` : `Favoritar ${displayName}`}
+              title={favorite ? t("Remove from favorites") : t("Favorite job")}
+              aria-label={
+                favorite
+                  ? t("Remove {name} from favorites", { name: displayName })
+                  : t("Favorite {name}", { name: displayName })
+              }
               aria-pressed={favorite}
               draggable={false}
               onClick={(event) => {
@@ -375,8 +381,8 @@ function AssetCard({
             <button
               type="button"
               className="asset-action-btn danger"
-              title="Remover job"
-              aria-label={`Remover job ${displayName}`}
+              title={t("Remove job")}
+              aria-label={t("Remove job {name}", { name: displayName })}
               draggable={false}
               onClick={(event) => {
                 event.stopPropagation();
@@ -394,7 +400,7 @@ function AssetCard({
       </span>
       {!busy && job.status !== "done" && job.status !== "queued" && job.status !== "running" && (
         <span className={`asset-state state-${job.status}`}>
-          {job.status === "error" ? "erro" : job.status}
+          {job.status === "error" ? t("error") : job.status}
         </span>
       )}
     </div>
@@ -408,6 +414,7 @@ interface DeleteJobModalProps {
 }
 
 function DeleteJobModal({ entry, onClose, onConfirm }: DeleteJobModalProps) {
+  const { t } = useWorkspace();
   const { job } = entry;
   const [deleteFiles, setDeleteFiles] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -449,7 +456,7 @@ function DeleteJobModal({ entry, onClose, onConfirm }: DeleteJobModalProps) {
         <header className="settings-head">
           <div>
             <h2 id="delete-job-title" className="settings-title">
-              Remover job
+              {t("Remove job")}
             </h2>
             <p className="settings-subtitle">
               {displayName} · {job.id}
@@ -460,14 +467,14 @@ function DeleteJobModal({ entry, onClose, onConfirm }: DeleteJobModalProps) {
             className="icon-btn"
             onClick={onClose}
             disabled={busy}
-            title="Fechar (Esc)"
-            aria-label="Fechar"
+            title={t("Close (Esc)")}
+            aria-label={t("Close")}
           >
             <IconX size={17} />
           </button>
         </header>
         <div className="confirm-body">
-          <p>Este job será removido do histórico e da biblioteca de assets.</p>
+          <p>{t("This job will be removed from history and the asset library.")}</p>
           <label className="confirm-check">
             <input
               type="checkbox"
@@ -475,18 +482,18 @@ function DeleteJobModal({ entry, onClose, onConfirm }: DeleteJobModalProps) {
               disabled={busy}
               onChange={(event) => setDeleteFiles(event.target.checked)}
             />
-            <span>Excluir também os arquivos relacionados ao job</span>
+            <span>{t("Also delete the files related to the job")}</span>
           </label>
           {!deleteFiles && (
-            <p className="hint">Os arquivos gerados serão mantidos no disco.</p>
+            <p className="hint">{t("The generated files will be kept on disk.")}</p>
           )}
         </div>
         <footer className="confirm-actions">
           <button type="button" className="btn subtle" onClick={onClose} disabled={busy}>
-            Cancelar
+            {t("Cancel")}
           </button>
           <button type="button" className="btn danger" onClick={() => void handleConfirm()} disabled={busy}>
-            {busy ? "Removendo…" : "Remover"}
+            {busy ? t("Removing…") : t("Remove")}
           </button>
         </footer>
       </div>

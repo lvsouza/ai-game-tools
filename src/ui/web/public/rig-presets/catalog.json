@@ -6,7 +6,7 @@
  "rigs": [
   {
    "id": "human",
-   "label": "Humano",
+   "label": "Human",
    "kind": "humanoid",
    "position_bone": "pelvis",
    "skeleton": "/rig-presets/human/skeleton.glb",
@@ -20,7 +20,7 @@
   },
   {
    "id": "fox",
-   "label": "Raposa / Canino",
+   "label": "Fox / Canine",
    "kind": "quadruped",
    "position_bone": "hips",
    "skeleton": "/rig-presets/fox/skeleton.glb",
@@ -29,7 +29,7 @@
   },
   {
    "id": "bird",
-   "label": "Pássaro",
+   "label": "Bird",
    "kind": "bird",
    "position_bone": "hips",
    "skeleton": "/rig-presets/bird/skeleton.glb",
@@ -38,7 +38,7 @@
   },
   {
    "id": "dragon",
-   "label": "Dragão",
+   "label": "Dragon",
    "kind": "other",
    "position_bone": "hips",
    "skeleton": "/rig-presets/dragon/skeleton.glb",
@@ -56,7 +56,7 @@
   },
   {
    "id": "spider",
-   "label": "Aranha",
+   "label": "Spider",
    "kind": "other",
    "position_bone": "hips",
    "skeleton": "/rig-presets/spider/skeleton.glb",
@@ -65,7 +65,7 @@
   },
   {
    "id": "snake",
-   "label": "Cobra",
+   "label": "Snake",
    "kind": "other",
    "position_bone": "head",
    "skeleton": "/rig-presets/snake/skeleton.glb",
@@ -74,7 +74,7 @@
   },
   {
    "id": "shark",
-   "label": "Peixe / Tubarão",
+   "label": "Fish / Shark",
    "kind": "other",
    "position_bone": "pelvis",
    "skeleton": "/rig-presets/shark/skeleton.glb",
@@ -83,7 +83,7 @@
   },
   {
    "id": "horse",
-   "label": "Cavalo",
+   "label": "Horse",
    "kind": "quadruped",
    "position_bone": "hips",
    "skeleton": "/rig-presets/horse/skeleton.glb",

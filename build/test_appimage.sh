@@ -26,15 +26,15 @@ summary_line() { printf '%s\n' "$*" >> "$TESTS/summary.txt"; }
 
 usage() {
   cat <<'EOF'
-Uso: build/test_appimage.sh [opções]
+Usage: build/test_appimage.sh [options]
 
-  --appimage PATH   AppImage a testar (default: AIGameTools-x86_64.AppImage)
+  --appimage PATH   AppImage to test (default: AIGameTools-x86_64.AppImage)
   --only LIST       piper,flux,ace,moss,skin,trellis,mesh,ui
-  --no-ui           não roda o teste da UI
-  --skip-gpu        não roda flux/moss/skin/trellis
-  --shell-only      testa só a casca (info, deps status e UI), sem gerar
-  --deps-only       só baixa/instala dependências das ferramentas em $STATE
-  -h, --help        esta ajuda
+  --no-ui           do not run the UI test
+  --skip-gpu        do not run flux/moss/skin/trellis
+  --shell-only      test only the shell (info, deps status and UI), without generating
+  --deps-only       only download/install tool dependencies in $STATE
+  -h, --help        this help
 EOF
 }
 
@@ -45,24 +45,24 @@ SHELL_ONLY=0
 DEPS_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --appimage) [ $# -ge 2 ] || die "--appimage exige valor"; APPIMAGE="$2"; shift 2 ;;
+    --appimage) [ $# -ge 2 ] || die "--appimage requires a value"; APPIMAGE="$2"; shift 2 ;;
     --appimage=*) APPIMAGE="${1#*=}"; shift ;;
-    --only) [ $# -ge 2 ] || die "--only exige valor"; ONLY="$2"; shift 2 ;;
+    --only) [ $# -ge 2 ] || die "--only requires a value"; ONLY="$2"; shift 2 ;;
     --only=*) ONLY="${1#*=}"; shift ;;
     --no-ui) WITH_UI=0; shift ;;
     --skip-gpu) SKIP_GPU=1; shift ;;
     --shell-only) SHELL_ONLY=1; shift ;;
     --deps-only) DEPS_ONLY=1; shift ;;
     -h|--help) usage; exit 0 ;;
-    *) die "opção desconhecida: $1" ;;
+    *) die "unknown option: $1" ;;
   esac
 done
 
-[ -x "$APPIMAGE" ] || die "AppImage não encontrado/executável: $APPIMAGE"
+[ -x "$APPIMAGE" ] || die "AppImage not found/executable: $APPIMAGE"
 
 exec 9>"$LOCK"
 if ! flock -n 9; then
-  die "outra bateria de testes já está rodando ($LOCK)"
+  die "another test run is already in progress ($LOCK)"
 fi
 
 : > "$TESTS/summary.txt"
@@ -92,7 +92,7 @@ gpu_idle_check() {
     out="$(rocm-smi --showpids 2>&1 || true)"
     if ! printf '%s' "$out" | grep -q 'No KFD PIDs currently running'; then
       printf '%s\n' "$out" >&2
-      die "há processos KFD ativos; recusando rodar teste em paralelo"
+      die "active KFD processes; refusing to run the test in parallel"
     fi
     return 0
   fi
@@ -101,11 +101,11 @@ gpu_idle_check() {
     procs="$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null || true)"
     if [ -n "$procs" ]; then
       printf '%s\n' "$procs" >&2
-      die "há processos CUDA ativos; recusando rodar teste em paralelo"
+      die "active CUDA processes; refusing to run the test in parallel"
     fi
     return 0
   fi
-  die "GPU indisponível: nem /dev/kfd+/dev/dri (AMD) nem nvidia-smi (NVIDIA)"
+  die "GPU unavailable: neither /dev/kfd+/dev/dri (AMD) nor nvidia-smi (NVIDIA)"
 }
 
 wait_after_job() {
@@ -132,37 +132,37 @@ run_timed() {
 
 check_audio() {
   local file="$1"
-  [ -s "$file" ] || die "áudio ausente/vazio: $file"
-  file "$file" | grep -qi 'WAVE audio' || file "$file" | grep -qi 'FLAC' || die "formato inesperado: $file"
+  [ -s "$file" ] || die "audio missing/empty: $file"
+  file "$file" | grep -qi 'WAVE audio' || file "$file" | grep -qi 'FLAC' || die "unexpected format: $file"
   if command -v ffprobe >/dev/null 2>&1; then
-    ffprobe -v error -show_entries format=duration,format_name -of default=nw=1 "$file" >> "$LOGS/ffprobe.log" 2>&1 || die "ffprobe falhou: $file"
+    ffprobe -v error -show_entries format=duration,format_name -of default=nw=1 "$file" >> "$LOGS/ffprobe.log" 2>&1 || die "ffprobe failed: $file"
   fi
 }
 
 check_image() {
   local file="$1"
-  [ -s "$file" ] || die "imagem ausente/vazia: $file"
+  [ -s "$file" ] || die "image missing/empty: $file"
   if command -v identify >/dev/null 2>&1; then
-    identify "$file" >/dev/null 2>&1 || die "imagem inválida: $file"
+    identify "$file" >/dev/null 2>&1 || die "invalid image: $file"
   fi
 }
 
 check_glb() {
   local file="$1"
-  [ -s "$file" ] || die "GLB ausente/vazio: $file"
-  [ "$(stat -c %s "$file")" -gt 1000 ] || die "GLB pequeno demais: $file"
-  head -c 4 "$file" | grep -q 'glTF' || die "assinatura GLB inválida: $file"
+  [ -s "$file" ] || die "GLB missing/empty: $file"
+  [ "$(stat -c %s "$file")" -gt 1000 ] || die "GLB too small: $file"
+  head -c 4 "$file" | grep -q 'glTF' || die "invalid GLB signature: $file"
 }
 
 run_piper() {
   selected piper || return 0
   log "Piper (CPU)"
-  host_snapshot "piper antes"
+  host_snapshot "piper before"
   local dir="$OUT/piper" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed piper 120 \
     "$APPIMAGE" audio speak --text "Teste de build do aigametools." --language pt \
-    --length-scale 1.0 -o "$dir/piper.wav" || die "piper falhou (ver $LOGS/piper.log)"
+    --length-scale 1.0 -o "$dir/piper.wav" || die "piper failed (see $LOGS/piper.log)"
   check_audio "$dir/piper.wav"
   summary_line "piper OK $(stat -c %s "$dir/piper.wav") bytes $(cat "$TESTS/.last" | cut -f3)s"
 }
@@ -172,13 +172,13 @@ run_flux() {
   [ "$SKIP_GPU" = "1" ] && return 0
   log "FLUX (Vulkan/GPU)"
   gpu_idle_check
-  host_snapshot "flux antes"
+  host_snapshot "flux before"
   local dir="$OUT/flux" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed flux 900 \
     "$APPIMAGE" image create --prompt "a small red cube on a white background" \
     --preset fast --profile distilled --width 512 --height 512 --steps 4 \
-    --seed 42 -o "$dir/flux.png" --json || die "flux falhou (ver $LOGS/flux.log)"
+    --seed 42 -o "$dir/flux.png" --json || die "flux failed (see $LOGS/flux.log)"
   check_image "$dir/flux.png"
   summary_line "flux OK $(stat -c %s "$dir/flux.png") bytes $(cat "$TESTS/.last" | cut -f3)s"
   wait_after_job
@@ -187,17 +187,17 @@ run_flux() {
 run_ace() {
   selected ace || return 0
   log "ACE-Step (CPU)"
-  host_snapshot "ace antes"
+  host_snapshot "ace before"
   local dir="$OUT/ace" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed ace 1800 \
     "$APPIMAGE" audio music --prompt "short calm piano melody" --duration 10 \
     --steps 8 --seed 42 --format wav -o "$dir/ace.wav" --json \
-    || { log "ACE falhou; tentando novamente com --no-lm"; \
+    || { log "ACE failed; retrying with --no-lm"; \
          AIGAMETOOLS_DATA_DIR="$data" run_timed ace-nolm 1800 \
            "$APPIMAGE" audio music --prompt "short calm piano melody" --duration 10 \
            --steps 8 --seed 42 --no-lm --format wav -o "$dir/ace.wav" --json \
-           || die "ace falhou (ver $LOGS/ace.log e $LOGS/ace-nolm.log)"; }
+           || die "ace failed (see $LOGS/ace.log and $LOGS/ace-nolm.log)"; }
   check_audio "$dir/ace.wav"
   summary_line "ace OK $(stat -c %s "$dir/ace.wav") bytes"
 }
@@ -207,12 +207,12 @@ run_moss() {
   [ "$SKIP_GPU" = "1" ] && return 0
   log "MOSS SoundEffect (ROCm)"
   gpu_idle_check
-  host_snapshot "moss antes"
+  host_snapshot "moss before"
   local dir="$OUT/moss" data="$STATE"
   mkdir -p "$dir" "$data"
   AIGAMETOOLS_DATA_DIR="$data" run_timed moss 1200 \
     "$APPIMAGE" audio effect "A camera shutter click." --seconds 2 --steps 10 \
-    --seed 42 -o "$dir/moss.wav" --json || die "moss falhou (ver $LOGS/moss.log)"
+    --seed 42 -o "$dir/moss.wav" --json || die "moss failed (see $LOGS/moss.log)"
   check_audio "$dir/moss.wav"
   summary_line "moss OK $(stat -c %s "$dir/moss.wav") bytes $(cat "$TESTS/.last" | cut -f3)s"
   wait_after_job
@@ -223,14 +223,14 @@ run_skin() {
   [ "$SKIP_GPU" = "1" ] && return 0
   log "SkinTokens (ROCm)"
   gpu_idle_check
-  host_snapshot "skin antes"
+  host_snapshot "skin before"
   local dir="$OUT/skin" data="$STATE"
   mkdir -p "$dir" "$data"
   local input="$ROOT_DIR/src/tools/skin-tokens/examples/cow.glb"
-  [ -f "$input" ] || die "input do skin ausente: $input"
+  [ -f "$input" ] || die "skin input missing: $input"
   AIGAMETOOLS_DATA_DIR="$data" run_timed skin 1500 \
     "$APPIMAGE" rig create "$input" -o "$dir/cow_rigged.glb" --num-beams 1 --json \
-    || die "skin falhou (ver $LOGS/skin.log)"
+    || die "skin failed (see $LOGS/skin.log)"
   check_glb "$dir/cow_rigged.glb"
   AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" rig inspect "$dir/cow_rigged.glb" --json \
     > "$LOGS/skin-inspect.log" 2>&1 || true
@@ -240,7 +240,7 @@ run_skin() {
 }
 
 warn_skin_inspect() {
-  printf 'warning: skin inspect não reportou has_weights=true; ver %s\n' "$LOGS/skin-inspect.log" >&2
+  printf 'warning: skin inspect did not report has_weights=true; see %s\n' "$LOGS/skin-inspect.log" >&2
 }
 
 run_trellis() {
@@ -248,19 +248,19 @@ run_trellis() {
   [ "$SKIP_GPU" = "1" ] && return 0
   log "TRELLIS.2 (ROCm)"
   gpu_idle_check
-  host_snapshot "trellis antes"
+  host_snapshot "trellis before"
   local dir="$OUT/trellis" data="$STATE"
   mkdir -p "$dir" "$data"
   local input="$ROOT_DIR/src/tools/trellis2/example/cozy_cow_left.jpeg"
-  [ -f "$input" ] || die "input do trellis ausente: $input"
+  [ -f "$input" ] || die "trellis input missing: $input"
   AIGAMETOOLS_DATA_DIR="$data" run_timed trellis 2400 \
     "$APPIMAGE" model3d create "$input" -o "$dir/cow.glb" --pipeline 512 \
     --steps 8 --texture-size 1024 --decimation 50000 --profile low-vram \
-    --seed 42 --json || { log "TRELLIS falhou; tentando parâmetros reduzidos"; \
+    --seed 42 --json || { log "TRELLIS failed; retrying with reduced parameters"; \
       AIGAMETOOLS_DATA_DIR="$data" run_timed trellis-small 2400 \
         "$APPIMAGE" model3d create "$input" -o "$dir/cow.glb" --pipeline 512 \
         --steps 4 --texture-size 1024 --decimation 20000 --profile low-vram \
-        --seed 42 --json || die "trellis falhou (ver $LOGS/trellis.log e $LOGS/trellis-small.log)"; }
+        --seed 42 --json || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"; }
   check_glb "$dir/cow.glb"
   AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" model3d inspect "$dir/cow.glb" \
     > "$LOGS/trellis-inspect.log" 2>&1 || true
@@ -274,19 +274,19 @@ run_mesh() {
   mkdir -p "$dir"
   input="$OUT/trellis/cow.glb"
   [ -f "$input" ] || input="$ROOT_DIR/src/tools/trellis2/data/outputs/cozy_cow_left.glb"
-  [ -f "$input" ] || die "input de malha ausente (rode o teste trellis ou use um GLB de exemplo)"
-  host_snapshot "mesh antes"
+  [ -f "$input" ] || die "mesh input missing (run the trellis test or use an example GLB)"
+  host_snapshot "mesh before"
 
   AIGAMETOOLS_DATA_DIR="$data" run_timed mesh-cleanup 600 \
     "$APPIMAGE" mesh cleanup "$input" -o "$dir/cow_clean.glb" --target-faces 20000 \
-    || die "mesh cleanup falhou (ver $LOGS/mesh-cleanup.log)"
-  [ -s "$dir/cow_clean.glb" ] || die "mesh cleanup não gerou GLB"
-  [ -s "$dir/cow_clean.report.json" ] || die "mesh cleanup não gerou report"
+    || die "mesh cleanup failed (see $LOGS/mesh-cleanup.log)"
+  [ -s "$dir/cow_clean.glb" ] || die "mesh cleanup did not generate a GLB"
+  [ -s "$dir/cow_clean.report.json" ] || die "mesh cleanup did not generate a report"
 
   AIGAMETOOLS_DATA_DIR="$data" run_timed mesh-lod 900 \
     "$APPIMAGE" mesh lod "$dir/cow_clean.glb" -o "$dir/cow_lod0.glb" --levels 2 --no-bake-normals \
-    || die "mesh lod falhou (ver $LOGS/mesh-lod.log)"
-  [ -s "$dir/lods.json" ] || die "mesh lod não gerou lods.json"
+    || die "mesh lod failed (see $LOGS/mesh-lod.log)"
+  [ -s "$dir/lods.json" ] || die "mesh lod did not generate lods.json"
   "$PYTHON" - "$dir/lods.json" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1]))
@@ -300,7 +300,7 @@ PY
 run_ui() {
   selected ui || return 0
   [ "$WITH_UI" = "1" ] || return 0
-  log "UI real (Piper, fila)"
+  log "real UI (Piper, queue)"
   local data="$STATE"
   local workspace="$OUT/ui-workspace"
   mkdir -p "$data" "$workspace"
@@ -314,7 +314,7 @@ run_ui() {
   done
   if [ "$ok" != "1" ]; then
     kill "$pid" 2>/dev/null || true
-    die "UI não respondeu (ver $log)"
+    die "UI did not respond (see $log)"
   fi
   "$PYTHON" - "$UI_PORT" "$OUT/ui" "$workspace" <<'PY'
 import json, os, sys, time, urllib.request
@@ -330,31 +330,31 @@ def req(method,path,payload=None):
         return json.loads(resp.read().decode())
 health=req("GET","/api/health")
 if health.get("outputs_dir") != outputs:
-    raise SystemExit(f"outputs_dir inesperado: {health.get('outputs_dir')} != {outputs}")
+    raise SystemExit(f"unexpected outputs_dir: {health.get('outputs_dir')} != {outputs}")
 if health.get("uploads_dir") != uploads:
-    raise SystemExit(f"uploads_dir inesperado: {health.get('uploads_dir')} != {uploads}")
+    raise SystemExit(f"unexpected uploads_dir: {health.get('uploads_dir')} != {uploads}")
 deps=req("GET","/api/dependencies")
 if deps.get("mode") != "appimage" or not deps.get("installable"):
-    raise SystemExit(f"dependências não instaláveis no AppImage: {deps.get('mode')} installable={deps.get('installable')}")
+    raise SystemExit(f"dependencies not installable in the AppImage: {deps.get('mode')} installable={deps.get('installable')}")
 piper=next((t for t in deps.get("tools",[]) if t["id"]=="pipertts"), None)
 if not piper or piper.get("status") not in ("installed","embedded"):
-    print("ui health OK (jobs pulados: pipertts não instalado; use --deps-only)")
+    print("ui health OK (jobs skipped: pipertts not installed; use --deps-only)")
     raise SystemExit(0)
 first=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"primeiro job da UI","language":"pt"},"advanced":""})
 second=req("POST","/api/jobs",{"tool":"audio.speak","values":{"text":"segundo job da UI","language":"pt"},"advanced":""})
 queued=req("GET",f"/api/jobs/{second['id']}")
 if queued["status"] != "queued":
-    raise SystemExit(f"segundo job não ficou na fila: {queued['status']}")
+    raise SystemExit(f"second job was not queued: {queued['status']}")
 for job in (first, second):
     for _ in range(240):
         j=req("GET",f"/api/jobs/{job['id']}")
         if j["status"] in ("done","error","canceled"):
             if j["status"] != "done":
-                raise SystemExit(f"job {job['id']} terminou {j['status']}: {j.get('error')}")
+                raise SystemExit(f"job {job['id']} finished {j['status']}: {j.get('error')}")
             for a in j["artifacts"]:
                 published=os.path.join(outputs, a["name"])
                 if not os.path.isfile(published):
-                    raise SystemExit(f"artefato não publicado no workspace: {a['name']}")
+                    raise SystemExit(f"artifact not published to the workspace: {a['name']}")
                 with urllib.request.urlopen(base+a["url"],timeout=30) as resp:
                     blob=resp.read()
                 open(os.path.join(out, a["name"]),"wb").write(blob)
@@ -367,20 +367,20 @@ PY
   local st=$?
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
-  [ "$st" -eq 0 ] || die "UI falhou (ver $log)"
+  [ "$st" -eq 0 ] || die "UI failed (see $log)"
   summary_line "ui OK"
 }
 
 main() {
-  log "testes: $APPIMAGE"
-  "$APPIMAGE" info --json > "$LOGS/info.json" 2>"$LOGS/info.err" || die "info falhou"
+  log "tests: $APPIMAGE"
+  "$APPIMAGE" info --json > "$LOGS/info.json" 2>"$LOGS/info.err" || die "info failed"
   "$PYTHON" - "$LOGS/info.json" <<'PY'
 import json,sys
 d=json.load(open(sys.argv[1]))
 if d.get("mode") != "appimage" or d.get("embedded") is not False or d.get("installable") is not True:
-    raise SystemExit(f"AppImage não é a casca esperada: {d}")
+    raise SystemExit(f"AppImage is not the expected shell: {d}")
 present=[t["id"] for t in d.get("tools",[]) if t.get("present") and t.get("models_present")]
-print("info: casca OK; ferramentas completas instaladas:", ", ".join(present) or "nenhuma")
+print("info: shell OK; fully installed tools:", ", ".join(present) or "none")
 PY
 
   if [ "$DEPS_ONLY" = "1" ]; then
@@ -392,14 +392,14 @@ PY
 
   if [ "$SHELL_ONLY" = "1" ]; then
     run_ui
-    log "resumo"
+    log "summary"
     cat "$TESTS/summary.txt"
     exit 0
   fi
 
   for tool in acestepmusic fluximage mosssfx skintokensrig trellis2model meshtools; do
     if "$APPIMAGE" run "$tool" schema >/dev/null 2>&1; then :; else
-      printf 'warning: schema de %s falhou (runtime não instalado?)\n' "$tool" >&2
+      printf 'warning: schema for %s failed (runtime not installed?)\n' "$tool" >&2
     fi
   done
 
@@ -411,7 +411,7 @@ PY
   run_trellis
   run_mesh
   run_ui
-  log "resumo"
+  log "summary"
   cat "$TESTS/summary.txt"
 }
 

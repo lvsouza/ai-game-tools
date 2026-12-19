@@ -7,7 +7,7 @@ import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
 export function Model3DShapeTool() {
   const tool = useTool("model3d.shape");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const mode = String(getValue(tool.id, "mode") || "staged");
@@ -15,7 +15,7 @@ export function Model3DShapeTool() {
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.image} preview label="Imagem de entrada" />
+      <UploadArea toolId={tool.id} field={fields.image} preview label={t("Input image")} />
       <CanvasSourceButton toolId={tool.id} field={fields.image} types={["image"]} />
 
       <FieldRenderer
@@ -26,10 +26,10 @@ export function Model3DShapeTool() {
 
       <p className="hint">
         {mode === "shape"
-          ? "Gera só a malha e preserva state.pt para texturizar depois na aba Textura 3D."
+          ? t("Generates only the mesh and preserves state.pt to texture later in the Texture 3D tab.")
           : mode === "staged"
-            ? "Gera o shape e depois a textura usando o state salvo. As etapas ficam preservadas."
-            : "Executa a pipeline integrada em uma passada. Não preserva shape/state para retexturizar."}
+            ? t("Generates the shape then the texture using the saved state. The steps are preserved.")
+            : t("Runs the integrated pipeline in one pass. Does not preserve shape/state for retexturing.")}
       </p>
 
       <FormSection title="Shape">
@@ -52,7 +52,7 @@ export function Model3DShapeTool() {
       </FormSection>
 
       {usesTexture && (
-        <FormSection title={mode === "integrated" ? "Textura integrada" : "Textura"}>
+        <FormSection title={mode === "integrated" ? t("Integrated texture") : t("Texture")}>
           <FieldRenderer
             field={fields.texture_size}
             value={getValue(tool.id, "texture_size")}

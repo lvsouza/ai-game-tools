@@ -24,7 +24,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     -h|--help)
-      echo "uso: assetnamer --model MODELO.gguf < prompt"
+      echo "usage: assetnamer --model MODEL.gguf < prompt"
       exit 0
       ;;
     *)
@@ -33,8 +33,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-[ -n "$MODEL" ] || { echo "assetnamer: modelo não informado" >&2; exit 2; }
-[ -f "$MODEL" ] || { echo "assetnamer: modelo não encontrado: $MODEL" >&2; exit 2; }
+[ -n "$MODEL" ] || { echo "assetnamer: model not provided" >&2; exit 2; }
+[ -f "$MODEL" ] || { echo "assetnamer: model not found: $MODEL" >&2; exit 2; }
 
 LLAMA="${ASSETNAMER_LLAMA_BIN:-$SELF_DIR/llama-completion}"
 [ -x "$LLAMA" ] || { echo "assetnamer: llama-completion ausente em $LLAMA" >&2; exit 2; }

@@ -6,17 +6,17 @@ import type { Artifact, ToolField } from "../types";
 interface CanvasSourceButtonProps {
   toolId: string;
   field: ToolField;
-  /** Tipos de artifact aceitos (ex.: ["image"] para Editar/3D, ["model"] p/ Rig). */
+  /** Accepted artifact types (e.g. ["image"] for Edit/3D, ["model"] for Rig). */
   types: Artifact["type"][];
 }
 
 /**
- * Botão condicional "usar o que está no canvas": reaproveita o artifact
- * primário do job selecionado no viewport como entrada deste campo. Só
- * aparece quando existe um resultado compatível visível no canvas.
+ * Conditional "use what's in the canvas" button: reuses the primary artifact
+ * of the job selected in the viewport as input for this field. Only appears
+ * when there is a compatible result visible in the canvas.
  */
 export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonProps) {
-  const { jobs, selectedJobId, selectedAssetKey, formRestoring } = useWorkspace();
+  const { jobs, selectedJobId, selectedAssetKey, formRestoring, t } = useWorkspace();
   const sendAsReference = useArtifactAsReference();
 
   const job = selectedJobId ? jobs.find((item) => item.id === selectedJobId) : null;
@@ -30,14 +30,15 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
   const locked = formRestoring;
 
   const label =
-    artifact.type === "model" ? "Usar modelo do canvas" : "Usar imagem do canvas";
+    artifact.type === "model" ? t("Use model from canvas") : t("Use image from canvas");
 
   return (
     <button
       type="button"
       className="canvas-ref-btn"
       onClick={() => {
-        if (!locked) void sendAsReference(artifact, toolId, field.name, `${label} enviada ao formulário.`);
+        if (!locked)
+          void sendAsReference(artifact, toolId, field.name, t("{label} sent to the form.", { label }));
       }}
       disabled={locked}
       title={`${label} (${artifact.name})`}

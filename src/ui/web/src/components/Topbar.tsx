@@ -17,7 +17,7 @@ import {
 import { isTerminal, type JobSummary } from "../types";
 import { TypeSwitch } from "./TypeSwitch";
 
-/** Top bar: brand, workspace, fila+histórico (popover único), assets, settings. */
+/** Top bar: brand, workspace, queue+history (single popover), assets, settings. */
 export function Topbar() {
   const {
     jobs,
@@ -31,6 +31,7 @@ export function Topbar() {
     toggleAssets,
     settingsOpen,
     openSettings,
+    t,
   } = useWorkspace();
   const [health, setHealth] = useState<{
     ok: boolean;
@@ -52,7 +53,7 @@ export function Topbar() {
   );
   const activeCount = running.length + queued.length;
 
-  // Workspace real para o rótulo da barra superior.
+  // Real workspace for the top bar label.
   useEffect(() => {
     let alive = true;
     api
@@ -93,7 +94,7 @@ export function Topbar() {
         <button
           type="button"
           className={`btn ghost icon hamburger${configOpen ? " open" : ""}`}
-          title={configOpen ? "Recolher painel de criação" : "Abrir painel de criação"}
+          title={configOpen ? t("Collapse creation panel") : t("Open creation panel")}
           aria-expanded={configOpen}
           onClick={toggleConfig}
         >
@@ -108,7 +109,7 @@ export function Topbar() {
               className="brand-ws"
               title={selectedJobName || health?.workspace || config?.workspace || ""}
             >
-              {workspaceLabel(health?.workspace || config?.workspace, selectedJobName)}
+              {workspaceLabel(health?.workspace || config?.workspace, selectedJobName, t)}
             </span>
           </div>
         </div>
@@ -121,7 +122,7 @@ export function Topbar() {
           type="button"
           className={`topbar-btn${running.length > 0 ? " running" : ""}${historyOpen ? " open" : ""}`}
           onClick={() => setHistoryOpen(!historyOpen)}
-          title="Fila e histórico de jobs"
+          title={t("Job queue and history")}
           data-history-toggle
         >
           {running.length > 0 && <span className="live-dot" />}
@@ -133,7 +134,7 @@ export function Topbar() {
           type="button"
           className={`topbar-btn${settingsOpen ? " open" : ""}`}
           onClick={() => openSettings("general")}
-          title="Configurações"
+          title={t("Settings")}
         >
           <IconSettings size={16} />
         </button>
@@ -142,7 +143,7 @@ export function Topbar() {
           type="button"
           className={`topbar-btn${assetsOpen ? " open" : ""}`}
           onClick={toggleAssets}
-          title={assetsOpen ? "Recolher assets" : "Mostrar assets"}
+          title={assetsOpen ? t("Collapse assets") : t("Show assets")}
           aria-expanded={assetsOpen}
         >
           <IconAssets size={16} />
@@ -159,11 +160,11 @@ export function Topbar() {
 const HISTORY_PAGE = 10;
 
 /**
- * Popover único: grupo "Fila" (só quando há jobs ativos) e grupo "Histórico"
- * paginado no server (10 por página + "Ver mais").
+ * Single popover: "Queue" group (only when there are active jobs) and
+ * server-paginated "History" group (10 per page + "See more").
  */
 export function HistoryPopover() {
-  const { jobs, selectJob, refreshJobs, toast, setHistoryOpen } = useWorkspace();
+  const { jobs, selectJob, refreshJobs, toast, setHistoryOpen, t } = useWorkspace();
   const running = jobs.filter((job) => job.status === "running");
   const queued = jobs.filter((job) => !isTerminal(job.status) && job.status !== "running");
 
@@ -181,7 +182,9 @@ export function HistoryPopover() {
       setLoaded(offset === 0 ? page.jobs.length : offset + page.jobs.length);
     } catch (error) {
       toast(
-        `Falha ao carregar histórico: ${error instanceof Error ? error.message : error}`,
+        t("Failed to load history: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     } finally {
@@ -189,7 +192,7 @@ export function HistoryPopover() {
     }
   };
 
-  // Recarrega a primeira página quando o popover abre.
+  // Reloads the first page when the popover opens.
   useEffect(() => {
     void loadPage(0);
     void refreshJobs();
@@ -200,7 +203,7 @@ export function HistoryPopover() {
     event.stopPropagation();
     try {
       await api.cancelJob(job.id);
-      toast("Cancelamento solicitado.", "info");
+      toast(t("Cancellation requested."), "info");
       void refreshJobs();
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
@@ -212,12 +215,12 @@ export function HistoryPopover() {
   return (
     <div className="popover queue-popover">
       <div className="queue-head">
-        <span>Fila e histórico</span>
+        <span>{t("Queue and history")}</span>
         <div style={{ display: 'flex' }}>
           <button
             type="button"
             className="icon-btn"
-            title="Atualizar"
+            title={t("Refresh")}
             onClick={() => {
               void loadPage(0);
               void refreshJobs();
@@ -232,12 +235,12 @@ export function HistoryPopover() {
       </div>
       <div className="queue-body">
         {running.length === 0 && queued.length === 0 && history.length === 0 && !loading && (
-          <div className="queue-empty">Nenhum job ainda.</div>
+          <div className="queue-empty">{t("No jobs yet.")}</div>
         )}
 
         {running.length + queued.length > 0 && (
           <>
-            <div className="queue-section">Fila</div>
+            <div className="queue-section">{t("Queue")}</div>
             {running.map((job) => (
               <QueueRow key={job.id} job={job} onSelect={selectJob} onCancel={cancel} />
             ))}
@@ -247,33 +250,33 @@ export function HistoryPopover() {
           </>
         )}
 
-        <div className="queue-section">Histórico</div>
+        <div className="queue-section">{t("History")}</div>
         {history.map((job) => (
           <QueueRow
             key={job.id}
             job={job}
             onSelect={(jobId) => {
-              // histórico: restaura o formulário do asset e trava os campos
+              // history: restores the asset form and locks the fields
               selectJob(jobId, { switchTool: false });
             }}
           />
         ))}
         {loading && (
           <div className="queue-empty">
-            <span className="spinner" /> Carregando…
+            <span className="spinner" /> {t("Loading…")}
           </div>
         )}
         {!loading && history.length === 0 && running.length + queued.length === 0 && (
-          <div className="queue-empty">Nenhum trabalho concluído ainda.</div>
+          <div className="queue-empty">{t("No completed work yet.")}</div>
         )}
         {!loading && history.length > 0 && (
           <div className="queue-more">
             <span className="muted">
-              {loaded}/{total} concluídos
+              {t("{loaded}/{total} completed", { loaded, total })}
             </span>
             {hasMore && (
               <button type="button" className="btn subtle small" onClick={() => void loadPage(loaded)}>
-                Ver mais
+                {t("See more")}
               </button>
             )}
           </div>
@@ -290,6 +293,7 @@ interface QueueRowProps {
 }
 
 function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
+  const { t } = useWorkspace();
   const tool = useTool(job.tool);
   const artifacts = visibleArtifacts(job);
   const artifact = artifacts.find((item) => item.primary) || artifacts[0];
@@ -321,8 +325,8 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
         <button
           type="button"
           className="icon-btn"
-          title="Cancelar job"
-          aria-label={`Cancelar job ${job.tool}`}
+          title={t("Cancel job")}
+          aria-label={t("Cancel job {tool}", { tool: job.tool })}
           onClick={(event) => onCancel(event, job)}
         >
           <IconX size={14} />
@@ -331,7 +335,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
       {artifact && isTerminal(job.status) && (
         <a
           className="icon-btn"
-          title={`Baixar ${artifact.name}`}
+          title={t("Download {name}", { name: artifact.name })}
           href={`${artifact.url}?download=1`}
           onClick={(event) => event.stopPropagation()}
         >
@@ -343,11 +347,15 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
 }
 
 /** Compact workspace label for the topbar (folder name + "…"). */
-function workspaceLabel(path?: string | null, jobName?: string | null): string {
+function workspaceLabel(
+  path: string | null | undefined,
+  jobName: string | null | undefined,
+  t: (key: string) => string
+): string {
   if (jobName) return `workspace · ${jobName}`;
-  if (!path) return "geração local";
+  if (!path) return t("local generation");
   const parts = path.split("/").filter(Boolean);
   const name = parts[parts.length - 1];
-  if (!name || name === "/") return "geração local";
+  if (!name || name === "/") return t("local generation");
   return `workspace · ${name}`;
 }

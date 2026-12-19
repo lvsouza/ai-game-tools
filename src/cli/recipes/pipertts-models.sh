@@ -5,7 +5,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/_common.sh"
 
 BASE="https://huggingface.co/rhasspy/piper-voices/resolve/main"
-step "Piper: baixando vozes padrão"
+step "Piper: downloading default voices"
 apt_install python3 ca-certificates curl
 mkdir -p "$TARGET/voices"
 
@@ -19,7 +19,7 @@ fetch_file "$BASE/en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx.json" 
   "$TARGET/voices/en_US-hfc_female-medium.onnx.json" 0 ""
 fetch_file "$BASE/voices.json" "$TARGET/voices.json" 0 ""
 
-step "Piper: gerando catálogo"
+step "Piper: generating catalog"
 python3 - "$TARGET/voices.json" > "$TARGET/catalog.tsv" <<'PY'
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -40,4 +40,4 @@ for key, voice in data.items():
 for row in sorted(rows):
     print(row)
 PY
-progress 100 "vozes instaladas"
+progress 100 "voices installed"

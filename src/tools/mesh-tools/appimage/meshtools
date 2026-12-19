@@ -66,30 +66,30 @@ run_script() {
 
 usage() {
   cat <<'EOF'
-meshtools - pós-processamento de malhas 3D com Blender headless
+meshtools - 3D mesh post-processing with Blender headless
 
-USO
-  meshtools cleanup MALHA.glb [-o SAIDA.glb] [opções]
-  meshtools lod MALHA.glb [-o SAIDA_lod0.glb] [opções]
-  meshtools inspect MALHA.glb [--json]
+USAGE
+  meshtools cleanup MESH.glb [-o OUTPUT.glb] [options]
+  meshtools lod MESH.glb [-o OUTPUT_lod0.glb] [options]
+  meshtools inspect MESH.glb [--json]
 
-COMANDOS
-  cleanup   limpa a malha (merge, buracos, degenerados, faces internas, decimação)
-  lod       gera níveis LOD (GLB + lods.json), com bake de normal map opcional
-  animation retarget de animações para um rig (arquivo ou catálogo Mesh2Motion)
-  rig       rig manual com presets Mesh2Motion (juntas, skinning, weight painting)
-  inspect   relatório de qualidade (watertight, non-manifold, componentes)
-  schema    schema JSON dos comandos
-  help      esta ajuda
+COMMANDS
+  cleanup   cleans the mesh (merge, holes, degenerates, interior faces, decimation)
+  lod       generates LOD levels (GLB + lods.json), with optional normal map bake
+  animation retargets animations onto a rig (file or Mesh2Motion catalog)
+  rig       manual rigging with Mesh2Motion presets (joints, skinning, weight painting)
+  inspect   quality report (watertight, non-manifold, components)
+  schema    JSON schema for the commands
+  help      this help
 
-OPÇÕES GERAIS
-  -o, --output ARQUIVO     saída (cleanup) ou LOD0 (lod, os demais níveis ficam ao lado)
-  --job DIR                diretório de saída de um job da UI (equivale a --out-dir)
-  --out-dir DIR            diretório de saída
-  --json                   imprime o resultado em JSON
-  -h, --help               ajuda do comando
+GENERAL OPTIONS
+  -o, --output FILE       output (cleanup) or LOD0 (lod; other levels are written beside it)
+  --job DIR               output directory of a UI job (same as --out-dir)
+  --out-dir DIR           output directory
+  --json                  print the result as JSON
+  -h, --help              command help
 
-O runtime do Blender e os scripts ficam em $ROOT/usr/share/meshtools.
+The Blender runtime and scripts live in $ROOT/usr/share/meshtools.
 EOF
 }
 
@@ -122,5 +122,5 @@ PY
     topic="${1:-}"
     if [ -n "$topic" ] && [ -f "$DOCS/$topic.md" ]; then cat "$DOCS/$topic.md"; else usage; fi ;;
   version|--version|-V) printf 'meshtools %s\n' "$MESHTOOLS_VERSION" ;;
-  *) die "comando desconhecido: $cmd (use: meshtools help)" ;;
+  *) die "unknown command: $cmd (use: meshtools help)" ;;
 esac

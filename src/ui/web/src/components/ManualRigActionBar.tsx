@@ -5,10 +5,10 @@ import { useManualRigState } from "../rig/useManualRig";
 import { useWorkspace } from "../state/store";
 import { IconDownload, IconLoader } from "./icons";
 
-/** Rodapé do rig manual: bind/skin e exportação para Assets. */
+/** Manual rig footer: bind/skin and export to Assets. */
 export function ManualRigActionBar() {
   const state = useManualRigState();
-  const { getFile, toast, refreshJobs, selectJob } = useWorkspace();
+  const { getFile, toast, refreshJobs, selectJob, t } = useWorkspace();
   const [busy, setBusy] = useState(false);
 
   const needsBind =
@@ -21,7 +21,7 @@ export function ManualRigActionBar() {
     try {
       await manualRigEngine.bindSkin();
       if (manualRigEngine.getState().skinReady) {
-        toast("Bind e pesos calculados.", "ok");
+        toast(t("Bind and weights computed."), "ok");
       }
     } finally {
       setBusy(false);
@@ -33,7 +33,7 @@ export function ManualRigActionBar() {
     try {
       const blob = await manualRigEngine.exportGlb();
       const model = getFile("rig.manual", "model");
-      const base = (model?.name || "modelo").replace(/\.(glb|gltf|fbx)$/i, "");
+      const base = (model?.name || "model").replace(/\.(glb|gltf|fbx)$/i, "");
       const current = manualRigEngine.getState();
       const job = await api.importArtifact(blob, `${base}-rigged.glb`, {
         model: model?.path,
@@ -48,10 +48,12 @@ export function ManualRigActionBar() {
       });
       await refreshJobs();
       selectJob(job.id);
-      toast("Modelo rigado exportado para Assets.", "ok");
+      toast(t("Rigged model exported to Assets."), "ok");
     } catch (error) {
       toast(
-        `Falha ao exportar: ${error instanceof Error ? error.message : error}`,
+        t("Failed to export: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     } finally {
@@ -77,10 +79,10 @@ export function ManualRigActionBar() {
         >
           {busy || state.skinning ? (
             <>
-              <IconLoader size={17} className="spinner" /> Calculando…
+              <IconLoader size={17} className="spinner" /> {t("Computing…")}
             </>
           ) : (
-            <>Calcular pesos (Bind)</>
+            <>{t("Compute weights (Bind)")}</>
           )}
         </button>
       ) : (
@@ -91,19 +93,19 @@ export function ManualRigActionBar() {
           disabled={disabled || !state.skinReady}
           title={
             !state.modelLoaded || !state.skeletonLoaded
-              ? "Carregue modelo e escolha um preset"
+              ? t("Load a model and choose a preset")
               : !state.skinReady
-                ? "Calcule os pesos antes de exportar"
-                : "Exportar GLB rigado"
+                ? t("Compute the weights before exporting")
+                : t("Export rigged GLB")
           }
         >
           {busy ? (
             <>
-              <IconLoader size={17} className="spinner" /> Exportando…
+              <IconLoader size={17} className="spinner" /> {t("Exporting…")}
             </>
           ) : (
             <>
-              <IconDownload size={17} /> Exportar GLB
+              <IconDownload size={17} /> {t("Export GLB")}
             </>
           )}
         </button>

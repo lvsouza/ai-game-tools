@@ -10,19 +10,19 @@ BLENDER_SHA256="${BLENDER_SHA256:-dcdc3eca6c9825bb35a8033b689c053f3cb5a9b0cd2a61
 ARCHIVE="$CACHE/blender-$BLENDER_VERSION-linux-x64.tar.xz"
 URL="https://download.blender.org/release/Blender$BLENDER_SERIES/blender-$BLENDER_VERSION-linux-x64.tar.xz"
 
-step "Blender: dependências do sistema"
+step "Blender: system dependencies"
 apt_install ca-certificates curl xz-utils tar libx11-6 libxrender1 libxfixes3 \
   libxi6 libxxf86vm1 libxext6 libsm6 libice6 libgl1 libgomp1 libxkbcommon0 \
   libxrandr2 libxinerama1 libxcursor1
 
-step "Blender: baixando $BLENDER_VERSION"
+step "Blender: downloading $BLENDER_VERSION"
 fetch_file "$URL" "$ARCHIVE" 377929956 "$BLENDER_SHA256"
 
-step "Blender: extraindo"
+step "Blender: extracting"
 rm -rf "$TARGET/usr/share/meshtools/blender"
 mkdir -p "$TARGET/usr/share/meshtools/blender" "$TARGET/usr/bin"
 tar -xJf "$ARCHIVE" --strip-components=1 -C "$TARGET/usr/share/meshtools/blender"
-[ -x "$TARGET/usr/share/meshtools/blender/blender" ] || die "binário do Blender ausente"
+[ -x "$TARGET/usr/share/meshtools/blender/blender" ] || die "Blender binary missing"
 install_wrapper "$TARGET/usr/bin/meshtools"
 mkdir -p "$TARGET/usr/share/meshtools/scripts" "$TARGET/usr/share/meshtools/docs"
 cp -a "$ASSETS/meshtools/scripts/." "$TARGET/usr/share/meshtools/scripts/"
@@ -32,4 +32,4 @@ if [ -d "$ASSETS/meshtools/rig-presets" ]; then
   cp -a "$ASSETS/meshtools/rig-presets" "$TARGET/usr/share/meshtools/rig-presets"
 fi
 "$TARGET/usr/share/meshtools/blender/blender" --background --factory-startup --version >/dev/null
-progress 100 "runtime instalado"
+progress 100 "runtime installed"

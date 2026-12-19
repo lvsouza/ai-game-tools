@@ -52,14 +52,14 @@ def load_manifest(path: Path) -> dict[str, Any]:
     with open(path, encoding="utf-8") as handle:
         data = json.load(handle)
     if not isinstance(data.get("tools"), dict):
-        raise ValueError(f"manifesto inválido: {path}")
+        raise ValueError(f"invalid manifest: {path}")
     return data
 
 
 def tool_config(manifest: dict[str, Any], tool: str) -> dict[str, Any]:
     cfg = manifest.get("tools", {}).get(tool)
     if not isinstance(cfg, dict):
-        raise ValueError(f"ferramenta desconhecida: {tool}")
+        raise ValueError(f"unknown tool: {tool}")
     return cfg
 
 
@@ -239,7 +239,7 @@ def requested_parts(cfg: dict[str, Any], parts: str | None) -> list[str]:
     requested = [item.strip() for item in parts.split(",") if item.strip()]
     unknown = [item for item in requested if item not in available]
     if unknown:
-        raise ValueError(f"parte inválida: {', '.join(unknown)} (disponíveis: {', '.join(available) or 'nenhuma'})")
+        raise ValueError(f"invalid part: {', '.join(unknown)} (available: {', '.join(available) or 'none'})")
     return requested
 
 
@@ -258,7 +258,7 @@ def install_lock(data_dir: Path) -> Iterator[None]:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise RuntimeError("já existe uma instalação de dependências em andamento") from exc
+            raise RuntimeError("a dependency installation is already in progress") from exc
         try:
             handle.write(f"{os.getpid()}\n")
             handle.flush()
@@ -306,8 +306,8 @@ def prepare_assets(
                 missing.append(rel)
         if missing:
             raise RuntimeError(
-                f"assets do pacote '{tool}' ausentes em {root}: "
-                f"{', '.join(missing[:6])}; reconstrua a imagem/contexto do container"
+                f"packaged assets for '{tool}' missing in {root}: "
+                f"{', '.join(missing[:6])}; rebuild the container image/context"
             )
         common = (root / "common").resolve()
         common.mkdir(parents=True, exist_ok=True)
@@ -328,9 +328,9 @@ def prepare_assets(
         source = (root / str(spec.get("from") or "")).resolve()
         dest = (cache / str(spec.get("to") or "")).resolve()
         if not is_within(cache, dest):
-            raise RuntimeError(f"destino de asset inválido: {dest}")
+            raise RuntimeError(f"invalid asset destination: {dest}")
         if not source.exists():
-            raise RuntimeError(f"asset ausente no projeto: {source}")
+            raise RuntimeError(f"asset missing in the project: {source}")
         copy_asset(source, dest)
 
     common = data_dir / "cache" / "installers" / "common"
@@ -518,14 +518,14 @@ def install_part(
     recipe_name = str(part_cfg.get("recipe") or "")
     recipe = (recipes_dir / recipe_name).resolve()
     if not recipe_name or not is_within(recipes_dir, recipe) or not recipe.is_file():
-        raise RuntimeError(f"receita ausente para {tool}/{part}: {recipe_name}")
+        raise RuntimeError(f"missing recipe for {tool}/{part}: {recipe_name}")
     target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
     if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
-        raise RuntimeError(f"destino fora do data dir: {target}")
+        raise RuntimeError(f"destination outside the data dir: {target}")
     current = part_status(part_cfg, target)
     if current == "installed":
         clear_removed(data_dir, tool, part)
-        writer.emit("step", name=f"{tool}/{part} já instalado")
+        writer.emit("step", name=f"{tool}/{part} already installed")
         return {"part": part, "status": "already-installed", "target": str(target)}
     clear_removed(data_dir, tool, part)
     if target.is_symlink():
@@ -533,7 +533,7 @@ def install_part(
 
     writer.emit(
         "step",
-        name=f"instalando {tool}/{part} ({human_size(part_cfg.get('size'))})",
+        name=f"installing {tool}/{part} ({human_size(part_cfg.get('size'))})",
         part=part,
     )
     target.mkdir(parents=True, exist_ok=True)
@@ -543,12 +543,12 @@ def install_part(
     )
     rc = stream_process(["bash", str(recipe)], env, writer, cancel_file)
     if rc != 0:
-        raise RuntimeError(f"{tool}/{part}: receita terminou com código {rc}")
+        raise RuntimeError(f"{tool}/{part}: recipe exited with code {rc}")
     state = part_status(part_cfg, target)
     if state != "installed":
         missing = missing_paths(part_cfg, target)
         raise RuntimeError(
-            f"{tool}/{part}: download incompleto; ausente(s): {', '.join(missing[:6]) or 'arquivos esperados'}"
+            f"{tool}/{part}: incomplete download; missing: {', '.join(missing[:6]) or 'expected files'}"
         )
     clear_removed(data_dir, tool, part)
     marker = {
@@ -560,7 +560,7 @@ def install_part(
     }
     with open(target / ".installed.json", "w", encoding="utf-8") as handle:
         json.dump(marker, handle, indent=1, ensure_ascii=False)
-    writer.emit("step", name=f"{tool}/{part} instalado")
+    writer.emit("step", name=f"{tool}/{part} installed")
     return {"part": part, "status": "installed", "target": str(target)}
 
 
@@ -583,10 +583,10 @@ def install(
     cfg = tool_config(manifest, tool)
     parts = requested_parts(cfg, parts_arg)
     if not parts:
-        raise RuntimeError(f"{tool} não possui partes instaláveis")
+        raise RuntimeError(f"{tool} has no installable parts")
     if token_required(cfg, parts) and not token and not use_mirror:
         raise RuntimeError(
-            f"{tool} requer token ({cfg.get('token_hint') or 'token externo'})"
+            f"{tool} requires a token ({cfg.get('token_hint') or 'external token'})"
         )
     assets, common = prepare_assets(tool, cfg, data_dir, assets_dir, source_root)
     with install_lock(data_dir):
@@ -624,12 +624,12 @@ def remove(
                 continue
             target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
             if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
-                raise RuntimeError(f"recusando remover fora do data dir: {target}")
+                raise RuntimeError(f"refusing to remove outside the data dir: {target}")
             if target.is_symlink():
-                writer.emit("step", name=f"removendo {tool}/{part}: {target}")
+                writer.emit("step", name=f"removing {tool}/{part}: {target}")
                 target.unlink()
             elif target.exists():
-                writer.emit("step", name=f"removendo {tool}/{part}: {target}")
+                writer.emit("step", name=f"removing {tool}/{part}: {target}")
                 if target.is_dir():
                     shutil.rmtree(target)
                 else:
@@ -648,17 +648,17 @@ def remove(
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(prog="aigametools deps", description="Instala runtimes e pesos sob demanda")
+    parser = argparse.ArgumentParser(prog="aigametools deps", description="Install runtimes and weights on demand")
     parser.add_argument("--manifest", default=str(DEFAULT_MANIFEST))
     parser.add_argument("--recipes-dir", default=str(DEFAULT_RECIPES))
     parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
     parser.add_argument("--runtimes-dir", default=os.environ.get("AIGAMETOOLS_RUNTIMES_DIR"))
     parser.add_argument("--assets-dir", default=os.environ.get("AIGAMETOOLS_INSTALL_ASSETS"))
     parser.add_argument("--source-root", default=os.environ.get("AIGAMETOOLS_SOURCE_ROOT"))
-    parser.add_argument("--events", action="store_true", help="progresso em JSON-lines")
-    parser.add_argument("--json", action="store_true", help="saída JSON (status/remove)")
-    parser.add_argument("--token", default=None, help="token HF (não persistido)")
-    parser.add_argument("--mirror", action="store_true", help="usar espelho público quando houver")
+    parser.add_argument("--events", action="store_true", help="progress as JSON-lines")
+    parser.add_argument("--json", action="store_true", help="JSON output (status/remove)")
+    parser.add_argument("--token", default=None, help="HF token (not persisted)")
+    parser.add_argument("--mirror", action="store_true", help="use the public mirror when available")
     parser.add_argument("--gpu-arch", default=os.environ.get("GPU_ARCH", "gfx1102"))
     parser.add_argument("--max-jobs", default=os.environ.get("MAX_JOBS", str(min(os.cpu_count() or 4, 8))))
     parser.add_argument("--cancel-file", default=None)
@@ -670,15 +670,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
     inst = sub.add_parser("install")
     inst.add_argument("tool")
-    inst.add_argument("--parts", default="all", help="runtime,models ou all")
-    inst.add_argument("--token", default=None, help="token HF (não persistido)")
-    inst.add_argument("--mirror", action="store_true", help="usar espelho público quando houver")
+    inst.add_argument("--parts", default="all", help="runtime,models or all")
+    inst.add_argument("--token", default=None, help="HF token (not persisted)")
+    inst.add_argument("--mirror", action="store_true", help="use the public mirror when available")
     inst.add_argument("--json", action="store_true")
 
     rem = sub.add_parser("remove")
     rem.add_argument("tool")
     rem.add_argument("--parts", default="all")
-    rem.add_argument("--purge", action="store_true", help="remover também caches da ferramenta")
+    rem.add_argument("--purge", action="store_true", help="also remove the tool caches")
     rem.add_argument("--json", action="store_true")
 
     return parser.parse_args(argv)
@@ -712,7 +712,7 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(payload, indent=1 if not args.json else None, ensure_ascii=False))
             return 0
         if mode == "appimage" and embedded_from_env():
-            raise RuntimeError("este AppImage é offline e já inclui todas as dependências")
+            raise RuntimeError("this AppImage is offline and already includes all dependencies")
         if args.command == "install":
             writer.emit("start", tool=args.tool, data_dir=str(data_dir))
             token = args.token or os.environ.get("HF_TOKEN") or None
@@ -733,7 +733,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(result, indent=1, ensure_ascii=False))
             writer.emit("done", **result)
             return 0
-        raise RuntimeError(f"comando desconhecido: {args.command}")
+        raise RuntimeError(f"unknown command: {args.command}")
     except Exception as exc:
         if args.events:
             writer.emit("error", error=str(exc))

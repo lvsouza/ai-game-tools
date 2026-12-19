@@ -1,0 +1,230 @@
+/**
+ * Brazilian Portuguese catalog for the tools, hooks and animation catalog.
+ * Keys are the canonical English strings used in the code; missing entries
+ * fall back to English.
+ */
+export const PT_BR_TOOLS: Record<string, string> = {
+  // tools/shared.ts
+  "In queue · #{position}": "Na fila · #{position}",
+  "In queue": "Na fila",
+  "Running": "Executando",
+  "Completed": "Concluído",
+  "Error": "Erro",
+  "Canceled": "Cancelado",
+  "Interrupted": "Interrompido",
+
+  // hooks/useJobDetail.ts
+  "Generation completed.": "Geração concluída.",
+  "Generation failed.": "A geração falhou.",
+  "Job canceled.": "Job cancelado.",
+
+  // hooks/useRemoveBackground.ts
+  "timed out removing the background": "tempo esgotado removendo o fundo",
+  "failed to remove the background": "falha ao remover o fundo",
+  "the background job did not generate an image": "o job de fundo não gerou uma imagem",
+
+  // hooks/useSubmitJob.ts
+  "Fill in the required fields: {fields}": "Preencha os campos obrigatórios: {fields}",
+  "Job submitted to the queue.": "Job enviado para a fila.",
+  "Job submitted to the queue (seed {seed}).": "Job enviado para a fila (seed {seed}).",
+
+  // tools/AnimationRetargetTool.tsx
+  "Rigged model": "Modelo rigado",
+  "Source animation": "Animação de origem",
+  "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). The equivalent CLI is: aigametools animation create.":
+    "Use um arquivo com clipes ou informe IDs do catálogo (ex.: horse/walk, human/idle). A CLI equivalente é: aigametools animation create.",
+
+  // tools/AnimationTool.tsx
+  "Catalog": "Catálogo",
+  "Animation source": "Fonte da animação",
+  "Animation (GLB/GLTF/FBX)": "Animação (GLB/GLTF/FBX)",
+  "Send a file with clips (including rigs/animated files made in Mixamo) to apply to the model above. The animation is used on the fly and is not added to the catalog.":
+    "Envie um arquivo com clipes (inclusive rigs/arquivos animados feitos no Mixamo) para aplicar ao modelo acima. A animação é usada na hora e não é adicionada ao catálogo.",
+  "Source: catalog · {name}": "Fonte: catálogo · {name}",
+  "Mapping: {bones} bones · {clips} clip with tracks.":
+    "Mapeamento: {bones} ossos · {clips} clipe com tracks.",
+  "Mapping: {bones} bones · {clips} clips with tracks.":
+    "Mapeamento: {bones} ossos · {clips} clipes com tracks.",
+  "Auto-mapping by position applied — review in the panel.":
+    "Auto-mapeamento por posição aplicado — revise no painel.",
+  "No track generated: use Names/Position or map manually.":
+    "Nenhum track gerado: use Nomes/Posição ou mapeie manualmente.",
+  "Animations (1 selected)": "Animações (1 selecionada)",
+  "Animations ({count} selected)": "Animações ({count} selecionadas)",
+  "Include in preview and export": "Incluir no preview e na exportação",
+  "Preview this clip": "Pré-visualizar este clipe",
+  "source": "origem",
+
+  // tools/BackgroundTool.tsx
+  "Image": "Imagem",
+  "Removes the background from any image (JPG, PNG or WebP) with BiRefNet/TRELLIS and generates an RGBA PNG.":
+    "Remove o fundo de qualquer imagem (JPG, PNG ou WebP) com BiRefNet/TRELLIS e gera um PNG RGBA.",
+
+  // tools/ImageCreateTool.tsx
+  "Generation format": "Formato da geração",
+  "Aspect ratio": "Proporção",
+  "Art direction": "Direção artística",
+  "Negative prompt (what to avoid)": "Negative prompt (o que evitar)",
+
+  // tools/ImageEditTool.tsx
+  "Original image": "Imagem original",
+  "Edit": "Edição",
+
+  // tools/ManualRigTool.tsx
+  "Model": "Modelo",
+  "Joints": "Juntas",
+  "Weights": "Pesos",
+  "Test": "Testar",
+  "Drag": "Arrastar",
+  "Drag on the mesh": "Arrastar na malha",
+  "Move model": "Mover modelo",
+  "Add": "Adicionar",
+  "Subtract": "Subtrair",
+  "Smooth": "Suavizar",
+  "Manual rig steps": "Etapas do rig manual",
+  "Loading…": "Carregando…",
+  "Model to rig (.glb/.gltf/.fbx)": "Modelo para rigar (.glb/.gltf/.fbx)",
+  "Send a mesh without a rig. The chosen skeleton will be fitted inside it with manual positioning and weight binding.":
+    "Envie uma malha sem rig. O esqueleto escolhido será ajustado dentro dela com posicionamento manual e binding de pesos.",
+  "Model loaded": "Modelo carregado",
+  "Move model in viewport": "Mover modelo no viewport",
+  "Hand variant": "Variante de mão",
+  "Skeleton scale": "Escala do esqueleto",
+  "Scale": "Escala",
+  "Preset: {preset} · tracking bone: {bone}":
+    "Preset: {preset} · osso de rastreamento: {bone}",
+  "Fit to model": "Ajustar ao modelo",
+  "Reset": "Resetar",
+  "Load the model and choose a preset before positioning the joints.":
+    "Carregue o modelo e escolha um preset antes de posicionar as juntas.",
+  "Edit mode": "Modo de edição",
+  "Joint edit mode": "Modo de edição das juntas",
+  "Mirror sides": "Espelhar lados",
+  "Copies movement/rotation to the opposite bone.":
+    "Copia movimento/rotação para o osso oposto.",
+  "Move child independently": "Mover filho independente",
+  "Children stay still when moving the parent.": "Filhos ficam parados ao mover o pai.",
+  "Align": "Alinhar",
+  "Bones ({count})": "Ossos ({count})",
+  "Filter": "Filtrar",
+  "Bone name…": "Nome do osso…",
+  "Calculating… {percent}%": "Calculando… {percent}%",
+  "Calculate weights and bind": "Calcular pesos e vincular",
+  "Generate the automatic weights before painting manually. You can enable head correction for characters with a large head.":
+    "Gere os pesos automáticos antes de pintar manualmente. Você pode ativar a correção de cabeça para personagens com cabeça grande.",
+  "Head weight correction": "Correção de peso da cabeça",
+  "Available for the Human preset.": "Disponível para preset Humano.",
+  "Head cut plane height": "Altura do plano de corte da cabeça",
+  "Calculate weights (Bind)": "Calcular pesos (Bind)",
+  "The skeleton changed after binding. Recalculate the weights to update.":
+    "O esqueleto foi alterado depois do bind. Recalcule os pesos para atualizar.",
+  "Recalculate weights": "Recalcular pesos",
+  "Weight colors: {value}": "Cores de peso: {value}",
+  "Stop painting": "Parar de pintar",
+  "Start painting": "Iniciar pintura",
+  "Bone": "Osso",
+  "select…": "selecione…",
+  "Paint mode": "Modo de pintura",
+  "Brush radius": "Raio do brush",
+  "Strength": "Força",
+  "Mirror painting": "Espelhar pintura",
+  "Paints the opposite side with the mirrored bone.":
+    "Pinta o lado oposto com o osso espelhado.",
+  "Clear painting": "Limpar pintura",
+  "{count} vertex(es) with manual painting. Smooth mode does not depend on the selected bone.":
+    "{count} vértice(s) com pintura manual. Modo suavizar não depende do osso selecionado.",
+  "Bind/skin before testing animations.": "Faça o bind/skinning antes de testar animações.",
+  "Preset clips ({count})": "Clipes do preset ({count})",
+  "Include in exported GLB": "Incluir no GLB exportado",
+  "Preview clip": "Pré-visualizar clipe",
+  "No clip found for this preset.": "Nenhum clipe encontrado para este preset.",
+  "Stop preview": "Parar preview",
+  "Select the clips that should go into the exported GLB and use the action button at the bottom to export.":
+    "Selecione os clipes que devem entrar no GLB exportado e use o botão de ação no rodapé para exportar.",
+  "Export layout JSON": "Exportar layout JSON",
+  "Import layout JSON": "Importar layout JSON",
+  "Copy CLI command": "Copiar comando CLI",
+  "The layout stores preset, joints, skin options, painted weights and clips to reproduce the result via":
+    "O layout guarda preset, juntas, opções de skin, pesos pintados e clipes para reproduzir o resultado via",
+  "Weights calculated and model bound.": "Pesos calculados e modelo vinculado.",
+  "Layout exported as rig-layout.json.": "Layout exportado como rig-layout.json.",
+  "Layout imported.": "Layout importado.",
+  "Failed to import layout: {error}": "Falha ao importar layout: {error}",
+  "CLI command copied.": "Comando CLI copiado.",
+  "Manual painting cleared; automatic weights recalculated.":
+    "Pintura manual limpa; pesos automáticos recalculados.",
+
+  // tools/MeshCleanupTool.tsx
+  "Input mesh": "Malha de entrada",
+  "Preserves UV, materials, rig and animation. Legitimate open meshes stay open; the report shows the status.":
+    "Preserva UV, materiais, rig e animação. Malhas abertas legítimas continuam abertas; o relatório informa o status.",
+  "Voxel remesh guarantees a closed solid, but discards UV, rig and animation. Use it for static props.":
+    "Voxel remesh garante um sólido fechado, mas descarta UV, rig e animação. Use para props estáticos.",
+  "Cleanup": "Limpeza",
+
+  // tools/MeshLodTool.tsx
+  "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. The CLI `-o` is the LOD0; the rest go alongside.":
+    "Gera LOD0 (malha limpa) + níveis reduzidos, `lods.json` e normal maps assados do LOD0. O `-o` da CLI é o LOD0; os demais ficam ao lado.",
+  "Custom: fill in the ratios or target faces.": "Custom: preencha os ratios ou as faces alvo.",
+  "Preset {preset}: default ratios are used when the fields are empty.":
+    "Preset {preset}: ratios padrão são usados quando os campos estão vazios.",
+
+  // tools/Model3DShapeTool.tsx
+  "Input image": "Imagem de entrada",
+  "Generates only the mesh and preserves state.pt to texture later in the Texture 3D tab.":
+    "Gera só a malha e preserva state.pt para texturizar depois na aba Textura 3D.",
+  "Generates the shape then the texture using the saved state. The steps are preserved.":
+    "Gera o shape e depois a textura usando o state salvo. As etapas ficam preservadas.",
+  "Runs the integrated pipeline in one pass. Does not preserve shape/state for retexturing.":
+    "Executa a pipeline integrada em uma passada. Não preserva shape/state para retexturizar.",
+  "Integrated texture": "Textura integrada",
+  "Texture": "Textura",
+
+  // tools/Model3DTool.tsx
+  "Quick mode: generates the textured GLB in one pass without saving shape/state. To choose a shape without texture or retexture later, use Shape 3D.":
+    "Modo rápido: gera o GLB texturizado em uma passada, sem salvar shape/state. Para escolher shape sem textura ou retexturar depois, use Shape 3D.",
+  "3D generation": "Geração 3D",
+
+  // tools/MusicTool.tsx
+  "Music reference": "Referência musical",
+  "Reference audio": "Áudio de referência",
+  "The composition follows the style/rhythm of the reference audio (sent from Speak or Sound Effect, or chosen here).":
+    "A composição segue o estilo/ritmo do áudio de referência (enviado de Falar ou Sound Effect, ou escolhido aqui).",
+  "Composition": "Composição",
+
+  // tools/RigTool.tsx
+  "Accepted formats: .glb, .gltf, .obj, .fbx. Generate the texture before rigging to preserve it; the rig transfers texture/scale from the input GLB.":
+    "Formatos aceitos: .glb, .gltf, .obj, .fbx. Gere a textura antes de rigar para preservá-la; o rig transfere textura/escala do GLB de entrada.",
+  "Preparation": "Preparação",
+
+  // tools/SoundEffectTool.tsx
+  "Describe the sound effect": "Descreva o efeito sonoro",
+  'Prompts in English or Chinese describe the desired effect best. E.g. "heavy rain on a tent, distant thunder".':
+    'Prompts em inglês ou chinês descrevem melhor o efeito desejado. Ex.: "heavy rain on a tent, distant thunder".',
+  "Effect": "Efeito",
+
+  // tools/SpeakTool.tsx
+  "Voice": "Voz",
+
+  // tools/Model3DTextureTool.tsx
+  "Texture source": "Origem da textura",
+  "Project shape": "Shape do projeto",
+  "External mesh": "Malha externa",
+  "Source shape": "Shape de origem",
+  "Reuses the mesh and state.pt from the shape to generate new texture variations without redoing the geometry.":
+    "Reutiliza o mesh e o state.pt do shape para gerar novas variações de textura sem refazer a geometria.",
+  "Mesh to texture": "Malha para texturizar",
+  "Accepts .glb/.gltf/.obj. To keep the rig, texture before rigging.":
+    "Aceita .glb/.gltf/.obj. Para manter o rig, texturize antes de rigar.",
+  "Project reference (optional)": "Referência do projeto (opcional)",
+  "Reference image (optional)": "Imagem de referência (opcional)",
+  "A reference is required: use the selected job's background or upload an image.":
+    "É necessária uma referência: use o background do job selecionado ou envie uma imagem.",
+  "No completed shape yet.": "Nenhum shape concluído ainda.",
+  "Use canvas job": "Usar job do canvas",
+  "Clear source": "Limpar origem",
+
+  // animation/catalog.ts
+  "Catalog not available ({status}). Install it in Settings → Tools (or run build/vendor-mesh2motion-animations.py in the checkout).":
+    "Catálogo não disponível ({status}). Instale em Configurações → Ferramentas (ou rode build/vendor-mesh2motion-animations.py no checkout).",
+};

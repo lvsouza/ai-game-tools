@@ -6,7 +6,7 @@ import { useWorkspace } from "../state/store";
 /**
  * Polls the snapshot of one job (incremental log via ?since=) until it reaches
  * a terminal state. Emits a toast when the job finishes (deduplicated —
- * múltiplos consumers do mesmo job disparam um único aviso).
+ * multiple consumers of the same job trigger a single notice).
  */
 const announced = new Set<string>();
 
@@ -14,7 +14,7 @@ export function useJobDetail(jobId: string | null): {
   job: JobSnapshot | null;
   missing: boolean;
 } {
-  const { toast } = useWorkspace();
+  const { toast, t } = useWorkspace();
   const [job, setJob] = useState<JobSnapshot | null>(null);
   const [missing, setMissing] = useState(false);
   const sinceRef = useRef(0);
@@ -51,9 +51,9 @@ export function useJobDetail(jobId: string | null): {
           const key = `${jobId}:${status}`;
           if (!announced.has(key)) {
             announced.add(key);
-            if (status === "done") toast("Geração concluída.", "ok");
-            else if (status === "error") toast("A geração falhou.", "error");
-            else if (status === "canceled") toast("Job cancelado.", "info");
+            if (status === "done") toast(t("Generation completed."), "ok");
+            else if (status === "error") toast(t("Generation failed."), "error");
+            else if (status === "canceled") toast(t("Job canceled."), "info");
           }
           stopped = true;
           return;
@@ -79,7 +79,7 @@ export function useJobDetail(jobId: string | null): {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [jobId, toast]);
+  }, [jobId, toast, t]);
 
   return { job, missing };
 }

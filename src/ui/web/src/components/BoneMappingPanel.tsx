@@ -42,12 +42,12 @@ function matchFilter(bone: BoneInfo, query: string): boolean {
 }
 
 /**
- * Editor de mapeamento source→target. Lista hierarquia dos dois lados,
- * permite seleção no viewport, valida conflitos e aplica presets.
+ * Source→target mapping editor. Lists both hierarchies, allows selection in
+ * the viewport, validates conflicts and applies presets.
  */
 export function BoneMappingPanel() {
   const state = useAnimationState();
-  const { toast } = useWorkspace();
+  const { toast, t } = useWorkspace();
   const [presets, setPresets] = useState<BonePreset[]>([]);
   const [presetName, setPresetName] = useState("");
   const [tab, setTab] = useState<"source" | "target">("source");
@@ -58,7 +58,7 @@ export function BoneMappingPanel() {
     try {
       setPresets(await api.listBonePresets());
     } catch {
-      /* opcional */
+      /* optional */
     }
   };
 
@@ -109,15 +109,16 @@ export function BoneMappingPanel() {
   if (state.sourceBones.length === 0) {
     return (
       <p className="hint">
-        Envie uma animação de origem para correlacionar os ossos. Se o rig já tiver clipes,
-        você pode exportá-los sem mapeamento.
+        {t(
+          "Upload a source animation to map the bones. If the rig already has clips, you can export them without mapping."
+        )}
       </p>
     );
   }
 
   const savePreset = async () => {
     if (mappedCount === 0) {
-      toast("Mapeie ao menos um osso antes de salvar.", "error");
+      toast(t("Map at least one bone before saving."), "error");
       return;
     }
     setSaving(true);
@@ -131,7 +132,7 @@ export function BoneMappingPanel() {
       });
       setPresetName("");
       await loadPresets();
-      toast(`Preset "${saved.name}" salvo no workspace.`, "ok");
+      toast(t('Preset "{name}" saved to the workspace.', { name: saved.name }), "ok");
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
     } finally {
@@ -143,7 +144,7 @@ export function BoneMappingPanel() {
     try {
       await api.deleteBonePreset(id);
       await loadPresets();
-      toast(`Preset "${name}" removido.`, "info");
+      toast(t('Preset "{name}" removed.', { name }), "info");
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
     }
@@ -161,10 +162,15 @@ export function BoneMappingPanel() {
   return (
     <div className="bone-map">
       <div className="bone-map-head">
-        <span className="section-title">Mapeamento de ossos</span>
+        <span className="section-title">{t("Bone mapping")}</span>
         <span className="bone-map-count">
           {mappedCount}/{state.sourceBones.length}
-          {animatedSources.length > 0 ? ` · animados ${mappedAnimated}/${animatedSources.length}` : ""}
+          {animatedSources.length > 0
+            ? ` · ${t("animated {mapped}/{total}", {
+                mapped: mappedAnimated,
+                total: animatedSources.length,
+              })}`
+            : ""}
         </span>
       </div>
 
@@ -173,17 +179,17 @@ export function BoneMappingPanel() {
           type="button"
           className="btn subtle small"
           onClick={() => animationEngine.applyAutoMap()}
-          title="Sugere correspondências por nome/categoria"
+          title={t("Suggests matches by name/category")}
         >
-          <IconRefresh size={13} /> Nomes
+          <IconRefresh size={13} /> {t("Names")}
         </button>
         <button
           type="button"
           className="btn subtle small"
           onClick={() => animationEngine.applyPositionMap()}
-          title="Sugere correspondências por posição/hierarquia (rigs genéricos)"
+          title={t("Suggests matches by position/hierarchy (generic rigs)")}
         >
-          <IconRefresh size={13} /> Posição
+          <IconRefresh size={13} /> {t("Position")}
         </button>
         <button
           type="button"
@@ -194,22 +200,23 @@ export function BoneMappingPanel() {
             animationEngine.highlightSourceBone(null);
           }}
         >
-          Limpar
+          {t("Clear")}
         </button>
       </div>
 
       <p className="hint bone-map-hint">
-        Selecione um osso de origem e depois um osso de destino (na lista ou clicando no
-        viewport). Shift+clique no viewport seleciona um osso da origem.
+        {t(
+          "Select a source bone and then a target bone (in the list or by clicking the viewport). Shift+click in the viewport selects a source bone."
+        )}
       </p>
 
       <div className="bone-map-selection">
         <div>
-          <span>Origem</span>
+          <span>{t("Source")}</span>
           <strong title={selectedSource || undefined}>{selectedSource || "—"}</strong>
         </div>
         <div>
-          <span>Destino</span>
+          <span>{t("Target")}</span>
           <strong title={selectedTarget || undefined}>{selectedTarget || "—"}</strong>
         </div>
         <div className="bone-map-selection-actions">
@@ -223,7 +230,7 @@ export function BoneMappingPanel() {
               }
             }}
           >
-            Mapear
+            {t("Map")}
           </button>
           <button
             type="button"
@@ -231,7 +238,7 @@ export function BoneMappingPanel() {
             disabled={!selectedSource || !mapping[selectedSource]}
             onClick={() => selectedSource && animationEngine.setMapping(selectedSource, "")}
           >
-            Desmapear
+            {t("Unmap")}
           </button>
         </div>
       </div>
@@ -254,18 +261,20 @@ export function BoneMappingPanel() {
 
       <Tabs
         tabs={[
-          { id: "source", label: `Origem (${state.sourceBones.length})` },
-          { id: "target", label: `Destino (${state.targetBones.length})` },
+          { id: "source", label: t("Source ({count})", { count: state.sourceBones.length }) },
+          { id: "target", label: t("Target ({count})", { count: state.targetBones.length }) },
         ]}
         value={tab}
         onChange={setTab}
-        ariaLabel="Lado do mapeamento"
+        ariaLabel={t("Mapping side")}
       />
 
       <input
         type="text"
         className="bone-map-search"
-        placeholder={tab === "source" ? "Filtrar ossos de origem…" : "Filtrar ossos de destino…"}
+        placeholder={
+          tab === "source" ? t("Filter source bones…") : t("Filter target bones…")
+        }
         value={filter}
         onChange={(event) => setFilter(event.target.value)}
       />
@@ -273,7 +282,7 @@ export function BoneMappingPanel() {
       <div className="bone-map-list">
         {activeBoneCount === 0 && (
           <p className="hint">
-            {query ? "Nenhum osso encontrado para o filtro." : "Nenhum osso disponível."}
+            {query ? t("No bone found for the filter.") : t("No bone available.")}
           </p>
         )}
         {tab === "source" &&
@@ -291,12 +300,17 @@ export function BoneMappingPanel() {
                   type="button"
                   className="bone-map-pick"
                   onClick={() => animationEngine.selectSourceBone(bone.name)}
-                  title={`${bone.name}${bone.animated ? " · tem tracks na animação" : " · sem tracks na animação"}`}
+                  title={t(
+                    bone.animated
+                      ? "{name} · has tracks in the animation"
+                      : "{name} · no tracks in the animation",
+                    { name: bone.name }
+                  )}
                 >
                   <span className="bone-map-name">{bone.name}</span>
                   <span className="bone-map-meta">
                     <span className={`bone-map-dot${bone.animated ? " animated" : ""}`} />
-                    {bone.animated ? "clipe" : "sem track"}
+                    {bone.animated ? t("clip") : t("no track")}
                     {slot ? ` · ${slot}` : ""}
                   </span>
                 </button>
@@ -305,9 +319,9 @@ export function BoneMappingPanel() {
                   value={mappedTarget || ""}
                   onClick={(event) => event.stopPropagation()}
                   onChange={(event) => animationEngine.setMapping(bone.name, event.target.value)}
-                  title="Osso de destino deste osso de origem"
+                  title={t("Target bone for this source bone")}
                 >
-                  <option value="">— não usar —</option>
+                  <option value="">{t("— don't use —")}</option>
                   {state.targetBones.map((target) => (
                     <option key={target} value={target}>
                       {target}
@@ -317,7 +331,7 @@ export function BoneMappingPanel() {
                 <button
                   type="button"
                   className="icon-btn bone-map-eye"
-                  title="Destacar este osso no viewport"
+                  title={t("Highlight this bone in the viewport")}
                   onClick={() => {
                     animationEngine.selectSourceBone(bone.name);
                     animationEngine.highlightTargetBone(mappedTarget || null);
@@ -351,21 +365,26 @@ export function BoneMappingPanel() {
                   }}
                   title={
                     selectedSource
-                      ? `Mapear ${selectedSource} → ${bone.name}`
-                      : `Selecionar destino ${bone.name}`
+                      ? t("Map {source} → {target}", {
+                          source: selectedSource,
+                          target: bone.name,
+                        })
+                      : t("Select target {name}", { name: bone.name })
                   }
                 >
                   <span className="bone-map-name">{bone.name}</span>
                   <span className="bone-map-meta">
                     {slot ? `${slot} · ` : ""}
-                    {sources.length ? `← ${sources.join(", ")}` : "livre"}
+                    {sources.length ? `← ${sources.join(", ")}` : t("free")}
                   </span>
                 </button>
-                <span className="bone-map-target-state">{sources.length ? "usado" : "livre"}</span>
+                <span className="bone-map-target-state">
+                  {sources.length ? t("used") : t("free")}
+                </span>
                 <button
                   type="button"
                   className="icon-btn bone-map-eye"
-                  title="Destacar este osso no viewport"
+                  title={t("Highlight this bone in the viewport")}
                   onClick={() => animationEngine.selectTargetBone(bone.name)}
                 >
                   <IconEye size={13} />
@@ -379,7 +398,7 @@ export function BoneMappingPanel() {
         <div className="preset-save-row">
           <input
             type="text"
-            placeholder="Nome do preset"
+            placeholder={t("Preset name")}
             value={presetName}
             onChange={(event) => setPresetName(event.target.value)}
           />
@@ -389,7 +408,7 @@ export function BoneMappingPanel() {
             onClick={savePreset}
             disabled={saving}
           >
-            {saving ? "Salvando…" : "Salvar"}
+            {saving ? t("Saving…") : t("Save")}
           </button>
         </div>
         {presets.length > 0 && (
@@ -399,13 +418,13 @@ export function BoneMappingPanel() {
                 const preset = sortedPresets.find((item) => item.id === event.target.value);
                 if (preset) {
                   animationEngine.setMappingPreset(preset.map);
-                  toast(`Preset "${preset.name}" aplicado.`, "ok");
+                  toast(t('Preset "{name}" applied.', { name: preset.name }), "ok");
                 }
               }}
               value=""
-              title="Presets compatíveis com o rig atual aparecem primeiro"
+              title={t("Presets compatible with the current rig appear first")}
             >
-              <option value="">Carregar preset…</option>
+              <option value="">{t("Load preset…")}</option>
               {sortedPresets.map((preset) => {
                 const compatible =
                   preset.targetSkeleton === (state.targetName || "") ||
@@ -413,7 +432,7 @@ export function BoneMappingPanel() {
                 return (
                   <option key={preset.id} value={preset.id}>
                     {preset.name}
-                    {compatible ? " · compatível" : ""}
+                    {compatible ? ` · ${t("compatible")}` : ""}
                   </option>
                 );
               })}
@@ -423,7 +442,7 @@ export function BoneMappingPanel() {
                 key={preset.id}
                 type="button"
                 className="icon-btn"
-                title={`Excluir ${preset.name}`}
+                title={t("Delete {name}", { name: preset.name })}
                 onClick={() => void deletePreset(preset.id, preset.name)}
               >
                 <IconTrash size={13} />

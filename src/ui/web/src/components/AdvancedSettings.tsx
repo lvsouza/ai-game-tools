@@ -9,12 +9,12 @@ interface AdvancedSettingsProps {
 }
 
 export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   const advancedFields: ToolField[] = (tool.fields || []).filter((f) => f.group === "advanced");
   if (advancedFields.length === 0) return null;
 
   return (
-    <DisclosureSection title="Configurações avançadas">
+    <DisclosureSection title={t("Advanced settings")}>
       {advancedFields.map((field) => (
         <FieldRenderer
           key={field.name}

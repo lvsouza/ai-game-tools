@@ -18,7 +18,7 @@ mkdir -p "$TARGET/usr/bin" "$TARGET/usr/share/doc/localai"
 rm -rf "$CACHE/llama-$LLAMA_TAG"
 tar -xzf "$CACHE/$LLAMA_ARCHIVE" -C "$CACHE"
 SRC="$CACHE/llama-$LLAMA_TAG"
-[ -x "$SRC/llama-completion" ] || die "llama-completion ausente em $SRC"
+[ -x "$SRC/llama-completion" ] || die "llama-completion missing in $SRC"
 
 cp -a "$SRC/llama-completion" "$TARGET/usr/bin/llama-completion"
 for lib in "$SRC"/lib*.so*; do
@@ -34,4 +34,4 @@ chmod 755 "$TARGET/usr/bin/assetnamer" "$TARGET/usr/bin/llama-completion"
 
 LD_LIBRARY_PATH="$TARGET/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
   "$TARGET/usr/bin/llama-completion" --version >/dev/null
-progress 100 "runtime instalado"
+progress 100 "runtime installed"

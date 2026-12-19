@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-// Backend alvo do proxy /api. Padrão mantém o fluxo local (npm run dev fora do
-// container); no container dev o compose injeta VITE_BACKEND_URL.
+// Backend targeted by the /api proxy. The default keeps the local flow (npm run
+// dev outside the container); the dev container injects VITE_BACKEND_URL.
 const backend = process.env.VITE_BACKEND_URL ?? "http://127.0.0.1:7860";
 
 // Build output goes to src/ui/dist so the Python server serves the compiled
@@ -30,6 +30,7 @@ export default defineConfig({
     proxy: {
       "/api": backend,
       "/tools.json": backend,
+      "/tools.pt-BR.json": backend,
       "/animation-catalog": backend,
     },
   },

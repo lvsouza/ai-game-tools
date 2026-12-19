@@ -7,18 +7,19 @@ import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
 export function AnimationRetargetTool() {
   const tool = useTool("animation.retarget");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.target} label="Modelo rigado" />
+      <UploadArea toolId={tool.id} field={fields.target} label={t("Rigged model")} />
       <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
-      <UploadArea toolId={tool.id} field={fields.source} label="Animação de origem" />
+      <UploadArea toolId={tool.id} field={fields.source} label={t("Source animation")} />
       <p className="hint">
-        Use um arquivo com clipes ou informe IDs do catálogo (ex.: horse/walk, human/idle).
-        A CLI equivalente é: aigametools animation create.
+        {t(
+          "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). The equivalent CLI is: aigametools animation create."
+        )}
       </p>
 
       <FormSection title="Retarget">

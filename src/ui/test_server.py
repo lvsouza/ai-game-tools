@@ -109,9 +109,17 @@ class UITestCase(unittest.TestCase):
             if data.get("status") in statuses:
                 return data
             time.sleep(0.1)
-        self.fail(f"job {job_id} não chegou a {statuses}; último={last.get('status')}")
+        self.fail(f"job {job_id} did not reach {statuses}; last={last.get('status')}")
 
     # --------------------------------------------------------------- tests
+    def test_tools_pt_br_overlay_served(self) -> None:
+        status, body, headers = self.request("GET", "/tools.pt-BR.json")
+        self.assertEqual(status, 200)
+        data = json.loads(body)
+        self.assertIn("tools", data)
+        self.assertEqual(data["categories"]["audio"]["label"], "Áudio")
+        self.assertIn("json", headers.get("Content-Type", ""))
+
     def test_dependencies_status(self) -> None:
         status, data = self.request_json("GET", "/api/dependencies")
         self.assertEqual(status, 200, data)
@@ -123,7 +131,7 @@ class UITestCase(unittest.TestCase):
         self.assertIn("animationcatalog", ids)
         localai = next(item for item in data["tools"] if item["id"] == "localai")
         self.assertIn("Bonsai", localai["label"])
-        self.assertEqual(localai["model"]["license"], "Apache-2.0 (modelo); llama.cpp MIT")
+        self.assertEqual(localai["model"]["license"], "Apache-2.0 (model); llama.cpp MIT")
         self.assertEqual(localai["parts"]["runtime"]["status"], "missing")
         self.assertEqual(localai["parts"]["models"]["status"], "missing")
         self.assertIsNone(data.get("active"))
@@ -157,7 +165,7 @@ class UITestCase(unittest.TestCase):
             shutil.rmtree(assets / "localai")
             with self.assertRaises(RuntimeError) as caught:
                 module.prepare_assets("localai", tool_cfg, Path(base) / "data", assets, None)
-            self.assertIn("ausentes em", str(caught.exception))
+            self.assertIn("missing in", str(caught.exception))
             self.assertIn("localai/assetnamer", str(caught.exception))
             self.assertNotIn("/opt/src", str(caught.exception))
         finally:
@@ -264,7 +272,7 @@ class UITestCase(unittest.TestCase):
             writer = installer.EventWriter(False)
             installer.remove(manifest, "pipertts", "models", data, runtimes, writer)
             self.assertFalse((data / "tools" / "pipertts").exists())
-            self.assertTrue(voice.is_file(), "remover modelos não pode apagar o staging")
+            self.assertTrue(voice.is_file(), "removing models must not delete the staging")
             self.assertTrue((data / ".removed" / "pipertts.models").is_file())
             seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
             self.assertFalse((data / "tools" / "pipertts" / "voices").exists())
@@ -278,11 +286,11 @@ class UITestCase(unittest.TestCase):
 
             installer.remove(manifest, "animationcatalog", "models", data, runtimes, writer)
             self.assertFalse((data / "animation-catalog").exists())
-            self.assertTrue(catalog.is_file(), "remover catálogo não pode apagar o staging")
+            self.assertTrue(catalog.is_file(), "removing the catalog must not delete the staging")
             seed.seed_state(data, runtimes, staging, staging_catalog, manifest)
             self.assertFalse((data / "animation-catalog").exists())
 
-            # Redownload virtual: recipe real escreve diretório real e limpa o marcador.
+            # Virtual redownload: the real recipe writes the real directory and clears the marker.
             recipes = Path(base) / "recipes"
             recipes.mkdir()
             recipe = recipes / "fake-piper-runtime.sh"
@@ -488,6 +496,7 @@ class UITestCase(unittest.TestCase):
         self.assertFalse(data["viewer"]["wireframe"])
         self.assertFalse(data["viewer"]["skeleton"])
         self.assertTrue(data["naming"]["auto"])
+        self.assertIsNone(data["language"])
 
         status, data = self.request_json(
             "POST",
@@ -496,6 +505,7 @@ class UITestCase(unittest.TestCase):
                 "sidebars": {"assets": False},
                 "random_seed": {"model3d.shape": False},
                 "viewer": {"auto_rotate": False, "wireframe": True, "skeleton": True},
+                "language": "pt-BR",
             },
         )
         self.assertEqual(status, 200, data)
@@ -505,6 +515,7 @@ class UITestCase(unittest.TestCase):
         self.assertFalse(data["viewer"]["auto_rotate"])
         self.assertTrue(data["viewer"]["wireframe"])
         self.assertTrue(data["viewer"]["skeleton"])
+        self.assertEqual(data["language"], "pt-BR")
 
         status, data = self.request_json("GET", "/api/ui-state")
         data = cast(dict[str, Any], data)
@@ -513,6 +524,29 @@ class UITestCase(unittest.TestCase):
         self.assertFalse(data["viewer"]["auto_rotate"])
         self.assertTrue(data["viewer"]["wireframe"])
         self.assertTrue(data["viewer"]["skeleton"])
+        self.assertEqual(data["language"], "pt-BR")
+
+        status, data = self.request_json("POST", "/api/ui-state", payload={"language": "xx"})
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["language"], "pt-BR")
+
+    def test_accept_language_localizes_api_errors(self) -> None:
+        status, data = self.request_json("GET", "/api/jobs/does-not-exist")
+        self.assertEqual(status, 404)
+        self.assertEqual(data["error"], "Job not found")
+
+        status, data = self.request_json(
+            "GET", "/api/jobs/does-not-exist", headers={"Accept-Language": "pt-BR"}
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(data["error"], "job não encontrado")
+
+        status, data = self.request_json(
+            "GET", "/api/jobs/does-not-exist", headers={"Accept-Language": "fr-FR,fr;q=0.9"}
+        )
+        self.assertEqual(status, 404)
+        self.assertEqual(data["error"], "Job not found")
 
     def test_favorites_ui_state(self) -> None:
         job = "favorite-test-job"
@@ -708,7 +742,7 @@ class UITestCase(unittest.TestCase):
             UI_DIR, "web", "public", "animation-catalog", "catalog.json"
         )
         if not os.path.isfile(catalog_path):
-            self.skipTest("catálogo de animações não vendorizado")
+            self.skipTest("animation catalog not vendored")
         with open(catalog_path, encoding="utf-8") as handle:
             catalog = json.load(handle)
         clips = catalog.get("clips", [])
@@ -779,7 +813,7 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["path"].startswith(self.uploads_dir))
 
     def test_queue_is_serialized_and_artifacts_work(self) -> None:
-        first = self.submit("audio.speak", {"text": "olá", "language": "pt", "mock_sleep": 1.2})
+        first = self.submit("audio.speak", {"text": "hello", "language": "pt", "mock_sleep": 1.2})
         self.wait_status(first, {"running"})
         second = self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.2})
         queued = self.wait_status(second, {"queued", "running"})
@@ -851,7 +885,7 @@ mode = os.environ.get("FAKE_NAMER_MODE", "ok")
 if mode == "fail":
     sys.exit(3)
 if mode == "invalid":
-    print("não é um nome válido!")
+    print("not a valid name!")
     sys.exit(0)
 if mode == "fail_assets" and "Asset:" in prompt:
     sys.exit(4)
@@ -1256,7 +1290,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         meta = {
             "id": "test-legacy-cli-ref",
             "tool": "audio.music",
-            "label": "Música",
+            "label": "Music",
             "origin": "cli",
             "status": "done",
             "title": "generate",
@@ -1415,7 +1449,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             },
         )
         self.assertEqual(status, 400, data)
-        self.assertIn("não encontrado", str(data.get("error", "")).lower())
+        self.assertIn("not found", str(data.get("error", "")).lower())
 
     def test_cli_reference_input_resolves_from_workspace(self) -> None:
         ref_path = os.path.join(self.workspace_dir, "cli-ref.wav")
@@ -1616,7 +1650,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertTrue(models[0]["primary"])
 
     def test_jobs_pagination(self) -> None:
-        # cria 3 jobs concluídos (mock rápido)
+        # creates 3 finished jobs (fast mock)
         ids = [
             self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.1})
             for _ in range(3)
@@ -1629,7 +1663,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertGreaterEqual(full["total"], 3)
         self.assertGreaterEqual(len(full["jobs"]), 3)
 
-        # página de histórico (só terminais), 2 por vez
+        # history page (terminals only), 2 at a time
         status, page1 = self.request_json(
             "GET", "/api/jobs?limit=2&offset=0&terminal=1"
         )
@@ -1776,7 +1810,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         upload = cast(dict[str, Any], upload)
         path = upload["path"]
         cases = {
-            "audio.speak": {"text": "olá", "language": "pt"},
+            "audio.speak": {"text": "hello", "language": "pt"},
             "audio.music": {"prompt": "rock", "duration": 10},
             "audio.effect": {"prompt": "rain"},
             "image.create": {"prompt": "cat"},
@@ -1862,7 +1896,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(job["artifacts"][0]["type"], "model")
         self.assertTrue(job["artifacts"][0]["name"].endswith(".glb"))
 
-        # ferramenta client não aceita job de CLI
+        # client tool does not accept a CLI job
         status, body = self.request_json(
             "POST",
             "/api/jobs",

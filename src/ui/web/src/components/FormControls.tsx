@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useWorkspace } from "../state/store";
 import { IconChevronRight } from "./icons";
 
 interface InfoTipProps {
@@ -6,13 +7,14 @@ interface InfoTipProps {
 }
 
 export function InfoTip({ text }: InfoTipProps) {
+  const { t } = useWorkspace();
   const [open, setOpen] = useState(false);
   return (
     <span className="info-tip-wrap">
       <button
         type="button"
         className="info-tip"
-        aria-label={`Informação: ${text}`}
+        aria-label={t("Information: {text}", { text })}
         aria-expanded={open}
         title={text}
         onClick={(event) => {
@@ -74,11 +76,12 @@ export function FormField({
   className,
   children,
 }: FormFieldProps) {
+  const { t } = useWorkspace();
   const labelContent = (
     <>
       {label}
       {required && <span className="req">*</span>}
-      {optional && <span className="field-optional">opcional</span>}
+      {optional && <span className="field-optional">{t("optional")}</span>}
     </>
   );
 
@@ -171,6 +174,7 @@ export function SliderControl({
   disabled,
   placeholder,
 }: SliderControlProps) {
+  const { t } = useWorkspace();
   const numeric =
     typeof value === "number"
       ? Number.isFinite(value)
@@ -202,7 +206,7 @@ export function SliderControl({
         value={safeNumeric ?? ""}
         placeholder={placeholder ?? "auto"}
         disabled={disabled}
-        aria-label="Valor"
+        aria-label={t("Value")}
         onChange={(event) => {
           const raw = event.target.value;
           onChange(raw === "" ? "" : Number(raw));

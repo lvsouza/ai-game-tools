@@ -22,11 +22,11 @@ import { AssetLoadingStage } from "./canvas/LoadingStage";
 import { buildLoadingInputs } from "./canvas/jobContext";
 
 /**
- * O viewport central é a área principal de trabalho: fundo escuro full-bleed,
- * conteúdo específico por ferramenta e estados claros (vazio, processando, pronto).
+ * The central viewport is the main work area: full-bleed dark background,
+ * tool-specific content and clear states (empty, processing, ready).
  */
 export function Viewport() {
-  const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs } =
+  const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs, t } =
     useWorkspace();
   const { job, missing: jobMissing } = useJobDetail(selectedJobId);
   const visible = useMemo(() => (job ? visibleArtifacts(job) : []), [job]);
@@ -60,7 +60,7 @@ export function Viewport() {
           onClick={() => selectJob(null)}
         >
           <IconChevronLeft size={14} />
-          Voltar para {tool?.label || "o estúdio"}
+          {t("Back to {tool}", { tool: tool?.label || t("the studio") })}
         </button>
       )}
 
@@ -69,8 +69,8 @@ export function Viewport() {
           <span className="ve-icon">
             <Icon size={26} />
           </span>
-          <h2>{tool?.label || "Estúdio"}</h2>
-          <p>{emptyHint(toolId)}</p>
+          <h2>{tool?.label || t("Studio")}</h2>
+          <p>{t(emptyHint(toolId))}</p>
           <span className="ve-hint-icon">
             <IconSparkles size={18} />
           </span>
@@ -81,16 +81,16 @@ export function Viewport() {
         <div className="viewport-error">
           <div className="error-details-head">
             <div>
-              <span className="eyebrow">Job não encontrado</span>
-              <h2>Este job não existe mais</h2>
+              <span className="eyebrow">{t("Job not found")}</span>
+              <h2>{t("This job no longer exists")}</h2>
             </div>
           </div>
           <div className="error-banner">
-            <span>O job {selectedJobId} não foi encontrado no backend.</span>
+            <span>{t("Job {id} was not found in the backend.", { id: selectedJobId })}</span>
           </div>
           <div className="details-actions">
             <button type="button" className="btn subtle small" onClick={() => selectJob(null)}>
-              Limpar seleção
+              {t("Clear selection")}
             </button>
           </div>
         </div>
@@ -99,7 +99,7 @@ export function Viewport() {
       {selectedJobId && !job && !jobMissing && (
         <div className="viewport-busy">
           <span className="spinner large" />
-          <p style={{ fontWeight: 600 }}>Carregando job…</p>
+          <p style={{ fontWeight: 600 }}>{t("Loading job…")}</p>
         </div>
       )}
 
@@ -108,12 +108,12 @@ export function Viewport() {
           <AssetLoadingStage
             toolId={job.tool}
             label={viewedTool?.label || job.label || job.tool}
-            message={job.status === "queued" ? "Aguardando na fila" : "Gerando…"}
+            message={job.status === "queued" ? t("Waiting in queue") : t("Generating…")}
             status={job.status === "queued" ? "queued" : "running"}
             inputs={loadingInputs}
           />
           <p className="canvas-loading-note">
-            job {job.id} — você pode usar outras ferramentas enquanto isso
+            {t("job {id} — you can use other tools meanwhile", { id: job.id })}
           </p>
         </div>
       )}
@@ -121,22 +121,22 @@ export function Viewport() {
       {job && isTerminal(job.status) && job.status === "error" && (
         <JobStatusPanel
           job={job}
-          eyebrow="Job com erro"
+          eyebrow={t("Job with error")}
           tone="error"
-          message={job.error || "O processo terminou com erro."}
+          message={job.error || t("The process finished with an error.")}
         />
       )}
 
       {job && isTerminal(job.status) && (job.status === "canceled" || job.status === "interrupted") && (
         <JobStatusPanel
           job={job}
-          eyebrow={job.status === "canceled" ? "Job cancelado" : "Job interrompido"}
+          eyebrow={job.status === "canceled" ? t("Job canceled") : t("Job interrupted")}
           tone="status"
           message={
             job.error ||
             (job.status === "canceled"
-              ? "O job foi cancelado antes de gerar artefatos."
-              : "O job foi interrompido antes de concluir.")
+              ? t("The job was canceled before generating artifacts.")
+              : t("The job was interrupted before finishing."))
           }
         />
       )}
@@ -144,9 +144,9 @@ export function Viewport() {
       {job && isTerminal(job.status) && job.status === "done" && visible.length === 0 && (
         <JobStatusPanel
           job={job}
-          eyebrow="Sem artefatos"
+          eyebrow={t("No artifacts")}
           tone="status"
-          message="O job terminou, mas nenhum arquivo foi publicado. Verifique os detalhes e o log."
+          message={t("The job finished, but no file was published. Check the details and the log.")}
         />
       )}
 
@@ -172,6 +172,7 @@ function JobStatusPanel({
   tone: "error" | "status";
   message: string;
 }) {
+  const { t } = useWorkspace();
   const logLines = job.log.slice(-12).map((entry) => entry.text);
 
   return (
@@ -193,22 +194,22 @@ function JobStatusPanel({
           <span className="dr-value">{job.id}</span>
         </div>
         <div className="detail-row">
-          <span className="dr-label">Ferramenta</span>
+          <span className="dr-label">{t("Tool")}</span>
           <span className="dr-value">{job.tool}</span>
         </div>
         <div className="detail-row">
-          <span className="dr-label">Criado</span>
+          <span className="dr-label">{t("Created")}</span>
           <span className="dr-value">{formatDateTime(job.created)}</span>
         </div>
         {job.finished && (
           <div className="detail-row">
-            <span className="dr-label">Finalizado</span>
+            <span className="dr-label">{t("Finished")}</span>
             <span className="dr-value">{formatDateTime(job.finished)}</span>
           </div>
         )}
         {job.returncode !== null && (
           <div className="detail-row">
-            <span className="dr-label">Código</span>
+            <span className="dr-label">{t("Code")}</span>
             <span className="dr-value">{job.returncode}</span>
           </div>
         )}
@@ -216,7 +217,7 @@ function JobStatusPanel({
 
       {logLines.length > 0 && (
         <div className="error-log">
-          <span className="section-title">Últimas linhas do log</span>
+          <span className="section-title">{t("Last log lines")}</span>
           <pre>{logLines.join("\n")}</pre>
         </div>
       )}
@@ -227,29 +228,29 @@ function JobStatusPanel({
 function emptyHint(toolId: string | null): string {
   switch (toolId) {
     case "image.create":
-      return "Descreva a imagem e clique em Gerar. Depois envie o resultado para Editar imagem ou Imagem para 3D direto da barra de ações.";
+      return "Describe the image and click Generate. Then send the result to Edit image or Image to 3D right from the action bar.";
     case "image.edit":
-      return "Envie a imagem original (gere uma em Criar imagem e use \"Editar esta imagem\"), descreva a edição e compare antes/depois aqui.";
+      return "Upload the original image (generate one in Create image and use \"Edit this image\"), describe the edit and compare before/after here.";
     case "model3d.create":
-      return "Envie uma imagem do objeto (ou gere uma em Criar imagem e use \"Imagem para 3D\") e inspecione o modelo aqui. Este modo não preserva shape/state.";
+      return "Upload an image of the object (or generate one in Create image and use \"Image to 3D\") and inspect the model here. This mode does not preserve shape/state.";
     case "model3d.shape":
-      return "Gere o shape a partir de uma imagem. Com \"Gerar textura agora\" desligado, o mesh e o state.pt ficam salvos para texturizar depois.";
+      return "Generate the shape from an image. With \"Generate texture now\" off, the mesh and state.pt are saved for texturing later.";
     case "model3d.texture":
-      return "Escolha um shape concluído ou envie uma malha e uma referência para gerar novas texturas. Depois é possível rigar o resultado.";
+      return "Choose a finished shape or upload a mesh and a reference to generate new textures. You can rig the result afterwards.";
     case "rig.create":
-      return "Envie uma malha .glb/.gltf/.obj/.fbx — gere uma em Imagem para 3D e use \"Rigar esta malha\". O modelo rigado aparece aqui.";
+      return "Upload a .glb/.gltf/.obj/.fbx mesh — generate one in Image to 3D and use \"Rig this mesh\". The rigged model appears here.";
     case "audio.speak":
-      return "Escreva o texto, escolha a voz e clique em Gerar para ouvir aqui com a forma de onda. A fala pode virar referência musical.";
+      return "Write the text, choose the voice and click Generate to listen here with the waveform. The speech can become a music reference.";
     case "audio.music":
-      return "Descreva a música (e a letra, se quiser) — use uma fala ou efeito como referência musical para guiar o estilo.";
+      return "Describe the music (and the lyrics, if you want) — use a speech or effect as a music reference to guide the style.";
     case "audio.effect":
-      return "Descreva o efeito sonoro e clique em Gerar — o resultado pode virar referência musical.";
+      return "Describe the sound effect and click Generate — the result can become a music reference.";
     default:
-      return "Configure a ferramenta à esquerda e clique em Gerar.";
+      return "Configure the tool on the left and click Generate.";
   }
 }
 
-/** Floating action bar over the viewport: contextual chains + download + detalhes. */
+/** Floating action bar over the viewport: contextual chains + download + details. */
 function FloatingActions({
   job,
   selectedArtifact,
@@ -257,7 +258,7 @@ function FloatingActions({
   job: JobSnapshot;
   selectedArtifact: Artifact | null;
 }) {
-  const { openLightbox } = useWorkspace();
+  const { openLightbox, t } = useWorkspace();
   const artifacts = visibleArtifacts(job);
   const primary =
     selectedArtifact ||
@@ -336,8 +337,8 @@ function FloatingActions({
           <button
             type="button"
             className="icon-btn va-more"
-            title="Mais ações"
-            aria-label="Mais ações"
+            title={t("More actions")}
+            aria-label={t("More actions")}
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
@@ -370,12 +371,12 @@ function FloatingActions({
         </div>
       )}
       {primary && primary.type === "image" && (
-        <button type="button" className="icon-btn" title="Visualizar ampliado" onClick={() => openLightbox(primary.url, assetName(primary))}>
+        <button type="button" className="icon-btn" title={t("View enlarged")} onClick={() => openLightbox(primary.url, assetName(primary))}>
           <IconEye size={15} />
         </button>
       )}
       {primary && (
-        <a className="icon-btn" href={`${primary.url}?download=1`} download title={`Baixar ${primary.name}`}>
+        <a className="icon-btn" href={`${primary.url}?download=1`} download title={t("Download {name}", { name: primary.name })}>
           <IconDownload size={15} />
         </a>
       )}
@@ -383,8 +384,8 @@ function FloatingActions({
         <button
           type="button"
           className={`icon-btn${detailsOpen ? " active" : ""}`}
-          title="Detalhes do asset"
-          aria-label="Detalhes do asset"
+          title={t("Asset details")}
+          aria-label={t("Asset details")}
           aria-haspopup="dialog"
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}

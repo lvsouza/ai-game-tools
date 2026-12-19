@@ -7,11 +7,11 @@ import { TOOL_COMPONENTS } from "../tools";
 import { IconExternal } from "./icons";
 
 /**
- * Painel contextual esquerdo (~320px): título da ferramenta + configuração
- * específica com scroll próprio e botão de geração fixo no rodapé.
+ * Left contextual panel (~320px): tool title + specific configuration with
+ * its own scroll and a fixed generate button in the footer.
  */
 export function ConfigPanel() {
-  const { toolId, configOpen } = useWorkspace();
+  const { toolId, configOpen, t } = useWorkspace();
   const tool = useTool(toolId);
   const Config = toolId ? TOOL_COMPONENTS[toolId] : null;
 
@@ -39,7 +39,7 @@ export function ConfigPanel() {
                   href={tool.ui.source.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  title={`Abrir ${tool.ui.source.label}`}
+                  title={t("Open {label}", { label: tool.ui.source.label })}
                 >
                   <IconExternal size={11} />
                   <span>{tool.ui.source.label}</span>
@@ -54,8 +54,8 @@ export function ConfigPanel() {
           <Config key={toolId || "none"} />
         ) : (
           <p className="config-empty-hint">
-            Nenhuma ferramenta pronta no momento. Use o botão <b>Extensões</b> na barra
-            lateral para abrir Configurações → Ferramentas e instalar o que precisar.
+            {t("No tools ready at the moment. Use the")} <b>{t("Extensions")}</b>{" "}
+            {t("button in the sidebar to open Settings → Tools and install what you need.")}
           </p>
         )}
       </div>

@@ -1,4 +1,8 @@
-/** Metadados do catálogo de animações vendorizadas do Mesh2Motion (CC0). */
+/** Catalog metadata for the vendored Mesh2Motion animations (CC0). */
+import { readStoredLocale, translate } from "../i18n";
+
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate(readStoredLocale() ?? "en", key, params);
 
 export interface CatalogRig {
   id: string;
@@ -54,7 +58,10 @@ export async function loadCatalog(): Promise<Catalog> {
       .then(async (response) => {
         if (!response.ok) {
           throw new Error(
-            `Catálogo não disponível (${response.status}). Instale em Configurações → Ferramentas (ou rode build/vendor-mesh2motion-animations.py no checkout).`
+            t(
+              "Catalog not available ({status}). Install it in Settings → Tools (or run build/vendor-mesh2motion-animations.py in the checkout).",
+              { status: response.status }
+            )
           );
         }
         const data = (await response.json()) as Catalog;
@@ -69,7 +76,7 @@ export async function loadCatalog(): Promise<Catalog> {
   return pending;
 }
 
-/** Minúsculas, sem acentos e com `_`/`-` como espaços. */
+/** Lowercase, without accents and with `_`/`-` as spaces. */
 export function normalize(text: string): string {
   return text
     .normalize("NFD")
@@ -107,7 +114,7 @@ export function filterClips(
   });
 }
 
-/** Agrupa por rig, com Humano primeiro e o restante por rótulo. */
+/** Groups by rig, with Human first and the rest by label. */
 export function groupClipsByRig(clips: CatalogClip[], rigs: CatalogRig[]): CatalogGroup[] {
   const labels = new Map(rigs.map((rig) => [rig.id, rig.label]));
   const order = [...rigs].sort((a, b) => {

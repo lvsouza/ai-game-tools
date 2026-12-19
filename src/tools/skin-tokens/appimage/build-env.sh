@@ -26,7 +26,7 @@ done
 log "enforcing removal of the Gradio web UI"
 "$PY" -m pip uninstall -y gradio gradio_client >/dev/null 2>&1 || true
 if "$PY" -c 'import gradio' >/dev/null 2>&1; then
-  die "gradio ainda está instalado no prefixo"
+  die "gradio is still installed in the prefix"
 fi
 
 log "python dependency import check"

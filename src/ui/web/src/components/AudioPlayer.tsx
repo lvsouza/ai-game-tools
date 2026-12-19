@@ -1,5 +1,6 @@
 import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
+import { useWorkspace } from "../state/store";
 import { Waveform } from "./Waveform";
 import {
   IconPlay,
@@ -20,6 +21,7 @@ interface AudioPlayerProps {
 
 /** Modern player over the artifact audio stream: play/pause, waveform seek, volume, download. */
 export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
+  const { t } = useWorkspace();
   const {
     audioRef,
     audioProps,
@@ -47,24 +49,24 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
           <div className="upload-info">
             <div className="upload-name">{assetName(artifact)}</div>
             <div className="upload-size">
-              {formatSize(artifact.size)} · não foi possível reproduzir no navegador — use o download
+              {formatSize(artifact.size)} · {t("could not play in the browser — use the download")}
             </div>
           </div>
-          <a className="icon-btn" href={`${artifact.url}?download=1`} title="Baixar">
+          <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download")}>
             <IconDownload size={15} />
           </a>
         </div>
       ) : (
         <>
           <div className="ap-top">
-            <button type="button" className="ap-play" onClick={toggle} title={playing ? "Pausar" : "Tocar"}>
+            <button type="button" className="ap-play" onClick={toggle} title={playing ? t("Pause") : t("Play audio")}>
               {playing ? <IconPause size={16} /> : <IconPlay size={16} style={{ marginLeft: 2 }} />}
             </button>
             <span className="ap-name">
               {index !== undefined && <b style={{ marginRight: 6 }}>{index}</b>}
               {assetName(artifact)}
             </span>
-            <a className="icon-btn" href={`${artifact.url}?download=1`} title="Baixar áudio">
+            <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download audio")}>
               <IconDownload size={15} />
             </a>
           </div>
@@ -76,7 +78,7 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
             <span className="spacer" />
             <span>{formatDuration(duration)}</span>
             <div className="ap-volume">
-              <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? "Ativar som" : "Silenciar"}>
+              <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? t("Unmute") : t("Mute")}>
                 {muted ? <IconVolumeX size={14} /> : <IconVolume size={14} />}
               </button>
               <input

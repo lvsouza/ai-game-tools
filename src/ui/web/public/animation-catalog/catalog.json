@@ -7,31 +7,31 @@
  "rigs": [
   {
    "id": "bird",
-   "label": "Pássaro",
+   "label": "Bird",
    "fps": 24,
    "count": 9
   },
   {
    "id": "dragon",
-   "label": "Dragão",
+   "label": "Dragon",
    "fps": 24,
    "count": 12
   },
   {
    "id": "fox",
-   "label": "Raposa",
+   "label": "Fox",
    "fps": 24,
    "count": 21
   },
   {
    "id": "horse",
-   "label": "Cavalo",
+   "label": "Horse",
    "fps": 30,
    "count": 14
   },
   {
    "id": "human",
-   "label": "Humano",
+   "label": "Human",
    "fps": 24,
    "count": 250
   },
@@ -43,19 +43,19 @@
   },
   {
    "id": "shark",
-   "label": "Peixe",
+   "label": "Fish",
    "fps": 24,
    "count": 7
   },
   {
    "id": "snake",
-   "label": "Cobra",
+   "label": "Snake",
    "fps": 24,
    "count": 8
   },
   {
    "id": "spider",
-   "label": "Aranha",
+   "label": "Spider",
    "fps": 24,
    "count": 11
   }

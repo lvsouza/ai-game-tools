@@ -11,7 +11,7 @@ PAYLOAD="$TARGET/usr/share/skintokensrig"
 SRC="$PAYLOAD/src"
 PY="$PAYLOAD/python"
 
-step "SkinTokens: dependências do sistema"
+step "SkinTokens: system dependencies"
 apt_install git curl ca-certificates build-essential pkg-config python3 python3-venv \
   libgomp1 libstdc++6 libgl1 libglib2.0-0 libegl1 libgbm1 libx11-6 libxext6 \
   libxrender1 libxfixes3 libxi6 libxcursor1 libxrandr2 libxinerama1 \
@@ -30,7 +30,7 @@ else
 fi
 torch_assert_gpu "$PY/bin/python3.11"
 
-step "SkinTokens: código upstream @ $SKIN_COMMIT"
+step "SkinTokens: upstream code @ $SKIN_COMMIT"
 if [ ! -d "$SRC/.git" ]; then
   rm -rf "$SRC"
   git clone --quiet https://github.com/VAST-AI-Research/SkinTokens.git "$SRC"
@@ -39,12 +39,12 @@ git -C "$SRC" checkout -q "$SKIN_COMMIT"
 git -C "$SRC" apply "$ASSETS/skintokensrig/skintokens-rocm.patch"
 "$PY/bin/python3.11" "$ASSETS/skintokensrig/remove-gradio.py" "$SRC"
 
-step "SkinTokens: dependências Python"
+step "SkinTokens: Python dependencies"
 "$PY/bin/python3.11" -m pip install --no-cache-dir -r "$SRC/requirements.txt"
 "$PY/bin/python3.11" "$ASSETS/skintokensrig/patch-bpy-lifecycle.py" "$SRC"
 "$PY/bin/python3.11" -m pip uninstall -y -q gradio gradio_client >/dev/null 2>&1 || true
 
-step "SkinTokens: wrappers e caminhos de pesos"
+step "SkinTokens: wrappers and weight paths"
 install_wrapper "$TARGET/usr/bin/skintokensrig"
 cp -a "$ASSETS/skintokensrig/schema.json" "$PAYLOAD/schema.json"
 mkdir -p "$PAYLOAD/docs"
@@ -53,4 +53,4 @@ mkdir -p "$DATA/tools/skintokensrig/src/experiments" \
          "$DATA/tools/skintokensrig/src/models"
 ln -sfn "$DATA/tools/skintokensrig/src/experiments" "$SRC/experiments"
 ln -sfn "$DATA/tools/skintokensrig/src/models" "$SRC/models"
-progress 100 "runtime instalado"
+progress 100 "runtime installed"

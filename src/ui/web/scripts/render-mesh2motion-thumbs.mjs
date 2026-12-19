@@ -1,4 +1,4 @@
-// Gera thumbnails SVG (silhueta do esqueleto) e durações reais para o catálogo
+// Generates SVG thumbnails (skeleton silhouette) and real durations for the catalog
 // do Mesh2Motion. Usa o GLTFLoader + MeshoptDecoder do three para lidar com
 // EXT_meshopt_compression. Executado por build/vendor-mesh2motion-animations.py.
 //
@@ -191,4 +191,4 @@ for (const clip of catalog.clips) {
 }
 
 fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 1), "utf8");
-console.log("catalog com durações/thumbnails atualizado.");
+console.log("catalog updated with durations/thumbnails.");

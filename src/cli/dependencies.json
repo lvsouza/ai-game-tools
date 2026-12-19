@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "description": "Dependências externas instaladas sob demanda no container e no AppImage casca. O AppImage offline antigo (embedded) ignora este arquivo.",
+  "description": "External dependencies installed on demand in the container and the AppImage shell. The legacy offline (embedded) AppImage ignores this file.",
   "tools": {
     "pipertts": {
       "label": "Piper TTS",
-      "description": "Síntese de fala em CPU com Piper.",
+      "description": "CPU speech synthesis with Piper.",
       "icon": "speak",
       "category": "audio",
       "ui_tools": [
@@ -13,11 +13,11 @@
       "model": {
         "name": "Piper voices (pt_BR / en_US)",
         "repo": "https://huggingface.co/rhasspy/piper-voices",
-        "license": "piper-tts (MIT); vozes conforme o repositório de origem"
+        "license": "piper-tts (MIT); voices per the source repository"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime Piper",
+        "label": "Piper runtime",
         "size": 160000000,
         "recipe": "pipertts-runtime.sh",
         "target": "runtimes/pipertts",
@@ -28,7 +28,7 @@
         ]
       },
       "models": {
-        "label": "Vozes Piper",
+        "label": "Piper voices",
         "size": 127000000,
         "recipe": "pipertts-models.sh",
         "target": "tools/pipertts",
@@ -46,7 +46,7 @@
     },
     "acestepmusic": {
       "label": "ACE-Step 1.5",
-      "description": "Música a partir de texto/letra; PyTorch CPU.",
+      "description": "Music from text/lyrics; PyTorch CPU.",
       "icon": "music",
       "category": "audio",
       "ui_tools": [
@@ -55,11 +55,11 @@
       "model": {
         "name": "ACE-Step 1.5",
         "repo": "https://github.com/ACE-Music/ACE-Step-1.5",
-        "license": "Consulte o repositório e os cards dos pesos (uso comercial conforme a licença do modelo)"
+        "license": "See the repository and weight cards (commercial use per the model license)"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime ACE-Step",
+        "label": "ACE-Step runtime",
         "size": 2800000000,
         "recipe": "acestepmusic-runtime.sh",
         "target": "runtimes/acestepmusic",
@@ -70,7 +70,7 @@
         ]
       },
       "models": {
-        "label": "Pesos ACE-Step",
+        "label": "ACE-Step weights",
         "size": 17450000000,
         "recipe": "acestepmusic-models.sh",
         "target": "tools/acestepmusic",
@@ -119,7 +119,7 @@
     },
     "mosssfx": {
       "label": "MOSS SoundEffect v2",
-      "description": "Efeitos sonoros com MOSS; PyTorch (ROCm/CUDA).",
+      "description": "Sound effects with MOSS; PyTorch (ROCm/CUDA).",
       "icon": "sfx",
       "category": "audio",
       "ui_tools": [
@@ -128,11 +128,11 @@
       "model": {
         "name": "MOSS-SoundEffect-v2.0",
         "repo": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
-        "license": "Consulte o repositório e o card do modelo"
+        "license": "See the repository and model card"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime MOSS",
+        "label": "MOSS runtime",
         "size": 7900000000,
         "recipe": "mosssfx-runtime.sh",
         "target": "runtimes/mosssfx",
@@ -143,7 +143,7 @@
         ]
       },
       "models": {
-        "label": "Pesos MOSS",
+        "label": "MOSS weights",
         "size": 12060000000,
         "recipe": "mosssfx-models.sh",
         "target": "tools/mosssfx",
@@ -178,7 +178,7 @@
     },
     "fluximage": {
       "label": "FLUX.2 Klein 4B",
-      "description": "Imagem texto→imagem e edição com stable-diffusion.cpp/Vulkan.",
+      "description": "Text-to-image and editing with stable-diffusion.cpp/Vulkan.",
       "icon": "image",
       "category": "image",
       "ui_tools": [
@@ -188,11 +188,11 @@
       "model": {
         "name": "FLUX.2 Klein 4B (Q8) + Qwen3-4B",
         "repo": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF",
-        "license": "FLUX.2 Klein (Apache-2.0); componentes conforme os repositórios"
+        "license": "FLUX.2 Klein (Apache-2.0); components per their repositories"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime FLUX",
+        "label": "FLUX runtime",
         "size": 150000000,
         "recipe": "fluximage-runtime.sh",
         "target": "runtimes/fluximage",
@@ -202,7 +202,7 @@
         ]
       },
       "models": {
-        "label": "Pesos FLUX",
+        "label": "FLUX weights",
         "size": 13217878228,
         "recipe": "fluximage-models.sh",
         "target": "tools/fluximage",
@@ -226,7 +226,7 @@
     },
     "trellis2model": {
       "label": "TRELLIS.2",
-      "description": "Imagem→3D texturizado; PyTorch (ROCm/CUDA) e extensões GPU.",
+      "description": "Image→textured 3D; PyTorch (ROCm/CUDA) and GPU extensions.",
       "icon": "model3d",
       "category": "model3d",
       "ui_tools": [
@@ -238,17 +238,17 @@
       "model": {
         "name": "TRELLIS.2-4B + DINOv3 + BiRefNet",
         "repo": "https://huggingface.co/microsoft/TRELLIS.2-4B",
-        "license": "Consulte os cards (DINOv3 é gated; BiRefNet MIT)"
+        "license": "See the model cards (DINOv3 is gated; BiRefNet MIT)"
       },
       "requires_token": true,
       "token_parts": [
         "models"
       ],
-      "token_hint": "O DINOv3 é gated no Hugging Face. Aceite a licença e informe um token de leitura.",
+      "token_hint": "DINOv3 is gated on Hugging Face. Accept the license and provide a read token.",
       "token_url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m",
       "allow_mirror": true,
       "runtime": {
-        "label": "Runtime TRELLIS.2",
+        "label": "TRELLIS.2 runtime",
         "size": 8500000000,
         "recipe": "trellis2model-runtime.sh",
         "target": "runtimes/trellis2model",
@@ -259,7 +259,7 @@
         ]
       },
       "models": {
-        "label": "Pesos TRELLIS.2",
+        "label": "TRELLIS.2 weights",
         "size": 18250000000,
         "recipe": "trellis2model-models.sh",
         "target": "tools/trellis2model",
@@ -299,7 +299,7 @@
     },
     "skintokensrig": {
       "label": "SkinTokens",
-      "description": "Rigging automático de malhas; PyTorch (ROCm/CUDA) + bpy.",
+      "description": "Automatic mesh rigging; PyTorch (ROCm/CUDA) + bpy.",
       "icon": "rig",
       "category": "rig",
       "ui_tools": [
@@ -308,11 +308,11 @@
       "model": {
         "name": "SkinTokens + Qwen3-0.6B (config/tokenizer)",
         "repo": "https://huggingface.co/VAST-AI/SkinTokens",
-        "license": "Consulte o repositório e os cards dos pesos"
+        "license": "See the repository and weight cards"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime SkinTokens",
+        "label": "SkinTokens runtime",
         "size": 10400000000,
         "recipe": "skintokensrig-runtime.sh",
         "target": "runtimes/skintokensrig",
@@ -323,7 +323,7 @@
         ]
       },
       "models": {
-        "label": "Pesos SkinTokens",
+        "label": "SkinTokens weights",
         "size": 1700000000,
         "recipe": "skintokensrig-models.sh",
         "target": "tools/skintokensrig",
@@ -362,7 +362,7 @@
     },
     "meshtools": {
       "label": "Blender headless",
-      "description": "Blender headless: limpeza/LOD, retarget de animações e rig manual com presets Mesh2Motion.",
+      "description": "Blender headless: cleanup/LOD, animation retargeting and manual rigging with Mesh2Motion presets.",
       "icon": "model3d",
       "category": "mesh",
       "ui_tools": [
@@ -372,13 +372,13 @@
         "animation.retarget"
       ],
       "model": {
-        "name": "Blender 4.5.9 LTS (sem modelo de IA)",
+        "name": "Blender 4.5.9 LTS (no AI model)",
         "repo": "https://www.blender.org",
-        "license": "GPL-3.0; scripts de malha GPL-3.0-or-later"
+        "license": "GPL-3.0; mesh scripts GPL-3.0-or-later"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime Blender",
+        "label": "Blender runtime",
         "size": 1200000000,
         "recipe": "meshtools-runtime.sh",
         "target": "runtimes/meshtools",
@@ -414,19 +414,19 @@
       ]
     },
     "localai": {
-      "label": "IA local (Bonsai 2 2B)",
-      "description": "Traduz e melhora prompts, além de gerar nomes em inglês (snake_case) para jobs e assets após a geração, em CPU. Opcional: sem o pacote, prompts e nomes seguem o comportamento padrão.",
+      "label": "Local AI (Bonsai 2 2B)",
+      "description": "Translates and improves prompts, and generates English (snake_case) names for jobs and assets after generation, on CPU. Optional: without the package, prompts and names keep the default behavior.",
       "icon": "texture",
       "category": "utility",
       "ui_tools": [],
       "model": {
         "name": "Ternary-Bonsai-2-2B-Q2_0 + llama.cpp",
         "repo": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf",
-        "license": "Apache-2.0 (modelo); llama.cpp MIT"
+        "license": "Apache-2.0 (model); llama.cpp MIT"
       },
       "requires_token": false,
       "runtime": {
-        "label": "Runtime llama.cpp (CPU)",
+        "label": "llama.cpp runtime (CPU)",
         "size": 44000000,
         "recipe": "localai-runtime.sh",
         "target": "runtimes/localai",
@@ -436,7 +436,7 @@
         ]
       },
       "models": {
-        "label": "Modelo Bonsai 2 2B",
+        "label": "Bonsai 2 2B model",
         "size": 546689504,
         "recipe": "localai-models.sh",
         "target": "tools/localai",
@@ -456,8 +456,8 @@
       ]
     },
     "animationcatalog": {
-      "label": "Catálogo de animações",
-      "description": "Clipes CC0 do Mesh2Motion usados na aba Animação (client-side).",
+      "label": "Animation catalog",
+      "description": "CC0 Mesh2Motion clips used in the Animation tab (client-side).",
       "icon": "animation",
       "category": "animation",
       "ui_tools": [
@@ -471,7 +471,7 @@
       "requires_token": false,
       "runtime": null,
       "models": {
-        "label": "Clipes de animação",
+        "label": "Animation clips",
         "size": 24000000,
         "recipe": "animationcatalog-models.sh",
         "target": "animation-catalog",

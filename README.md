@@ -1,99 +1,98 @@
 # AIGameTools
 
-Suíte local de geração de mídia com sete ferramentas de IA, uma CLI unificada
-(`aigametools`) e uma única interface web.
+Local media generation suite with seven AI tools, a unified CLI
+(`aigametools`) and a single web interface.
 
-Há dois artefatos:
+There are two artifacts:
 
-- **AppImage (casca)**: somente nosso código (CLI, server, UI compilada,
-  instalador, receitas e assets pequenos). O usuário escolhe, em
-  **Configurações → Ferramentas**, quais runtimes, pesos e animações baixar dos
-  repositórios upstream; ferramentas com modelo gated pedem o token do próprio
-  usuário na hora do download.
-- **Container slim**: o mesmo modelo, rodando em Docker, com estado persistido
-  em `/data`.
+- **AppImage (shell)**: only our code (CLI, server, compiled UI,
+  installer, recipes and small assets). The user chooses, in
+  **Settings → Tools**, which runtimes, weights and animations to download from
+  the upstream repositories; tools with a gated model request the user's own
+  token at download time.
+- **Slim container**: the same model, running in Docker, with state persisted
+  in `/data`.
 
-## Ferramentas
+## Tools
 
-| Comando | Ferramenta | Tarefa |
+| Command | Tool | Task |
 |---|---|---|
-| `aigametools audio speak` | Piper TTS | fala (CPU) |
-| `aigametools audio music` | ACE-Step 1.5 | música (CPU) |
-| `aigametools audio effect` | MOSS SoundEffect v2 | efeitos sonoros (GPU) |
-| `aigametools image create/edit` | FLUX.2 Klein 4B | imagens (Vulkan/RDNA3) |
-| `aigametools rig create` | SkinTokens | rigging automático de malhas (GPU) |
-| `aigametools rig manual` | Blender + presets Mesh2Motion | rig manual: presets, juntas, skinning e weight painting (CPU) |
-| `aigametools model3d create` | TRELLIS.2 | imagem → 3D (GPU) |
-| `aigametools mesh cleanup/lod` | Blender headless | limpeza/watertight e LODs (CPU) |
-| `aigametools animation create` | Blender headless | retarget de animações (CPU) |
+| `aigametools audio speak` | Piper TTS | speech (CPU) |
+| `aigametools audio music` | ACE-Step 1.5 | music (CPU) |
+| `aigametools audio effect` | MOSS SoundEffect v2 | sound effects (GPU) |
+| `aigametools image create/edit` | FLUX.2 Klein 4B | images (Vulkan/RDNA3) |
+| `aigametools rig create` | SkinTokens | automatic mesh rigging (GPU) |
+| `aigametools rig manual` | Blender + Mesh2Motion presets | manual rig: presets, joints, skinning and weight painting (CPU) |
+| `aigametools model3d create` | TRELLIS.2 | image → 3D (GPU) |
+| `aigametools mesh cleanup/lod` | Blender headless | cleanup/watertight and LODs (CPU) |
+| `aigametools animation create` | Blender headless | animation retargeting (CPU) |
 
-As ferramentas de **malha** (`mesh.cleanup`/`mesh.lod`) também aparecem
-diretamente no rail lateral quando o tipo **3D** está ativo (junto de Shape,
-Textura, 3D rápido, Rig e Animação), e como atalhos no rodapé do viewport do
-Shape (e de qualquer GLB): limpam o modelo e geram LODs com `lods.json` e normal
-maps.
+The **mesh** tools (`mesh.cleanup`/`mesh.lod`) also appear directly in the side
+rail when the **3D** type is active (alongside Shape, Texture, 3D fast, Rig and
+Animation), and as shortcuts in the footer of the Shape viewport (and of any
+GLB): they clean the model and generate LODs with `lods.json` and normal maps.
 
-Na UI, o switch central do header alterna entre **Áudio**, **Imagem** e **3D**;
-o rail à esquerda mostra as ferramentas do tipo ativo. A rota é sincronizada em
-`/:tipo/:ferramenta` (ex.: `/3d/model3d.shape`) e o job selecionado em
-`?jobid=...`, permitindo links diretos; as sidebars ficam no estado do backend.
+In the UI, the central header switch toggles between **Audio**, **Image** and
+**3D**; the left rail shows the tools of the active type. The route is
+synchronized in `/:type/:tool` (e.g. `/3d/model3d.shape`) and the selected job in
+`?jobid=...`, enabling direct links; the sidebars live in the backend state.
 
-### Nomeação local de jobs e assets (opcional)
+### Local job and asset naming (optional)
 
-Com o pacote **IA local (Bonsai 2 2B)** instalado, além dos botões de prompt
-descritos abaixo, cada job concluído recebe um nome em inglês `snake_case` e
-cada asset de mídia (imagem, áudio, modelo, textura) recebe seu próprio nome,
-gerado após a saída existir. O nome do
-job aparece no histórico/fila/detalhes e o nome do asset nos cards, players e
-seletores do viewport; os arquivos publicados usam `<asset_slug>.<ext>`. Uma
-chamada ao modelo é feita por nome (uma para o job e uma por asset). Arquivos
-internos (`thumbnail`, `lods.json`, `*.report.json`, logs) não são nomeados.
+With the **Local AI (Bonsai 2 2B)** package installed, in addition to the prompt
+buttons described below, each completed job receives a `snake_case` English name
+and each media asset (image, audio, model, texture) receives its own name,
+generated after the output exists. The job name appears in
+history/queue/details and the asset name in cards, players and viewport
+selectors; published files use `<asset_slug>.<ext>`. One model call is made per
+name (one for the job and one per asset). Internal files (`thumbnail`,
+`lods.json`, `*.report.json`, logs) are not named.
 
-O comportamento é ligado por padrão e pode ser desativado em **Configurações →
-Geral → Nomeação de jobs e assets**. Sem o pacote instalado (ou com a opção
-desligada), nada é baixado automaticamente e os nomes continuam como antes:
-título derivado do prompt e arquivos `<tool>-<jobid>.<ext>`. No AppImage e no
-container, o runtime e os ~547 MB de pesos são instalados/removidos manualmente
-pelo card em **Configurações → Ferramentas**.
+The behavior is enabled by default and can be disabled in **Settings →
+General → Job and asset naming**. Without the package installed (or with the
+option off), nothing is downloaded automatically and names stay as before:
+a title derived from the prompt and files `<tool>-<jobid>.<ext>`. In the
+AppImage and the container, the runtime and the ~547 MB of weights are
+installed/removed manually through the card in **Settings → Tools**.
 
-A mesma capacidade de animação da aba do navegador está disponível na CLI via
-`aigametools animation create`, com clipes de arquivo ou do catálogo Mesh2Motion.
-Os aliases `model3d cleanup|watertight|lod` também apontam para as ferramentas
-de malha.
+The same animation capability as the browser tab is available in the CLI via
+`aigametools animation create`, with clips from a file or the Mesh2Motion catalog.
+The aliases `model3d cleanup|watertight|lod` also point to the mesh
+tools.
 
-A aba **Animação** (`animation.create`) roda inteiramente no navegador: carregue
-um modelo rigado (ex.: saída do `rig create`), envie um GLB/GLTF/FBX com clipes
-ou escolha no **catálogo de animações prontas**, correlacione os ossos (auto +
-manual) e exporte um GLB combinado, salvo no histórico/assets. Não usa GPU nem
-runtime adicional.
+The **Animation** tab (`animation.create`) runs entirely in the browser: load
+a rigged model (e.g. output of `rig create`), upload a GLB/GLTF/FBX with clips
+or choose from the **ready-made animation catalog**, map the bones (auto +
+manual) and export a combined GLB, saved to history/assets. It uses no GPU or
+extra runtime.
 
-O rig manual usa os presets de esqueleto (humano, raposa, pássaro, dragão, kaiju,
-aranha, cobra, peixe e cavalo) e o solver/pintura de pesos adaptados do
-[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app). O mesmo layout
-editado na UI pode ser reproduzido no CLI via `rig-layout.json`; consulte o
-[guia completo do rig manual via CLI](docs/rig-manual-cli.md).
+The manual rig uses the skeleton presets (human, fox, bird, dragon, kaiju,
+spider, snake, fish and horse) and the weight solver/painting adapted from
+[Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app). The same layout
+edited in the UI can be reproduced in the CLI via `rig-layout.json`; see the
+[complete manual rig CLI guide](docs/rig-manual-cli.md).
 
-O catálogo embute 342 animações CC0 do [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
-(thumbnails SVG e metadados no pacote; os GLBs ~21 MB são baixados em
-**Configurações → Ferramentas → Catálogo de animações**). Para regenerar:
+The catalog embeds 342 CC0 animations from [Mesh2Motion](https://github.com/Mesh2Motion/mesh2motion-app)
+(SVG thumbnails and metadata in the package; the ~21 MB GLBs are downloaded in
+**Settings → Tools → Animation catalog**). To regenerate:
 
 ```bash
-python3 build/vendor-mesh2motion-animations.py           # baixa/monta thumbnails
-python3 build/vendor-mesh2motion-animations.py --verify  # valida os arquivos
+python3 build/vendor-mesh2motion-animations.py           # downloads/builds thumbnails
+python3 build/vendor-mesh2motion-animations.py --verify  # validates the files
 ```
 
-`aigametools ui` sobe a interface web única (fila serializada, um job por vez).
+`aigametools ui` starts the single web interface (serialized queue, one job at a time).
 
-Para pós-processar uma malha pela CLI:
+To post-process a mesh via the CLI:
 
 ```bash
-aigametools mesh cleanup modelo.glb -o modelo_clean.glb            # watertight/limpo
-aigametools mesh cleanup modelo.glb -o modelo_solid.glb --mode solid
-aigametools mesh lod modelo.glb -o modelo_lod0.glb --preset mobile  # LOD0..N + lods.json
-aigametools mesh inspect modelo.glb --json
+aigametools mesh cleanup model.glb -o model_clean.glb            # watertight/clean
+aigametools mesh cleanup model.glb -o model_solid.glb --mode solid
+aigametools mesh lod model.glb -o model_lod0.glb --preset mobile  # LOD0..N + lods.json
+aigametools mesh inspect model.glb --json
 
-aigametools animation create modelo_rigado.glb --catalog horse/walk -o animado.glb
-aigametools animation create modelo_rigado.glb --source clipes.glb -o animado.glb
+aigametools animation create rigged.glb --catalog horse/walk -o animated.glb
+aigametools animation create rigged.glb --source clips.glb -o animated.glb
 aigametools animation catalog list --rig human --query walk
 ```
 
@@ -101,90 +100,92 @@ aigametools animation catalog list --rig human --query walk
 
 ```
 .
-├── .github/             # workflow de build (AppImage + container no push da main)
-├── appimage/            # AppRun, .desktop e ícone do AppImage unificado
-├── build/               # manifesto, testes e utilitários de build
-├── build-appimage.sh    # build do AppImage casca (CLI + UI + instalador)
-├── build-container.sh   # builda a imagem slim (contexto montado + Dockerfile)
-├── download-weights.sh  # legado: baixa/verifica pesos via Docker (dev)
-├── src/cli/             # dispatcher, fetch e instalador de dependências
-│   ├── dependencies.json  # catálogo de runtimes/pesos/animações e receitas
-│   ├── python-runtime.env # Python portátil usado se o host não tiver 3.10+
-│   └── recipes/           # receitas shell por ferramenta
-├── src/ui/              # backend Python (server.py, tools.json) + dist compilado
-├── src/ui/web/          # SPA React/Vite (compila para src/ui/dist)
-└── src/tools/<tool>/    # fontes de empacotamento, Dockerfiles, patches e .env.example
-    # ex.: mesh-tools = Blender headless (cleanup/watertight e LODs)
-    #      local-llm = runtime CPU (llama.cpp) + Bonsai 2 2B para prompts e nomeação
+├── .github/             # build workflow (AppImage + container on push to main)
+├── appimage/            # AppRun, .desktop and icon of the unified AppImage
+├── build/               # manifest, tests and build utilities
+├── build-appimage.sh    # build of the shell AppImage (CLI + UI + installer)
+├── build-container.sh   # builds the slim image (assembled context + Dockerfile)
+├── download-weights.sh  # legacy: downloads/verifies weights via Docker (dev)
+├── src/cli/             # dispatcher, fetch and dependency installer
+│   ├── dependencies.json  # catalog of runtimes/weights/animations and recipes
+│   ├── python-runtime.env # portable Python used if the host lacks 3.10+
+│   └── recipes/           # shell recipes per tool
+├── src/ui/              # Python backend (server.py, tools.json) + compiled dist
+├── src/ui/web/          # React/Vite SPA (compiles to src/ui/dist)
+└── src/tools/<tool>/    # packaging sources, Dockerfiles, patches and .env.example
+    # e.g. mesh-tools = Blender headless (cleanup/watertight and LODs)
+    #      local-llm = CPU runtime (llama.cpp) + Bonsai 2 2B for prompts and naming
 ```
 
-Pesos, stages de build, `node_modules` e artefatos são ignorados pelo git — veja
-`.gitignore`. O que é versionado é o necessário para reconstruir tudo a partir
-do zero.
+Weights, build stages, `node_modules` and artifacts are ignored by git — see
+`.gitignore`. What is versioned is what's needed to rebuild everything from
+scratch.
 
-## Requisitos
+## Requirements
 
 - Linux x86_64.
-- **Python 3.10+** no host é opcional: o AppImage usa o `python3` do sistema
-  quando compatível e, se não houver, baixa um Python portátil para a pasta de
-  dados na primeira execução.
-- **Docker** apenas para o container.
-- **Node.js 20+ / npm** apenas para compilar o frontend.
-- **GPU AMD (ROCm) ou NVIDIA (CUDA 12.8+)** para FLUX, MOSS, SkinTokens e
-  TRELLIS.2; Piper, ACE-Step e Blender (malha/LOD) rodam em CPU.
-- Blender headless usa as bibliotecas X11/OpenGL do host (presentes em desktops
-  Linux convencionais). O host usado no desenvolvimento é uma RX 7600 (gfx1102,
-  alvo `gfx1100`).
-- Espaço: o AppImage tem poucos MB; runtimes e pesos baixados ocupam a pasta de
-  dados (instalar tudo pode passar de ~80 GB). Baixe só o que for usar.
-- Rede na primeira utilização (download das dependências) e no build (imagens
-  base, pacotes Python e frontend).
-- Opcional: `HF_TOKEN` para repositórios gated. Na UI, o token é solicitado no
-  card da ferramenta e não é persistido.
+- **Python 3.10+** on the host is optional: the AppImage uses the system
+  `python3` when compatible and, if absent, downloads a portable Python to the
+  data folder on first run.
+- **Docker** only for the container.
+- **Node.js 20+ / npm** only to build the frontend.
+- **AMD GPU (ROCm) or NVIDIA (CUDA 12.8+)** for FLUX, MOSS, SkinTokens and
+  TRELLIS.2; Piper, ACE-Step and Blender (mesh/LOD) run on CPU.
+- Blender headless uses the host's X11/OpenGL libraries (present on conventional
+  Linux desktops). The development host is an RX 7600 (gfx1102, target
+  `gfx1100`).
+- Space: the AppImage is a few MB; downloaded runtimes and weights occupy the
+  data folder (installing everything can exceed ~80 GB). Download only what
+  you'll use.
+- Network on first use (dependency download) and at build time (base images,
+  Python packages and frontend).
+- Optional: `HF_TOKEN` for gated repositories. In the UI, the token is requested
+  on the tool card and is not persisted.
 
-## Rebuild em uma máquina nova
+## Rebuild on a new machine
 
 ```bash
 git clone <URL_DESTE_REPO> aigametools
 cd aigametools
 
-# configurações locais (não versionadas), quando usar o container
+# local settings (not versioned), when using the container
 cp src/tools/flux2-klein-4b/.env.example src/tools/flux2-klein-4b/.env
 
-# 1) compila o frontend + empacota o AppImage casca (sem Docker)
+# 1) build the frontend + package the shell AppImage (no Docker)
 ./build-appimage.sh
 
-# 2) testes da casca (e, opcionalmente, geração)
+# 2) shell tests (and, optionally, generation)
 build/test_appimage.sh --shell-only
-build/test_appimage.sh --deps-only   # baixa piper/mesh para o diretório de teste
+build/test_appimage.sh --deps-only   # downloads piper/mesh to the test directory
 build/test_appimage.sh
 ```
 
-O `build-appimage.sh` compila o frontend automaticamente (`npm ci` quando
-necessário) e grava o AppImage na raiz. Todo o resto é gerado em
-`.build-aigametools/` (ignorado pelo git). Etapas úteis:
+`build-appimage.sh` builds the frontend automatically (`npm ci` when
+needed) and writes the AppImage to the root. Everything else is generated in
+`.build-aigametools/` (ignored by git). Useful stages:
 
 ```bash
-./build-appimage.sh --prepare        # valida dependências e mostra o plano
-./build-appimage.sh --skip-web       # reempacota usando src/ui/dist existente
-./build-appimage.sh --cpu-limit 16   # limita mksquashfs a 16 núcleos
+./build-appimage.sh --prepare        # validates dependencies and shows the plan
+./build-appimage.sh --skip-web       # repackages using the existing src/ui/dist
+./build-appimage.sh --cpu-limit 16   # limits mksquashfs to 16 cores
 ```
 
-## Uso
+## Usage
 
 ```bash
 ./AIGameTools-x86_64.AppImage info
 ./AIGameTools-x86_64.AppImage devices
-./AIGameTools-x86_64.AppImage ui                # resultados em ./.aigametools/
-./AIGameTools-x86_64.AppImage ui --workspace ~/projetos/jogo
-./AIGameTools-x86_64.AppImage model3d create foto.jpg -o modelo.glb
-./AIGameTools-x86_64.AppImage mesh cleanup modelo.glb -o modelo_clean.glb
-./AIGameTools-x86_64.AppImage mesh lod modelo.glb -o modelo_lod0.glb --preset desktop
-./AIGameTools-x86_64.AppImage audio speak "texto" -o fala.wav
+./AIGameTools-x86_64.AppImage ui                # results in ./.aigametools/
+./AIGameTools-x86_64.AppImage ui --workspace ~/projects/game
+./AIGameTools-x86_64.AppImage model3d create photo.jpg -o model.glb
+./AIGameTools-x86_64.AppImage mesh cleanup model.glb -o model_clean.glb
+./AIGameTools-x86_64.AppImage mesh lod model.glb -o model_lod0.glb --preset desktop
+./AIGameTools-x86_64.AppImage audio speak "text" -o speech.wav
 ```
 
-A UI mantém estado, logs, cache e pesos em `~/.local/share/aigametools`. Já os
-uploads e as saídas ficam no diretório onde `aigametools ui` foi aberto:
+The UI keeps state, logs, cache and weights in `~/.local/share/aigametools`.
+Uploads and outputs, in turn, stay in the directory where `aigametools ui` was
+opened:
 
 ```
 <workspace>/.aigametools/
@@ -192,31 +193,31 @@ uploads e as saídas ficam no diretório onde `aigametools ui` foi aberto:
   outputs/
 ```
 
-Apagar essa pasta remove uploads e saídas de uma vez. No container, o layout
-equivalente usa `/data/state` e `/data/workspace`.
+Deleting that folder removes uploads and outputs at once. In the container, the
+equivalent layout uses `/data/state` and `/data/workspace`.
 
-## CLI e UI: uma única fila
+## CLI and UI: a single queue
 
-Na mesma máquina (AppImage), CLI e UI compartilham fila e histórico:
+On the same machine (AppImage), CLI and UI share the queue and history:
 
-- **Toda geração da CLI com `-o` é registrada** em `<data>/jobs/` e aparece
-  em tempo real no Histórico e nos Assets da UI — se a UI estiver aberta, o
-  job da CLI entra na fila compartilhada, é executado depois dos jobs da UI
-  e o resultado volta para o terminal
-- Sem UI aberta, a CLI executa localmente (serializada por lock de fila)
-- Desligar: `AIGAMETOOLS_RECORD_JOBS=0` ou `--no-record`
-- Ajuda completa: `aigametools help` e `aigametools help <grupo>`
-  (flags 1:1 com os campos dos formulários)
+- **Every CLI generation with `-o` is recorded** in `<data>/jobs/` and appears
+  in real time in the UI's History and Assets — if the UI is open, the
+  CLI job joins the shared queue, runs after the UI jobs and the result returns
+  to the terminal
+- Without the UI open, the CLI runs locally (serialized by queue lock)
+- To disable: `AIGAMETOOLS_RECORD_JOBS=0` or `--no-record`
+- Full help: `aigametools help` and `aigametools help <group>`
+  (flags 1:1 with the form fields)
 
-## Pesos
+## Weights
 
-Os pesos são baixados sob demanda pela UI (**Configurações → Ferramentas**) ou
-pela CLI (`aigametools deps install <tool>`). Tudo fica em
-`$AIGAMETOOLS_DATA_DIR` (AppImage/CLI) ou `/data/state` (container).
+Weights are downloaded on demand by the UI (**Settings → Tools**) or by
+the CLI (`aigametools deps install <tool>`). Everything goes to
+`$AIGAMETOOLS_DATA_DIR` (AppImage/CLI) or `/data/state` (container).
 
-`build/weights.json` + `download-weights.sh` continuam disponíveis como
-utilitário de desenvolvimento para pré-popular caches (legado, fora do fluxo do
-AppImage):
+`build/weights.json` + `download-weights.sh` remain available as a
+development utility to pre-populate caches (legacy, outside the AppImage
+flow):
 
 ```bash
 ./download-weights.sh --all
@@ -224,60 +225,61 @@ AppImage):
 ./download-weights.sh --verify
 ```
 
-## Configurações → Ferramentas
+## Settings → Tools
 
-A engrenagem da topbar abre um **modal** com duas abas:
+The topbar gear opens a **modal** with two tabs:
 
-- **Geral**: versão do catálogo, modo (AppImage/container), endpoint, workspace,
-  uploads/saídas, diretório de estado, espaço em disco, GPU (vendor/arquitetura).
-- **Geral**: lê `/api/health` e `/api/ui-state`; inclui o toggle de nomeação
-  automática de jobs/assets (padrão ligado) e o aviso quando o pacote
-  `localai` não está instalado.
-- **Ferramentas**: um card por dependência, com modelo, licença, origem, status
-  de runtime/pesos, tamanho e ações de baixar/reinstalar/remover. Os downloads
-  entram numa **fila** (uma instalação por vez) com **pausar/retomar/cancelar**,
-  progresso real (bytes, velocidade, ETA), etapa atual e log no próprio card.
-  Vale igualmente no AppImage e no container, incluindo o card **IA local
-  (Bonsai 2 2B)** para baixar/gerenciar runtime (`llama.cpp` CPU) e pesos.
+- **General**: catalog version, mode (AppImage/container), endpoint, workspace,
+  uploads/outputs, state directory, disk space, GPU (vendor/architecture).
+- **General**: reads `/api/health` and `/api/ui-state`; includes the toggle for
+  automatic job/asset naming (default on) and the warning when the `localai`
+  package is not installed.
+- **Tools**: one card per dependency, with model, license, origin, runtime/weights
+  status, size and download/reinstall/remove actions. Downloads join a
+  **queue** (one installation at a time) with **pause/resume/cancel**,
+  real progress (bytes, speed, ETA), current stage and log on the card itself.
+  It applies equally in the AppImage and the container, including the **Local AI
+  (Bonsai 2 2B)** card to download/manage the runtime (`llama.cpp` CPU) and
+  weights.
 
-O catálogo fica em `src/cli/dependencies.json` e as receitas em
-`src/cli/recipes/`. Cada receita baixa dos repositórios upstream fixados por
-commit e aplica apenas nossos wrappers/patches. Ferramentas com token externo
-(TRELLIS.2/DINOv3) pedem o token ao iniciar o download.
+The catalog lives in `src/cli/dependencies.json` and the recipes in
+`src/cli/recipes/`. Each recipe downloads from upstream repositories pinned by
+commit and applies only our wrappers/patches. Tools with an external token
+(TRELLIS.2/DINOv3) request the token when starting the download.
 
-## Testes
+## Tests
 
-`build/test_appimage.sh` roda todos os testes em sequência, monitora
-RAM/VRAM/`rocm-smi` antes e depois de cada job, valida os formatos de saída e
-grava logs/saídas em `.build-aigametools/tests/`:
+`build/test_appimage.sh` runs all tests in sequence, monitors
+RAM/VRAM/`rocm-smi` before and after each job, validates the output formats and
+writes logs/outputs to `.build-aigametools/tests/`:
 
 ```bash
-build/test_appimage.sh --shell-only   # casca: info, deps status e UI (sem baixar)
-build/test_appimage.sh --deps-only    # baixa piper/mesh para o diretório de teste
-build/test_appimage.sh                # bateria completa
+build/test_appimage.sh --shell-only   # shell: info, deps status and UI (without downloading)
+build/test_appimage.sh --deps-only    # downloads piper/mesh to the test directory
+build/test_appimage.sh                # full suite
 build/test_appimage.sh --only trellis,ui
 build/test_appimage.sh --skip-gpu
 ```
 
-## Container slim (downloads sob demanda)
+## Slim container (on-demand downloads)
 
-O container entrega apenas o nosso código: CLI, server, UI compilada, manifesto e
-receitas de instalação. **Nenhum** runtime, peso ou animação de terceiros é
-embutido. Para buildar, compile o frontend antes (o `dist` não é versionado):
+The container ships only our code: CLI, server, compiled UI, manifest and
+installation recipes. **No** third-party runtime, weights or animation is
+embedded. To build, compile the frontend first (`dist` is not versioned):
 
 ```bash
 cd src/ui/web && npm ci && npm run build && cd ../../..
-./build-container.sh                 # gera aigametools:slim
+./build-container.sh                 # generates aigametools:slim
 ```
 
-O `build-container.sh` monta um contexto enxuto em
-`.build-aigametools/slim-context` e copia, via
-`build/stage-installer-assets.py`, só wrappers/patches/docs nossos. Esses assets
-pequenos (wrappers, recipes e licenças) são embutidos na imagem no build: após
-adicionar/alterar uma dependência no manifesto, rode `./build-container.sh` de
-novo e recrie o container (uma imagem antiga não ganha os novos assets).
+`build-container.sh` assembles a lean context in
+`.build-aigametools/slim-context` and copies, via
+`build/stage-installer-assets.py`, only our wrappers/patches/docs. These small
+assets (wrappers, recipes and licenses) are embedded in the image at build time:
+after adding/changing a dependency in the manifest, run `./build-container.sh`
+again and recreate the container (an old image doesn't gain the new assets).
 
-Rodando com GPU AMD (ROCm) + Vulkan:
+Running with AMD GPU (ROCm) + Vulkan:
 
 ```bash
 docker run --rm -p 7860:7860 \
@@ -285,21 +287,21 @@ docker run --rm -p 7860:7860 \
   -v aigametools-data:/data aigametools:slim
 ```
 
-Com NVIDIA (nvidia-container-toolkit):
+With NVIDIA (nvidia-container-toolkit):
 
 ```bash
 docker run --rm -p 7860:7860 --gpus all \
   -v aigametools-data:/data aigametools:slim
 ```
 
-Abra a UI, vá em **Configurações → Ferramentas** e baixe runtime e/ou pesos da
-ferramenta desejada. Os arquivos vão para `/data/state` (persistente no volume):
+Open the UI, go to **Settings → Tools** and download the runtime and/or weights
+of the desired tool. The files go to `/data/state` (persistent in the volume):
 
 - runtimes: `/data/state/runtimes/<tool>`
-- pesos/vozes: `/data/state/tools/<tool>`
-- catálogo de animações: `/data/state/animation-catalog`
+- weights/voices: `/data/state/tools/<tool>`
+- animation catalog: `/data/state/animation-catalog`
 
-Pela CLI, os mesmos comandos existem no container:
+Via the CLI, the same commands exist in the container:
 
 ```bash
 docker run --rm -v aigametools-data:/data aigametools:slim deps status
@@ -309,110 +311,110 @@ docker run --rm -v aigametools-data:/data aigametools:slim deps install trellis2
 docker run --rm -v aigametools-data:/data aigametools:slim deps remove fluximage
 ```
 
-O token do Hugging Face (DINOv3 gated) é pedido no início do download e vale
-apenas para aquela execução; há também a opção de usar o espelho público. O
-`AIGAMETOOLS_FETCH_ON_JOB` fica `0` no container slim: jobs de uma ferramenta
-sem runtime falham com uma mensagem apontando para Configurações → Ferramentas.
+The Hugging Face token (DINOv3 gated) is requested at the start of the download
+and is valid only for that run; there is also the option to use the public
+mirror. `AIGAMETOOLS_FETCH_ON_JOB` stays `0` in the slim container: jobs of a
+tool without a runtime fail with a message pointing to Settings → Tools.
 
-O **AppImage** segue o mesmo modelo de casca (`./build-appimage.sh`), rodando
-direto no host e guardando runtime/pesos/caches em `~/.local/share/aigametools`.
-Libs Python compartilhadas entre os runtimes instalados são fixadas em
-`build/constraints-common.txt`; as exceções (mosssfx, skintokensrig) estão
-documentadas nesse arquivo.
+The **AppImage** follows the same shell model (`./build-appimage.sh`), running
+directly on the host and storing runtime/weights/caches in
+`~/.local/share/aigametools`. Python libs shared between installed runtimes are
+pinned in `build/constraints-common.txt`; the exceptions (mosssfx,
+skintokensrig) are documented in that file.
 
 ## NVIDIA (CUDA)
 
-O AppImage e o container detectam GPU NVIDIA automaticamente (`nvidia-smi` ou
-`/dev/nvidiactl`) e usam CUDA em vez de ROCm. O alvo são as placas de 8 GB mais
-comuns (Ampere `8.6`, Ada `8.9`, Blackwell `12.0`), com wheels PyTorch **cu128**
-por padrão.
+The AppImage and the container detect an NVIDIA GPU automatically (`nvidia-smi`
+or `/dev/nvidiactl`) and use CUDA instead of ROCm. The target is the most common
+8 GB cards (Ampere `8.6`, Ada `8.9`, Blackwell `12.0`), with PyTorch **cu128**
+wheels by default.
 
-- A casca, a fila de downloads e as ferramentas CPU não mudam; em NVIDIA as
-  receitas instalam `torch` CUDA e, no TRELLIS.2, compilam as extensões com
-  `nvcc` vendorizado em `$AIGAMETOOLS_DATA_DIR` (nada no sistema).
-- A arquitetura CUDA é detectada via `nvidia-smi` (ex.: `8.9`); para compilar
-  para várias placas ou fixar: `TORCH_CUDA_ARCH_LIST="8.6 8.9 12.0+PTX"`.
-- Driver mais antigo: sobrescreva o índice, ex.
+- The shell, the download queue and the CPU tools don't change; on NVIDIA the
+  recipes install CUDA `torch` and, in TRELLIS.2, compile the extensions with
+  `nvcc` vendored in `$AIGAMETOOLS_DATA_DIR` (nothing in the system).
+- The CUDA architecture is detected via `nvidia-smi` (e.g. `8.9`); to compile
+  for several cards or pin it: `TORCH_CUDA_ARCH_LIST="8.6 8.9 12.0+PTX"`.
+- Older driver: override the index, e.g.
   `AIGAMETOOLS_CUDA_INDEX_URL=https://download.pytorch.org/whl/cu126`.
-- FLUX usa Vulkan por padrão (funciona com o driver NVIDIA); para compilar com
+- FLUX uses Vulkan by default (works with the NVIDIA driver); to build with
   CUDA: `FLUX_BACKEND=cuda`.
-- Container com NVIDIA: use `--gpus all` (nvidia-container-toolkit) em vez de
+- Container with NVIDIA: use `--gpus all` (nvidia-container-toolkit) instead of
   `--device=/dev/kfd`.
-- Em 8 GB, use o perfil de baixa VRAM (`--profile low-vram`) e um job por vez.
-- A máquina de referência do projeto é AMD/ROCm; o caminho NVIDIA é mantido em
-  paralelo e deve ser validado quando houver hardware disponível.
+- On 8 GB, use the low-VRAM profile (`--profile low-vram`) and one job at a time.
+- The project's reference machine is AMD/ROCm; the NVIDIA path is maintained in
+  parallel and should be validated when hardware is available.
 
-## Desenvolvimento da UI (container dev)
+## UI development (dev container)
 
-Padrões e regras da interface (formulários, cadeias entre ferramentas,
-viewport, assets e checklist para ferramentas novas): veja
-[docs/padroes-ui.md](docs/padroes-ui.md).
+Interface standards and rules (forms, chains between tools,
+viewport, assets and checklist for new tools): see
+[docs/ui-standards.md](docs/ui-standards.md).
 
-Ambiente dev com o código montado por bind mount, recarga em tempo real e
-**geração real** (GPU RX 7600):
+Dev environment with the code mounted via bind mount, live reload and
+**real generation** (RX 7600 GPU):
 
-- **Frontend**: Vite com HMR em <http://localhost:7860>
-- **Backend**: `server.py` em <http://localhost:7861>, reinicia sozinho (watchfiles) ao editar `server.py`/`tools.json`
-- **Runtimes e pesos reais**: baixados pela UI em **Configurações →
-  Ferramentas** (ou `deps install`), gravando em `/data/state/runtimes/<tool>`
-  e `/data/state/tools/<tool>`. Sem mock (`AIGAMETOOLS_UI_MOCK=0`); as
-  ferramentas geram de verdade no container depois do download
-- **Assets do instalador**: `./build-container.sh --dev` estágio
-  `.build-aigametools/installers` e monta em `/opt/aigametools/cli/installers` —
-  assim o card de qualquer dependência encontra recipes/wrappers no dev
-- **Catálogo de animações**: baixado em **Configurações → Ferramentas →
-  Catálogo de animações** para `/data/state/animation-catalog` (no navegador o
-  catálogo de desenvolvimento em `src/ui/web/public/animation-catalog` continua
-  servido pelo Vite)
-- **Sidebar por prontidão**: ferramentas cujo pacote de runtime/modelos não está
-  `installed`/`embedded` não aparecem nos menus do trilho nem nas ações de cadeia; quando
-  falta pelo menos uma, aparece o botão **Extensões** no fim do trilho, que abre
-  `Configurações → Ferramentas`. `localai` é opcional e não bloqueia ferramentas.
-- **GPU**: `/dev/kfd` + `/dev/dri` com GIDs de `video`/`render` do host; os
-  no caminho AMD os runtimes são compilados para **gfx1102 nativo** — não definir
-  `HSA_OVERRIDE_GFX_VERSION` (quebra o match de code objects)
-- **Workspace**: uploads/saídas em `./.dev-workspace/.aigametools/`
-- **Estado**: volume nomeado `aigametools-dev-state` (`/data/state`); caches de
-  HF/Triton das ferramentas crescem ali
+- **Frontend**: Vite with HMR at <http://localhost:7860>
+- **Backend**: `server.py` at <http://localhost:7861>, restarts on its own (watchfiles) when editing `server.py`/`tools.json`
+- **Real runtimes and weights**: downloaded by the UI in **Settings →
+  Tools** (or `deps install`), written to `/data/state/runtimes/<tool>`
+  and `/data/state/tools/<tool>`. No mock (`AIGAMETOOLS_UI_MOCK=0`); the
+  tools really generate in the container after the download
+- **Installer assets**: `./build-container.sh --dev` stages
+  `.build-aigametools/installers` and mounts it at `/opt/aigametools/cli/installers` —
+  so the card of any dependency finds recipes/wrappers in dev
+- **Animation catalog**: downloaded in **Settings → Tools →
+  Animation catalog** to `/data/state/animation-catalog` (in the browser the
+  development catalog at `src/ui/web/public/animation-catalog` continues to be
+  served by Vite)
+- **Sidebar by readiness**: tools whose runtime/model package is not
+  `installed`/`embedded` don't appear in the rail menus or chain actions; when at
+  least one is missing, the **Extensions** button appears at the end of the rail, which opens
+  `Settings → Tools`. `localai` is optional and doesn't block tools.
+- **GPU**: `/dev/kfd` + `/dev/dri` with the host's `video`/`render` GIDs; on
+  the AMD path the runtimes are compiled for **native gfx1102** — do not set
+  `HSA_OVERRIDE_GFX_VERSION` (it breaks code object matching)
+- **Workspace**: uploads/outputs in `./.dev-workspace/.aigametools/`
+- **State**: named volume `aigametools-dev-state` (`/data/state`); the tools'
+  HF/Triton caches grow there
 
 ```bash
-./build-container.sh --dev        # build + subir
-./build-container.sh --dev-logs   # acompanhar logs
-./build-container.sh --dev-down   # derrubar
+./build-container.sh --dev        # build + start
+./build-container.sh --dev-logs   # follow logs
+./build-container.sh --dev-down   # tear down
 ```
 
-O navegador usa o Vite (7860); `/api` e `/tools.json` vão por proxy para o
-backend em `7861` (o alvo é configurável via `VITE_BACKEND_URL` no
-`vite.config.ts`). Edite `src/ui/web/src/**` (HMR instantâneo) e
-`src/ui/server.py` (reload automático) direto no host. `node_modules` do
-container fica em volume próprio, com `npm ci` no primeiro boot; `npm run
-build` dentro do container grava o `dist` no host (compartilhado com o
-backend e o empacotamento do AppImage).
+The browser uses Vite (7860); `/api` and `/tools.json` are proxied to the
+backend at `7861` (the target is configurable via `VITE_BACKEND_URL` in
+`vite.config.ts`). Edit `src/ui/web/src/**` (instant HMR) and
+`src/ui/server.py` (automatic reload) directly on the host. The container's
+`node_modules` lives in its own volume, with `npm ci` on first boot; `npm run
+build` inside the container writes `dist` to the host (shared with the
+backend and the AppImage packaging).
 
-## Dados e limpeza
+## Data and cleanup
 
-O projeto separa estado interno de arquivos gerados:
+The project separates internal state from generated files:
 
-- **Estado de execução** (fila, metadados de jobs, logs, caches, Python portátil
-  e dependências baixadas): `~/.local/share/aigametools` (respeita
-  `XDG_DATA_HOME`), configurável por `AIGAMETOOLS_DATA_DIR`. No container slim:
-  `/data/state`, com `runtimes/<tool>`, `tools/<tool>`, `animation-catalog/`,
-  `cache/`, `toolchain/` e `setup/`. Apagar essa pasta desinstala tudo o que o
-  app baixou (runtimes, pesos, Python, caches e histórico de downloads).
-- **Conteúdo da UI** (uploads, resultados e previews/artefatos):
-  `<workspace>/.aigametools/`. O workspace é a pasta onde `aigametools ui` foi
-  chamado (cwd), ou `--workspace`/`AIGAMETOOLS_WORKSPACE`. Um `.gitignore` com
-  `*` é criado automaticamente ali. O caminho de cada arquivo fica registrado no
-  estado do job, então o histórico continua exibindo/servindo os resultados
-  entre sessões.
-- **Build**: `.build-aigametools/` (staging, caches e testes), removível com
+- **Execution state** (queue, job metadata, logs, caches, portable Python
+  and downloaded dependencies): `~/.local/share/aigametools` (honors
+  `XDG_DATA_HOME`), configurable via `AIGAMETOOLS_DATA_DIR`. In the slim container:
+  `/data/state`, with `runtimes/<tool>`, `tools/<tool>`, `animation-catalog/`,
+  `cache/`, `toolchain/` and `setup/`. Deleting this folder uninstalls everything the
+  app downloaded (runtimes, weights, Python, caches and download history).
+- **UI content** (uploads, results and previews/artifacts):
+  `<workspace>/.aigametools/`. The workspace is the folder where `aigametools ui` was
+  called (cwd), or `--workspace`/`AIGAMETOOLS_WORKSPACE`. A `.gitignore` with
+  `*` is created there automatically. Each file's path is recorded in the
+  job state, so history keeps displaying/serving the results
+  between sessions.
+- **Build**: `.build-aigametools/` (staging, caches and tests), removable with
   `./build-appimage.sh --clean`.
-- **Temporários**: `TMPDIR` é redirecionado para `.build-aigametools/tmp` durante
-  o build e para `$AIGAMETOOLS_DATA_DIR/.../cache` nos runtimes. O build limpa
-  extrações do `appimagetool` no exit; os runtimes limpam seus temporários.
+- **Temporaries**: `TMPDIR` is redirected to `.build-aigametools/tmp` during
+  the build and to `$AIGAMETOOLS_DATA_DIR/.../cache` in the runtimes. The build cleans up
+  `appimagetool` extractions on exit; the runtimes clean their temporaries.
 
-Apagar a pasta do projeto não deixa resíduos: sobrevive apenas o estado em
-`~/.local/share/aigametools`. Para remover tudo:
+Deleting the project folder leaves no residue: only the state in
+`~/.local/share/aigametools` survives. To remove everything:
 
 ```bash
 ./build-appimage.sh --clean
@@ -420,9 +422,8 @@ rm -rf ~/.local/share/aigametools
 rm -rf <pasta-do-workspace>/.aigametools
 ```
 
-## Créditos e licenças
+## Credits and licenses
 
-Este projeto integra e empacota softwares de terceiros. Autores, repositórios,
-commits fixados e licenças estão listados em [NOTICE.md](NOTICE.md). Os arquivos
-de licença dos componentes vendorizados são mantidos junto ao código
-correspondente.
+This project integrates and packages third-party software. Authors, repositories,
+pinned commits and licenses are listed in [NOTICE.md](NOTICE.md). The license
+files of vendored components are kept alongside the corresponding code.

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useWorkspace } from "../../state/store";
 import { LazyModel3DViewer } from "../Model3DViewerLazy";
 
 export type LoadingPresetId =
@@ -147,12 +148,13 @@ export function AssetLoadingStage({
   inputs,
   compact,
 }: AssetLoadingStageProps) {
+  const { t } = useWorkspace();
   const preset = loadingPresetFor(toolId);
   const queued = status === "queued";
-  const statusText = message || (queued ? "Aguardando na fila" : "Processando…");
+  const statusText = message || (queued ? t("Waiting in queue") : t("Processing…"));
   const modelInput = inputs?.modelUrl ? (
     <div className="loading-embedded-model">
-      <LazyModel3DViewer url={inputs.modelUrl} name={label || "Modelo"} chromeless />
+      <LazyModel3DViewer url={inputs.modelUrl} name={label || t("Model")} chromeless />
     </div>
   ) : null;
 
@@ -207,8 +209,8 @@ export function AssetLoadingStage({
             )}
             <span className="loading-edit-scan" />
           </div>
-          <span className="loading-edit-label before">Original</span>
-          <span className="loading-edit-label after">Editando</span>
+          <span className="loading-edit-label before">{t("Original")}</span>
+          <span className="loading-edit-label after">{t("Editing")}</span>
         </div>
       );
       break;
@@ -322,7 +324,7 @@ export function AssetLoadingStage({
       <div className="asset-loading-visual">{visual}</div>
       <div className="asset-loading-copy">
         <span className="asset-loading-eyebrow">
-          {queued ? "Na fila" : "Gerando"} · {label || "Preview"}
+          {queued ? t("In queue") : t("Generating")} · {label || "Preview"}
         </span>
         <strong>{statusText}</strong>
       </div>

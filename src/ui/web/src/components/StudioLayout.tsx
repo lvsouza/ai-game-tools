@@ -7,15 +7,16 @@ import { AssetsPanel } from "./AssetsPanel";
 import { Toasts } from "./Toasts";
 import { Lightbox } from "./ImageViewer";
 import { SettingsModal } from "./SettingsModal";
+import { OnboardingModal } from "./OnboardingModal";
 
 /**
- * Estrutura de estúdio (à la Tripo): topbar compacta, barra vertical de
- * ferramentas, painel de configuração, viewport central full-bleed e
- * biblioteca de assets à direita. Painéis recolhíveis liberam espaço para o
- * viewport; em telas pequenas o painel de assets vira drawer (via CSS).
+ * Studio structure (Tripo-style): compact topbar, vertical tool rail,
+ * configuration panel, full-bleed central viewport and asset library on the
+ * right. Collapsible panels free space for the viewport; on small screens the
+ * asset panel becomes a drawer (via CSS).
  */
 export function StudioLayout({ children }: { children: ReactNode }) {
-  const { loadingConfig, configError, assetsOpen } = useWorkspace();
+  const { loadingConfig, configError, assetsOpen, t } = useWorkspace();
 
   if (loadingConfig) {
     return (
@@ -23,7 +24,7 @@ export function StudioLayout({ children }: { children: ReactNode }) {
         <Topbar />
         <div className="studio-boot">
           <span className="spinner large" style={{ color: "var(--accent-2)" }} />
-          <p className="muted">Carregando workspace…</p>
+          <p className="muted">{t("Loading workspace…")}</p>
         </div>
       </div>
     );
@@ -35,9 +36,11 @@ export function StudioLayout({ children }: { children: ReactNode }) {
         <Topbar />
         <div className="studio-boot">
           <div className="error-banner" style={{ maxWidth: 560 }}>
-            <b>Falha ao carregar ferramentas:</b> {configError}
+            <b>{t("Failed to load tools:")}</b> {configError}
             <p className="muted" style={{ marginTop: 6 }}>
-              Confira se o backend está rodando (padrão <code>:7860</code>) e recarregue a página.
+              {t("Check that the backend is running (default {port}) and reload the page.", {
+                port: ":7860",
+              })}
             </p>
           </div>
         </div>
@@ -55,6 +58,7 @@ export function StudioLayout({ children }: { children: ReactNode }) {
         {assetsOpen && <AssetsPanel />}
       </div>
       <SettingsModal />
+      <OnboardingModal />
       <Toasts />
       <Lightbox />
     </div>

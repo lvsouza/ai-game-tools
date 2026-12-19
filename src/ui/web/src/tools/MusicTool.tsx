@@ -7,7 +7,7 @@ import { UploadArea } from "../components/UploadArea";
 
 export function MusicTool() {
   const tool = useTool("audio.music");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   return (
@@ -28,15 +28,16 @@ export function MusicTool() {
         minRows={3}
       />
 
-      <FormSection title="Referência musical">
-        <UploadArea toolId={tool.id} field={fields.reference_audio} compact label="Áudio de referência" />
+      <FormSection title={t("Music reference")}>
+        <UploadArea toolId={tool.id} field={fields.reference_audio} compact label={t("Reference audio")} />
         <p className="hint">
-          A composição segue o estilo/ritmo do áudio de referência (enviado de Falar ou Sound
-          Effect, ou escolhido aqui).
+          {t(
+            "The composition follows the style/rhythm of the reference audio (sent from Speak or Sound Effect, or chosen here)."
+          )}
         </p>
       </FormSection>
 
-      <FormSection title="Composição">
+      <FormSection title={t("Composition")}>
         <FieldRenderer
           field={fields.duration}
           value={getValue(tool.id, "duration")}

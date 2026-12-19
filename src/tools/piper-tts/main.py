@@ -44,18 +44,18 @@ def pcm_to_wav_bytes(pcm_data: bytes, sample_rate: int = 22050) -> bytes:
 def generate_tts(
     body: TTSRequest,
 
-    # Modelo
+    # Model
     language: str = Query("en_US"),
     country: str = Query("en"),
     voice: str = Query("hfc_female"),
     quality: str = Query("medium"),
 
-    # Síntese
+    # Synthesis
     length_scale: float = Query(1.0, ge=0.5, le=2.0),
     noise_scale: float = Query(0.75, ge=0.0, le=1.0),
 ):
     if not body.text.strip():
-        raise HTTPException(status_code=400, detail="Texto vazio")
+        raise HTTPException(status_code=400, detail="Empty text")
 
     model_name, model_url, config_url = build_voice_urls(
         country, language, voice, quality
@@ -91,7 +91,7 @@ def generate_tts(
             detail=stderr.decode("utf-8", errors="replace")
         )
 
-    # Converte PCM → WAV válido
+    # Convert PCM → valid WAV
     wav_data = pcm_to_wav_bytes(pcm_data)
 
     return Response(

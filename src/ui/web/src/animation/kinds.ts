@@ -1,8 +1,8 @@
-/** Tipos de esqueleto usados para recomendar/compatibilizar animações. */
+/** Skeleton types used to recommend/match animations. */
 
 export type SkeletonKind = "humanoid" | "quadruped" | "bird" | "other";
 
-/** Tipo dos rigs do catálogo Mesh2Motion. */
+/** Kind of the Mesh2Motion catalog rigs. */
 export const RIG_KIND: Record<string, SkeletonKind> = {
   human: "humanoid",
   horse: "quadruped",
@@ -16,10 +16,10 @@ export const RIG_KIND: Record<string, SkeletonKind> = {
 };
 
 export const KIND_LABEL: Record<SkeletonKind, string> = {
-  humanoid: "humanoide",
-  quadruped: "quadrúpede",
-  bird: "ave",
-  other: "desconhecido",
+  humanoid: "Humanoid",
+  quadruped: "Quadruped",
+  bird: "Bird",
+  other: "Unknown",
 };
 
 export function compatibleRigs<T extends { id: string }>(

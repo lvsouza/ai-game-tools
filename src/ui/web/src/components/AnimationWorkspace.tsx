@@ -27,12 +27,12 @@ import {
 } from "./canvas/viewerNavigation";
 
 /**
- * Viewport da ferramenta Animação: renderiza a cena do motor (clone do rig +
- * mixer) com timeline para pré-visualizar e alternar os clipes.
+ * Animation tool viewport: renders the engine scene (rig clone + mixer) with a
+ * timeline to preview and switch between clips.
  */
 export function AnimationWorkspace() {
   const state = useAnimationState();
-  const { viewerPrefs, setViewerPref } = useWorkspace();
+  const { viewerPrefs, setViewerPref, t } = useWorkspace();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -137,9 +137,9 @@ export function AnimationWorkspace() {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch (error) {
       setWebglError(
-        `WebGL indisponível neste navegador${
-          error instanceof Error ? ` (${error.message})` : ""
-        }. A exportação ainda pode funcionar.`
+        t("WebGL is unavailable in this browser{detail}. Export may still work.", {
+          detail: error instanceof Error ? ` (${error.message})` : "",
+        })
       );
       return;
     }
@@ -450,10 +450,11 @@ export function AnimationWorkspace() {
           <span className="ve-icon">
             <IconAnimation size={26} />
           </span>
-          <h2>Estúdio de animação</h2>
+          <h2>{t("Animation studio")}</h2>
           <p>
-            Envie um modelo rigado e uma animação de origem. Correlacione os ossos à
-            esquerda, pré-visualize aqui e exporte um GLB combinado.
+            {t(
+              "Upload a rigged model and a source animation. Map the bones on the left, preview here and export a combined GLB."
+            )}
           </p>
         </div>
       )}
@@ -462,8 +463,8 @@ export function AnimationWorkspace() {
         <div className="anim-loading-overlay">
           <AssetLoadingStage
             toolId="animation.create"
-            label="Animação"
-            message={state.message || "Carregando…"}
+            label={t("Animation")}
+            message={state.message || t("Loading…")}
             status="running"
             inputs={{ modelUrl: state.targetUrl || undefined }}
           />
@@ -488,43 +489,43 @@ export function AnimationWorkspace() {
             onReset={frameBoth}
           />
           <ViewerControlRail>
-            <RailButton title="Enquadrar modelo alvo" onClick={frameTarget}>
+            <RailButton title={t("Frame target model")} onClick={frameTarget}>
               <IconFrame />
             </RailButton>
             <RailButton
-              title="Enquadrar esqueleto de origem"
+              title={t("Frame source skeleton")}
               disabled={!state.showSourceGhost || state.sourceBones.length === 0}
               onClick={frameSource}
             >
-              <RailGlyph>Or</RailGlyph>
+              <RailGlyph>{t("Src")}</RailGlyph>
             </RailButton>
-            <RailButton title="Enquadrar alvo e origem" onClick={frameBoth}>
-              <RailGlyph>Am</RailGlyph>
+            <RailButton title={t("Frame target and source")} onClick={frameBoth}>
+              <RailGlyph>{t("Both")}</RailGlyph>
             </RailButton>
             <RailButton
-              title="Focar o osso selecionado"
+              title={t("Focus the selected bone")}
               disabled={!state.selectedSourceBone && !state.selectedTargetBone}
               onClick={focusSelectedBone}
             >
-              <RailGlyph>Fo</RailGlyph>
+              <RailGlyph>{t("Focus")}</RailGlyph>
             </RailButton>
             <RailDivider />
             <RailButton
-              title="Rotação automática"
+              title={t("Auto rotate")}
               active={viewerPrefs.auto_rotate}
               onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
             >
               <IconRotate size={14} />
             </RailButton>
             <RailButton
-              title="Texturizado"
+              title={t("Textured")}
               active={viewerPrefs.shading === "textured"}
               onClick={() => setViewerPref("shading", "textured")}
             >
               <RailGlyph>Tx</RailGlyph>
             </RailButton>
             <RailButton
-              title="Clay / neutro"
+              title={t("Clay / neutral")}
               active={viewerPrefs.shading === "clay"}
               onClick={() => setViewerPref("shading", "clay")}
             >
@@ -538,7 +539,7 @@ export function AnimationWorkspace() {
               <IconCube size={14} />
             </RailButton>
             <RailButton
-              title="Grade"
+              title={t("Grid")}
               active={viewerPrefs.grid}
               onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
             >
@@ -546,7 +547,11 @@ export function AnimationWorkspace() {
             </RailButton>
             {hasBones && (
               <RailButton
-                title={state.showTargetSkeleton ? "Ocultar esqueleto do alvo" : "Mostrar esqueleto do alvo"}
+                title={
+                  state.showTargetSkeleton
+                    ? t("Hide target skeleton")
+                    : t("Show target skeleton")
+                }
                 active={state.showTargetSkeleton}
                 onClick={() => animationEngine.setShowTargetSkeleton(!state.showTargetSkeleton)}
               >
@@ -554,7 +559,13 @@ export function AnimationWorkspace() {
               </RailButton>
             )}
             <RailButton
-              title={`Iluminação: ${{ studio: "Estúdio", neutral: "Neutro", contrast: "Contraste" }[viewerPrefs.lighting]}`}
+              title={t("Lighting: {mode}", {
+                mode: {
+                  studio: t("Studio"),
+                  neutral: t("Neutral"),
+                  contrast: t("Contrast"),
+                }[viewerPrefs.lighting],
+              })}
               onClick={() => {
                 const order = ["studio", "neutral", "contrast"] as const;
                 const next = order[(order.indexOf(viewerPrefs.lighting) + 1) % order.length];
@@ -564,7 +575,7 @@ export function AnimationWorkspace() {
               <IconSun />
             </RailButton>
             <RailButton
-              title={playing ? "Pausar" : "Reproduzir"}
+              title={playing ? t("Pause") : t("Play")}
               active={playing}
               disabled={!activeClip}
               onClick={() => {
@@ -578,35 +589,35 @@ export function AnimationWorkspace() {
               <>
                 <RailDivider />
                 <RailButton
-                  title="Mover origem (G)"
+                  title={t("Move source (G)")}
                   active={gizmoMode === "translate"}
                   onClick={() => setGizmoMode(gizmoMode === "translate" ? null : "translate")}
                 >
                   <RailGlyph>Mv</RailGlyph>
                 </RailButton>
                 <RailButton
-                  title="Rotacionar origem (R)"
+                  title={t("Rotate source (R)")}
                   active={gizmoMode === "rotate"}
                   onClick={() => setGizmoMode(gizmoMode === "rotate" ? null : "rotate")}
                 >
                   <RailGlyph>Rt</RailGlyph>
                 </RailButton>
                 <RailButton
-                  title="Escalar origem (S)"
+                  title={t("Scale source (S)")}
                   active={gizmoMode === "scale"}
                   onClick={() => setGizmoMode(gizmoMode === "scale" ? null : "scale")}
                 >
                   <RailGlyph>Sc</RailGlyph>
                 </RailButton>
                 <RailButton
-                  title="Alternar espaço do gizmo (mundo/local)"
+                  title={t("Toggle gizmo space (world/local)")}
                   active={gizmoSpace === "local"}
                   onClick={() => setGizmoSpace(gizmoSpace === "world" ? "local" : "world")}
                 >
                   <RailGlyph>{gizmoSpace === "world" ? "W" : "L"}</RailGlyph>
                 </RailButton>
                 <RailButton
-                  title="Snap do gizmo (0.1 / 15° / 10%)"
+                  title={t("Gizmo snap (0.1 / 15° / 10%)")}
                   active={gizmoSnap}
                   onClick={() => setGizmoSnap((value) => !value)}
                 >
@@ -623,7 +634,7 @@ export function AnimationWorkspace() {
           <button
             type="button"
             className="icon-btn anim-play"
-            title={playing ? "Pausar" : "Reproduzir"}
+            title={playing ? t("Pause") : t("Play")}
             onClick={() => {
               animationEngine.togglePlay();
               setPlaying(animationEngine.playing);
@@ -655,8 +666,8 @@ export function AnimationWorkspace() {
             {time.toFixed(2)} / {duration.toFixed(2)}s
           </span>
           <span className="anim-active">
-            {activeClip ? activeClip.name : "sem clipe ativo"}
-            {selected > 1 ? ` · ${selected} no export` : ""}
+            {activeClip ? activeClip.name : t("no active clip")}
+            {selected > 1 ? ` · ${t("{count} in export", { count: selected })}` : ""}
           </span>
         </div>
       )}

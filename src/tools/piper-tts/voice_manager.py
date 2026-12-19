@@ -13,30 +13,30 @@ def ensure_voice(
     model_path = os.path.join(voice_dir, model_name)
 
     if os.path.exists(model_path):
-        print(f"Modelo já existe: {model_path}")
+        print(f"Model already exists: {model_path}")
         return model_path
 
-    print(f"Modelo não encontrado. Baixando voz de:\n{model_url}")
+    print(f"Model not found. Downloading voice from:\n{model_url}")
 
-    # Callback para mostrar progresso
+    # Callback to show progress
     def show_progress(block_num, block_size, total_size):
         downloaded = block_num * block_size
         percent = min(100, downloaded * 100 / total_size) if total_size > 0 else 0
         end = '\r' if downloaded < total_size else '\n'
-        print(f"Baixando: {percent:.1f}% ({downloaded // 1024} KB / {total_size // 1024} KB)", end=end)
+        print(f"Downloading: {percent:.1f}% ({downloaded // 1024} KB / {total_size // 1024} KB)", end=end)
 
     try:
-        # Baixa o modelo com progresso
+        # Download the model with progress
         urllib.request.urlretrieve(model_url, model_path, reporthook=show_progress)
 
-        # Baixa o arquivo de configuração (JSON) se existir
+        # Download the config file (JSON) if it exists
         if config_url:
-            print(f"Baixando arquivo de configuração de: {config_url}")
+            print(f"Downloading config file from: {config_url}")
             urllib.request.urlretrieve(config_url, model_path + ".json", reporthook=show_progress)
 
-        print("Download concluído com sucesso.")
+        print("Download completed successfully.")
         return model_path
 
     except Exception as e:
-        print(f"Erro ao baixar a voz: {e}")
+        print(f"Error downloading the voice: {e}")
         sys.exit(1)

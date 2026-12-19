@@ -7,20 +7,21 @@ import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
 export function Model3DTool() {
   const tool = useTool("model3d.create");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.image} preview label="Imagem de entrada" />
+      <UploadArea toolId={tool.id} field={fields.image} preview label={t("Input image")} />
       <CanvasSourceButton toolId={tool.id} field={fields.image} types={["image"]} />
       <p className="hint">
-        Modo rápido: gera o GLB texturizado em uma passada, sem salvar shape/state. Para escolher
-        shape sem textura ou retexturar depois, use Shape 3D.
+        {t(
+          "Quick mode: generates the textured GLB in one pass without saving shape/state. To choose a shape without texture or retexture later, use Shape 3D."
+        )}
       </p>
 
-      <FormSection title="Geração 3D">
+      <FormSection title={t("3D generation")}>
         <FieldRenderer
           field={fields.pipeline}
           value={getValue(tool.id, "pipeline")}

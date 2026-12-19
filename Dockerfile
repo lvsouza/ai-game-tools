@@ -1,9 +1,9 @@
-# aigametools - imagem enxuta (server + interface + instalador).
+# aigametools - slim image (server + UI + installer).
 #
-# Nada de terceiros é embutido: nem runtimes, nem pesos, nem animações. O
-# usuário baixa, pela tela Configurações → Ferramentas, apenas o que for usar.
-# O contexto de build é preparado por ./build-container.sh (cli/, ui/ e
-# installers/); este Dockerfile não deve ser construído direto da raiz.
+# No third-party content is embedded: no runtimes, no weights, no animations.
+# The user downloads only what they will use from the Settings → Tools screen.
+# The build context is prepared by ./build-container.sh (cli/, ui/ and
+# installers/); this Dockerfile must not be built directly from the root.
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive \

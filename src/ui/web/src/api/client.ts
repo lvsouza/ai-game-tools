@@ -1,3 +1,4 @@
+import { readStoredLocale } from "../i18n";
 import type {
   DependenciesStatus,
   HealthInfo,
@@ -7,6 +8,10 @@ import type {
   UiState,
   UploadResult,
 } from "../types";
+
+function acceptLanguage(): string {
+  return readStoredLocale() ?? "en";
+}
 
 export class ApiError extends Error {
   status: number;
@@ -19,7 +24,9 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, init);
+  const headers = new Headers(init?.headers);
+  if (!headers.has("Accept-Language")) headers.set("Accept-Language", acceptLanguage());
+  const response = await fetch(path, { ...init, headers });
   const text = await response.text();
   let data: unknown = null;
   try {
@@ -46,8 +53,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 export const api = {
   getTools: async () => {
     const config = await request<ToolsConfig>("/api/tools");
-    // O backend serve tools.json sem o campo `id` nos objetos (a chave do
-    // dict é o id). Normaliza aqui para todo o frontend.
+    // The backend serves tools.json without the `id` field on objects (the
+    // dict key is the id). Normalize it here for the whole frontend.
     const tools: ToolsConfig["tools"] = {};
     for (const [key, tool] of Object.entries(config.tools || {})) {
       tools[key] = { ...tool, id: (tool as { id?: string }).id || key };
@@ -63,6 +70,7 @@ export const api = {
     viewer?: Partial<UiState["viewer"]>;
     favorites?: Record<string, boolean>;
     naming?: Partial<UiState["naming"]>;
+    language?: UiState["language"];
   }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () => request<HealthInfo>("/api/health"),
@@ -116,13 +124,13 @@ export const api = {
   listJobs: () =>
     request<{ jobs: JobSummary[] }>("/api/jobs").then((data) => data.jobs),
 
-  /** Página do histórico paginada no server (só jobs terminais). */
+  /** History page paginated on the server (terminal jobs only). */
   listJobsPage: (limit: number, offset: number) =>
     request<{ jobs: JobSummary[]; total: number }>(
       `/api/jobs?limit=${limit}&offset=${offset}&terminal=1`
     ),
 
-  /** Página da grade de Assets já filtrada/paginada no server. */
+  /** Assets grid page already filtered/paginated by the server. */
   listAssetJobsPage: (
     limit: number,
     offset: number,
@@ -154,7 +162,7 @@ export const api = {
   upload: async (file: File | Blob, filename: string): Promise<UploadResult> => {
     const response = await fetch("/api/upload", {
       method: "POST",
-      headers: { "X-Filename": encodeURIComponent(filename) },
+      headers: { "X-Filename": encodeURIComponent(filename), "Accept-Language": acceptLanguage() },
       body: file,
     });
     const text = await response.text();
@@ -170,7 +178,7 @@ export const api = {
     return data as UploadResult;
   },
 
-  /** Salva um artefato gerado no navegador (ex.: GLB animado) no histórico. */
+  /** Save a browser-generated artifact (e.g. animated GLB) into history. */
   importArtifact: async (
     blob: Blob,
     filename: string,
@@ -183,6 +191,7 @@ export const api = {
         headers: {
           "X-Filename": encodeURIComponent(filename),
           "X-Meta": encodeURIComponent(JSON.stringify(meta)),
+          "Accept-Language": acceptLanguage(),
         },
         body: blob,
       }
@@ -211,6 +220,7 @@ export const api = {
   deleteBonePreset: async (id: string): Promise<void> => {
     const response = await fetch(`/api/presets/bonemap/${encodeURIComponent(id)}`, {
       method: "DELETE",
+      headers: { "Accept-Language": acceptLanguage() },
     });
     if (!response.ok) {
       const text = await response.text();
@@ -248,7 +258,7 @@ export function formatDateTime(iso: string | null): string {
   if (!iso) return "--";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return date.toLocaleString(readStoredLocale() ?? "en", { dateStyle: "short", timeStyle: "short" });
 }
 
 export function elapsedSeconds(started: string | null, finished: string | null): number | null {

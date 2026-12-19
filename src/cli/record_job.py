@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""Registro de jobs da CLI no histórico compartilhado com a UI.
+"""CLI job recorder for the history shared with the UI.
 
-Invocado pelo dispatcher (`aigametools`) para toda geração com `-o`:
+Invoked by the dispatcher (`aigametools`) for every generation with `-o`:
 
   record_job.py --ui-tool image.create --bin /path/fluximage \
-      --ui-label "Imagem (FLUX.2 Klein)" -- <args do usuário...>
+      --ui-label "Image (FLUX.2 Klein)" -- <user args...>
 
-Dois modos (decididos pelo heartbeat em <data_dir>/server.json):
+Two modes (decided by the heartbeat in <data_dir>/server.json):
 
-- **submit** (UI aberta): grava `meta.json` com status `queued` e acompanha —
-  o server da UI adota o job na fila compartilhada, executa e publica os
-  artifacts; a CLI imprime a posição/estado a cada passo e os resultados no fim.
-- **local** (sem UI): adquire o lock exclusivo de execução (`queue.lock`),
-  executa o binário com passthrough de saída, grava logs/artifacts/meta —
-  a fila continua serializada entre CLIs e com o server.
+- **submit** (UI open): writes `meta.json` with status `queued` and follows it —
+  the UI server adopts the job into the shared queue, runs it and publishes the
+  artifacts; the CLI prints position/state at each step and the results at the end.
+- **local** (no UI): takes the exclusive execution lock (`queue.lock`),
+  runs the binary with output passthrough, writes logs/artifacts/meta —
+  the queue stays serialized across CLIs and with the server.
 
-Desligável com AIGAMETOOLS_RECORD_JOBS=0 ou `--no-record` (o dispatcher não
-chama este script). Jobs da UI passam `AIGAMETOOLS_RECORD_JOBS=0` e nunca
-chegam aqui (sem duplo registro).
+Disable with AIGAMETOOLS_RECORD_JOBS=0 or `--no-record` (the dispatcher does not
+call this script). UI jobs pass `AIGAMETOOLS_RECORD_JOBS=0` and never
+reach this point (no double recording).
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 TERMINAL = ("done", "error", "canceled", "interrupted")
-HEARTBEAT_MAX_AGE = 12.0  # server bate a cada ~2s
+HEARTBEAT_MAX_AGE = 12.0  # server beats every ~2s
 QUEUE_PAGE_LOG_LINES = 2000
 
 
@@ -112,7 +112,7 @@ def output_flags_for(tool_cfg: dict) -> tuple[str, ...]:
 
 
 def snapshot_env(tool_slug: str) -> dict[str, str]:
-    """Exportações relevantes do setup_env + GPU, para o server reexecutar."""
+    """Relevant setup_env + GPU exports, so the server can re-run the job."""
     prefixes = (f"{tool_slug.upper()}_", "AIGAMETOOLS_")
     keep_keys = {
         "PATH", "LD_LIBRARY_PATH", "TMPDIR", "HOME", "XDG_DATA_HOME",
@@ -203,11 +203,11 @@ def strip_action_tokens(args: list[str]) -> list[str]:
 
 
 def values_from_args(tool_cfg: dict, args: list[str]) -> dict:
-    """Reconstrói os campos usados a partir dos argumentos da CLI.
+    """Rebuild the used fields from the CLI arguments.
 
-    O dispatcher inclui o nome da ação (ex.: ``generate``, ou
-    ``animation create``) antes dos argumentos do usuário; esses tokens não
-    são valores de campos posicionais.
+    The dispatcher includes the action name (e.g. ``generate`` or
+    ``animation create``) before the user arguments; those tokens are not
+    positional field values.
     """
     fields = tool_cfg.get("fields") or []
     by_flag = {
@@ -290,7 +290,7 @@ def derive_job_title(tool_cfg: dict, args: list[str], fallback: str) -> str:
             title = clean_job_title(positional[0])
             if title:
                 return title
-    keywords = ("prompt", "text", "texto", "descri", "letra", "lyric", "instru", "query", "nome")
+    keywords = ("prompt", "text", "description", "lyrics", "lyric", "instruction", "query", "name")
     for field in fields:
         if field.get("type") not in ("textarea", "text"):
             continue
@@ -409,11 +409,11 @@ class JobRecorder:
 
     # -------------------------------------------------------------- artifacts
     def publish(self, meta: dict) -> list[str]:
-        """Publica o resultado no workspace e devolve os caminhos absolutos.
+        """Publish the result into the workspace and return absolute paths.
 
-        Auxiliares só entram se forem criados durante o job (mtime >= início):
-        evita publicar arquivos antigos que por acaso estejam no mesmo diretório
-        do `-o` do usuário.
+        Auxiliary files are only included when created during the job
+        (mtime >= start): this avoids publishing old files that happen to sit
+        in the same directory as the user's `-o` output.
         """
         os.makedirs(self.outputs_dir, exist_ok=True)
         started = self._start_epoch
@@ -469,7 +469,7 @@ class JobRecorder:
                     log=log,
                 )
             except Exception as exc:
-                log(f"aviso: nomeação IA indisponível: {exc}")
+                log(f"warning: AI naming unavailable: {exc}")
                 asset_names = {}
             else:
                 if job_name:
@@ -500,7 +500,7 @@ class JobRecorder:
 
                 shutil.copy2(src, target)
             except OSError as exc:
-                log(f"aviso: falha ao publicar {name}: {exc}")
+                log(f"warning: failed to publish {name}: {exc}")
                 continue
             artifact = {
                 "name": os.path.basename(target),
@@ -538,20 +538,20 @@ class JobRecorder:
 
     # ------------------------------------------------------------------ local
     def run_local(self) -> int:
-        """Executa sob o lock de fila (serialize com server e outras CLIs)."""
+        """Run under the queue lock (serialized with the server and other CLIs)."""
         os.makedirs(self.job_dir, exist_ok=True)
         lock_path = os.path.join(self.data_dir, "queue.lock")
         meta = self.base_meta("queued")
         self.save_meta(meta)
-        log(f"registro: {self.job_id} · {self.label}")
+        log(f"recorded: {self.job_id} · {self.label}")
 
         lock_handle = open(lock_path, "w")
-        log("aguardando a vez na fila…")
+        log("waiting for the queue…")
         fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX)
         try:
             meta = self.read_meta() or meta
             if meta.get("status") in TERMINAL:
-                # server adotou e já concluiu enquanto esperávamos
+                # the server adopted it and already finished while we waited
                 return self.finish_from_meta(meta)
             meta["status"] = "running"
             meta["started"] = now_iso()
@@ -600,22 +600,22 @@ class JobRecorder:
             meta["status"] = "done"
         else:
             meta["status"] = "error"
-            meta["error"] = f"processo terminou com código {rc}"
+            meta["error"] = f"process exited with code {rc}"
         paths = self.publish(meta)
         self.build_log(stdout_path, stderr_path)
         if meta["status"] == "done" and paths:
             for path in paths:
-                log(f"resultado: {path}")
+                log(f"result: {path}")
         elif meta["status"] == "error":
-            log(f"erro: {meta.get('error')}")
+            log(f"error: {meta.get('error')}")
         return rc
 
     def finish_from_meta(self, meta: dict) -> int:
         if meta.get("status") == "done":
             for artifact in meta.get("artifacts", []):
-                log(f"resultado: {artifact.get('path')}")
+                log(f"result: {artifact.get('path')}")
             return 0
-        log(f"erro: {meta.get('error') or 'job ' + meta.get('status', 'finalizado')}")
+        log(f"error: {meta.get('error') or 'job ' + meta.get('status', 'finished')}")
         return 4
 
     # ----------------------------------------------------------------- submit
@@ -623,8 +623,8 @@ class JobRecorder:
         meta = self.base_meta("queued")
         self.save_meta(meta)
         os.makedirs(self.job_dir, exist_ok=True)
-        log(f"registro: {self.job_id} · {self.label}")
-        log("fila compartilhada: aguardando a UI executar… (Ctrl-C não cancela; cancele pela UI)")
+        log(f"recorded: {self.job_id} · {self.label}")
+        log("shared queue: waiting for the UI to run it… (Ctrl-C does not cancel; cancel from the UI)")
 
         stale_checks = 0
         last_status = "queued"
@@ -635,7 +635,7 @@ class JobRecorder:
             status = meta.get("status", "queued")
             if status != last_status:
                 if status == "running":
-                    log("executando…")
+                    log("running…")
                 elif status in TERMINAL:
                     break
                 last_status = status
@@ -643,12 +643,12 @@ class JobRecorder:
                 if not self.server_alive():
                     stale_checks += 1
                     if stale_checks >= 10:
-                        log("server da UI não responde — assumindo a execução localmente")
+                        log("UI server is not responding — taking over the run locally")
                         lock_handle = open(os.path.join(self.data_dir, "queue.lock"), "w")
                         try:
                             fcntl.flock(lock_handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
                         except OSError:
-                            # server vivo (ou outra CLI) segurando a fila: segue esperando
+                            # live server (or another CLI) holds the queue: keep waiting
                             lock_handle.close()
                             stale_checks = 0
                             continue
@@ -668,13 +668,13 @@ class JobRecorder:
                     stale_checks = 0
                     position = meta.get("queue_position") or 0
                     if position and position != last_position:
-                        log(f"posição na fila: #{position}")
+                        log(f"queue position: #{position}")
                         last_position = position
         return self.finish_from_meta(meta)
 
 
 def main(argv: list[str]) -> int:
-    # parser manual: argparse não consegue capturar o separador "--"
+    # manual parser: argparse cannot capture the "--" separator
     ui_tool = ""
     tool_bin = ""
     ui_label = ""
@@ -701,12 +701,12 @@ def main(argv: list[str]) -> int:
                 ui_label = value
             index += 2
             continue
-        # primeira coisa que não é flag do próprio recorder começa os args
+        # the first token that is not a recorder flag starts the args
         user_args = argv[index:]
         break
 
     if not ui_tool or not tool_bin:
-        log("uso: record_job --ui-tool ID --bin CAMINHO [--ui-label RÓTULO] -- <args>")
+        log("usage: record_job --ui-tool ID --bin PATH [--ui-label LABEL] -- <args>")
         return 2
 
     recorder = JobRecorder(ui_tool, os.path.abspath(tool_bin), ui_label, user_args)
@@ -714,7 +714,7 @@ def main(argv: list[str]) -> int:
         try:
             return recorder.run_submit()
         except KeyboardInterrupt:
-            log("interrompido — o job continua na fila da UI; acompanhe em aigametools ui")
+            log("interrupted — the job stays in the UI queue; follow it in aigametools ui")
             return 130
     return recorder.run_local()
 

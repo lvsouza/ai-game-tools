@@ -2,7 +2,7 @@
 #
 # mosssfx - MOSS-SoundEffect v2.0 CLI (AppImage self-contained, AMD ROCm / NVIDIA CUDA).
 #
-# Interface principal: CLI. A UI web por ferramenta foi removida; use aigametools ui.
+# Main interface: CLI. The per-tool web UI was removed; use aigametools ui.
 #
 set -euo pipefail
 
@@ -146,7 +146,7 @@ require_gpu() {
     amd) [ -r /dev/kfd ] && [ -d /dev/dri ] && return 0 ;;
     nvidia) return 0 ;;
   esac
-  die "GPU not accessible: nenhum dispositivo AMD (ROCm) ou NVIDIA (CUDA) encontrado" "$EXIT_NOT_ALLOWED"
+  die "GPU not accessible: no AMD (ROCm) or NVIDIA (CUDA) device found" "$EXIT_NOT_ALLOWED"
 }
 
 run_py() {
@@ -196,7 +196,7 @@ doc_topic_file() {
     overview|start|quick|quickstart) echo "00-quickstart.md" ;;
     concepts|model|limits|architecture) echo "01-concepts.md" ;;
     prompting|prompt|prompts|prompting-guide) echo "10-prompting.md" ;;
-    language|languages|idioma|english|chinese) echo "11-prompt-language.md" ;;
+    language|languages|english|chinese) echo "11-prompt-language.md" ;;
     cookbook|examples|presets|prompts-examples) echo "12-prompt-cookbook.md" ;;
     parameters|params|options|flags) echo "13-parameters.md" ;;
     recipes|workflows) echo "14-recipes.md" ;;
@@ -405,7 +405,7 @@ USAGE
   FIRST RUN: copies runtime + ~11 GB of weights to ~/.local/share/mosssfx.
 
 GENERATE OPTIONS
-  -o, --output FILE              arquivo .wav de saida
+  -o, --output FILE              output .wav file
   --seconds N                    duracao (default 10)
   --steps N                      passos de difusao (default 100)
   --cfg-scale N                  CFG (default 4.0)
@@ -416,13 +416,13 @@ GENERATE OPTIONS
   --device cuda|cpu              dispositivo
   --dtype bfloat16|float16|float32
   --json                         imprime um unico JSON no stdout
-  --dry-run                      mostra o plano sem gerar
+  --dry-run                      show the plan without generating
   --quiet, -q                    imprime apenas o caminho do WAV
 
 ENVIRONMENT
-  MOSSSFX_DATA_DIR    instalação/dados (default ~/.local/share/mosssfx)
-  MOSSSFX_MODELS_DIR  pesos (default $DATA_DIR/models)
-  MOSSSFX_BIN_DIR     diretório do comando (default ~/.local/bin)
+  MOSSSFX_DATA_DIR    installation/data (default ~/.local/share/mosssfx)
+  MOSSSFX_MODELS_DIR  weights (default $DATA_DIR/models)
+  MOSSSFX_BIN_DIR     command directory (default ~/.local/bin)
   GPU_ARCH            default: detectado (gfx1102 ou compute capability)
 EOF
 }

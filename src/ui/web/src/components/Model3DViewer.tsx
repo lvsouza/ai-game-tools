@@ -80,7 +80,7 @@ export function Model3DViewer({
   compareName,
   chromeless,
 }: Model3DViewerProps) {
-  const { viewerPrefs, setViewerPref } = useWorkspace();
+  const { viewerPrefs, setViewerPref, t } = useWorkspace();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -185,9 +185,10 @@ export function Model3DViewer({
     } catch (error) {
       setStatus("error");
       setErrorText(
-        `WebGL indisponível neste navegador${
-          error instanceof Error ? ` (${error.message})` : ""
-        }. Baixe o arquivo para inspecionar em outro visualizador.`
+        t(
+          "WebGL is unavailable in this browser{detail}. Download the file to inspect it in another viewer.",
+          { detail: error instanceof Error ? ` (${error.message})` : "" }
+        )
       );
       return;
     }
@@ -257,7 +258,7 @@ export function Model3DViewer({
           const mixer = new THREE.AnimationMixer(root);
           const actions = new Map<string, THREE.AnimationAction>();
           gltf.animations.forEach((clip, index) => {
-            const baseName = clip.name || `Clipe ${index + 1}`;
+            const baseName = clip.name || t("Clip {index}", { index: index + 1 });
             const keyName = actions.has(baseName) ? `${baseName} (${index + 1})` : baseName;
             actions.set(keyName, mixer.clipAction(clip));
           });
@@ -299,7 +300,7 @@ export function Model3DViewer({
         if (disposed) return;
         console.error("3D viewer:", error);
         setErrorText(
-          "Não foi possível carregar o modelo no visualizador. O download continua disponível."
+          t("Could not load the model in the viewer. The download is still available.")
         );
         setStatus("error");
       }
@@ -471,9 +472,9 @@ export function Model3DViewer({
   };
 
   const lightingLabel = {
-    studio: "Estúdio",
-    neutral: "Neutro",
-    contrast: "Contraste",
+    studio: t("Studio"),
+    neutral: t("Neutral"),
+    contrast: t("Contrast"),
   }[viewerPrefs.lighting];
 
   return (
@@ -482,7 +483,7 @@ export function Model3DViewer({
       {status === "loading" && (
         <div className="empty-state viewer3d-overlay">
           <span className="spinner large" style={{ color: "var(--accent-2)" }} />
-          <span>Carregando modelo…</span>
+          <span>{t("Loading model…")}</span>
         </div>
       )}
       {status === "error" && (
@@ -504,11 +505,11 @@ export function Model3DViewer({
               onReset={() => frameCurrent()}
             />
             <ViewerControlRail>
-              <RailButton title="Enquadrar modelo" onClick={() => frameCurrent()}>
+              <RailButton title={t("Frame model")} onClick={() => frameCurrent()}>
                 <IconFrame />
               </RailButton>
               <RailButton
-                title="Rotação automática"
+                title={t("Auto rotate")}
                 active={viewerPrefs.auto_rotate}
                 onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
               >
@@ -517,8 +518,8 @@ export function Model3DViewer({
               <RailButton
                 title={
                   viewerPrefs.projection === "perspective"
-                    ? "Usar projeção ortográfica"
-                    : "Usar projeção perspectiva"
+                    ? t("Use orthographic projection")
+                    : t("Use perspective projection")
                 }
                 active={viewerPrefs.projection === "orthographic"}
                 onClick={() =>
@@ -532,14 +533,14 @@ export function Model3DViewer({
               </RailButton>
               <RailDivider />
               <RailButton
-                title="Texturizado"
+                title={t("Textured")}
                 active={viewerPrefs.shading === "textured"}
                 onClick={() => setViewerPref("shading", "textured")}
               >
                 <RailGlyph>Tx</RailGlyph>
               </RailButton>
               <RailButton
-                title="Clay / neutro"
+                title={t("Clay / neutral")}
                 active={viewerPrefs.shading === "clay"}
                 onClick={() => setViewerPref("shading", "clay")}
               >
@@ -554,7 +555,7 @@ export function Model3DViewer({
               </RailButton>
               <RailDivider />
               <RailButton
-                title="Grade"
+                title={t("Grid")}
                 active={viewerPrefs.grid}
                 onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
               >
@@ -562,19 +563,19 @@ export function Model3DViewer({
               </RailButton>
               {hasSkin && (
                 <RailButton
-                  title="Mostrar esqueleto"
+                  title={t("Show skeleton")}
                   active={viewerPrefs.skeleton}
                   onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
                 >
                   <IconBone size={14} />
                 </RailButton>
               )}
-              <RailButton title={`Iluminação: ${lightingLabel}`} onClick={cycleLighting}>
+              <RailButton title={t("Lighting: {mode}", { mode: lightingLabel })} onClick={cycleLighting}>
                 <IconSun />
               </RailButton>
               {clips.length > 0 && (
                 <RailButton
-                  title={playing ? "Pausar animação" : "Reproduzir animação"}
+                  title={playing ? t("Pause animation") : t("Play animation")}
                   active={playing}
                   onClick={togglePlayback}
                 >
@@ -585,7 +586,7 @@ export function Model3DViewer({
                 <>
                   <RailDivider />
                   <RailButton
-                    title="Comparar com a origem"
+                    title={t("Compare with source")}
                     active={compareOn}
                     onClick={() => setCompareOn((value) => !value)}
                   >
@@ -594,21 +595,21 @@ export function Model3DViewer({
                   {compareOn && (
                     <>
                       <RailButton
-                        title="Lado a lado"
+                        title={t("Side by side")}
                         active={compareMode === "side"}
                         onClick={() => setCompareMode("side")}
                       >
                         <RailGlyph>AB</RailGlyph>
                       </RailButton>
                       <RailButton
-                        title={`Mostrar antes: ${compareName || "origem"}`}
+                        title={t("Show before: {name}", { name: compareName || t("source") })}
                         active={compareMode === "a"}
                         onClick={() => setCompareMode("a")}
                       >
                         <RailGlyph>A</RailGlyph>
                       </RailButton>
                       <RailButton
-                        title={`Mostrar depois: ${name}`}
+                        title={t("Show after: {name}", { name })}
                         active={compareMode === "b"}
                         onClick={() => setCompareMode("b")}
                       >
@@ -628,8 +629,8 @@ export function Model3DViewer({
                 className="clip-select"
                 value={activeClip}
                 onChange={(event) => selectClip(event.target.value)}
-                title="Clipe de animação"
-                aria-label="Clipe de animação"
+                title={t("Animation clip")}
+                aria-label={t("Animation clip")}
               >
                 {clips.map((clip) => (
                   <option key={clip} value={clip}>
@@ -655,10 +656,10 @@ export function Model3DViewer({
                 <span className="status-sep">·</span>
                 <span>
                   {compareMode === "side"
-                    ? `A: ${compareName || "origem"} / B: ${name}`
+                    ? t("A: {a} / B: {b}", { a: compareName || t("source"), b: name })
                     : compareMode === "a"
-                      ? `A: ${compareName || "origem"}`
-                      : `B: ${name}`}
+                      ? t("A: {a}", { a: compareName || t("source") })
+                      : t("B: {b}", { b: name })}
                 </span>
               </>
             )}

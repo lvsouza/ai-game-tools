@@ -10,7 +10,7 @@ import type { JobSummary } from "../types";
 
 export function Model3DTextureTool() {
   const tool = useTool("model3d.texture");
-  const { getValue, setValue, jobs, selectedJobId, formRestoring } = useWorkspace();
+  const { getValue, setValue, jobs, selectedJobId, formRestoring, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const mode = String(getValue(tool.id, "texture_mode") || "shape");
@@ -28,15 +28,15 @@ export function Model3DTextureTool() {
 
   return (
     <>
-      <FormField label="Origem da textura" htmlFor={false}>
+      <FormField label={t("Texture source")} htmlFor={false}>
         <SegmentedControl
           options={[
-            { value: "shape", label: "Shape do projeto" },
-            { value: "mesh", label: "Malha externa" },
+            { value: "shape", label: t("Project shape") },
+            { value: "mesh", label: t("External mesh") },
           ]}
           value={mode}
           disabled={locked}
-          ariaLabel="Origem da textura"
+          ariaLabel={t("Texture source")}
           onChange={(value) => {
             if (!locked) setValue(tool.id, "texture_mode", value);
           }}
@@ -46,7 +46,7 @@ export function Model3DTextureTool() {
       {mode === "shape" ? (
         <>
           <JobPicker
-            label="Shape de origem"
+            label={t("Source shape")}
             jobs={shapeJobs}
             value={String(getValue(tool.id, "source_job") || "")}
             selectedJobId={selectedJobId}
@@ -54,18 +54,19 @@ export function Model3DTextureTool() {
             onChange={(id) => setValue(tool.id, "source_job", id)}
           />
           <p className="hint">
-            Reutiliza o mesh e o state.pt do shape para gerar novas variações de textura sem
-            refazer a geometria.
+            {t(
+              "Reuses the mesh and state.pt from the shape to generate new texture variations without redoing the geometry."
+            )}
           </p>
         </>
       ) : (
         <>
-          <UploadArea toolId={tool.id} field={fields.mesh} label="Malha para texturizar" preview />
+          <UploadArea toolId={tool.id} field={fields.mesh} label={t("Mesh to texture")} preview />
           <p className="hint">
-            Aceita .glb/.gltf/.obj. Para manter o rig, texturize antes de rigar.
+            {t("Accepts .glb/.gltf/.obj. To keep the rig, texture before rigging.")}
           </p>
           <JobPicker
-            label="Referência do projeto (opcional)"
+            label={t("Project reference (optional)")}
             jobs={referenceJobs}
             value={String(getValue(tool.id, "reference_job") || "")}
             selectedJobId={selectedJobId}
@@ -75,16 +76,18 @@ export function Model3DTextureTool() {
           <UploadArea
             toolId={tool.id}
             field={fields.reference_image}
-            label="Imagem de referência (opcional)"
+            label={t("Reference image (optional)")}
             preview
           />
           <p className="hint">
-            É necessária uma referência: use o background do job selecionado ou envie uma imagem.
+            {t(
+              "A reference is required: use the selected job's background or upload an image."
+            )}
           </p>
         </>
       )}
 
-      <FormSection title="Textura">
+      <FormSection title={t("Texture")}>
         <FieldRenderer
           field={fields.seed}
           toolId={tool.id}
@@ -124,11 +127,12 @@ interface JobPickerProps {
 
 function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: JobPickerProps) {
   const id = useId();
+  const { t } = useWorkspace();
   const selected = jobs.find((job) => job.id === selectedJobId);
   return (
-    <FormField id={id} label={label} hint={jobs.length === 0 ? "Nenhum shape concluído ainda." : undefined}>
+    <FormField id={id} label={label} hint={jobs.length === 0 ? t("No completed shape yet.") : undefined}>
       <select id={id} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-        <option value="">selecione…</option>
+        <option value="">{t("select…")}</option>
         {jobs.map((job) => (
           <option key={job.id} value={job.id}>
             {jobTitle(job)} · {job.created || job.id}
@@ -144,7 +148,7 @@ function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: Jo
               disabled={disabled}
               onClick={() => onChange(selected.id)}
             >
-              Usar job do canvas
+              {t("Use canvas job")}
             </button>
           )}
           {value && (
@@ -154,7 +158,7 @@ function JobPicker({ label, jobs, value, selectedJobId, onChange, disabled }: Jo
               disabled={disabled}
               onClick={() => onChange("")}
             >
-              Limpar origem
+              {t("Clear source")}
             </button>
           )}
         </FormActions>

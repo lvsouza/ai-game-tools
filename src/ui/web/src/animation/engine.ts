@@ -5,13 +5,17 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { SkeletonKind } from "./kinds";
+import { readStoredLocale, translate } from "../i18n";
+
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate(readStoredLocale() ?? "en", key, params);
 
 /**
- * Motor de animação do estúdio (client-side).
+ * Studio animation engine (client-side).
  *
- * Carrega um modelo-alvo rigado e um modelo-fonte com clipes, correlaciona os
- * ossos (auto por nome + manual) e aplica o retarget. Mantém uma cena própria
- * para o viewport (clone do alvo + mixer) e exporta um GLB combinado.
+ * Loads a rigged target model and a source model with clips, correlates the
+ * bones (auto by name + manual) and applies retargeting. Keeps its own scene
+ * for the viewport (target clone + mixer) and exports a combined GLB.
  */
 
 export type RetargetMode = "retarget" | "simple";
@@ -139,12 +143,12 @@ function tokenize(name: string): string[] {
   return tokens;
 }
 
-/** Ossos terminadores (leaf/tip) não devem competir com o osso real no auto-map. */
+/** Terminator bones (leaf/tip) must not compete with the real bone in auto-map. */
 function isLeafBone(name: string): boolean {
   return /(^|[^a-z])(leaf|tip|nub|end)([^a-z]|$)/i.test(name);
 }
 
-/** Categoria semântica aproximada de um osso (para auto-mapeamento). */
+/** Approximate semantic category of a bone (for auto-mapping). */
 export function slotForBone(name: string): string | null {
   const tokens = tokenize(name);
   if (tokens.length === 0) return null;
@@ -189,7 +193,7 @@ export function slotForBone(name: string): string | null {
   return null;
 }
 
-/** Sugere mapeamento source→target por categoria semântica dos nomes. */
+/** Suggests source→target mapping by semantic category of the names. */
 export function autoMapBones(
   sourceBones: string[],
   targetBones: string[],
@@ -213,7 +217,7 @@ export function autoMapBones(
 
 const TRACK_PROPERTY_RE = /^(.*)\.(quaternion|position|scale|morphTargetInfluences|morphTargetDictionary)$/;
 
-/** Separa nome do nó e propriedade; preserva pontos no nome do osso (ex.: Bone.001). */
+/** Splits node name and property; preserves dots in the bone name (e.g.: Bone.001). */
 export function parseTrackName(trackName: string): { node: string; property: string } {
   const match = TRACK_PROPERTY_RE.exec(trackName);
   if (match) return { node: match[1], property: match[2] };
@@ -237,7 +241,7 @@ export function validateMapping(
         kind: "missing-source",
         source,
         target,
-        message: `Origem "${source}" não existe na animação atual.`,
+        message: t("Source \"{source}\" does not exist in the current animation.", { source }),
       });
     }
     if (!targetSet.has(target)) {
@@ -245,7 +249,7 @@ export function validateMapping(
         kind: "missing-target",
         source,
         target,
-        message: `Destino "${target}" não existe no modelo atual.`,
+        message: t("Target \"{target}\" does not exist in the current model.", { target }),
       });
     }
     const list = byTarget.get(target) || [];
@@ -259,7 +263,10 @@ export function validateMapping(
         kind: "duplicate-target",
         source,
         target,
-        message: `Destino "${target}" está mapeado por mais de um osso (${sources.join(", ")}).`,
+        message: t("Target \"{target}\" is mapped by more than one bone ({sources}).", {
+          target,
+          sources: sources.join(", "),
+        }),
       });
     }
   }
@@ -406,7 +413,7 @@ function boneChildren(model: LoadedModel): Map<string, string[]> {
   return map;
 }
 
-/** "Hips" de um rig: desce enquanto o nó tiver um único filho-osso. */
+/** "Hips" of a rig: descends while the node has a single bone child. */
 export function pickHips(model: LoadedModel): string | null {
   let current = model.rootBone ?? model.bones[0]?.name ?? null;
   if (!current) return null;
@@ -422,8 +429,8 @@ export function pickHips(model: LoadedModel): string | null {
 }
 
 /**
- * Classificação grosseira do esqueleto por geometria/hierarquia. Serve para
- * recomendar (ou avisar sobre a ausência de) animações compatíveis.
+ * Rough classification of the skeleton by geometry/hierarchy. Used to
+ * recommend (or warn about the absence of) compatible animations.
  */
 export function classifySkeleton(model: LoadedModel): SkeletonKind {
   const bones = model.bones;
@@ -509,9 +516,9 @@ interface SourceEntry {
 }
 
 /**
- * Auto-mapeamento por posição de repouso + hierarquia. Casa ossos semânticos
- * da origem (pelvis/spine/upperarm...) com ossos genéricos do alvo (bone_N),
- * mantendo consistência pai→filho e lado esquerdo/direito.
+ * Auto-mapping by rest position + hierarchy. Matches semantic bones
+ * from the source (pelvis/spine/upperarm...) with generic bones of the target (bone_N),
+ * keeping parent→child and left/right side consistency.
  */
 export function mapBonesByPosition(
   source: LoadedModel,
@@ -639,8 +646,8 @@ export function mapBonesByPosition(
   return Object.keys(mapping).length >= 4 ? mapping : {};
 }
 
-/** Malhas de shape chegam sem normais e sem material: sem isso o template
- * default do glTF (metalness=1) fica preto/vazado no three.js. */
+/** Shape meshes arrive without normals and without material: without this the
+ * glTF default template (metalness=1) looks black/hollow in three.js. */
 function prepareMeshes(root: THREE.Object3D) {
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
@@ -935,7 +942,7 @@ class AnimationEngine {
 
   async loadTarget(url: string, filename: string) {
     const seq = ++this.targetSeq;
-    this.patch({ status: "loading", message: `Carregando rig: ${filename}…`, error: null });
+    this.patch({ status: "loading", message: t("Loading rig: {filename}…", { filename }), error: null });
     try {
       const model = await loadModel(url, filename);
       if (seq !== this.targetSeq) return;
@@ -1000,7 +1007,9 @@ class AnimationEngine {
       this.patch({
         status: "error",
         message: null,
-        error: `Falha ao carregar o rig: ${error instanceof Error ? error.message : error}`,
+        error: t("Failed to load the rig: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   }
@@ -1011,7 +1020,7 @@ class AnimationEngine {
     meta: { kind?: "upload" | "catalog"; rig?: string | null; key?: string | null } = {}
   ) {
     const seq = ++this.sourceSeq;
-    this.patch({ status: "loading", message: `Carregando animação: ${filename}…`, error: null });
+    this.patch({ status: "loading", message: t("Loading animation: {filename}…", { filename }), error: null });
     try {
       const model = await loadModel(url, filename);
       if (seq !== this.sourceSeq) return;
@@ -1076,12 +1085,14 @@ class AnimationEngine {
       this.patch({
         status: "error",
         message: null,
-        error: `Falha ao carregar a animação: ${error instanceof Error ? error.message : error}`,
+        error: t("Failed to load the animation: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   }
 
-  /** Carrega um clipe do catálogo estático (Mesh2Motion) como fonte. */
+  /** Loads a clip from the static catalog (Mesh2Motion) as source. */
   async loadCatalogClip(clip: { id: string; name: string; rig: string; url: string }) {
     await this.loadSource(clip.url, clip.name, {
       kind: "catalog",
@@ -1207,7 +1218,7 @@ class AnimationEngine {
     );
   }
 
-  /** Alinha o esqueleto de origem ao alvo por hips/cabeça/lados (não destrutivo). */
+  /** Aligns the source skeleton to the target by hips/head/sides (non-destructive). */
   autoAlignSource() {
     if (!this.sourceModel || !this.targetModel) return;
     const sourceHips = landmarkHips(this.sourceModel);
@@ -1258,7 +1269,7 @@ class AnimationEngine {
     this.rebuildGhost();
   }
 
-  /** Move o ghost da origem para que o osso de origem selecionado coincida com o destino. */
+  /** Moves the source ghost so the selected source bone coincides with the target. */
   snapSelectedSourceToTarget(sourceName?: string | null, targetName?: string | null) {
     const source = sourceName ?? this.state.selectedSourceBone;
     const target = targetName ?? this.state.selectedTargetBone;
@@ -1340,7 +1351,7 @@ class AnimationEngine {
     this.rebuild();
   }
 
-  /** Força o mapeamento por posição/hierarquia (rigs sem nomes semânticos). */
+  /** Forces mapping by position/hierarchy (rigs without semantic names). */
   applyPositionMap() {
     if (!this.sourceModel || !this.targetModel) return;
     let mapping = mapBonesByPosition(this.sourceModel, this.targetModel);
@@ -1698,7 +1709,7 @@ class AnimationEngine {
     return mesh;
   }
 
-  /** Marca um osso do alvo no viewport (facilita o mapeamento manual). */
+  /** Marks a target bone in the viewport (makes manual mapping easier). */
   highlightTargetBone(name: string | null) {
     this.highlightedBone = name;
     if (!name) {
@@ -1790,9 +1801,9 @@ class AnimationEngine {
   }
 
   async exportGlb(): Promise<Blob> {
-    if (!this.targetModel) throw new Error("carregue um modelo rigado primeiro");
+    if (!this.targetModel) throw new Error(t("Load a rigged model first"));
     if (this.clipByKey.size === 0) {
-      throw new Error("selecione ao menos uma animação com ossos mapeados");
+      throw new Error(t("Select at least one animation with mapped bones"));
     }
     const clone = cloneSkeleton(this.targetModel.root) as THREE.Object3D;
     applyModelAdjust(clone, this.state.targetAdjust);
@@ -1804,7 +1815,7 @@ class AnimationEngine {
       animations,
     });
     if (!(result instanceof ArrayBuffer)) {
-      throw new Error("exportador não retornou binário GLB");
+      throw new Error(t("Exporter did not return binary GLB"));
     }
     return new Blob([result], { type: "model/gltf-binary" });
   }

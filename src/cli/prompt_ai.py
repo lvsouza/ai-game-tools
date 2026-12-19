@@ -126,12 +126,12 @@ def _env_float(name: str, default: float) -> float:
 
 def validate_text(raw: Any) -> str:
     if not isinstance(raw, str):
-        raise PromptAIError("texto inválido", 400)
+        raise PromptAIError("invalid text", 400)
     text = raw.strip()
     if not text:
-        raise PromptAIError("digite um texto antes de usar a IA", 400)
+        raise PromptAIError("type some text before using the AI", 400)
     if len(text) > PROMPT_MAX_CHARS:
-        raise PromptAIError(f"texto grande demais (máximo {PROMPT_MAX_CHARS} caracteres)", 400)
+        raise PromptAIError(f"text too large (maximum {PROMPT_MAX_CHARS} characters)", 400)
     return text
 
 
@@ -217,7 +217,7 @@ def run_local(
     runtime = resolve_localai(data_dir, runtimes_dir, tools_dir)
     if runtime is None:
         raise PromptAIError(
-            "IA local indisponível — instale o pacote IA local em Configurações → Ferramentas",
+            "Local AI unavailable — install the local AI package in Settings → Tools",
             503,
         )
     binary, model = runtime
@@ -261,16 +261,16 @@ def run_local(
             env=env,
         )
     except subprocess.TimeoutExpired as exc:
-        raise PromptAIError("a IA local demorou demais para responder; tente novamente", 504) from exc
+        raise PromptAIError("the local AI took too long to respond; try again", 504) from exc
     except OSError as exc:
-        raise PromptAIError(f"não foi possível executar a IA local: {exc}", 503) from exc
+        raise PromptAIError(f"could not run the local AI: {exc}", 503) from exc
     if proc.returncode != 0:
         detail = (proc.stderr or "").strip().splitlines()
-        message = detail[-1] if detail else f"código {proc.returncode}"
-        raise PromptAIError(f"falha na IA local: {message}", 500)
+        message = detail[-1] if detail else f"code {proc.returncode}"
+        raise PromptAIError(f"local AI failure: {message}", 500)
     result = clean_output(proc.stdout)
     if not result:
-        raise PromptAIError("a IA local retornou uma resposta vazia", 500)
+        raise PromptAIError("the local AI returned an empty response", 500)
     return result
 
 
@@ -342,21 +342,21 @@ def _run_native_acestep(
             env=os.environ.copy(),
         )
     except subprocess.TimeoutExpired as exc:
-        raise PromptAIError("a otimização nativa demorou demais para responder", 504) from exc
+        raise PromptAIError("the native optimizer took too long to respond", 504) from exc
     except OSError as exc:
-        raise PromptAIError(f"não foi possível executar a otimização nativa: {exc}", 500) from exc
+        raise PromptAIError(f"could not run the native optimizer: {exc}", 500) from exc
     if proc.returncode != 0:
         detail = (proc.stderr or "").strip().splitlines()
-        message = detail[-1] if detail else f"código {proc.returncode}"
-        raise PromptAIError(f"falha na otimização nativa: {message}", 500)
+        message = detail[-1] if detail else f"code {proc.returncode}"
+        raise PromptAIError(f"native optimizer failure: {message}", 500)
     try:
         payload = json.loads(proc.stdout or "{}")
     except Exception as exc:
-        raise PromptAIError("resposta inválida da otimização nativa", 500) from exc
+        raise PromptAIError("invalid response from the native optimizer", 500) from exc
     key = "lyrics" if field == "lyrics" else "caption"
     result = clean_output(payload.get(key))
     if not result:
-        raise PromptAIError("a otimização nativa retornou um texto vazio", 500)
+        raise PromptAIError("the native optimizer returned empty text", 500)
     return result
 
 

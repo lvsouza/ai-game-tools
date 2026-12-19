@@ -1,7 +1,7 @@
 # Mantem o stack ROCm/gfx1102 instalado no Dockerfile; impede que dependencias
 # (ex.: descript-audiotools) reinstalem torch/torchaudio CPU ou troquem numpy.
 # O numpy fica pinado aqui porque o pyproject upstream do moss_soundeffect_v2
-# exige numpy==1.26.4 (exceção ao constraints comum — ver build/constraints-common.txt).
+# requires numpy==1.26.4 (exception to the common constraints — see build/constraints-common.txt).
 torch==2.14.0+rocm10.2.0
 torchvision==0.29.2+rocm10.2.0
 torchaudio==2.11.1+rocm10.2.0

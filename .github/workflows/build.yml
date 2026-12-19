@@ -37,14 +37,14 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
-      - name: Testes do backend
+      - name: Backend tests
         run: python3 src/ui/test_server.py
 
-      - name: AppImage (casca)
-        # --skip-web reaproveita o dist compilado acima; a UI é empacotada no AppImage.
+      - name: AppImage (shell)
+        # --skip-web reuses the dist compiled above; the UI is packaged into the AppImage.
         run: ./build-appimage.sh --skip-web
 
-      - name: Smoke do AppImage
+      - name: AppImage smoke test
         run: |
           ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
           ./squashfs-root/AppRun info --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="appimage" and d["embedded"] is False and d["installable"] is True, d; print("appimage shell OK")'
@@ -55,7 +55,7 @@ jobs:
           test -f squashfs-root/usr/share/aigametools/cli/installers/common/constraints-common.txt
           echo "appimage payload OK"
 
-      - name: Artifact do AppImage
+      - name: AppImage artifact
         uses: actions/upload-artifact@v4
         with:
           name: AIGameTools-x86_64.AppImage
@@ -63,13 +63,13 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Container slim
+      - name: Slim container
         run: ./build-container.sh --tag "${IMAGE,,}:${GITHUB_SHA::12}"
 
-      - name: Login no GHCR
+      - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
-      - name: Push no GHCR
+      - name: Push to GHCR
         run: |
           set -euo pipefail
           image="${IMAGE,,}"
@@ -80,7 +80,7 @@ jobs:
             docker push "$image:latest"
           fi
 
-      - name: Release rolling (main)
+      - name: Rolling release (main)
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -90,5 +90,5 @@ jobs:
           gh release create rolling AIGameTools-x86_64.AppImage \
             --target "$GITHUB_SHA" \
             --title "Rolling build (main)" \
-            --notes "Build automático da main em $GITHUB_SHA." \
+            --notes "Automatic build of main at $GITHUB_SHA." \
             --latest

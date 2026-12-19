@@ -37,7 +37,7 @@ EXIT_INSTALL=6
 die() {
     local msg="$1"
     local code="${2:-$EXIT_USAGE}"
-    printf 'erro: %s\n' "$msg" >&2
+    printf 'error: %s\n' "$msg" >&2
     exit "$code"
 }
 
@@ -49,102 +49,102 @@ usage() {
     cat <<'EOF'
 pipertts - Piper TTS offline (AppImage)
 
-Gera áudio WAV a partir de texto usando vozes embutidas ou baixadas.
+Generates WAV audio from text using embedded or downloaded voices.
 
-USO
-  pipertts <comando> [opções]
+USAGE
+  pipertts <command> [options]
 
-COMANDOS
-  speak                       Gera áudio WAV a partir de texto (alias: say, tts)
-  voices list                 Lista as vozes do catálogo (embutidas + baixadas)
-  voices search <termo>       Busca vozes por id, nome, idioma ou qualidade
-  voices download <id>        Baixa uma voz para a pasta do usuário
-  voices remove <id>          Remove uma voz baixada (embutidas são read-only)
-  voices clean                Remove todas as vozes baixadas
-  voices refresh              Atualiza o catálogo de vozes pela internet
-  info                        Mostra versão, caminhos e contagens
-  --path-install              Cria/atualiza o comando 'pipertts' no PATH
-  --path-uninstall            Remove o comando 'pipertts' do PATH
-  help                        Mostra esta ajuda
+COMMANDS
+  speak                       Generates WAV audio from text (alias: say, tts)
+  voices list                 Lists catalog voices (embedded + downloaded)
+  voices search <term>        Searches voices by id, name, language or quality
+  voices download <id>        Downloads a voice into the user directory
+  voices remove <id>          Removes a downloaded voice (embedded ones are read-only)
+  voices clean                Removes every downloaded voice
+  voices refresh              Refreshes the voice catalog from the internet
+  info                        Shows version, paths and counts
+  --path-install              Creates/updates the 'pipertts' command on PATH
+  --path-uninstall            Removes the 'pipertts' command from PATH
+  help                        Shows this help
 
-OPÇÕES DE SPEAK
-  -t, --text TEXTO            Texto a sintetizar (padrão: lê da entrada padrão)
-  -l, --language IDIOMA       Idioma/região (ex.: pt, pt_BR, en, en_US)
-  -v, --voice ID              ID exato da voz (ex.: pt_BR-cadu-medium)
-  -o, --output ARQUIVO        Saída WAV (padrão: pipertts-<timestamp>.wav no diretório atual; use - para stdout)
-      --length-scale N        Velocidade (1.0 = normal; >1 mais lento)
-      --noise-scale N         Ruído do gerador (padrão da voz)
-      --noise-w N             Variação de duração dos fonemas
-      --sentence-silence N    Segundos de silêncio entre frases
-  -h, --help                  Ajuda do speak
+SPEAK OPTIONS
+  -t, --text TEXT             Text to synthesize (default: read from stdin)
+  -l, --language LANGUAGE     Language/region (e.g. pt, pt_BR, en, en_US)
+  -v, --voice ID              Exact voice ID (e.g. pt_BR-cadu-medium)
+  -o, --output FILE           WAV output (default: pipertts-<timestamp>.wav in the current directory; use - for stdout)
+      --length-scale N        Speed (1.0 = normal; >1 slower)
+      --noise-scale N         Generator noise (voice default)
+      --noise-w N             Phoneme duration variation
+      --sentence-silence N    Seconds of silence between sentences
+  -h, --help                  Speak help
 
-OPÇÕES DE VOICES
-  list:     --language IDIOMA | --quality QUALIDADE | --installed | --json
-  search:   <termo> | --json
+VOICES OPTIONS
+  list:     --language LANGUAGE | --quality QUALITY | --installed | --json
+  search:   <term> | --json
   download: <id> | --force | --json
   remove:   <id> | --json
   clean:    --dry-run | --json
-  refresh:  (sem opções)
+  refresh:  (no options)
 
-EXEMPLOS
-  pipertts speak --text "Olá, tudo bem?" --language pt -o fala.wav
+EXAMPLES
+  pipertts speak --text "Hello there!" --language en -o speech.wav
   pipertts speak -t "Hello" --language en -o hello.wav
-  echo "texto" | pipertts speak --language pt_BR -o saida.wav
-  pipertts speak -t "texto" -o - | ffplay -autoexit -
-  pipertts voices list --language pt
-  pipertts voices download pt_BR-cadu-medium
-  pipertts voices remove pt_BR-cadu-medium
-  /caminho/para/PiperTTS-x86_64.AppImage --path-install
-  /caminho/para/PiperTTS-x86_64.AppImage --path-uninstall
+  echo "text" | pipertts speak --language en_US -o out.wav
+  pipertts speak -t "text" -o - | ffplay -autoexit -
+  pipertts voices list --language en
+  pipertts voices download en_US-hfc_female-medium
+  pipertts voices remove en_US-hfc_female-medium
+  /path/to/PiperTTS-x86_64.AppImage --path-install
+  /path/to/PiperTTS-x86_64.AppImage --path-uninstall
 
-PARA AGENTES DE IA
-  * Use --json nos subcomandos de voices, info, --path-install e --path-uninstall.
-  * Erros vão para stderr; consulte o código de saída.
-  * Nenhum comando pede confirmação interativa.
-  * IDs de voz seguem o formato <idioma>-<voz>-<qualidade>.
-  * Fluxo recomendado:
-      1) pipertts voices list --language pt --json
+FOR AI AGENTS
+  * Use --json with the voices subcommands, info, --path-install and --path-uninstall.
+  * Errors go to stderr; check the exit code.
+  * No command asks for interactive confirmation.
+  * Voice IDs follow the format <language>-<voice>-<quality>.
+  * Recommended flow:
+      1) pipertts voices list --language en --json
       2) pipertts voices download <id>
-      3) pipertts speak --text "..." --voice <id> -o arquivo.wav
-  * Use "-o -" para receber WAV pela saída padrão.
-  * Sem "-o", a saída é pipertts-<timestamp>.wav no diretório atual.
-  * Vozes baixadas ficam em: $XDG_DATA_HOME/pipertts/voices
-    (ou ~/.local/share/pipertts/voices).
+      3) pipertts speak --text "..." --voice <id> -o file.wav
+  * Use "-o -" to receive WAV on stdout.
+  * Without "-o", the output is pipertts-<timestamp>.wav in the current directory.
+  * Downloaded voices live in: $XDG_DATA_HOME/pipertts/voices
+    (or ~/.local/share/pipertts/voices).
 
-CÓDIGOS DE SAÍDA
-  0  sucesso
-  2  uso inválido / argumentos ausentes
-  3  voz ou catálogo não encontrado
-  4  falha de download ou rede
-  5  operação não permitida (ex.: remover voz embutida)
-  6  falha ao instalar/remover o comando no PATH (conflito/permissão)
+EXIT CODES
+  0  success
+  2  invalid usage / missing arguments
+  3  voice or catalog not found
+  4  download or network failure
+  5  operation not allowed (e.g. removing an embedded voice)
+  6  failed to install/remove the command on PATH (conflict/permission)
 
-VARIÁVEIS DE AMBIENTE
-  PIPERTTS_DATA_DIR      Diretório de dados (padrão: ~/.local/share/pipertts)
-  PIPERTTS_VOICES_DIR    Diretório de vozes baixadas
-  PIPERTTS_CATALOG       Catálogo personalizado (TSV)
-  PIPERTTS_VOICES_URL    URL base do catálogo/repositório de vozes
-  PIPERTTS_BIN_DIR       Destino do comando 'pipertts' (padrão: ~/.local/bin)
+ENVIRONMENT VARIABLES
+  PIPERTTS_DATA_DIR      Data directory (default: ~/.local/share/pipertts)
+  PIPERTTS_VOICES_DIR    Downloaded voices directory
+  PIPERTTS_CATALOG       Custom catalog (TSV)
+  PIPERTTS_VOICES_URL    Base URL of the voice catalog/repository
+  PIPERTTS_BIN_DIR       Destination of the 'pipertts' command (default: ~/.local/bin)
 EOF
 }
 
 speak_usage() {
     cat <<'EOF'
-USO
-  pipertts speak [opções]
+USAGE
+  pipertts speak [options]
 
-OPÇÕES
-  -t, --text TEXTO            Texto a sintetizar (padrão: lê da entrada padrão)
-  -l, --language IDIOMA       Idioma/região (ex.: pt, pt_BR, en, en_US)
-  -v, --voice ID              ID exato da voz (ex.: pt_BR-cadu-medium)
-  -o, --output ARQUIVO        Saída WAV (padrão: pipertts-<timestamp>.wav; use - para stdout)
-      --length-scale N        Velocidade (1.0 = normal; >1 mais lento)
-      --noise-scale N         Ruído do gerador
-      --noise-w N             Variação de duração dos fonemas
-      --sentence-silence N    Segundos de silêncio entre frases
-  -h, --help                  Mostra esta ajuda
+OPTIONS
+  -t, --text TEXT             Text to synthesize (default: read from stdin)
+  -l, --language LANGUAGE     Language/region (e.g. pt, pt_BR, en, en_US)
+  -v, --voice ID              Exact voice ID (e.g. pt_BR-cadu-medium)
+  -o, --output FILE           WAV output (default: pipertts-<timestamp>.wav; use - for stdout)
+      --length-scale N        Speed (1.0 = normal; >1 slower)
+      --noise-scale N         Generator noise
+      --noise-w N             Phoneme duration variation
+      --sentence-silence N    Seconds of silence between sentences
+  -h, --help                  Shows this help
 
-Se nem --text nem arquivo forem informados, o texto é lido da entrada padrão.
+If neither --text nor a file is given, the text is read from stdin.
 EOF
 }
 
@@ -160,7 +160,7 @@ catalog_path() {
     elif [[ -f "$BUNDLED_CATALOG" ]]; then
         printf '%s\n' "$BUNDLED_CATALOG"
     else
-        die "catálogo de vozes não encontrado (procurei em '$CATALOG' e '$BUNDLED_CATALOG')" "$EXIT_NOT_FOUND"
+        die "voice catalog not found (looked in '$CATALOG' and '$BUNDLED_CATALOG')" "$EXIT_NOT_FOUND"
     fi
 }
 
@@ -231,7 +231,7 @@ resolve_voice() {
         IFS=$'\n' matches=($(printf '%s\n' "${matches[@]}" | sort))
         unset IFS
         if (( ${#matches[@]} > 1 )); then
-            info "aviso: múltiplas vozes casaram com '$query'; usando ${matches[0]}"
+            info "warning: multiple voices matched '$query'; using ${matches[0]}"
         fi
         printf '%s\n' "${matches[0]}"
         return 0
@@ -255,7 +255,7 @@ resolve_language() {
             IFS=$'\n' matches=($(printf '%s\n' "${matches[@]}" | sort))
             unset IFS
             if (( ${#matches[@]} > 1 )); then
-                info "aviso: múltiplas vozes para '$language'; usando ${matches[0]} (use --voice para escolher)"
+                info "warning: multiple voices for '$language'; using ${matches[0]} (use --voice to choose)"
             fi
             printf '%s\n' "${matches[0]}"
             return 0
@@ -266,9 +266,9 @@ resolve_language() {
 }
 
 require_engine() {
-    [[ -x "$PYTHON_BIN" ]] || die "runtime Python não encontrado em '$PYTHON_BIN'" "$EXIT_NOT_FOUND"
+    [[ -x "$PYTHON_BIN" ]] || die "Python runtime not found at '$PYTHON_BIN'" "$EXIT_NOT_FOUND"
     if ! PYTHONPATH="$PYLIB_DIR${PYTHONPATH:+:$PYTHONPATH}" "$PYTHON_BIN" -c 'import piper_tts' >/dev/null 2>&1; then
-        die "módulo piper_tts não encontrado em '$PYLIB_DIR'" "$EXIT_NOT_FOUND"
+        die "piper_tts module not found in '$PYLIB_DIR'" "$EXIT_NOT_FOUND"
     fi
 }
 
@@ -287,42 +287,42 @@ cmd_speak() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -t|--text)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 text="$2"; text_set=1; shift 2 ;;
             --text=*)
                 text="${1#*=}"; text_set=1; shift ;;
             -l|--language)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 language="$2"; shift 2 ;;
             --language=*)
                 language="${1#*=}"; shift ;;
             -v|--voice|--model)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 voice="$2"; shift 2 ;;
             --voice=*|--model=*)
                 voice="${1#*=}"; shift ;;
             -o|--output|--output-file)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 output="$2"; output_set=1; shift 2 ;;
             --output=*|--output-file=*)
                 output="${1#*=}"; output_set=1; shift ;;
             --length-scale|--length_scale)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 length_scale="$2"; shift 2 ;;
             --length-scale=*|--length_scale=*)
                 length_scale="${1#*=}"; shift ;;
             --noise-scale|--noise_scale)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 noise_scale="$2"; shift 2 ;;
             --noise-scale=*|--noise_scale=*)
                 noise_scale="${1#*=}"; shift ;;
             --noise-w|--noise_w)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 noise_w="$2"; shift 2 ;;
             --noise-w=*|--noise_w=*)
                 noise_w="${1#*=}"; shift ;;
             --sentence-silence|--sentence_silence)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 sentence_silence="$2"; shift 2 ;;
             --sentence-silence=*|--sentence_silence=*)
                 sentence_silence="${1#*=}"; shift ;;
@@ -331,7 +331,7 @@ cmd_speak() {
             --)
                 shift; break ;;
             -*)
-                die "opção desconhecida: $1 (veja 'pipertts speak --help')" ;;
+                die "unknown option: $1 (see 'pipertts speak --help')" ;;
             *)
                 if [[ $text_set -eq 0 ]]; then
                     text="$1"; text_set=1; shift
@@ -350,21 +350,21 @@ cmd_speak() {
         text="$(cat)"
     fi
 
-    [[ -n "${text//[[:space:]]/}" ]] || die "texto vazio"
+    [[ -n "${text//[[:space:]]/}" ]] || die "empty text"
 
     require_engine
 
     local model=""
     if [[ -n "$voice" ]]; then
         if ! model="$(resolve_voice "$voice")"; then
-            die "voz '$voice' não encontrada. Use 'pipertts voices list' para ver os IDs." "$EXIT_NOT_FOUND"
+            die "voice '$voice' not found. Use 'pipertts voices list' to see the IDs." "$EXIT_NOT_FOUND"
         fi
     elif [[ -n "$language" ]]; then
         if ! model="$(resolve_language "$language")"; then
-            die "nenhuma voz instalada para o idioma '$language'. Use 'pipertts voices list --language $language' e 'pipertts voices download <id>'." "$EXIT_NOT_FOUND"
+            die "no voice installed for language '$language'. Use 'pipertts voices list --language $language' and 'pipertts voices download <id>'." "$EXIT_NOT_FOUND"
         fi
     else
-        die "informe --language IDIOMA ou --voice ID (veja 'pipertts speak --help')"
+        die "provide --language LANGUAGE or --voice ID (see 'pipertts speak --help')"
     fi
 
     if [[ $output_set -eq 0 ]]; then
@@ -412,28 +412,28 @@ cmd_voices_list() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             -l|--language)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 filter_language="$2"; shift 2 ;;
             --language=*) filter_language="${1#*=}"; shift ;;
             -q|--quality)
-                [[ $# -ge 2 ]] || die "faltou valor para $1"
+                [[ $# -ge 2 ]] ||         die "missing value for $1"
                 filter_quality="$2"; shift 2 ;;
             --quality=*) filter_quality="${1#*=}"; shift ;;
             --installed) only_installed=1; shift ;;
             --json) json=1; shift ;;
             -h|--help)
                 cat <<'EOF'
-USO
-  pipertts voices list [opções]
+USAGE
+  pipertts voices list [options]
 
-OPÇÕES
-  -l, --language IDIOMA   Filtra por idioma/região (ex.: pt, pt_BR)
-  -q, --quality QUALIDADE Filtra por qualidade (ex.: low, medium, high)
-      --installed         Mostra apenas vozes embutidas ou baixadas
-      --json              Saída JSON
+OPTIONS
+  -l, --language LANGUAGE   Filter by language/region (e.g. pt, pt_BR)
+  -q, --quality QUALITY     Filter by quality (e.g. low, medium, high)
+      --installed           Show only embedded or downloaded voices
+      --json                JSON output
 EOF
                 return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
@@ -445,7 +445,7 @@ EOF
     if [[ $json -eq 1 ]]; then
         printf '[\n'
     else
-        printf '%-34s %-10s %-9s %-9s %s\n' "ID" "IDIOMA" "QUALIDADE" "TAMANHO" "STATUS"
+        printf '%-34s %-10s %-9s %-9s %s\n' "ID" "LANGUAGE" "QUALITY" "SIZE" "STATUS"
     fi
 
     local first=1
@@ -501,7 +501,7 @@ cmd_voices_search() {
             -h|--help)
                 printf 'USO\n  pipertts voices search <termo> [--json]\n'
                 return 0 ;;
-            -*) die "opção desconhecida: $1" ;;
+            -*) die "unknown option: $1" ;;
             *) [[ -z "$term" ]] && term="$1" || term="$term $1"; shift ;;
         esac
     done
@@ -515,7 +515,7 @@ cmd_voices_search() {
     if [[ $json -eq 1 ]]; then
         printf '[\n'
     else
-        printf '%-34s %-10s %-9s %-9s %s\n' "ID" "IDIOMA" "QUALIDADE" "TAMANHO" "STATUS"
+        printf '%-34s %-10s %-9s %-9s %s\n' "ID" "LANGUAGE" "QUALITY" "SIZE" "STATUS"
     fi
 
     local first=1
@@ -569,7 +569,7 @@ download_file() {
     elif command -v wget >/dev/null 2>&1; then
         wget -q -O "$dest.part" "$url"
     else
-        die "é necessário curl ou wget para baixar vozes" "$EXIT_DOWNLOAD"
+        die "curl or wget is required to download voices" "$EXIT_DOWNLOAD"
     fi
 
     mv "$dest.part" "$dest"
@@ -586,28 +586,28 @@ cmd_voices_download() {
             --json) json=1; shift ;;
             -h|--help)
                 cat <<'EOF'
-USO
+USAGE
   pipertts voices download <id> [--force] [--json]
 
-O ID pode ser obtido com 'pipertts voices list' ou 'pipertts voices search'.
-Ex.: pipertts voices download pt_BR-cadu-medium
+The ID can be obtained with 'pipertts voices list' or 'pipertts voices search'.
+E.g.: pipertts voices download pt_BR-cadu-medium
 
-As vozes são salvas em:
+Voices are saved in:
   ${XDG_DATA_HOME:-~/.local/share}/pipertts/voices
 EOF
                 return 0 ;;
-            -*) die "opção desconhecida: $1" ;;
+            -*) die "unknown option: $1" ;;
             *)
-                if [[ -z "$id" ]]; then id="$1"; else die "informe apenas um ID de voz"; fi
+                if [[ -z "$id" ]]; then id="$1"; else die "provide only one voice ID"; fi
                 shift ;;
         esac
     done
 
-    [[ -n "$id" ]] || die "informe o ID da voz (ex.: pt_BR-cadu-medium)"
+    [[ -n "$id" ]] || die "provide the voice ID (e.g. pt_BR-cadu-medium)"
 
     local entry
     entry="$(lookup_catalog_entry "$id")"
-    [[ -n "$entry" ]] || die "voz '$id' não encontrada no catálogo. Use 'pipertts voices search <termo>'." "$EXIT_NOT_FOUND"
+    [[ -n "$entry" ]] || die "voice '$id' not found in the catalog. Use 'pipertts voices search <term>'." "$EXIT_NOT_FOUND"
 
     local e_id lang_code family lang_english name quality size onnx_path config_path md5
     IFS=$'\t' read -r e_id lang_code family lang_english name quality size onnx_path config_path md5 <<< "$entry"
@@ -620,22 +620,22 @@ EOF
         if [[ $json -eq 1 ]]; then
             printf '{"id":"%s","status":"already-installed","path":"%s"}\n' "$(json_escape "$id")" "$(json_escape "$target_onnx")"
         else
-            info "voz '$id' já está instalada em $target_onnx"
+            info "voice '$id' is already installed at $target_onnx"
             printf '%s\n' "$target_onnx"
         fi
         return 0
     fi
 
-    [[ -n "$onnx_path" ]] || die "catálogo inválido para '$id' (caminho do modelo ausente)" "$EXIT_DOWNLOAD"
-    [[ -n "$config_path" ]] || die "catálogo inválido para '$id' (caminho da configuração ausente)" "$EXIT_DOWNLOAD"
+    [[ -n "$onnx_path" ]] || die "invalid catalog entry for '$id' (missing model path)" "$EXIT_DOWNLOAD"
+    [[ -n "$config_path" ]] || die "invalid catalog entry for '$id' (missing config path)" "$EXIT_DOWNLOAD"
 
     local onnx_url="$VOICES_BASE_URL/$onnx_path"
     local config_url="$VOICES_BASE_URL/$config_path"
 
-    info "baixando $id..."
+    info "downloading $id..."
     if ! download_file "$onnx_url" "$target_onnx"; then
         rm -f "$target_onnx.part"
-        die "falha ao baixar $onnx_url" "$EXIT_DOWNLOAD"
+        die "failed to download $onnx_url" "$EXIT_DOWNLOAD"
     fi
 
     if [[ -n "${size:-}" && "$size" =~ ^[0-9]+$ && "$size" -gt 0 ]]; then
@@ -643,7 +643,7 @@ EOF
         actual_size="$(wc -c < "$target_onnx" | tr -d '[:space:]')"
         if [[ "$actual_size" != "$size" ]]; then
             rm -f "$target_onnx"
-            die "tamanho do arquivo inválido para '$id' (esperado $size, obtido $actual_size)" "$EXIT_DOWNLOAD"
+            die "invalid file size for '$id' (expected $size, got $actual_size)" "$EXIT_DOWNLOAD"
         fi
     fi
 
@@ -652,20 +652,20 @@ EOF
         actual_md5="$(md5sum "$target_onnx" | awk '{print $1}')"
         if [[ "$actual_md5" != "$md5" ]]; then
             rm -f "$target_onnx"
-            die "md5 inválido para '$id' (esperado $md5, obtido $actual_md5)" "$EXIT_DOWNLOAD"
+            die "invalid md5 for '$id' (expected $md5, got $actual_md5)" "$EXIT_DOWNLOAD"
         fi
     fi
 
     if ! download_file "$config_url" "$target_config"; then
         rm -f "$target_config.part"
-        die "falha ao baixar $config_url" "$EXIT_DOWNLOAD"
+        die "failed to download $config_url" "$EXIT_DOWNLOAD"
     fi
 
     if [[ $json -eq 1 ]]; then
         printf '{"id":"%s","status":"installed","path":"%s","config":"%s"}\n' \
             "$(json_escape "$id")" "$(json_escape "$target_onnx")" "$(json_escape "$target_config")"
     else
-        info "voz '$id' instalada com sucesso"
+        info "voice '$id' installed successfully"
         printf '%s\n' "$target_onnx"
     fi
 }
@@ -680,12 +680,12 @@ cmd_voices_remove() {
             -h|--help)
                 printf 'USO\n  pipertts voices remove <id> [--json]\n'
                 return 0 ;;
-            -*) die "opção desconhecida: $1" ;;
-            *) [[ -z "$id" ]] && id="$1" || die "informe apenas um ID de voz"; shift ;;
+            -*) die "unknown option: $1" ;;
+            *) [[ -z "$id" ]] && id="$1" || die "provide only one voice ID"; shift ;;
         esac
     done
 
-    [[ -n "$id" ]] || die "informe o ID da voz a remover"
+    [[ -n "$id" ]] || die "provide the ID of the voice to remove"
 
     local target_onnx="$VOICES_DIR/$id.onnx"
     local target_config="$VOICES_DIR/$id.onnx.json"
@@ -695,16 +695,16 @@ cmd_voices_remove() {
         if [[ $json -eq 1 ]]; then
             printf '{"id":"%s","status":"removed"}\n' "$(json_escape "$id")"
         else
-            info "voz '$id' removida"
+            info "voice '$id' removed"
         fi
         return 0
     fi
 
     if [[ -f "$BUNDLED_VOICES_DIR/$id.onnx" ]]; then
-        die "a voz '$id' é embutida no AppImage e não pode ser removida" "$EXIT_NOT_ALLOWED"
+        die "voice '$id' is embedded in the AppImage and cannot be removed" "$EXIT_NOT_ALLOWED"
     fi
 
-    die "voz '$id' não está instalada" "$EXIT_NOT_FOUND"
+    die "voice '$id' is not installed" "$EXIT_NOT_FOUND"
 }
 
 cmd_voices_clean() {
@@ -718,7 +718,7 @@ cmd_voices_clean() {
             -h|--help)
                 printf 'USO\n  pipertts voices clean [--dry-run] [--json]\n'
                 return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
@@ -747,13 +747,13 @@ cmd_voices_clean() {
         printf ']}\n'
     else
         if (( ${#removed[@]} == 0 )); then
-            info "nenhuma voz baixada para remover"
+            info "no downloaded voices to remove"
         else
             for f in "${removed[@]}"; do
                 if [[ $dry_run -eq 1 ]]; then
-                    printf 'seria removido: %s\n' "$f"
+                    printf 'would remove: %s\n' "$f"
                 else
-                    printf 'removido: %s\n' "$f"
+                    printf 'removed: %s\n' "$f"
                 fi
             done
         fi
@@ -765,14 +765,14 @@ cmd_voices_refresh() {
         case "$1" in
             -h|--help)
                 cat <<'EOF'
-USO
+USAGE
   pipertts voices refresh
 
-Baixa a lista oficial de vozes (voices.json) e regenera o catálogo local.
-Requer python3 ou jq instalado para converter o JSON em TSV.
+Downloads the official voice list (voices.json) and regenerates the local catalog.
+Requires python3 or jq installed to convert the JSON into TSV.
 EOF
                 return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
@@ -780,7 +780,7 @@ EOF
     local tmp_json="$DATA_DIR/voices.json.tmp"
     local tmp_catalog="$DATA_DIR/catalog.tsv.tmp"
 
-    info "baixando catálogo atualizado de $VOICES_JSON_URL"
+    info "downloading updated catalog from $VOICES_JSON_URL"
     download_file "$VOICES_JSON_URL" "$tmp_json"
 
     local refresh_python=""
@@ -844,7 +844,7 @@ PY
         ' "$tmp_json" | sort > "$tmp_catalog"
     else
         rm -f "$tmp_json" "$tmp_catalog"
-        die "para atualizar o catálogo é necessário python3 ou jq" "$EXIT_DOWNLOAD"
+        die "python3 or jq is required to refresh the catalog" "$EXIT_DOWNLOAD"
     fi
 
     mv "$tmp_catalog" "$CATALOG"
@@ -852,7 +852,7 @@ PY
 
     local count
     count="$(wc -l < "$CATALOG" | tr -d '[:space:]')"
-    info "catálogo atualizado em $CATALOG ($count vozes)"
+    info "catalog updated at $CATALOG ($count voices)"
     printf '%s\n' "$CATALOG"
 }
 
@@ -868,7 +868,7 @@ cmd_voices() {
         clean|clear) cmd_voices_clean "$@" ;;
         refresh|update) cmd_voices_refresh "$@" ;;
         -h|--help|help) usage ;;
-        *) die "subcomando de voices desconhecido: $sub" ;;
+        *) die "unknown voices subcommand: $sub" ;;
     esac
 }
 
@@ -940,37 +940,37 @@ cmd_path_install() {
             --json) json=1; shift ;;
             -h|--help)
                 cat <<'EOF'
-USO
+USAGE
   pipertts --path-install [--json]
 
-Cria/atualiza o comando 'pipertts' apontando para este AppImage.
+Creates/updates the 'pipertts' command pointing to this AppImage.
 
-Destino padrão: ~/.local/bin (ou $PIPERTTS_BIN_DIR).
-Se a pasta de destino não estiver no PATH, adiciona um bloco idempotente
-no rc do shell (~/.bashrc, ~/.zshrc ou ~/.profile).
+Default destination: ~/.local/bin (or $PIPERTTS_BIN_DIR).
+If the destination directory is not on PATH, an idempotent block is added
+to the shell rc (~/.bashrc, ~/.zshrc or ~/.profile).
 
-Execute novamente após mover o AppImage para atualizar o link.
+Run it again after moving the AppImage to update the link.
 EOF
                 return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
     local appimage
     if ! appimage="$(resolve_appimage_path)"; then
-        die "não foi possível determinar o caminho do AppImage; execute --path-install a partir do próprio AppImage" "$EXIT_INSTALL"
+        die "could not determine the AppImage path; run --path-install from the AppImage itself" "$EXIT_INSTALL"
     fi
 
-    [[ -f "$appimage" ]] || die "AppImage não encontrado em '$appimage'" "$EXIT_INSTALL"
-    [[ -x "$appimage" ]] || die "AppImage não é executável: '$appimage' (rode: chmod +x '$appimage')" "$EXIT_INSTALL"
+    [[ -f "$appimage" ]] || die "AppImage not found at '$appimage'" "$EXIT_INSTALL"
+    [[ -x "$appimage" ]] || die "AppImage is not executable: '$appimage' (run: chmod +x '$appimage')" "$EXIT_INSTALL"
 
     local custom=0
     [[ -n "${PIPERTTS_BIN_DIR:-}" ]] && custom=1
 
     local bin_dir
     bin_dir="$(resolve_bin_dir)"
-    mkdir -p "$bin_dir" 2>/dev/null || die "não foi possível criar '$bin_dir'" "$EXIT_INSTALL"
-    bin_dir="$(cd "$bin_dir" && pwd -P)" || die "não foi possível acessar '$bin_dir'" "$EXIT_INSTALL"
+    mkdir -p "$bin_dir" 2>/dev/null || die "could not create '$bin_dir'" "$EXIT_INSTALL"
+    bin_dir="$(cd "$bin_dir" && pwd -P)" || die "could not access '$bin_dir'" "$EXIT_INSTALL"
 
     local link="$bin_dir/pipertts"
     local status="installed"
@@ -981,13 +981,13 @@ EOF
         if [[ "$current" == "$appimage" ]]; then
             status="already-installed"
         else
-            ln -sfn "$appimage" "$link" || die "não foi possível atualizar '$link'" "$EXIT_INSTALL"
+            ln -sfn "$appimage" "$link" || die "could not update '$link'" "$EXIT_INSTALL"
             status="updated"
         fi
     elif [[ -e "$link" ]]; then
-        die "'$link' existe e não é um symlink; remova manualmente ou use PIPERTTS_BIN_DIR" "$EXIT_INSTALL"
+        die "'$link' exists and is not a symlink; remove it manually or use PIPERTTS_BIN_DIR" "$EXIT_INSTALL"
     else
-        ln -sfn "$appimage" "$link" || die "não foi possível criar '$link'" "$EXIT_INSTALL"
+        ln -sfn "$appimage" "$link" || die "could not create '$link'" "$EXIT_INSTALL"
     fi
 
     local path_updated=false
@@ -996,13 +996,13 @@ EOF
 
     if [[ $in_path -eq 0 ]]; then
         if [[ $custom -eq 1 ]]; then
-            info "aviso: '$bin_dir' não está no PATH. Adicione com: export PATH=\"$bin_dir:\$PATH\""
+            info "warning: '$bin_dir' is not on PATH. Add it with: export PATH=\"$bin_dir:\$PATH\""
         else
             local rc
             rc="$(shell_rc_file)"
             rc_add_path "$bin_dir"
             path_updated=true
-            info "PATH atualizado em '$rc'. Abra um novo terminal ou execute: source \"$rc\""
+            info "PATH updated in '$rc'. Open a new terminal or run: source \"$rc\""
         fi
     fi
 
@@ -1015,12 +1015,12 @@ EOF
             "$path_updated"
     else
         case "$status" in
-            already-installed) info "comando já está instalado: $link -> $appimage" ;;
-            updated) info "comando atualizado: $link -> $appimage" ;;
-            *) info "comando instalado: $link -> $appimage" ;;
+            already-installed) info "command already installed: $link -> $appimage" ;;
+            updated) info "command updated: $link -> $appimage" ;;
+            *) info "command installed: $link -> $appimage" ;;
         esac
         if [[ $in_path -eq 1 ]]; then
-            info "'$bin_dir' já está no PATH"
+            info "'$bin_dir' is already on PATH"
         fi
     fi
 }
@@ -1033,14 +1033,14 @@ cmd_path_uninstall() {
             --json) json=1; shift ;;
             -h|--help)
                 cat <<'EOF'
-USO
+USAGE
   pipertts --path-uninstall [--json]
 
-Remove o comando 'pipertts' criado por --path-install e o bloco de PATH
-adicionado ao rc do shell. Nunca remove arquivos que não sejam symlinks.
+Removes the 'pipertts' command created by --path-install and the PATH block
+added to the shell rc. Never removes files that are not symlinks.
 EOF
                 return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
@@ -1054,10 +1054,10 @@ EOF
     local status="not-installed"
 
     if [[ -L "$link" ]]; then
-        rm -f "$link" || die "não foi possível remover '$link'" "$EXIT_INSTALL"
+        rm -f "$link" || die "could not remove '$link'" "$EXIT_INSTALL"
         status="removed"
     elif [[ -e "$link" ]]; then
-        die "'$link' existe e não é um symlink; não será removido" "$EXIT_INSTALL"
+        die "'$link' exists and is not a symlink; it will not be removed" "$EXIT_INSTALL"
     fi
 
     local rc
@@ -1072,8 +1072,8 @@ EOF
             "$(json_escape "$link")"
     else
         case "$status" in
-            removed) info "comando removido: $link" ;;
-            *) info "comando 'pipertts' não está instalado em '$bin_dir'" ;;
+            removed) info "command removed: $link" ;;
+            *) info "command 'pipertts' is not installed in '$bin_dir'" ;;
         esac
     fi
 }
@@ -1083,8 +1083,8 @@ cmd_info() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
             --json) json=1; shift ;;
-            -h|--help) printf 'USO\n  pipertts info [--json]\n'; return 0 ;;
-            *) die "opção desconhecida: $1" ;;
+            -h|--help) printf 'USAGE\n  pipertts info [--json]\n'; return 0 ;;
+            *) die "unknown option: $1" ;;
         esac
     done
 
@@ -1130,9 +1130,9 @@ cmd_info() {
         printf 'data dir:        %s\n' "$DATA_DIR"
         printf 'voices dir:      %s\n' "$VOICES_DIR"
         printf 'catalog:         %s (%s)\n' "$catalog" "$source"
-        printf 'vozes embutidas: %d\n' "$builtin_count"
-        printf 'vozes baixadas:  %d\n' "$installed_count"
-        printf 'vozes catálogo:  %d\n' "$catalog_count"
+        printf 'embedded voices: %d\n' "$builtin_count"
+        printf 'downloaded voices: %d\n' "$installed_count"
+        printf 'catalog voices:  %d\n' "$catalog_count"
     fi
 }
 
@@ -1154,7 +1154,7 @@ main() {
         info|version) cmd_info "$@" ;;
         help|-h|--help) usage ;;
         -*) cmd_speak "$cmd" "$@" ;;
-        *) die "comando desconhecido: $cmd (use 'pipertts help')" ;;
+        *) die "unknown command: $cmd (use 'pipertts help')" ;;
     esac
 }
 

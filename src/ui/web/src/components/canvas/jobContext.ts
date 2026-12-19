@@ -1,6 +1,10 @@
 import type { Artifact, FileMeta, JobSnapshot, JobSummary, ToolField, ToolsConfig } from "../../types";
 import { assetName, pickArtifact } from "../../tools/shared";
+import { readStoredLocale, translate } from "../../i18n";
 import type { LoadingInputs } from "./LoadingStage";
+
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate(readStoredLocale() ?? "en", key, params);
 
 export function jobInputUrl(jobId: string, fieldName: string): string {
   return `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(fieldName)}`;
@@ -93,7 +97,7 @@ export function getCompareCandidate(
     const source = sourceJobOf(job, jobs);
     const sourceArtifact = source ? pickArtifact(source, null) : null;
     if (sourceArtifact?.type === "model") {
-      return { url: sourceArtifact.url, name: assetName(sourceArtifact) || "Origem" };
+      return { url: sourceArtifact.url, name: assetName(sourceArtifact) || t("Source") };
     }
   }
 
@@ -102,17 +106,17 @@ export function getCompareCandidate(
     if (input && job.tool !== "model3d.texture") {
       return {
         url: localOrInputUrl(job, input.field, getFile) || jobInputUrl(job.id, input.field.name),
-        name: input.field.label || "Original",
+        name: input.field.label || t("Original"),
       };
     }
     if (job.tool === "model3d.texture") {
       const source = sourceJobOf(job, jobs);
       const sourceArtifact = source ? pickArtifact(source, null) : null;
       if (sourceArtifact?.type === "image") {
-        return { url: sourceArtifact.url, name: assetName(sourceArtifact) || "Textura original" };
+        return { url: sourceArtifact.url, name: assetName(sourceArtifact) || t("Original texture") };
       }
       if (source?.thumbnail_url) {
-        return { url: source.thumbnail_url, name: "Textura original" };
+        return { url: source.thumbnail_url, name: t("Original texture") };
       }
     }
   }

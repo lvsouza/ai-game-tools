@@ -1,62 +1,62 @@
-# meshtools — pós-processamento de malhas 3D
+# meshtools — 3D mesh post-processing
 
-Runtime **Blender headless** (4.5 LTS) para deixar os GLBs gerados pelo
-AIGameTools prontos para um jogo: limpeza/watertight e LODs.
+**Blender headless** runtime (4.5 LTS) to make AIGameTools-generated GLBs
+game-ready: cleanup/watertight and LODs.
 
-## Comandos
+## Commands
 
 ```bash
-meshtools cleanup modelo.glb -o modelo_clean.glb
-meshtools cleanup modelo.glb -o modelo_clean.glb --mode solid --target-faces 50000
-meshtools lod modelo.glb -o modelo_lod0.glb --preset desktop
-meshtools lod modelo.glb --out-dir out/ --levels 4 --bake-normals
-meshtools inspect modelo.glb --json
+meshtools cleanup model.glb -o model_clean.glb
+meshtools cleanup model.glb -o model_clean.glb --mode solid --target-faces 50000
+meshtools lod model.glb -o model_lod0.glb --preset desktop
+meshtools lod model.glb --out-dir out/ --levels 4 --bake-normals
+meshtools inspect model.glb --json
 ```
 
-## Modos de limpeza
+## Cleanup modes
 
-- `preserve` (padrão): merge de vértices, buracos, degenerados, loose, faces
-  internas, normais e decimação opcional. **Mantém UV, materiais, rig, pesos e
-  animações.**
-- `solid`: junta as malhas, aplica voxel remesh (garante superfície fechada) e
-  depois decima. **Destrói UV/rig/animação** — use para props estáticos.
+- `preserve` (default): vertex merge, holes, degenerates, loose geometry,
+  interior faces, normals and optional decimation. **Keeps UVs, materials, rig,
+  weights and animations.**
+- `solid`: joins the meshes, applies voxel remesh (guarantees a closed surface)
+  and then decimates. **Destroys UVs/rig/animation** — use it for static props.
 
-O relatório (`*.report.json`) traz `watertight`, `boundary_edges`,
-`non_manifold_edges`, componentes e contagem de ossos/animações antes e depois.
-Malhas abertas legítimas (folhagem, tecido, planos) continuam abertas em
-`preserve`; o relatório apenas informa.
+The report (`*.report.json`) includes `watertight`, `boundary_edges`,
+`non_manifold_edges`, components and bone/animation counts before and after.
+Legitimately open meshes (foliage, cloth, planes) stay open in
+`preserve`; the report only informs.
 
 ## LODs
 
-- `--preset mobile|desktop|hero` escolhe ratios padrão; `custom` usa
-  `--ratios` (ex.: `0.5,0.25,0.125`) ou `--faces` (ex.: `50000,15000,5000`).
-- Saída: `<base>_lod0.glb` … `<base>_lodN.glb`, `lods.json` e, se o bake
-  estiver ligado, `<base>_lodN_normal.png`.
-- O bake de normal map roda em **Cycles CPU** (selecionado→ativo). Se faltar UV
-  no nível baixo, é feito um `smart_project`. Falhas de bake não abortam o job:
-  o LOD sai sem normal map e o motivo fica em `warnings`.
-- Rig/animação são preservados nos LODs (o modificador Armature continua alvo).
+- `--preset mobile|desktop|hero` picks default ratios; `custom` uses
+  `--ratios` (e.g. `0.5,0.25,0.125`) or `--faces` (e.g. `50000,15000,5000`).
+- Output: `<base>_lod0.glb` … `<base>_lodN.glb`, `lods.json` and, if bake is
+  enabled, `<base>_lodN_normal.png`.
+- The normal map bake runs on **Cycles CPU** (selected→active). If the low
+  level lacks UVs, a `smart_project` is done. Bake failures do not abort the job:
+  the LOD is written without a normal map and the reason goes into `warnings`.
+- Rig/animation are preserved in the LODs (the Armature modifier remains targeted).
 
-## Formato de entrada
+## Input format
 
-Aceita `.glb`, `.gltf`, `.obj` e `.fbx`. O eixo do glTF é mantido (`export_yup`),
-sem reescala automática.
+Accepts `.glb`, `.gltf`, `.obj` and `.fbx`. The glTF axis is kept (`export_yup`),
+with no automatic rescale.
 
-## Variáveis
+## Variables
 
-- `MESHTOOLS_BLENDER`: caminho explícito do binário do Blender.
-- `MESHTOOLS_DATA_DIR`: config/scripts/temp do Blender (padrão no data dir).
+- `MESHTOOLS_BLENDER`: explicit path to the Blender binary.
+- `MESHTOOLS_DATA_DIR`: Blender config/scripts/temp (defaults to the data dir).
 
-## Animação (retarget)
+## Animation (retarget)
 
-O comando `meshtools animation create TARGET.glb` aplica clipes em um rig
-usando o mesmo Blender embutido. Fontes aceitas: arquivo `.glb/.gltf/.fbx` com
-clipes ou o catálogo Mesh2Motion (`--catalog human/walk`).
+The `meshtools animation create TARGET.glb` command applies clips to a rig
+using the same embedded Blender. Accepted sources: a `.glb/.gltf/.fbx` file with
+clips or the Mesh2Motion catalog (`--catalog human/walk`).
 
-- `--map auto|names|position` e `--bone-map origem=alvo` controlam o mapeamento.
-- `--mode retarget` compensa a rest-pose; `simple` copia as rotações locais.
-- `--root-motion/--no-root-motion` controla a translação do osso raiz.
-- `animation catalog list|search` lê o catálogo; `animation inspect` resume um GLB.
-- O catálogo original usa `EXT_meshopt_compression`, que o Blender não importa.
-  A build gera `ui/dist/animation-catalog-cli` descomprimido com
+- `--map auto|names|position` and `--bone-map source=target` control the mapping.
+- `--mode retarget` compensates the rest pose; `simple` copies local rotations.
+- `--root-motion/--no-root-motion` controls root-bone translation.
+- `animation catalog list|search` reads the catalog; `animation inspect` summarizes a GLB.
+- The original catalog uses `EXT_meshopt_compression`, which Blender cannot import.
+  The build generates a decompressed `ui/dist/animation-catalog-cli` with
   `src/ui/web/scripts/decompress-animation-catalog.mjs`.

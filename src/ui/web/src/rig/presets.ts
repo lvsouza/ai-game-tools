@@ -1,3 +1,8 @@
+import { readStoredLocale, translate } from "../i18n";
+
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate(readStoredLocale() ?? "en", key, params);
+
 export type HandVariant = "all-fingers" | "thumb-and-index" | "simplified-hand" | "single-bone";
 
 export interface RigPreset {
@@ -26,7 +31,7 @@ export async function loadRigPresets(): Promise<RigPreset[]> {
   if (!pending) {
     pending = fetch("/rig-presets/catalog.json")
       .then(async (response) => {
-        if (!response.ok) throw new Error(`Presets de rig indisponíveis (${response.status})`);
+        if (!response.ok) throw new Error(t("Rig presets unavailable ({status})", { status: response.status }));
         const data = (await response.json()) as RigPresetCatalog;
         cached = data;
         return data;
@@ -43,17 +48,17 @@ export async function loadRigPresets(): Promise<RigPreset[]> {
 export function handVariantLabel(variant: HandVariant): string {
   switch (variant) {
     case "all-fingers":
-      return "Todos os dedos";
+      return "All fingers";
     case "thumb-and-index":
-      return "Polegar + indicador";
+      return "Thumb + index";
     case "simplified-hand":
-      return "Mão simplificada";
+      return "Simplified hand";
     case "single-bone":
-      return "Osso único";
+      return "Single bone";
   }
 }
 
-/** Adapta o esqueleto humano para a variante de mão escolhida (portado do Mesh2Motion). */
+/** Adapts the human skeleton to the chosen hand variant (ported from Mesh2Motion). */
 export function applyHandVariant(bones: { name: string; remove: () => void }[], variant: HandVariant): void {
   if (variant === "all-fingers") return;
   const isFinger = (name: string) =>

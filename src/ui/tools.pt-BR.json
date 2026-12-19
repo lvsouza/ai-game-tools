@@ -1,0 +1,314 @@
+{
+ "categories": {
+  "audio": {
+   "label": "Áudio"
+  },
+  "image": {
+   "label": "Imagem"
+  },
+  "mesh": {
+   "label": "Malha"
+  },
+  "animation": {
+   "label": "Animação"
+  }
+ },
+ "types": {
+  "audio": {
+   "label": "Áudio"
+  },
+  "image": {
+   "label": "Imagem"
+  }
+ },
+ "tools": {
+  "audio.speak": {
+   "label": "Fala",
+   "description": "Texto em áudio WAV usando Piper. Funciona em CPU.",
+   "tagline": "Converte texto em fala natural com vozes Piper.",
+   "fieldLabels": {
+    "0": "Texto",
+    "1": "Idioma do texto",
+    "2": "Voz",
+    "3": "Velocidade",
+    "4": "Variação da pronúncia",
+    "5": "Variação de ritmo",
+    "6": "Silêncio entre frases (s)"
+   }
+  },
+  "audio.music": {
+   "label": "Música",
+   "description": "Texto/letra para música com ACE-Step. CPU; faixas longas podem demorar.",
+   "tagline": "Gera músicas a partir de descrição ou letra com ACE-Step.",
+   "fieldLabels": {
+    "0": "Prompt / descrição",
+    "1": "Letra (opcional)",
+    "2": "Duração (s)",
+    "5": "Tonalidade",
+    "6": "Compasso",
+    "7": "Formato do arquivo",
+    "8": "Quantidade de variações",
+    "9": "Semente (seed)",
+    "10": "Passos de difusão",
+    "11": "Modelo de difusão",
+    "12": "Modelo de linguagem (LM)",
+    "13": "Desativar o LM",
+    "14": "Instrução ao LM",
+    "15": "LM melhora prompt/letra",
+    "16": "Áudio de referência",
+    "17": "LoRA (ajuste fino)",
+    "18": "Intensidade do LoRA"
+   }
+  },
+  "audio.effect": {
+   "label": "Efeito sonoro",
+   "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. GPU (ROCm/CUDA).",
+   "tagline": "Cria efeitos sonoros a partir de uma descrição textual.",
+   "fieldLabels": {
+    "0": "Descrição do efeito",
+    "1": "Duração (s)",
+    "2": "Passos de difusão",
+    "3": "Fidelidade ao prompt (CFG)",
+    "4": "Desvio de ruído (sigma shift)",
+    "6": "Prompt negativo",
+    "7": "Janela de inferência (s)",
+    "8": "Dispositivo",
+    "9": "Precisão (dtype)"
+   }
+  },
+  "image.create": {
+   "label": "Criação de imagem",
+   "description": "Texto para imagem com FLUX.2 Klein 4B (Vulkan).",
+   "tagline": "Gera imagens a partir de texto com FLUX.2 Klein 4B.",
+   "fieldLabels": {
+    "1": "Prompt negativo (o que evitar)",
+    "2": "Estilo (preset)",
+    "3": "Perfil do modelo",
+    "4": "Proporção",
+    "5": "Largura",
+    "6": "Altura",
+    "10": "Quantidade de imagens",
+    "14": "Sigmas (avançado)",
+    "18": "Descarregar pesos p/ CPU",
+    "19": "Textura em tiles (VAE tiling)",
+    "20": "Tile do VAE (px)",
+    "21": "Overlap do tile do VAE",
+    "22": "VAE na CPU",
+    "23": "Encoder de texto na CPU",
+    "25": "Atribuição de dispositivos",
+    "26": "Backend dos parâmetros",
+    "28": "Limite de VRAM",
+    "29": "Limite de RAM",
+    "30": "Cache de passos",
+    "31": "Opções do cache",
+    "32": "Remover metadados do PNG",
+    "33": "Upscale HiRes (2ª passagem)",
+    "34": "Fator HiRes",
+    "35": "Largura HiRes",
+    "36": "Altura HiRes",
+    "37": "Passos HiRes",
+    "38": "Força HiRes",
+    "39": "Upscaler HiRes",
+    "40": "Sigmas HiRes (avançado)",
+    "41": "Imagem de controle",
+    "42": "Modelo ControlNet",
+    "43": "Tipo de controle",
+    "44": "Força do controle",
+    "45": "Imagem inicial (img2img)",
+    "46": "Máscara (img2img)"
+   }
+  },
+  "image.edit": {
+   "label": "Edição de imagem",
+   "description": "Edição/inpainting com FLUX.2 Klein 4B.",
+   "tagline": "Edita imagens e faz inpainting com FLUX.2 Klein 4B.",
+   "fieldLabels": {
+    "0": "Imagem original",
+    "1": "Imagem inicial (img2img)",
+    "2": "Máscara (opcional)",
+    "3": "Prompt da edição",
+    "4": "Prompt negativo (o que evitar)",
+    "5": "Força da edição",
+    "6": "Estilo (preset)",
+    "7": "Perfil do modelo",
+    "8": "Largura",
+    "9": "Altura",
+    "16": "Sigmas (avançado)",
+    "20": "Descarregar pesos p/ CPU",
+    "21": "Textura em tiles (VAE tiling)",
+    "22": "Tile do VAE (px)",
+    "23": "Overlap do tile do VAE",
+    "24": "VAE na CPU",
+    "25": "Encoder de texto na CPU",
+    "27": "Atribuição de dispositivos",
+    "28": "Backend dos parâmetros",
+    "30": "Limite de VRAM",
+    "31": "Limite de RAM",
+    "32": "Cache de passos",
+    "33": "Opções do cache",
+    "34": "Remover metadados do PNG",
+    "35": "Upscale HiRes (2ª passagem)",
+    "36": "Fator HiRes",
+    "37": "Largura HiRes",
+    "38": "Altura HiRes",
+    "39": "Passos HiRes",
+    "40": "Força HiRes",
+    "41": "Upscaler HiRes",
+    "42": "Sigmas HiRes (avançado)",
+    "43": "Imagem de controle",
+    "44": "Modelo ControlNet",
+    "45": "Tipo de controle",
+    "46": "Força do controle"
+   }
+  },
+  "model3d.create": {
+   "label": "3D rápido",
+   "description": "Imagem para GLB texturizado em uma passada (sem etapas salvas). GPU (ROCm/CUDA).",
+   "tagline": "Transforma uma imagem em GLB texturizado em uma única passada.",
+   "fieldLabels": {
+    "0": "Imagem de entrada",
+    "1": "Qualidade da malha",
+    "3": "Passos de amostragem",
+    "4": "Resolução da textura",
+    "5": "Faces alvo",
+    "7": "Remover faces internas",
+    "8": "Remalha de um lado só",
+    "9": "Motor de simplificação",
+    "10": "Perfil de VRAM",
+    "11": "Streaming de pesos (VRAM)",
+    "12": "Atenção (backend)",
+    "13": "Tiles de decodificação",
+    "14": "Aceleração (BVH)",
+    "15": "Preenchimento de textura"
+   }
+  },
+  "model3d.shape": {
+   "label": "Shape 3D",
+   "description": "Imagem para shape 3D. Escolha apenas shape, shape + textura ou shape + textura integrada.",
+   "tagline": "Cria o shape 3D a partir de uma imagem, com textura opcional.",
+   "fieldLabels": {
+    "0": "Imagem de entrada",
+    "2": "Modo",
+    "5": "Textura",
+    "6": "Faces alvo",
+    "9": "Remover faces internas",
+    "13": "Faces alvo (integrada)"
+   }
+  },
+  "model3d.texture": {
+   "label": "Textura 3D",
+   "description": "Gere ou regenere a textura de um shape ou de uma malha GLB/OBJ usando TRELLIS.2.",
+   "tagline": "Gera uma nova textura para um shape ou malha 3D existente.",
+   "fieldLabels": {
+    "0": "Origem da textura",
+    "1": "Shape de origem",
+    "2": "Malha (.glb/.gltf/.obj)",
+    "3": "Referência do projeto",
+    "4": "Imagem de referência",
+    "7": "Textura",
+    "8": "Faces alvo",
+    "11": "Remover faces internas",
+    "14": "Resolução latente (malha)",
+    "15": "Remesh da malha"
+   }
+  },
+  "model3d.background": {
+   "label": "Remoção de fundo",
+   "description": "Remove o fundo de qualquer imagem com BiRefNet (TRELLIS) e gera um novo asset RGBA.",
+   "tagline": "Remove o fundo de qualquer imagem e gera um PNG RGBA.",
+   "fieldLabels": {
+    "0": "Imagem"
+   }
+  },
+  "mesh.cleanup": {
+   "label": "Limpeza de malha",
+   "description": "Limpa o GLB e deixa watertight quando possível com Blender. Preserva rig/UV/animação por padrão.",
+   "tagline": "Limpa a malha e tenta deixá-la fechada (watertight).",
+   "fieldLabels": {
+    "0": "Malha (.glb/.obj/.fbx)",
+    "1": "Modo de limpeza",
+    "2": "Faces alvo",
+    "3": "Distância de merge",
+    "4": "Voxel (modo sólido)",
+    "5": "Preencher buracos",
+    "6": "Remover faces internas",
+    "7": "Remover degenerados",
+    "8": "Remover loose",
+    "9": "Recalcular normais",
+    "10": "Aplicar transformações"
+   }
+  },
+  "mesh.lod": {
+   "description": "Gera níveis LOD em GLB (com normal map opcional) e um lods.json para uso no jogo.",
+   "tagline": "Gera níveis LOD e normal maps para modelos 3D.",
+   "fieldLabels": {
+    "0": "Malha (.glb/.obj/.fbx)",
+    "1": "Níveis (incluindo LOD0)",
+    "3": "Método",
+    "5": "Faces alvo (LOD1..N)",
+    "6": "Bake de normal map",
+    "7": "Resolução do normal map",
+    "8": "Limpar antes dos LODs"
+   }
+  },
+  "rig.create": {
+   "label": "Rig automático",
+   "description": "Malha 3D para esqueleto + skin com SkinTokens. GPU (ROCm/CUDA).",
+   "tagline": "Cria esqueleto e skin automáticos para uma malha.",
+   "fieldLabels": {
+    "0": "Malha (.glb/.obj/.fbx)",
+    "1": "Preservar textura/escala",
+    "2": "Skin-only (usar esqueleto existente)",
+    "3": "Suavizar pesos (voxel)",
+    "6": "Temperatura",
+    "7": "Penalidade de repetição",
+    "8": "Feixes de busca (beams)",
+    "9": "Dispositivo",
+    "10": "Fallback automático para CPU"
+   }
+  },
+  "rig.manual": {
+   "label": "Rig manual",
+   "description": "Rig manual com presets Mesh2Motion: posicione ossos, faça binding e pinte pesos.",
+   "tagline": "Monta esqueleto, binding e pesos manualmente.",
+   "fieldLabels": {
+    "0": "Modelo para rigar (.glb/.gltf/.fbx)",
+    "1": "Preset de esqueleto",
+    "2": "Variante de mão",
+    "3": "Escala do esqueleto",
+    "5": "Overrides de pesos JSON",
+    "7": "Correção de cabeça",
+    "8": "Plano da cabeça",
+    "9": "Clipes do catálogo"
+   }
+  },
+  "animation.retarget": {
+   "description": "Aplica clipes em um rig com Blender headless (arquivo ou catálogo Mesh2Motion).",
+   "tagline": "Transfere animações para um rig usando Blender.",
+   "fieldLabels": {
+    "0": "Modelo rigado (.glb/.gltf/.fbx)",
+    "1": "Animação de origem (.glb/.gltf/.fbx)",
+    "2": "Clipes do catálogo",
+    "3": "Modo de retarget",
+    "4": "Mapeamento de ossos",
+    "5": "Aplicar root motion",
+    "6": "Clipes de origem",
+    "7": "Clipes já no alvo",
+    "8": "Mapa manual de ossos",
+    "9": "Arquivo de mapeamento JSON",
+    "10": "Diretório do catálogo"
+   }
+  },
+  "animation.create": {
+   "label": "Animação",
+   "description": "Aplique e combine clipes de animação em um rig existente, com mapeamento de ossos.",
+   "tagline": "Aplica e combina animações em um modelo rigado.",
+   "fieldLabels": {
+    "0": "Modelo rigado",
+    "1": "Animação de origem",
+    "2": "Modo de retarget",
+    "3": "Aplicar root motion (translação)"
+   }
+  }
+ }
+}

@@ -46,7 +46,7 @@ WEB_STATIC_EXTS = {
 }
 
 FRONTEND_MISSING_HTML = """<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><title>AIGameTools</title>
+<html lang="__LANG__"><head><meta charset="utf-8"><title>AIGameTools</title>
 <style>
 body{background:#090b10;color:#e6e9f2;font-family:system-ui,sans-serif;display:grid;
 place-items:center;min-height:100vh;margin:0}
@@ -55,13 +55,143 @@ border-radius:16px;line-height:1.6}
 code{background:#1b2230;padding:2px 8px;border-radius:6px;color:#a5b4fc}
 h1{margin-top:0}
 </style></head><body><main>
-<h1>Frontend não compilado</h1>
-<p>O servidor está funcionando, mas o build do frontend ainda não foi gerado.
-Compile a interface com:</p>
-<p><code>npm ci &amp;&amp; npm run build</code> (dentro de <code>src/ui/web/</code>)</p>
-<p>Depois recarregue esta página.</p>
+<h1>__TITLE__</h1>
+<p>__BODY__</p>
+<p><code>npm ci &amp;&amp; npm run build</code> (__INSIDE__ <code>src/ui/web/</code>)</p>
+<p>__RELOAD__</p>
 </main></body></html>
 """
+
+# ---------------------------------------------------------------------------
+# i18n: English is canonical; pt-BR is served when Accept-Language asks for it
+# ---------------------------------------------------------------------------
+DEFAULT_LANG = "en"
+SUPPORTED_LANGS = ("en", "pt-BR")
+_LANG = threading.local()
+
+PT_BR_MESSAGES: dict[str, str] = {
+    "Cannot remove a running job; cancel it first": "não é possível remover um job em execução; cancele antes",
+    "Client-side tool does not use a CLI job: {tool}": "ferramenta client-side não usa job de CLI: {tool}",
+    "Could not prepare {base}: {exc}": "não foi possível preparar {base}: {exc}",
+    "Dependency installer not found": "instalador de dependências não encontrado",
+    "Dependency manifest not found": "manifesto de dependências não encontrado",
+    "Dependency not found": "dependência não encontrada",
+    "(embedded in the AppImage)": "(embutido no AppImage)",
+    "Empty bone mapping": "mapeamento de ossos vazio",
+    "Empty file": "arquivo vazio",
+    "Field does not accept prompt improvement": "campo não aceita melhoria de prompt",
+    "File not found": "arquivo não encontrado",
+    "File type not allowed": "arquivo não permitido",
+    "File was not uploaded by the UI: {name}": "arquivo não enviado pela UI: {name}",
+    "Frontend not built": "Frontend não compilado",
+    "Incomplete body": "corpo incompleto",
+    "Input file not found": "arquivo de entrada não encontrado",
+    "Input file not found: {name}": "arquivo de entrada não encontrado: {name}",
+    "inside": "dentro de",
+    "Internal error: {exc}": "erro interno: {exc}",
+    "Invalid asset filter": "filtro de assets inválido",
+    "Invalid field": "campo inválido",
+    "Invalid JSON: {exc}": "JSON inválido: {exc}",
+    "Invalid limit/offset": "limit/offset inválidos",
+    "Invalid preset": "preset inválido",
+    "Invalid preset id": "id de preset inválido",
+    "Invalid since": "since inválido",
+    "Invalid token": "token inválido",
+    "Invalid tool": "ferramenta inválida",
+    "Job not found": "job não encontrado",
+    "JSON must be an object": "JSON deve ser um objeto",
+    "No operation in progress": "nenhuma operação em andamento",
+    "Operation cannot be paused right now": "operação não pode ser pausada agora",
+    "Operation is not paused": "operação não está pausada",
+    "Operation not found": "operação não encontrada",
+    "Path not allowed": "caminho não permitido",
+    "Preset not found": "preset não encontrado",
+    "Prompt module unavailable": "módulo de prompts indisponível",
+    "Provide a reference (image or source job)": "informe uma referência (imagem ou job de origem)",
+    "Reference job not found": "job de referência não encontrado",
+    "Request body too large": "corpo da requisição grande demais",
+    "Required field: {field}": "campo obrigatório: {field}",
+    "Route not found": "rota não encontrada",
+    "Select a source shape": "selecione um shape de origem",
+    "Source job not found: {job}": "job de origem não encontrado: {job}",
+    "Source shape not found": "shape de origem não encontrado",
+    "Then reload this page.": "Depois recarregue esta página.",
+    "The reference job has not finished yet": "o job de referência ainda não terminou",
+    "The server is running, but the frontend build has not been generated yet. Build the interface with:": "O servidor está funcionando, mas o build do frontend ainda não foi gerado. Compile a interface com:",
+    "The source job has no reusable shape (integrated-mode jobs do not keep the shape)": "o job de origem não contém um shape reutilizável (jobs no modo integrado não preservam shape)",
+    "The source shape has not finished yet": "o shape de origem ainda não terminou",
+    "This AppImage already includes all dependencies": "este AppImage já inclui todas as dependências",
+    "This AppImage does not allow removing embedded dependencies": "este AppImage não permite remover dependências embutidas",
+    "Thumbnail not found": "thumbnail não encontrada",
+    "Tool does not accept browser artifacts: {tool}": "ferramenta não aceita artefato do navegador: {tool}",
+    "{tool} has no installable dependencies": "{tool} não possui dependências instaláveis",
+    "{tool} is already queued": "{tool} já está na fila",
+    "{tool} requires an external token": "{tool} requer um token externo",
+    "Unknown tool": "ferramenta desconhecida",
+    "Unknown tool: {tool}": "ferramenta desconhecida: {tool}",
+    "Upload a mesh to texture": "envie uma malha para texturizar",
+    "values must be an object": "values deve ser um objeto",
+    "Workspace does not exist or is not a directory: {workspace}": "workspace não existe ou não é um diretório: {workspace}",
+    "Workspace is not writable: {workspace}": "workspace sem permissão de escrita: {workspace}",
+    "preparing": "preparando",
+    "preparing removal": "preparando remoção",
+    "paused by the user": "pausado pelo usuário",
+    "resuming": "retomando",
+    "canceling": "cancelando",
+    "downloading": "baixando",
+}
+
+
+def normalize_lang(value: str | None) -> str:
+    raw = (value or "").strip().lower().replace("_", "-")
+    if raw.startswith("pt"):
+        return "pt-BR"
+    return DEFAULT_LANG
+
+
+def parse_accept_language(header: str | None) -> str:
+    if not header:
+        return DEFAULT_LANG
+    for item in header.split(","):
+        tag = item.split(";", 1)[0].strip()
+        if tag and tag != "*":
+            lang = normalize_lang(tag)
+            if lang == "pt-BR" or tag.lower().startswith("en"):
+                return lang
+    return DEFAULT_LANG
+
+
+def set_request_lang(lang: str) -> None:
+    _LANG.value = normalize_lang(lang)
+
+
+def request_lang() -> str:
+    return getattr(_LANG, "value", DEFAULT_LANG)
+
+
+def tr(template: str, **params: Any) -> str:
+    text = template if request_lang() == "en" else PT_BR_MESSAGES.get(template, template)
+    if params:
+        try:
+            text = text.format(**params)
+        except (KeyError, IndexError):
+            pass
+    return text
+
+
+def frontend_missing_html() -> str:
+    return (
+        FRONTEND_MISSING_HTML.replace("__LANG__", request_lang())
+        .replace("__TITLE__", tr("Frontend not built"))
+        .replace(
+            "__BODY__",
+            tr(
+                "The server is running, but the frontend build has not been generated yet. Build the interface with:"
+            ),
+        )
+        .replace("__INSIDE__", tr("inside"))
+        .replace("__RELOAD__", tr("Then reload this page."))
+    )
 
 
 def now_iso() -> str:
@@ -157,7 +287,7 @@ def _coerce_cli_value(field: dict[str, Any], raw: str) -> Any:
 
 
 def values_from_cli_command(tool_cfg: dict[str, Any], command: list[str]) -> dict[str, Any]:
-    """Reconstrói `values` de jobs CLI antigos a partir do comando salvo."""
+    """Rebuild `values` for legacy CLI jobs from the saved command."""
     fields = list(tool_cfg.get("fields") or [])
     by_flag = {str(field.get("arg")): field for field in fields if field.get("arg")}
     output_cfg = tool_cfg.get("output") or {}
@@ -205,9 +335,9 @@ def values_from_cli_command(tool_cfg: dict[str, Any], command: list[str]) -> dic
 def prepare_workspace(path: str | None) -> tuple[str, str, str]:
     workspace = os.path.abspath(os.path.expanduser(path or os.getcwd()))
     if not os.path.isdir(workspace):
-        raise ValueError(f"workspace não existe ou não é um diretório: {workspace}")
+        raise ValueError(tr("Workspace does not exist or is not a directory: {workspace}", workspace=workspace))
     if not os.access(workspace, os.W_OK | os.X_OK):
-        raise ValueError(f"workspace sem permissão de escrita: {workspace}")
+        raise ValueError(tr("Workspace is not writable: {workspace}", workspace=workspace))
     base = os.path.join(workspace, WORKSPACE_DIR_NAME)
     uploads = os.path.join(base, "uploads")
     outputs = os.path.join(base, "outputs")
@@ -223,7 +353,7 @@ def prepare_workspace(path: str | None) -> tuple[str, str, str]:
             handle.write(b"")
         os.unlink(probe)
     except OSError as exc:
-        raise ValueError(f"não foi possível preparar {base}: {exc}") from exc
+        raise ValueError(tr("Could not prepare {base}: {exc}", base=base, exc=exc)) from exc
     return workspace, uploads, outputs
 
 
@@ -310,6 +440,7 @@ class JobManager:
             },
             "favorites": {},
             "naming": {"auto": True},
+            "language": None,
         }
 
     def _load_ui_state(self) -> dict[str, Any]:
@@ -350,6 +481,9 @@ class JobManager:
             naming = loaded.get("naming")
             if isinstance(naming, dict) and isinstance(naming.get("auto"), bool):
                 state["naming"]["auto"] = naming["auto"]
+            language = loaded.get("language")
+            if language in SUPPORTED_LANGS:
+                state["language"] = language
         return state
 
     def _save_ui_state(self) -> None:
@@ -391,6 +525,9 @@ class JobManager:
             naming = payload.get("naming")
             if isinstance(naming, dict) and isinstance(naming.get("auto"), bool):
                 self.ui_state.setdefault("naming", {})["auto"] = naming["auto"]
+            language = payload.get("language")
+            if language in SUPPORTED_LANGS:
+                self.ui_state["language"] = language
             favorites = payload.get("favorites")
             if isinstance(favorites, dict):
                 current = self.ui_state.setdefault("favorites", {})
@@ -407,9 +544,9 @@ class JobManager:
             return json.loads(json.dumps(self.ui_state))
 
     def _heartbeat_loop(self) -> None:
-        # independente do polling do browser (abas em segundo plano podem ser
-        # congeladas) — a CLI usa o heartbeat para decidir submit vs local;
-        # o mesmo tick adota jobs criados pela CLI
+        # independent from browser polling (background tabs can be
+        # frozen) — the CLI uses the heartbeat to decide submit vs local;
+        # the same tick adopts jobs created by the CLI
         while True:
             time.sleep(2.0)
             self._write_heartbeat()
@@ -421,10 +558,10 @@ class JobManager:
 
     # -------------------------------------------------------------- heartbeat
     def _write_heartbeat(self) -> None:
-        """Marca que um server com fila está vivo neste data_dir.
+        """Mark that a server with a queue is alive in this data_dir.
 
-        A CLI consulta este arquivo (fresco < 15s) para decidir entre
-        *submit* na fila compartilhada e execução local.
+        The CLI checks this file (fresh < 15s) to decide between
+        *submit* into the shared queue and local execution.
         """
         try:
             path = os.path.join(self.data_dir, "server.json")
@@ -440,13 +577,13 @@ class JobManager:
         if not isinstance(meta, dict) or not meta.get("id"):
             return None
         if meta.get("status") == "running":
-            # processo morto junto com o server; não há como retomar
+            # process died with the server; there is no way to resume
             meta["status"] = "interrupted"
             meta["updated"] = now_iso()
         elif meta.get("status") == "queued" and meta.get("origin") != "cli":
             meta["status"] = "interrupted"
             meta["updated"] = now_iso()
-        # queued de CLI continua adotável (command/env estão no meta)
+        # queued CLI jobs stay adoptable (command/env are in the meta)
         meta.setdefault("log", [])
         meta.setdefault("log_version", 0)
         meta.setdefault("log_start", 0)
@@ -498,8 +635,8 @@ class JobManager:
         return meta
 
     def _load_history_new(self) -> None:
-        """Rescan incremental: jobs criados fora deste processo (pela CLI) entram
-        na memória — e os `queued` da CLI são adotados pela fila do server."""
+        """Incremental rescan: jobs created outside this process (by the CLI)
+        enter memory — and CLI `queued` jobs are adopted by the server queue."""
         for meta_path in sorted(glob.glob(os.path.join(self.jobs_dir, "*", "meta.json"))):
             job_id = os.path.basename(os.path.dirname(meta_path))
             if job_id in self.jobs:
@@ -564,7 +701,7 @@ class JobManager:
                 if title:
                     return title
         fields = tool_cfg.get("fields") or []
-        keywords = ("prompt", "text", "texto", "descri", "letra", "lyric", "instru", "query", "nome")
+        keywords = ("prompt", "text", "description", "lyrics", "lyric", "instruction", "query", "name")
         for field in fields:
             if field.get("type") not in ("textarea", "text"):
                 continue
@@ -701,12 +838,12 @@ class JobManager:
         offset: int = 0,
         terminal: bool = False,
     ) -> dict[str, Any]:
-        """Lista resumos de jobs, newest-first.
+        """List job summaries, newest-first.
 
-        Sem `limit`: devolve todos (compat: polling da UI e testes). Com
-        `limit`/`offset`: pagina no server; `terminal=1` restringe ao histórico
-        concluído. Retorna {"jobs": [...], "total": N} — `total` conta o
-        conjunto completo após filtros, para o cliente calcular "has more".
+        Without `limit`: returns everything (compat: UI polling and tests). With
+        `limit`/`offset`: paginates on the server; `terminal=1` restricts to
+        finished history. Returns {"jobs": [...], "total": N} — `total` counts
+        the full filtered set so the client can compute "has more".
         """
         with self.lock:
             self._write_heartbeat()
@@ -754,9 +891,9 @@ class JobManager:
         filter_name: str = "",
         favorites_only: bool = False,
     ) -> dict[str, Any]:
-        """Grade de Assets paginada no servidor (um card por job)."""
+        """Assets grid paginated on the server (one card per job)."""
         if filter_name not in ("", "image", "audio", "model", "file"):
-            raise ValueError("filtro de assets inválido")
+            raise ValueError(tr("Invalid asset filter"))
         with self.lock:
             self._write_heartbeat()
             self._load_history_new()
@@ -814,14 +951,14 @@ class JobManager:
 
     def save_bonemap_preset(self, payload: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(payload, dict):
-            raise ValueError("preset inválido")
+            raise ValueError(tr("Invalid preset"))
         mapping = payload.get("map")
         if not isinstance(mapping, dict) or not mapping:
-            raise ValueError("mapeamento de ossos vazio")
+            raise ValueError(tr("Empty bone mapping"))
         preset_id = str(payload.get("id") or "").strip() or uuid.uuid4().hex[:12]
         path = self._preset_path(preset_id)
         if path is None:
-            raise ValueError("id de preset inválido")
+            raise ValueError(tr("Invalid preset id"))
         cleaned = os.path.splitext(os.path.basename(path))[0]
         data = {
             "id": cleaned,
@@ -852,18 +989,18 @@ class JobManager:
         data: bytes,
         meta: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
-        """Registra um artefato gerado no navegador (ex.: GLB animado).
+        """Register an artifact generated in the browser (e.g. animated GLB).
 
-        Ferramentas com `ui.client = true` não executam CLI; o frontend produz o
-        arquivo e o envia aqui para entrar no histórico/assets como job `done`.
+        Tools with `ui.client = true` do not run the CLI; the frontend produces
+        the file and sends it here so it enters history/assets as a `done` job.
         """
         tool_cfg = self.tools.get(tool_id)
         if not tool_cfg:
-            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+            raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
         if not (tool_cfg.get("ui") or {}).get("client"):
-            raise ValueError(f"ferramenta não aceita artefato do navegador: {tool_id}")
+            raise ValueError(tr("Tool does not accept browser artifacts: {tool}", tool=tool_id))
         if not data:
-            raise ValueError("arquivo vazio")
+            raise ValueError(tr("Empty file"))
         name = safe_name(filename or "output.glb")
         ext = os.path.splitext(name)[1] or ".glb"
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
@@ -923,28 +1060,28 @@ class JobManager:
             name = field["name"]
             value = values.get(name)
             if field.get("required") and (value is None or str(value).strip() == ""):
-                raise ValueError(f"campo obrigatório: {field.get('label', name)}")
+                raise ValueError(tr("Required field: {field}", field=field.get("label", name)))
             if field.get("type") == "file" and value:
                 if not is_within(self.uploads_dir, str(value)):
-                    raise ValueError(f"arquivo não enviado pela UI: {name}")
+                    raise ValueError(tr("File was not uploaded by the UI: {name}", name=name))
                 if not os.path.isfile(str(value)):
-                    raise ValueError(f"arquivo de entrada não encontrado: {name}")
+                    raise ValueError(tr("Input file not found: {name}", name=name))
             if field.get("type") == "job" and value:
                 job_id = str(value)
                 if job_id not in self.jobs:
-                    raise ValueError(f"job de origem não encontrado: {job_id}")
+                    raise ValueError(tr("Source job not found: {job}", job=job_id))
 
-        # Validação condicional da etapa de textura (shape nativo x malha externa).
+        # Conditional validation of the texture stage (native shape x external mesh).
         if str(tool_cfg.get("stage") or "") == "texture":
             mode = str(values.get("texture_mode") or "shape")
             if mode == "shape":
                 if not values.get("source_job"):
-                    raise ValueError("selecione um shape de origem")
+                    raise ValueError(tr("Select a source shape"))
             elif mode == "mesh":
                 if not values.get("mesh"):
-                    raise ValueError("envie uma malha para texturizar")
+                    raise ValueError(tr("Upload a mesh to texture"))
                 if not values.get("reference_job") and not values.get("reference_image"):
-                    raise ValueError("informe uma referência (imagem ou job de origem)")
+                    raise ValueError(tr("Provide a reference (image or source job)"))
 
     def _ext_for(self, tool_cfg: dict[str, Any], values: dict[str, Any]) -> str:
         output = tool_cfg.get("output") or {}
@@ -1062,7 +1199,7 @@ class JobManager:
         advanced: str,
         job_dir: str,
     ) -> tuple[list[str], str]:
-        """Compatibilidade: retorna o primeiro comando de uma ferramenta."""
+        """Compatibility: returns the first command of a tool."""
         commands, output = self._build_commands(tool_cfg, values, advanced, job_dir)
         return (commands[0] if commands else []), output
 
@@ -1070,12 +1207,12 @@ class JobManager:
         tool_id = str(payload.get("tool") or "")
         tool_cfg = self.tools.get(tool_id)
         if not tool_cfg:
-            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+            raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
         if (tool_cfg.get("ui") or {}).get("client"):
-            raise ValueError(f"ferramenta client-side não usa job de CLI: {tool_id}")
+            raise ValueError(tr("Client-side tool does not use a CLI job: {tool}", tool=tool_id))
         values = payload.get("values") or {}
         if not isinstance(values, dict):
-            raise ValueError("values deve ser um objeto")
+            raise ValueError(tr("values must be an object"))
         advanced = str(payload.get("advanced") or "")
         self._validate_values(tool_cfg, values)
 
@@ -1153,18 +1290,18 @@ class JobManager:
         return self.snapshot(job_id)
 
     def delete_job(self, job_id: str, delete_files: bool = True) -> bool:
-        """Remove um job terminal do histórico/assets.
+        """Remove a terminal job from history/assets.
 
-        Sempre remove o registro (memória + meta.json) para que o job não
-        reapareça no rescan. Com `delete_files`, apaga também a pasta do job e
-        os artifacts publicados dentro dos diretórios permitidos.
+        Always removes the record (memory + meta.json) so the job does not
+        reappear on rescan. With `delete_files`, also deletes the job folder and
+        the published artifacts inside the allowed directories.
         """
         with self.lock:
             job = self.jobs.get(job_id)
             if not job:
                 return False
             if job.get("status") in ("queued", "running"):
-                raise ValueError("não é possível remover um job em execução; cancele antes")
+                raise ValueError(tr("Cannot remove a running job; cancel it first"))
             if delete_files:
                 roots = [self.jobs_dir, self.outputs_dir]
                 workspace = job.get("workspace")
@@ -1320,9 +1457,9 @@ class JobManager:
             out_thread.join(timeout=5)
             err_thread.join(timeout=5)
         except FileNotFoundError as exc:
-            err = f"comando não encontrado: {exc}"
+            err = f"command not found: {exc}"
         except Exception as exc:
-            err = f"falha ao executar: {exc}"
+            err = f"failed to run: {exc}"
         finally:
             with self.lock:
                 self.current_proc = None
@@ -1361,7 +1498,7 @@ class JobManager:
             if "/" not in pattern and basename.endswith(pattern):
                 return True
             if "/" in pattern:
-                # Auxiliares publicados achatam o path relativo:
+                # Published auxiliaries flatten the relative path:
                 # shape/x/preview.glb -> <slug>-<id>-shape-x-preview.glb
                 flat_pattern = pattern.replace("/", "-")
                 if re.search(fnmatch.translate(flat_pattern), name):
@@ -1391,7 +1528,7 @@ class JobManager:
     def prompt_translate(self, payload: dict[str, Any]) -> dict[str, Any]:
         module = self._prompt_ai_module()
         if module is None:
-            raise RuntimeError("módulo de prompts indisponível")
+            raise RuntimeError(tr("Prompt module unavailable"))
         deps = getattr(self, "dependencies", None)
         with self.prompt_lock:
             text = module.translate_prompt(
@@ -1405,22 +1542,22 @@ class JobManager:
     def prompt_improve(self, payload: dict[str, Any]) -> dict[str, Any]:
         module = self._prompt_ai_module()
         if module is None:
-            raise RuntimeError("módulo de prompts indisponível")
+            raise RuntimeError(tr("Prompt module unavailable"))
         tool_id = payload.get("tool_id")
         field = payload.get("field")
         if not isinstance(tool_id, str) or not tool_id:
-            raise module.PromptAIError("ferramenta inválida", 400)
+            raise module.PromptAIError(tr("Invalid tool"), 400)
         if not isinstance(field, str) or not field:
-            raise module.PromptAIError("campo inválido", 400)
+            raise module.PromptAIError(tr("Invalid field"), 400)
         tool = self.tools.get(tool_id)
         if not isinstance(tool, dict):
-            raise module.PromptAIError("ferramenta desconhecida", 400)
+            raise module.PromptAIError(tr("Unknown tool"), 400)
         field_cfg = next(
             (item for item in (tool.get("fields") or []) if isinstance(item, dict) and item.get("name") == field),
             None,
         )
         if field_cfg is None or field_cfg.get("type") != "textarea":
-            raise module.PromptAIError("campo não aceita melhoria de prompt", 400)
+            raise module.PromptAIError(tr("Field does not accept prompt improvement"), 400)
         deps = getattr(self, "dependencies", None)
         with self.prompt_lock:
             text, provider = module.improve_prompt(
@@ -1465,7 +1602,7 @@ class JobManager:
                 should_stop=lambda: bool(job.get("cancel_requested")),
             )
         except Exception as exc:
-            self._append_log(job, "stderr", f"nomeação IA indisponível: {exc}")
+            self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
             return {}
         if job_name:
             with self.lock:
@@ -1493,7 +1630,7 @@ class JobManager:
     def _plan_artifacts(
         self, job: dict[str, Any], tool_cfg: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        """Descobre e classifica os artefatos gerados sem publicá-los."""
+        """Discover and classify generated artifacts without publishing them."""
         patterns = tool_cfg.get("artifacts") or []
         keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
         ignored = {"meta.json", "stdout.log", "stderr.log", "mock.log"}
@@ -1524,9 +1661,9 @@ class JobManager:
             primary_globs.append(str(output_cfg["glob"]))
         primary_source = self._resolve_job_output(job)
         primary_rel = None
-        # Respeita a ordem de `output.globs`: o primeiro padrão que casar vence.
-        # Isso evita que um shape cru (`shape/*/mesh.glb`) ofusque o modelo
-        # texturizado (`texture/*/model.glb`) só por ordem alfabética.
+        # Respects the order of `output.globs`: the first matching pattern wins.
+        # This prevents a raw shape (`shape/*/mesh.glb`) from shadowing the
+        # textured model (`texture/*/model.glb`) merely by alphabetical order.
         for pattern in primary_globs:
             primary_rel = next(
                 (
@@ -1618,7 +1755,7 @@ class JobManager:
                         shutil.move(path, target)
             except Exception as exc:
                 moved = False
-                errors.append(f"falha ao publicar {rel}: {exc}")
+                errors.append(f"failed to publish {rel}: {exc}")
                 target = path
                 final_name = rel
             artifact: dict[str, Any] = {
@@ -1693,7 +1830,7 @@ class JobManager:
         return None
 
     def _queue_lock(self) -> "contextlib.AbstractContextManager[None]":
-        """Lock exclusivo de execução (CLI e server compartilham)."""
+        """Exclusive execution lock (shared by the CLI and the server)."""
         path = os.path.join(self.data_dir, "queue.lock")
         handle = open(path, "w")
 
@@ -1711,9 +1848,9 @@ class JobManager:
         return _ctx()
 
     def _collect_cli_output(self, job: dict[str, Any]) -> None:
-        """Job originado na CLI (adotado): o `-o` do usuário fica fora do
-        job_dir — copia o resultado (e auxiliares vizinhos que casem com os
-        globs do tools.json) para dentro do job_dir antes da publicação."""
+        """Job originated in the CLI (adopted): the user's `-o` lies outside the
+        job_dir — copy the result (and neighboring auxiliaries matching the
+        tools.json globs) into job_dir before publishing."""
         output = self._resolve_job_output(job)
         job_dir = os.path.abspath(job["job_dir"])
         out_dir = os.path.dirname(output) if output else ""
@@ -1726,13 +1863,13 @@ class JobManager:
             try:
                 shutil.copy2(output_abs, os.path.join(job_dir, os.path.basename(output_abs)))
             except OSError as exc:
-                print(f"aigametools: falha ao copiar saída CLI: {exc}", file=sys.stderr, flush=True)
+                print(f"aigametools: failed to copy CLI output: {exc}", file=sys.stderr, flush=True)
         tool_cfg = self.tools.get(str(job.get("tool") or ""), {})
         patterns = [str(spec.get("glob") or "") for spec in (tool_cfg.get("artifacts") or []) if spec.get("glob")]
         if not patterns:
             return
-        # auxiliares só se criados durante o job (evita publicar arquivos antigos
-        # que por acaso estejam no diretório do -o do usuário)
+        # auxiliaries only if created during the job (avoids publishing old files
+        # that happen to sit in the user's -o directory)
         started = job.get("started")
         start_epoch = 0.0
         if started:
@@ -1878,7 +2015,7 @@ class JobManager:
             json.dump({"stage": "background", "model": "birefnet", "source": "precut"}, handle)
 
     def _prepare_stage_inputs(self, job: dict[str, Any]) -> None:
-        """Prepara o job com artefatos da origem escolhida / imagens já recortadas."""
+        """Prepare the job with artifacts from the chosen source / pre-cut images."""
         tool_id = str(job.get("tool") or "")
         values = job.get("values") or {}
         job_dir = str(job["job_dir"])
@@ -1899,14 +2036,14 @@ class JobManager:
             source_id = str(values.get("source_job") or "")
             source = self.jobs.get(source_id)
             if not source:
-                raise ValueError("shape de origem não encontrado")
+                raise ValueError(tr("Source shape not found"))
             if source.get("status") != "done":
-                raise ValueError("o shape de origem ainda não terminou")
+                raise ValueError(tr("The source shape has not finished yet"))
             source_dir = str(source["job_dir"])
             shape_dir = self._newest_shape_dir(source_dir)
             if not shape_dir:
                 raise ValueError(
-                    "o job de origem não contém um shape reutilizável (jobs no modo integrado não preservam shape)"
+                    tr("The source job has no reusable shape (integrated-mode jobs do not keep the shape)")
                 )
             input_png = os.path.join(source_dir, "input.png")
             if os.path.isfile(input_png):
@@ -1929,9 +2066,9 @@ class JobManager:
                 return
             reference = self.jobs.get(reference_id)
             if not reference:
-                raise ValueError("job de referência não encontrado")
+                raise ValueError(tr("Reference job not found"))
             if reference.get("status") != "done":
-                raise ValueError("o job de referência ainda não terminou")
+                raise ValueError(tr("The reference job has not finished yet"))
             self._copy_tree(
                 os.path.join(str(reference["job_dir"]), "background"),
                 os.path.join(job_dir, "background"),
@@ -1955,7 +2092,7 @@ class JobManager:
         env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
         env["AIGAMETOOLS_CLI"] = self.cli_path
         env["AIGAMETOOLS_JOB_ID"] = job_id
-        # jobs da UI já são registrados pelo server: nunca deixar a CLI gravar de novo
+        # UI jobs are already recorded by the server: never let the CLI record them again
         env["AIGAMETOOLS_RECORD_JOBS"] = "0"
 
         if self.mock:
@@ -1970,7 +2107,7 @@ class JobManager:
                 for command in (job.get("commands") or [job.get("command", [])])
             ]
             if job.get("origin") == "cli":
-                # replay das exportações do setup_env registradas pela CLI
+                # replay the setup_env exports recorded by the CLI
                 for key, value in (job.get("cli_env") or {}).items():
                     env[key] = str(value)
 
@@ -1991,8 +2128,8 @@ class JobManager:
             err = str(exc)
             rc = rc or 1
 
-        # Container mode: a ferramenta precisa do runtime escolhido na tela de
-        # configurações. Nunca instalamos runtimes silenciosamente num job.
+        # Container mode: the tool needs the runtime chosen in the settings
+        # screen. We never install runtimes silently during a job.
         if not self.mock and err is None and not self.dependencies.runtime_ready(job["tool"]):
             err = self.dependencies.missing_runtime_error(job["tool"])
             rc = rc or 1
@@ -2002,14 +2139,14 @@ class JobManager:
         if not self.mock and self.fetch_on_job and err is None:
             fetch_tool = self._fetch_tool_for(job["tool"])
             if fetch_tool and os.path.exists(self.cli_path):
-                self._append_log(job, "stdout", f"verificando pesos de {fetch_tool}...")
+                self._append_log(job, "stdout", f"checking weights for {fetch_tool}...")
                 rc, err = self._run_process(job, [self.cli_path, "fetch", fetch_tool], env, label="fetch")
                 if job.get("cancel_requested"):
                     err = None
 
         if not job.get("cancel_requested") and err is None and rc == 0:
-            # exclusão mútua com execuções locais da CLI (flock no mesmo
-            # arquivo): nunca há duas gerações simultâneas no mesmo data dir
+            # mutual exclusion with local CLI runs (flock on the same
+            # file): there are never two simultaneous generations in the same data dir
             with self._queue_lock():
                 for command in commands:
                     if job.get("cancel_requested"):
@@ -2045,7 +2182,7 @@ class JobManager:
         except Exception as exc:
             traceback.print_exc()
             artifacts = []
-            publish_errors = [f"falha ao publicar artefatos: {exc}"]
+            publish_errors = [f"failed to publish artifacts: {exc}"]
 
         self._generate_thumbnail(job, artifacts)
 
@@ -2060,7 +2197,7 @@ class JobManager:
                 job["status"] = "done"
             else:
                 job["status"] = "error"
-                job["error"] = f"processo terminou com código {rc}"
+                job["error"] = f"process exited with code {rc}"
             if publish_errors:
                 job["status"] = "error"
                 detail = "; ".join(publish_errors)
@@ -2264,7 +2401,7 @@ class DependencyManager:
             op = dict(op)
             op["status"] = "interrupted"
             op["finished"] = op.get("finished") or now_iso()
-            op["error"] = op.get("error") or "interrompido ao reiniciar o servidor"
+            op["error"] = op.get("error") or "interrupted when the server restarted"
             op.pop("logs", None)
             self.history.insert(0, op)
         del self.history[20:]
@@ -2308,7 +2445,7 @@ class DependencyManager:
         module = self.module()
         if module is None:
             if not os.path.isfile(self.manifest_path):
-                raise RuntimeError("manifesto de dependências não encontrado")
+                raise RuntimeError(tr("Dependency manifest not found"))
             with open(self.manifest_path, encoding="utf-8") as handle:
                 loaded = json.load(handle)
         else:
@@ -2348,7 +2485,7 @@ class DependencyManager:
                 entry["parts"][key] = {
                     "required": True,
                     "label": part.get("label") or key,
-                    "target": "(embutido no AppImage)",
+                    "target": tr("(embedded in the AppImage)"),
                     "size": size,
                     "status": "embedded",
                     "missing": [],
@@ -2376,7 +2513,7 @@ class DependencyManager:
         else:
             module = self.module()
             if module is None:
-                raise RuntimeError("instalador de dependências não encontrado")
+                raise RuntimeError(tr("Dependency installer not found"))
             payload = module.status_payload(
                 manifest,
                 Path(self.data_dir),
@@ -2401,6 +2538,13 @@ class DependencyManager:
             return None
         with self.lock:
             data = {key: value for key, value in op.items() if key != "logs"}
+            step = data.get("step")
+            if step:
+                text = str(step)
+                if text.startswith("downloading "):
+                    data["step"] = tr("downloading") + " " + text[len("downloading "):]
+                else:
+                    data["step"] = tr(text)
             logs = [entry for entry in op.get("logs", []) if isinstance(entry, dict)]
             if since is not None:
                 logs = [entry for entry in logs if int(entry.get("n") or 0) > since]
@@ -2453,9 +2597,9 @@ class DependencyManager:
             part = cfg.get(key)
             if not isinstance(part, dict):
                 continue
-            # Com AIGAMETOOLS_FETCH_ON_JOB=1 o fetch legado ainda baixa pesos
-            # automaticamente; o padrão do container slim é exigir a escolha
-            # explícita na tela de configurações.
+            # With AIGAMETOOLS_FETCH_ON_JOB=1 the legacy fetch still downloads weights
+            # automatically; the slim container default is to require the explicit
+            # choice on the settings screen.
             if key == "models" and self.manager.fetch_on_job:
                 continue
             target = module.resolve_part_target(
@@ -2473,10 +2617,10 @@ class DependencyManager:
         cfg = self.tool_metadata(tool_id or "") or {}
         label = cfg.get("label") or tool_id or ui_tool
         missing = self.missing_dependencies(ui_tool)
-        parts = "runtime e pesos" if len(missing) > 1 else ("runtime" if "runtime" in missing else "pesos")
+        parts = "runtime and weights" if len(missing) > 1 else ("runtime" if "runtime" in missing else "weights")
         return (
-            f"Dependência '{label}' não instalada ({parts}). "
-            "Abra Configurações → Ferramentas e baixe antes de gerar."
+            f"Dependency '{label}' is not installed ({parts}). "
+            "Open Settings → Tools and download it before generating."
         )
 
     # ------------------------------------------------------------ install/remove
@@ -2484,17 +2628,17 @@ class DependencyManager:
         module = self.module()
         cfg = self.tool_metadata(tool_id)
         if module is None or cfg is None:
-            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+            raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
         if isinstance(parts, list):
             parts_arg = ",".join(str(item) for item in parts)
         else:
             parts_arg = str(parts or "all")
         requested = module.requested_parts(cfg, parts_arg)
         if not requested:
-            raise ValueError(f"{tool_id} não possui dependências instaláveis")
+            raise ValueError(tr("{tool} has no installable dependencies", tool=tool_id))
         needs_token = module.token_required(cfg, requested)
         if needs_token and not token and not mirror:
-            raise ValueError(cfg.get("token_hint") or f"{tool_id} requer um token externo")
+            raise ValueError(cfg.get("token_hint") or tr("{tool} requires an external token", tool=tool_id))
         return requested, needs_token
 
     def _new_op(
@@ -2516,7 +2660,7 @@ class DependencyManager:
             "bytes_total": 0,
             "speed": 0.0,
             "eta": None,
-            "step": "preparando" if kind == "install" else "preparando remoção",
+            "step": "preparing" if kind == "install" else "preparing removal",
             "file": None,
             "file_done": 0,
             "file_total": 0,
@@ -2556,7 +2700,7 @@ class DependencyManager:
         self, tool_id: str, parts: Any, token: str | None, mirror: bool
     ) -> dict[str, Any]:
         if self.embedded:
-            raise ValueError("este AppImage já inclui todas as dependências")
+            raise ValueError(tr("This AppImage already includes all dependencies"))
         requested, _ = self._validate(tool_id, parts, token, mirror)
         op = self._new_op("install", tool_id, requested, mirror=mirror)
         with self.lock:
@@ -2568,7 +2712,7 @@ class DependencyManager:
                 and item.get("status") in self.ACTIVE_STATES
                 for item in pending
             ):
-                raise ValueError(f"{tool_id} já está na fila")
+                raise ValueError(tr("{tool} is already queued", tool=tool_id))
             os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
             try:
                 os.unlink(self.cancel_file)
@@ -2583,11 +2727,11 @@ class DependencyManager:
 
     def start_remove(self, tool_id: str, parts: Any, purge: bool = False) -> dict[str, Any]:
         if self.embedded:
-            raise ValueError("este AppImage não permite remover dependências embutidas")
+            raise ValueError(tr("This AppImage does not allow removing embedded dependencies"))
         module = self.module()
         cfg = self.tool_metadata(tool_id)
         if module is None or cfg is None:
-            raise ValueError(f"ferramenta desconhecida: {tool_id}")
+            raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
         if isinstance(parts, list):
             parts_arg = ",".join(str(item) for item in parts)
         else:
@@ -2602,7 +2746,7 @@ class DependencyManager:
                 and item.get("status") in self.ACTIVE_STATES
                 for item in pending
             ):
-                raise ValueError(f"{tool_id} já está na fila")
+                raise ValueError(tr("{tool} is already queued", tool=tool_id))
             self.queue.append(op)
             self._persist()
         self._kick_worker()
@@ -2663,7 +2807,7 @@ class DependencyManager:
                     pass
                 op["file"] = str(event.get("name") or "")
                 if op["file"]:
-                    op["step"] = f"baixando {op['file']}"
+                    op["step"] = f"downloading {op['file']}"
             elif name == "log":
                 text = str(event.get("text") or "")
                 if text:
@@ -2675,7 +2819,7 @@ class DependencyManager:
                     op["progress"] = 100.0
             elif name == "error":
                 op["status"] = "error"
-                op["error"] = str(event.get("error") or "falha na instalação")
+                op["error"] = str(event.get("error") or "installation failed")
                 log_text = f"[error] {op['error']}"
         if log_text:
             self._append_log(op, log_text)
@@ -2716,7 +2860,7 @@ class DependencyManager:
                     if op.get("status") in ("running", "paused"):
                         op["status"] = "canceled" if op.get("cancel_requested") else "error"
                         if op["status"] == "error":
-                            op["error"] = op.get("error") or "operação interrompida"
+                            op["error"] = op.get("error") or "operation interrupted"
                     op["finished"] = now_iso()
                     op["paused"] = False
                     if self.active is op:
@@ -2801,7 +2945,7 @@ class DependencyManager:
                 op["status"] = "canceled"
             elif rc != 0 and op.get("status") != "error":
                 op["status"] = "error"
-                op["error"] = op.get("error") or f"instalador terminou com código {rc}"
+                op["error"] = op.get("error") or f"installer exited with code {rc}"
             elif rc == 0 and op.get("status") != "error":
                 op["status"] = "done"
                 op["progress"] = 100.0
@@ -2874,12 +3018,12 @@ class DependencyManager:
         with self.lock:
             op = self.active
             if op is None or (target and target not in (op.get("tool"), op.get("id"))):
-                raise ValueError("nenhuma operação em andamento")
+                raise ValueError(tr("No operation in progress"))
             if op.get("status") not in ("queued", "running"):
-                raise ValueError("operação não pode ser pausada agora")
+                raise ValueError(tr("Operation cannot be paused right now"))
             op["paused"] = True
             op["status"] = "paused"
-            op["step"] = "pausado pelo usuário"
+            op["step"] = "paused by the user"
             proc = self.proc
             self._persist()
         if proc is not None and proc.poll() is None:
@@ -2890,12 +3034,12 @@ class DependencyManager:
         with self.lock:
             op = self.active
             if op is None or (target and target not in (op.get("tool"), op.get("id"))):
-                raise ValueError("nenhuma operação em andamento")
+                raise ValueError(tr("No operation in progress"))
             if op.get("status") != "paused":
-                raise ValueError("operação não está pausada")
+                raise ValueError(tr("Operation is not paused"))
             op["paused"] = False
             op["status"] = "running"
-            op["step"] = "retomando"
+            op["step"] = "resuming"
             proc = self.proc
             self._persist()
         if proc is not None and proc.poll() is None:
@@ -2908,7 +3052,7 @@ class DependencyManager:
             if target and (op is None or target not in (op.get("tool"), op.get("id"))):
                 queued = self._find_queued(target)
                 if queued is None:
-                    raise ValueError("operação não encontrada")
+                    raise ValueError(tr("Operation not found"))
                 self.queue.remove(queued)
                 queued["status"] = "canceled"
                 queued["finished"] = now_iso()
@@ -2918,9 +3062,9 @@ class DependencyManager:
                 self._persist()
                 return self.status()
             if op is None:
-                raise ValueError("nenhuma operação em andamento")
+                raise ValueError(tr("No operation in progress"))
             op["cancel_requested"] = True
-            op["step"] = "cancelando"
+            op["step"] = "canceling"
             proc = self.proc
             self._persist()
         os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
@@ -2997,7 +3141,7 @@ class UIHandler(BaseHTTPRequestHandler):
             return False
         ext = os.path.splitext(target)[1].lower()
         if ext not in WEB_STATIC_EXTS:
-            self._send_error_json("arquivo não permitido", 403)
+            self._send_error_json(tr("File type not allowed"), 403)
             return True
         ctype = None
         if ext == ".glb":
@@ -3029,7 +3173,7 @@ class UIHandler(BaseHTTPRequestHandler):
             if os.path.isfile(index):
                 self._send_file(index, "text/html; charset=utf-8")
                 return
-            body = FRONTEND_MISSING_HTML.encode("utf-8")
+            body = frontend_missing_html().encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -3042,14 +3186,14 @@ class UIHandler(BaseHTTPRequestHandler):
             rel += "index.html"
         target = os.path.join(self.web_dir, rel)
         if not is_within(self.web_dir, target):
-            self._send_error_json("caminho não permitido", 403)
+            self._send_error_json(tr("Path not allowed"), 403)
             return
         ext = os.path.splitext(target)[1].lower()
         if ext not in WEB_STATIC_EXTS:
-            self._send_error_json("arquivo não permitido", 403)
+            self._send_error_json(tr("File type not allowed"), 403)
             return
         if ext == ".html" and not os.path.isfile(target) and rel != "index.html":
-            self._send_error_json("arquivo não encontrado", 404)
+            self._send_error_json(tr("File not found"), 404)
             return
         if os.path.isfile(target):
             content_type = None
@@ -3066,7 +3210,7 @@ class UIHandler(BaseHTTPRequestHandler):
             if os.path.isfile(index):
                 self._send_file(index, "text/html; charset=utf-8")
                 return
-            body = FRONTEND_MISSING_HTML.encode("utf-8")
+            body = frontend_missing_html().encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -3074,7 +3218,7 @@ class UIHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        self._send_error_json("arquivo não encontrado", 404)
+        self._send_error_json(tr("File not found"), 404)
 
     def log_message(self, format: str, *args: Any) -> None:
         if self.path.startswith("/api/"):
@@ -3100,7 +3244,7 @@ class UIHandler(BaseHTTPRequestHandler):
         max_age: int | None = None,
     ) -> None:
         if not os.path.isfile(path):
-            self._send_error_json("arquivo não encontrado", 404)
+            self._send_error_json(tr("File not found"), 404)
             return
         size = file_size(path)
         ctype = content_type or mimetypes.guess_type(path)[0] or "application/octet-stream"
@@ -3168,10 +3312,10 @@ class UIHandler(BaseHTTPRequestHandler):
     def _read_body(self, limit: int) -> bytes:
         length = int(self.headers.get("Content-Length") or "0")
         if length < 0 or length > limit:
-            raise ValueError("corpo da requisição grande demais")
+            raise ValueError(tr("Request body too large"))
         data = self.rfile.read(length)
         if len(data) != length:
-            raise ValueError("corpo incompleto")
+            raise ValueError(tr("Incomplete body"))
         return data
 
     def _read_json(self) -> dict[str, Any]:
@@ -3179,18 +3323,26 @@ class UIHandler(BaseHTTPRequestHandler):
         try:
             payload = json.loads(raw.decode("utf-8") or "{}")
         except Exception as exc:
-            raise ValueError(f"JSON inválido: {exc}") from exc
+            raise ValueError(tr("Invalid JSON: {exc}", exc=exc)) from exc
         if not isinstance(payload, dict):
-            raise ValueError("JSON deve ser um objeto")
+            raise ValueError(tr("JSON must be an object"))
         return payload
 
     def do_GET(self) -> None:  # noqa: N802
+        set_request_lang(parse_accept_language(self.headers.get("Accept-Language")))
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/tools.json":
                 self._send_file(os.path.join(self.ui_dir, "tools.json"), "application/json; charset=utf-8")
+                return
+            if path == "/tools.pt-BR.json":
+                overlay = os.path.join(self.ui_dir, "tools.pt-BR.json")
+                if os.path.isfile(overlay):
+                    self._send_file(overlay, "application/json; charset=utf-8")
+                    return
+                self._send_error_json(tr("File not found"), 404)
                 return
             if path.startswith("/api/"):
                 if path == "/api/health":
@@ -3228,7 +3380,7 @@ class UIHandler(BaseHTTPRequestHandler):
                     try:
                         since = int(since_raw) if since_raw not in (None, "") else None
                     except ValueError:
-                        self._send_error_json("since inválido", 400)
+                        self._send_error_json(tr("Invalid since"), 400)
                         return
                     self._send_json(self.manager.dependencies.status(since))
                     return
@@ -3238,7 +3390,7 @@ class UIHandler(BaseHTTPRequestHandler):
                     payload = self.manager.dependencies.status()
                     tools = [item for item in payload.get("tools", []) if item.get("id") == tool_id]
                     if not tools:
-                        self._send_error_json("dependência não encontrada", 404)
+                        self._send_error_json(tr("Dependency not found"), 404)
                     else:
                         payload["tools"] = tools
                         self._send_json(payload)
@@ -3261,7 +3413,7 @@ class UIHandler(BaseHTTPRequestHandler):
                         limit = int(query.get("limit", ["10"])[0] or "10")
                         offset = int(query.get("offset", ["0"])[0] or "0")
                     except ValueError:
-                        self._send_error_json("limit/offset inválidos", 400)
+                        self._send_error_json(tr("Invalid limit/offset"), 400)
                         return
                     filter_name = query.get("filter", [""])[0] or ""
                     favorites_only = query.get("favorites", ["0"])[0] not in ("0", "", "false", "False")
@@ -3292,7 +3444,7 @@ class UIHandler(BaseHTTPRequestHandler):
                     since = int(query.get("since", ["0"])[0] or "0")
                     snapshot = self.manager.snapshot(match.group(1), since=since)
                     if snapshot is None:
-                        self._send_error_json("job não encontrado", 404)
+                        self._send_error_json(tr("Job not found"), 404)
                     else:
                         self._send_json(snapshot)
                     return
@@ -3300,7 +3452,7 @@ class UIHandler(BaseHTTPRequestHandler):
                 if match:
                     target = self.manager.thumbnail_path(match.group(1))
                     if target is None:
-                        self._send_error_json("thumbnail não encontrada", 404)
+                        self._send_error_json(tr("Thumbnail not found"), 404)
                     else:
                         self._send_file(target, "image/png")
                     return
@@ -3310,7 +3462,7 @@ class UIHandler(BaseHTTPRequestHandler):
                     field_name = urllib.parse.unquote(match.group(2))
                     resolved = self.manager.input_file(job_id, field_name)
                     if resolved is None:
-                        self._send_error_json("arquivo de entrada não encontrado", 404)
+                        self._send_error_json(tr("Input file not found"), 404)
                         return
                     target, mime = resolved
                     self._send_file(
@@ -3325,11 +3477,11 @@ class UIHandler(BaseHTTPRequestHandler):
                     name = urllib.parse.unquote(match.group(2))
                     snapshot = self.manager.snapshot(job_id)
                     if snapshot is None:
-                        self._send_error_json("job não encontrado", 404)
+                        self._send_error_json(tr("Job not found"), 404)
                         return
                     target = self.manager.artifact_path(job_id, name)
                     if target is None:
-                        self._send_error_json("arquivo não encontrado", 404)
+                        self._send_error_json(tr("File not found"), 404)
                         return
                     roots = [self.manager.outputs_dir]
                     for key in ("outputs_dir", "job_dir"):
@@ -3342,17 +3494,18 @@ class UIHandler(BaseHTTPRequestHandler):
                             os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs")
                         )
                     if not any(is_within(root, target) for root in roots):
-                        self._send_error_json("arquivo não permitido", 403)
+                        self._send_error_json(tr("File type not allowed"), 403)
                         return
                     self._send_file(target, download=query.get("download", ["0"])[0] == "1")
                     return
-                self._send_error_json("rota não encontrada", 404)
+                self._send_error_json(tr("Route not found"), 404)
                 return
             self._serve_web(path)
         except Exception as exc:
-            self._send_error_json(f"erro interno: {exc}", 500)
+            self._send_error_json(tr("Internal error: {exc}", exc=exc), 500)
 
     def do_POST(self) -> None:  # noqa: N802
+        set_request_lang(parse_accept_language(self.headers.get("Accept-Language")))
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
@@ -3421,7 +3574,7 @@ class UIHandler(BaseHTTPRequestHandler):
             if match:
                 snapshot = self.manager.cancel(match.group(1))
                 if snapshot is None:
-                    self._send_error_json("job não encontrado", 404)
+                    self._send_error_json(tr("Job not found"), 404)
                 else:
                     self._send_json(snapshot)
                 return
@@ -3431,7 +3584,7 @@ class UIHandler(BaseHTTPRequestHandler):
                 tool_id = urllib.parse.unquote(match.group(1))
                 token = payload.get("token")
                 if token is not None and not isinstance(token, str):
-                    raise ValueError("token inválido")
+                    raise ValueError(tr("Invalid token"))
                 parts = payload.get("parts", "all")
                 mirror = bool(payload.get("mirror"))
                 self._send_json(
@@ -3471,13 +3624,14 @@ class UIHandler(BaseHTTPRequestHandler):
                 tool_id = urllib.parse.unquote(match.group(1))
                 self._send_json(self.manager.dependencies.cancel(tool_id), 202)
                 return
-            self._send_error_json("rota não encontrada", 404)
+            self._send_error_json(tr("Route not found"), 404)
         except ValueError as exc:
             self._send_error_json(str(exc), 400)
         except Exception as exc:
-            self._send_error_json(f"erro interno: {exc}", 500)
+            self._send_error_json(tr("Internal error: {exc}", exc=exc), 500)
 
     def do_DELETE(self) -> None:  # noqa: N802
+        set_request_lang(parse_accept_language(self.headers.get("Accept-Language")))
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
@@ -3488,7 +3642,7 @@ class UIHandler(BaseHTTPRequestHandler):
                 if ok:
                     self._send_json({"ok": True})
                 else:
-                    self._send_error_json("preset não encontrado", 404)
+                    self._send_error_json(tr("Preset not found"), 404)
                 return
             match = re.fullmatch(r"/api/jobs/([^/]+)", path)
             if match:
@@ -3503,11 +3657,11 @@ class UIHandler(BaseHTTPRequestHandler):
                 if ok:
                     self._send_json({"ok": True})
                 else:
-                    self._send_error_json("job não encontrado", 404)
+                    self._send_error_json(tr("Job not found"), 404)
                 return
-            self._send_error_json("rota não encontrada", 404)
+            self._send_error_json(tr("Route not found"), 404)
         except Exception as exc:
-            self._send_error_json(f"erro interno: {exc}", 500)
+            self._send_error_json(tr("Internal error: {exc}", exc=exc), 500)
 
 
 def create_server(
@@ -3528,18 +3682,18 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="aigametools ui", description="Unified aigametools web UI")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=int(os.environ.get("AIGAMETOOLS_UI_PORT", "7860")))
-    parser.add_argument("--open", action="store_true", help="abrir o navegador ao iniciar")
-    parser.add_argument("--mock", action="store_true", help="usar ferramentas simuladas (desenvolvimento)")
+    parser.add_argument("--open", action="store_true", help="open the browser on start")
+    parser.add_argument("--mock", action="store_true", help="use simulated tools (development)")
     parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
     parser.add_argument(
         "--workspace",
         "--output-dir",
         dest="workspace",
         default=os.environ.get("AIGAMETOOLS_WORKSPACE"),
-        help="diretório onde a UI foi invocada (padrão: diretório atual)",
+        help="directory where the UI was invoked (default: current directory)",
     )
     parser.add_argument("--ui-dir", default=os.path.dirname(os.path.abspath(__file__)))
-    parser.add_argument("--web-dir", default=None, help="diretório do frontend compilado (padrão: ui-dir/dist)")
+    parser.add_argument("--web-dir", default=None, help="compiled frontend directory (default: ui-dir/dist)")
     parser.add_argument("--cli", default=os.environ.get("AIGAMETOOLS_CLI"))
     args = parser.parse_args(argv)
 
@@ -3565,19 +3719,19 @@ def main(argv: list[str] | None = None) -> int:
     host, port = httpd.server_address[:2]
     url = f"http://{host}:{port}"
     print(f"aigametools ui: {url}", flush=True)
-    print(f"dados: {data_dir}", flush=True)
+    print(f"data: {data_dir}", flush=True)
     print(f"workspace: {manager.workspace_dir}", flush=True)
     print(f"uploads: {manager.uploads_dir}", flush=True)
-    print(f"saídas: {manager.outputs_dir}", flush=True)
+    print(f"outputs: {manager.outputs_dir}", flush=True)
     print(f"frontend: {httpd.web_dir}", flush=True)  # type: ignore[attr-defined]
     if mock:
-        print("modo: mock (sem ferramentas reais)", flush=True)
+        print("mode: mock (no real tools)", flush=True)
     if args.open:
         threading.Thread(target=lambda: (time.sleep(0.6), webbrowser.open(url)), daemon=True).start()
     try:
         httpd.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
-        print("\nencerrando...", flush=True)
+        print("\nshutting down...", flush=True)
     finally:
         manager.stop()
         httpd.shutdown()

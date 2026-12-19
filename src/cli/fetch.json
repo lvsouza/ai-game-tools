@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Fontes de pesos do fluxo legado de fetch (container e AppImage casca).",
+  "description": "Weight sources for the legacy fetch flow (container and AppImage shell).",
   "tools": {
     "fluximage": {
       "kind": "files",
@@ -83,7 +83,7 @@
     "skintokensrig": {
       "kind": "todo",
       "target": "tools/skintokensrig",
-      "note": "SkinTokens precisa de uma cópia gravável do source em /data; será implementado quando o container tiver runtimes."
+      "note": "SkinTokens needs a writable copy of the source under /data; to be implemented once the container ships runtimes."
     },
     "localai": {
       "kind": "files",

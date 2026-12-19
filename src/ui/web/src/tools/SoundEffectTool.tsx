@@ -6,7 +6,7 @@ import { AdvancedSettings } from "../components/AdvancedSettings";
 
 export function SoundEffectTool() {
   const tool = useTool("audio.effect");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
@@ -14,17 +14,18 @@ export function SoundEffectTool() {
     <>
       <PromptTextarea
         toolId={tool.id}
-        field={{ ...fields.prompt, label: "Descreva o efeito sonoro" }}
+        field={{ ...fields.prompt, label: t("Describe the sound effect") }}
         value={(getValue(tool.id, "prompt") as string) || ""}
         onChange={(value) => setValue(tool.id, "prompt", value)}
         counter
       />
       <p className="hint">
-        Prompts em inglês ou chinês descrevem melhor o efeito desejado. Ex.: "heavy rain on a tent,
-        distant thunder".
+        {t(
+          "Prompts in English or Chinese describe the desired effect best. E.g. \"heavy rain on a tent, distant thunder\"."
+        )}
       </p>
 
-      <FormSection title="Efeito">
+      <FormSection title={t("Effect")}>
         <FieldRenderer
           field={fields.seconds}
           value={getValue(tool.id, "seconds")}

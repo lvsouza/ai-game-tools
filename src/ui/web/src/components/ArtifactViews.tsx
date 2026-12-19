@@ -15,12 +15,12 @@ import type { Artifact, JobSnapshot } from "../types";
  * it to /api/upload (the only way the backend accepts file inputs).
  */
 export function useArtifactAsReference() {
-  const { config, setToolId, setFile, setValue, toast } = useWorkspace();
+  const { config, setToolId, setFile, setValue, toast, t } = useWorkspace();
   const removeBackground = useRemoveBackground();
 
   return async (artifact: Artifact, targetToolId: string, fieldName: string, label?: string) => {
     try {
-      toast("Preparando referência…", "info");
+      toast(t("Preparing reference…"), "info");
       const response = await fetch(artifact.url);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
@@ -44,9 +44,9 @@ export function useArtifactAsReference() {
             blobUrl,
           });
           applyFlags(true);
-          toast("A imagem já está sem fundo.", "info");
+          toast(t("The image already has no background."), "info");
         } else {
-          toast("Removendo fundo…", "info");
+          toast(t("Removing background…"), "info");
           try {
             const { upload: processed, artifact: cutout } = await removeBackground(upload);
             setFile(targetToolId, fieldName, {
@@ -66,9 +66,9 @@ export function useArtifactAsReference() {
             });
             applyFlags(false);
             toast(
-              `Não foi possível remover o fundo: ${
-                error instanceof Error ? error.message : error
-              }. Usando a imagem original.`,
+              t("Could not remove the background: {error}. Using the original image.", {
+                error: error instanceof Error ? error.message : String(error),
+              }),
               "error"
             );
           }
@@ -82,10 +82,12 @@ export function useArtifactAsReference() {
         });
       }
       setToolId(targetToolId);
-      toast(label || "Arquivo enviado como referência.", "ok");
+      toast(label || t("File uploaded as reference."), "ok");
     } catch (error) {
       toast(
-        `Falha ao preparar referência: ${error instanceof Error ? error.message : error}`,
+        t("Failed to prepare reference: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     }
@@ -100,11 +102,10 @@ export interface ArtifactAction {
 }
 
 /**
- * Ações de integração entre ferramentas, filtradas pela origem do artifact:
- * imagens alimentam edição/3D, GLB do 3D vai para o Rig, áudio vira
- * referência musical. Outputs "endpoint" (rig, música) só oferecem download —
- * feito pelo chamador. As ações sempre aparecem (o usuário pode estar na
- * ferramenta alvo e querer encadear mesmo assim).
+ * Cross-tool integration actions, filtered by artifact origin: images feed
+ * editing/3D, 3D GLB goes to Rig, audio becomes a music reference. "endpoint"
+ * outputs (rig, music) only offer download - handled by the caller. The actions
+ * always appear (the user may be in the target tool and want to chain anyway).
  */
 export function useArtifactActions(
   artifact: Artifact | null,
@@ -112,7 +113,7 @@ export function useArtifactActions(
   sourceJob?: JobSnapshot | null
 ): ArtifactAction[] {
   const sendAsReference = useArtifactAsReference();
-  const { toolId, setToolId, setValue, setFile, toast, isToolReady } = useWorkspace();
+  const { toolId, setToolId, setValue, setFile, toast, isToolReady, t } = useWorkspace();
 
   return useMemo(() => {
     if (!artifact) return [];
@@ -131,12 +132,14 @@ export function useArtifactActions(
       chain(
         "image.edit",
         "ref_image",
-        toolId === "image.edit" ? "Continuar editando a partir deste" : "Editar esta imagem",
+        toolId === "image.edit"
+          ? t("Keep editing from this one")
+          : t("Edit this image"),
         IconWand,
         "edit"
       );
-      chain("model3d.background", "image", "Remover fundo", IconCutout, "removeBg");
-      chain("model3d.shape", "image", "Imagem para Shape 3D", IconCube, "to3d");
+      chain("model3d.background", "image", t("Remove background"), IconCutout, "removeBg");
+      chain("model3d.shape", "image", t("Image to 3D Shape"), IconCube, "to3d");
     } else if (artifact.type === "model") {
       const storedSource = sourceJob?.values?.source_job;
       const parentId = storedSource ? String(storedSource) : null;
@@ -149,7 +152,7 @@ export function useArtifactActions(
       if (canNativeTexture && sourceJob && isToolReady("model3d.texture")) {
         actions.push({
           id: "texture",
-          label: isShape ? "Texturizar shape" : "Regerar textura",
+          label: isShape ? t("Texture shape") : t("Regenerate texture"),
           icon: IconWand,
           run: () => {
             setToolId("model3d.texture");
@@ -160,7 +163,7 @@ export function useArtifactActions(
               isShape ? sourceJob.id : parentId || sourceJob.id
             );
             setFile("model3d.texture", "mesh", null);
-            toast("Ajuste a seed e clique em Gerar.", "info");
+            toast(t("Adjust the seed and click Generate."), "info");
           },
         });
       }
@@ -175,9 +178,9 @@ export function useArtifactActions(
         "rig.manual",
       ];
       if (sourceToolId && meshSources.includes(sourceToolId)) {
-        // Pós-processamento no rodapé do viewport, junto de Rigar/Animar.
-        chain("mesh.cleanup", "mesh", "Deixar watertight", IconCube, "toCleanup");
-        chain("mesh.lod", "mesh", "Gerar LODs", IconWand, "toLod");
+        // Post-processing in the viewport footer, next to Rig/Animate.
+        chain("mesh.cleanup", "mesh", t("Make watertight"), IconCube, "toCleanup");
+        chain("mesh.lod", "mesh", t("Generate LODs"), IconWand, "toLod");
       }
       if (
         sourceToolId === "model3d.create" ||
@@ -188,26 +191,28 @@ export function useArtifactActions(
         sourceToolId === "animation.retarget" ||
         sourceToolId === "animation.create"
       ) {
-        // GLB cru do TRELLIS: pode ser rigado. GLB do Rig já é o entregável.
-        chain("rig.create", "input", "Rigar esta malha", IconReference, "toRig");
+        // Raw TRELLIS GLB: can be rigged. Rig GLB is already the deliverable.
+        chain("rig.create", "input", t("Rig this mesh"), IconReference, "toRig");
       }
       if (sourceToolId === "rig.create" || sourceToolId === "rig.manual") {
-        chain("animation.create", "target", "Animar este modelo", IconAnimation, "toAnimation");
+        chain("animation.create", "target", t("Animate this model"), IconAnimation, "toAnimation");
       }
       if (sourceToolId === "animation.create") {
         chain(
           "animation.create",
           "target",
-          toolId === "animation.create" ? "Continuar com este modelo" : "Adicionar mais animações",
+          toolId === "animation.create"
+            ? t("Continue with this model")
+            : t("Add more animations"),
           IconAnimation,
           "moreAnimations"
         );
       }
     } else if (artifact.type === "audio" && (sourceToolId === "audio.speak" || sourceToolId === "audio.effect")) {
-      chain("audio.music", "reference_audio", "Usar como referência musical", IconMusic, "toMusic");
+      chain("audio.music", "reference_audio", t("Use as music reference"), IconMusic, "toMusic");
     }
     return actions;
-  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast]);
+  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t]);
 }
 
 interface ReferenceAction {
@@ -274,7 +279,7 @@ interface SingleImageProps {
 }
 
 function SingleImage({ artifact, referenceActions }: SingleImageProps) {
-  const { openLightbox } = useWorkspace();
+  const { openLightbox, t } = useWorkspace();
   return (
     <div className="image-stage">
       <img
@@ -301,7 +306,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
           className="icon-btn"
           href={`${artifact.url}?download=1`}
           download
-          title={`Baixar (${formatSize(artifact.size)})`}
+          title={t("Download ({size})", { size: formatSize(artifact.size) })}
         >
           <IconDownload size={15} />
         </a>
@@ -312,6 +317,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
 
 /** Non-image artifacts rendered as rows (viewers/downloads). */
 export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
+  const { t } = useWorkspace();
   return (
     <div className="audio-list">
       {artifacts.map((artifact) => {
@@ -321,7 +327,7 @@ export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
             <div key={artifact.url} className="audio-list">
               <LazyModel3DViewer url={artifact.url} name={assetName(artifact)} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-                <IconDownload size={14} /> Baixar {assetName(artifact)} ({formatSize(artifact.size)})
+                <IconDownload size={14} /> {t("Download")} {assetName(artifact)} ({formatSize(artifact.size)})
               </a>
             </div>
           );

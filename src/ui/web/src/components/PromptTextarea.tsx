@@ -29,7 +29,7 @@ export function PromptTextarea({
   counter,
 }: PromptTextareaProps) {
   const id = useId();
-  const { formRestoring, localaiReady, toast } = useWorkspace();
+  const { formRestoring, localaiReady, toast, t } = useWorkspace();
   const ref = useRef<HTMLTextAreaElement | null>(null);
   const seqRef = useRef(0);
   const [busy, setBusy] = useState<"translate" | "improve" | null>(null);
@@ -67,10 +67,11 @@ export function PromptTextarea({
       if (result.trim()) onChange(result.trim());
     } catch (error) {
       if (seq !== seqRef.current) return;
+      const detail = error instanceof Error ? error.message : String(error);
       toast(
-        `Falha ao ${kind === "translate" ? "traduzir" : "melhorar"} prompt: ${
-          error instanceof Error ? error.message : String(error)
-        }`,
+        kind === "translate"
+          ? t("Failed to translate prompt: {error}", { error: detail })
+          : t("Failed to improve prompt: {error}", { error: detail }),
         "error"
       );
     } finally {
@@ -79,20 +80,20 @@ export function PromptTextarea({
   };
 
   const missingAiTitle = !localaiReady
-    ? "IA local indisponível — instale em Configurações → Ferramentas"
+    ? t("Local AI unavailable — install it in Settings → Tools")
     : "";
-  const emptyTitle = !text.trim() ? "Digite um prompt primeiro" : "";
+  const emptyTitle = !text.trim() ? t("Type a prompt first") : "";
   const actionsBlocked = disabled || busy !== null || !localaiReady || !text.trim() || !toolId;
   const translateTitle =
     busy === "translate"
-      ? "Traduzindo…"
-      : missingAiTitle || emptyTitle || "Traduzir para inglês";
+      ? t("Translating…")
+      : missingAiTitle || emptyTitle || t("Translate to English");
   const improveTitle =
     busy === "improve"
-      ? "Melhorando prompt…"
+      ? t("Improving prompt…")
       : missingAiTitle ||
         emptyTitle ||
-        "Melhorar prompt (traduz para inglês e aplica as melhores práticas da ferramenta)";
+        t("Improve prompt (translates to English and applies the tool's best practices)");
 
   return (
     <FormField
@@ -114,7 +115,7 @@ export function PromptTextarea({
           onChange={(event) => onChange(event.target.value)}
           spellCheck={false}
         />
-        {showCounter && <span className="prompt-count">{text.length} caracteres</span>}
+        {showCounter && <span className="prompt-count">{t("{count} characters", { count: text.length })}</span>}
         <span className="prompt-actions">
           <button
             type="button"

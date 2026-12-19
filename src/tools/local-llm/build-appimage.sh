@@ -40,7 +40,7 @@ download() {
     elif command -v wget >/dev/null 2>&1; then
         wget -q -c -O "$dest.part" "$url"
     else
-        die "curl ou wget é necessário"
+        die "curl or wget is required"
     fi
     mv "$dest.part" "$dest"
 }
@@ -63,7 +63,7 @@ fetch_llama() {
     download "$LLAMA_URL" "$archive"
     verify_file "$archive" "$LLAMA_SHA256" "$LLAMA_SIZE" || {
         rm -f "$archive"
-        die "checksum/tamanho inválido para $LLAMA_ARCHIVE"
+        die "invalid checksum/size for $LLAMA_ARCHIVE"
     }
     log "[ok] $LLAMA_ARCHIVE"
 }
@@ -78,7 +78,7 @@ fetch_model() {
     download "$MODEL_URL" "$MODEL_PATH"
     verify_file "$MODEL_PATH" "$MODEL_SHA256" "$MODEL_SIZE" || {
         rm -f "$MODEL_PATH"
-        die "checksum/tamanho inválido para $MODEL_NAME"
+        die "invalid checksum/size for $MODEL_NAME"
     }
     log "[ok] $MODEL_NAME"
 }

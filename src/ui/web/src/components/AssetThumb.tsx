@@ -8,7 +8,7 @@ interface ArtifactThumbProps {
   iconSize?: number;
 }
 
-/** Miniatura compartilhada para imagens, modelos (thumbnail do backend) e demais assets. */
+/** Shared thumbnail for images, models (backend thumbnail) and other assets. */
 export function ArtifactThumb({ artifact, thumbnailUrl, iconSize = 20 }: ArtifactThumbProps) {
   if (artifact.type === "image") {
     return <img src={artifact.url} alt={assetName(artifact)} loading="lazy" draggable={false} />;

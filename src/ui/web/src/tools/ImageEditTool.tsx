@@ -8,13 +8,13 @@ import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
 export function ImageEditTool() {
   const tool = useTool("image.edit");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.ref_image} preview label="Imagem original" />
+      <UploadArea toolId={tool.id} field={fields.ref_image} preview label={t("Original image")} />
       <CanvasSourceButton toolId={tool.id} field={fields.ref_image} types={["image"]} />
 
       <PromptTextarea
@@ -25,7 +25,7 @@ export function ImageEditTool() {
         counter
       />
 
-      <FormSection title="Edição">
+      <FormSection title={t("Edit")}>
         <FieldRenderer
           field={fields.strength}
           value={getValue(tool.id, "strength")}

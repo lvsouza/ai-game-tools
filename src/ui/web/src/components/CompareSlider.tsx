@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useWorkspace } from "../state/store";
 
 interface CompareSliderProps {
   beforeUrl: string;
@@ -10,9 +11,12 @@ interface CompareSliderProps {
 export function CompareSlider({
   beforeUrl,
   afterUrl,
-  beforeLabel = "Original",
-  afterLabel = "Resultado",
+  beforeLabel,
+  afterLabel,
 }: CompareSliderProps) {
+  const { t } = useWorkspace();
+  const before = beforeLabel ?? t("Original");
+  const after = afterLabel ?? t("Result");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [ratio, setRatio] = useState(50);
   const [dragging, setDragging] = useState(false);
@@ -53,7 +57,7 @@ export function CompareSlider({
       ref={containerRef}
       onPointerDown={onPointerDown}
       role="slider"
-      aria-label="Comparar antes e depois"
+      aria-label={t("Compare before and after")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(ratio)}
@@ -72,12 +76,12 @@ export function CompareSlider({
         }
       }}
     >
-      <img src={beforeUrl} alt={beforeLabel} draggable={false} />
+      <img src={beforeUrl} alt={before} draggable={false} />
       <div className="compare-after" style={{ clipPath: `inset(0 0 0 ${ratio}%)` }}>
-        <img src={afterUrl} alt={afterLabel} draggable={false} />
+        <img src={afterUrl} alt={after} draggable={false} />
       </div>
-      <span className="compare-label before">{beforeLabel}</span>
-      <span className="compare-label after">{afterLabel}</span>
+      <span className="compare-label before">{before}</span>
+      <span className="compare-label after">{after}</span>
       <div className="compare-handle" style={{ left: `${ratio}%` }} />
     </div>
   );

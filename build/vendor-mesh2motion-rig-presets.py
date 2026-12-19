@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vendoriza os presets de esqueleto (rig manual) do Mesh2Motion (CC0).
+"""Vendor Mesh2Motion skeleton presets (manual rig) (CC0).
 
-Baixa os `skeleton.glb` e imagens de referência do commit fixado e gera
-`src/ui/web/public/rig-presets/catalog.json`.
+Download the `skeleton.glb` files and reference images from the pinned commit
+and generate `src/ui/web/public/rig-presets/catalog.json`.
 """
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "ui" / "web" / "public" / "rig-presets"
 
 RIGS = [
-    {"id": "human", "label": "Humano", "kind": "humanoid", "position_bone": "pelvis"},
-    {"id": "fox", "label": "Raposa / Canino", "kind": "quadruped", "position_bone": "hips"},
-    {"id": "bird", "label": "Pássaro", "kind": "bird", "position_bone": "hips"},
-    {"id": "dragon", "label": "Dragão", "kind": "other", "position_bone": "hips"},
+    {"id": "human", "label": "Human", "kind": "humanoid", "position_bone": "pelvis"},
+    {"id": "fox", "label": "Fox / Canine", "kind": "quadruped", "position_bone": "hips"},
+    {"id": "bird", "label": "Bird", "kind": "bird", "position_bone": "hips"},
+    {"id": "dragon", "label": "Dragon", "kind": "other", "position_bone": "hips"},
     {"id": "kaiju", "label": "Kaiju", "kind": "quadruped", "position_bone": "hips"},
-    {"id": "spider", "label": "Aranha", "kind": "other", "position_bone": "hips"},
-    {"id": "snake", "label": "Cobra", "kind": "other", "position_bone": "head"},
-    {"id": "shark", "label": "Peixe / Tubarão", "kind": "other", "position_bone": "pelvis"},
-    {"id": "horse", "label": "Cavalo", "kind": "quadruped", "position_bone": "hips"},
+    {"id": "spider", "label": "Spider", "kind": "other", "position_bone": "hips"},
+    {"id": "snake", "label": "Snake", "kind": "other", "position_bone": "head"},
+    {"id": "shark", "label": "Fish / Shark", "kind": "other", "position_bone": "pelvis"},
+    {"id": "horse", "label": "Horse", "kind": "quadruped", "position_bone": "hips"},
 ]
 
 
@@ -60,12 +60,12 @@ def main() -> int:
         ]:
             if args.verify:
                 if not target.is_file():
-                    print(f"FALTA: {rel}")
+                    print(f"MISSING: {rel}")
                     missing += 1
                 continue
             if args.force or not target.is_file():
                 fetch(url, target)
-                print(f"baixado: {rel}")
+                print(f"downloaded: {rel}")
         entries.append({
             **rig,
             "skeleton": f"/rig-presets/{rid}/skeleton.glb",

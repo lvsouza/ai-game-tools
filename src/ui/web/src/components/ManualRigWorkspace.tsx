@@ -28,7 +28,7 @@ import {
 
 export function ManualRigWorkspace() {
   const state = useManualRigState();
-  const { getFile, viewerPrefs, setViewerPref } = useWorkspace();
+  const { getFile, viewerPrefs, setViewerPref, t } = useWorkspace();
   const modelInputUrl = getFile("rig.manual", "model")?.blobUrl;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -78,7 +78,11 @@ export function ManualRigWorkspace() {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch (error) {
-      setWebglError(`WebGL indisponível: ${error instanceof Error ? error.message : ""}`);
+      setWebglError(
+        t("WebGL unavailable: {error}", {
+          error: error instanceof Error ? error.message : "",
+        })
+      );
       return;
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -361,11 +365,11 @@ export function ManualRigWorkspace() {
           onReset={frameScene}
         />
         <ViewerControlRail>
-          <RailButton title="Enquadrar cena" onClick={frameScene}>
+          <RailButton title={t("Frame scene")} onClick={frameScene}>
             <IconFrame />
           </RailButton>
           <RailButton
-            title="Rotação automática"
+            title={t("Auto rotate")}
             active={viewerPrefs.auto_rotate}
             onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
           >
@@ -373,14 +377,14 @@ export function ManualRigWorkspace() {
           </RailButton>
           <RailDivider />
           <RailButton
-            title="Texturizado"
+            title={t("Textured")}
             active={viewerPrefs.shading === "textured"}
             onClick={() => setViewerPref("shading", "textured")}
           >
             <RailGlyph>Tx</RailGlyph>
           </RailButton>
           <RailButton
-            title="Clay / neutro"
+            title={t("Clay / neutral")}
             active={viewerPrefs.shading === "clay"}
             onClick={() => setViewerPref("shading", "clay")}
           >
@@ -394,14 +398,20 @@ export function ManualRigWorkspace() {
             <IconCube size={14} />
           </RailButton>
           <RailButton
-            title="Grade"
+            title={t("Grid")}
             active={viewerPrefs.grid}
             onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
           >
             <IconGrid />
           </RailButton>
           <RailButton
-            title={`Iluminação: ${{ studio: "Estúdio", neutral: "Neutro", contrast: "Contraste" }[viewerPrefs.lighting]}`}
+            title={t("Lighting: {mode}", {
+              mode: {
+                studio: t("Studio"),
+                neutral: t("Neutral"),
+                contrast: t("Contrast"),
+              }[viewerPrefs.lighting],
+            })}
             onClick={() => {
               const order = ["studio", "neutral", "contrast"] as const;
               const next = order[(order.indexOf(viewerPrefs.lighting) + 1) % order.length];
@@ -414,21 +424,21 @@ export function ManualRigWorkspace() {
             <>
               <RailDivider />
               <RailButton
-                title="Arrastar na malha"
+                title={t("Drag on the mesh")}
                 active={state.editMode === "drag"}
                 onClick={() => manualRigEngine.setEditMode("drag")}
               >
                 <RailGlyph>Dr</RailGlyph>
               </RailButton>
               <RailButton
-                title="Gizmo de transformação"
+                title={t("Transform gizmo")}
                 active={state.editMode === "gizmo"}
                 onClick={() => manualRigEngine.setEditMode("gizmo")}
               >
                 <RailGlyph>Gz</RailGlyph>
               </RailButton>
               <RailButton
-                title="Mover modelo"
+                title={t("Move model")}
                 active={state.editMode === "model"}
                 onClick={() => manualRigEngine.setEditMode("model")}
               >
@@ -442,27 +452,27 @@ export function ManualRigWorkspace() {
         <div className="anim-loading-overlay">
           <AssetLoadingStage
             toolId="rig.manual"
-            label="Rig manual"
-            message={state.message || "Carregando…"}
+            label={t("Manual rig")}
+            message={state.message || t("Loading…")}
             status="running"
             inputs={{ modelUrl: modelInputUrl }}
           />
         </div>
       )}
       {state.modelLoaded && !state.skeletonLoaded && (
-        <div className="anim-overlay"><p>Escolha um preset de esqueleto à esquerda.</p></div>
+        <div className="anim-overlay"><p>{t("Choose a skeleton preset on the left.")}</p></div>
       )}
       {state.previewClipId && (
         <div className="anim-timeline">
           <button
             type="button"
             className="icon-btn anim-play"
-            title="Parar preview"
+            title={t("Stop preview")}
             onClick={() => manualRigEngine.stopPreview()}
           >
             <IconPause size={16} />
           </button>
-          <span className="anim-active">Pré-visualizando clipe</span>
+          <span className="anim-active">{t("Previewing clip")}</span>
         </div>
       )}
     </div>

@@ -1,16 +1,16 @@
-# aigametools - desenvolvimento da UI/servers em tempo real.
+# aigametools - real-time UI/server development.
 #
-#   ./build-container.sh --dev        # build + subir (HMR em :7860)
-#   ./build-container.sh --dev-logs   # acompanhar logs
-#   ./build-container.sh --dev-down   # derrubar
+#   ./build-container.sh --dev        # build + start (HMR on :7860)
+#   ./build-container.sh --dev-logs   # follow logs
+#   ./build-container.sh --dev-down   # tear down
 #
-# NVIDIA: remova `devices`/`group_add` do serviço backend e use
+# NVIDIA: remove `devices`/`group_add` from the backend service and use
 #   deploy:
 #     resources:
 #       reservations:
 #         devices:
 #           - { driver: nvidia, count: all, capabilities: [gpu] }
-# (requer nvidia-container-toolkit).
+# (requires nvidia-container-toolkit).
 #
 name: aigametools-dev
 
@@ -23,7 +23,7 @@ services:
     restart: unless-stopped
     working_dir: /opt/aigametools/ui
     environment:
-      # mesmas envs do Dockerfile de produção
+      # same envs as the production Dockerfile
       AIGAMETOOLS_HOME: /opt/aigametools
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
       AIGAMETOOLS_RUNTIMES_DIR: /data/state/runtimes
@@ -34,17 +34,17 @@ services:
       AIGAMETOOLS_UI_PYTHON: /usr/bin/python3
       AIGAMETOOLS_FETCH_ON_JOB: "0"
       AIGAMETOOLS_INSTALL_ASSETS: /opt/aigametools/cli/installers
-      # geração REAL: runtimes e pesos são baixados pela UI
-      # (Configurações → Ferramentas) no volume /data/state.
+      # REAL generation: runtimes and weights are downloaded by the UI
+      # (Settings → Tools) into the /data/state volume.
       AIGAMETOOLS_UI_MOCK: "0"
-      # Não definir HSA_OVERRIDE_GFX_VERSION: cada wrapper exporta o próprio
-      # GPU_ARCH/PYTORCH_ROCM_ARCH para o alvo do runtime instalado.
+      # Do not set HSA_OVERRIDE_GFX_VERSION: each wrapper exports its own
+      # GPU_ARCH/PYTORCH_ROCM_ARCH for the installed runtime target.
     devices:
       # GPU: ROCm (/dev/kfd) + Vulkan (/dev/dri/renderD*)
       - /dev/kfd:/dev/kfd
       - /dev/dri:/dev/dri
     group_add:
-      # GIDs de video/render do host (conferir com: getent group video render)
+      # host video/render GIDs (check with: getent group video render)
       - "39"
       - "105"
     shm_size: 2g
@@ -72,9 +72,9 @@ services:
       VITE_BACKEND_URL: http://backend:7861
     volumes:
       - ./src/ui/web:/opt/aigametools/ui/web
-      # dist compartilhado com o backend/AppImage (npm run build grava aqui)
+      # dist shared with the backend/AppImage (npm run build writes here)
       - ./src/ui/dist:/opt/aigametools/ui/dist
-      # node_modules isolado do host: o volume ganha um npm ci no 1º boot
+      # node_modules isolated from the host: the volume gets an npm ci on first boot
       - aigametools-dev-node-modules:/opt/aigametools/ui/web/node_modules
     ports:
       - "7860:7860"

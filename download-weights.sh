@@ -15,27 +15,27 @@ DOCKER_ARGS=()
 
 usage() {
   cat <<'EOF'
-Uso: ./download-weights.sh [opções] [-- opções do download_weights.py]
+Usage: ./download-weights.sh [options] [-- download_weights.py options]
 
-Opções do wrapper:
-  --rebuild            rebuild da imagem aigametools-downloader
-  --image TAG          imagem do downloader (default: aigametools-downloader:latest)
-  -h, --help           esta ajuda
+Wrapper options:
+  --rebuild            rebuild the aigametools-downloader image
+  --image TAG          downloader image (default: aigametools-downloader:latest)
+  -h, --help           this help
 
-Opções repassadas ao download_weights.py:
-  --all                baixar todas as ferramentas
-  --only LIST          ferramentas separadas por vírgula (ace,moss,skin,trellis,flux,piper,localai)
-  --force              forçar re-download
-  --dry-run            mostrar plano sem baixar
-  --verify             somente verificar arquivos existentes
-  --json               relatório final em JSON
+Options passed through to download_weights.py:
+  --all                download all tools
+  --only LIST          comma-separated tools (ace,moss,skin,trellis,flux,piper,localai)
+  --force              force re-download
+  --dry-run            show the plan without downloading
+  --verify             only verify existing files
+  --json               final report as JSON
 EOF
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --rebuild) REBUILD=1; shift ;;
-    --image) [ $# -ge 2 ] || { echo "error: --image exige valor" >&2; exit 2; }; IMAGE="$2"; shift 2 ;;
+    --image) [ $# -ge 2 ] || { echo "error: --image requires a value" >&2; exit 2; }; IMAGE="$2"; shift 2 ;;
     --image=*) IMAGE="${1#*=}"; shift ;;
     -h|--help) usage; exit 0 ;;
     --) shift; DOCKER_ARGS+=("$@"); break ;;
@@ -43,7 +43,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-command -v docker >/dev/null 2>&1 || { echo "error: docker não encontrado" >&2; exit 1; }
+command -v docker >/dev/null 2>&1 || { echo "error: docker not found" >&2; exit 1; }
 
 mkdir -p "$ROOT_DIR/.build-aigametools/container-home" \
          "$ROOT_DIR/.build-aigametools/tmp" \
@@ -52,12 +52,12 @@ mkdir -p "$ROOT_DIR/.build-aigametools/container-home" \
          "$ROOT_DIR/.build-aigametools/markers"
 
 if [ "$REBUILD" = "1" ] || ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
-  printf '\n==> build da imagem do downloader\n'
+  printf '\n==> building the downloader image\n'
   docker build -f "$ROOT_DIR/Dockerfile.download" -t "$IMAGE" "$ROOT_DIR"
 fi
 
-printf '\n==> downloads (imagem %s)\n' "$IMAGE"
-printf '  projeto: %s\n' "$ROOT_DIR"
+printf '\n==> downloads (image %s)\n' "$IMAGE"
+printf '  project: %s\n' "$ROOT_DIR"
 printf '  logs:    %s\n\n' "$ROOT_DIR/.build-aigametools/logs"
 
 exec docker run --rm \

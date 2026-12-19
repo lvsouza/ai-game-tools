@@ -19,10 +19,10 @@ if [ -x "$PREFIX/bin/rocm-sdk" ] && [ -d "$PREFIX/lib/python3.12/site-packages/_
   "$PREFIX/bin/rocm-sdk" init || true
 fi
 
-log "removendo a UI web Gradio (substituída por aigametools ui)"
+log "removing the Gradio web UI (replaced by aigametools ui)"
 "$PY" -m pip uninstall -y gradio gradio_client >/dev/null 2>&1 || true
 if "$PY" -c 'import gradio' >/dev/null 2>&1; then
-  die "gradio ainda está instalado no prefixo"
+  die "gradio is still installed in the prefix"
 fi
 
 log "validando imports"

@@ -4,7 +4,7 @@
  "categories": [
   {
    "id": "audio",
-   "label": "Áudio",
+   "label": "Audio",
    "tools": [
     "audio.speak",
     "audio.music",
@@ -13,7 +13,7 @@
   },
   {
    "id": "image",
-   "label": "Imagem",
+   "label": "Image",
    "tools": [
     "image.create",
     "image.edit",
@@ -31,7 +31,7 @@
   },
   {
    "id": "mesh",
-   "label": "Malha",
+   "label": "Mesh",
    "tools": [
     "mesh.cleanup",
     "mesh.lod"
@@ -47,7 +47,7 @@
   },
   {
    "id": "animation",
-   "label": "Animação",
+   "label": "Animation",
    "tools": [
     "animation.create",
     "animation.retarget"
@@ -56,9 +56,9 @@
  ],
  "tools": {
   "audio.speak": {
-   "label": "Fala",
+   "label": "Speech",
    "category": "audio",
-   "description": "Texto em áudio WAV usando Piper. Funciona em CPU.",
+   "description": "Text to WAV audio using Piper. Works on CPU.",
    "command": [
     "audio",
     "speak"
@@ -77,22 +77,22 @@
    "fields": [
     {
      "name": "text",
-     "label": "Texto",
-     "type": "textarea",
-     "arg": "--text",
-     "required": true,
-     "placeholder": "Olá, tudo bem?",
+      "label": "Text",
+      "type": "textarea",
+      "arg": "--text",
+      "required": true,
+      "placeholder": "Hello, how are you?",
      "group": "primary"
     },
     {
      "name": "language",
-     "label": "Idioma do texto",
+      "label": "Text language",
      "type": "text",
      "arg": "--language",
      "default": "pt",
      "placeholder": "pt, pt_BR, en",
      "group": "primary",
-     "tooltip": "Código BCP-47 do texto (pt, pt_BR, en…). A voz padrão é escolhida pelo idioma.",
+      "tooltip": "BCP-47 code of the text (pt, pt_BR, en…). The default voice is chosen by the language.",
      "datalist": [
       "pt",
       "pt_BR",
@@ -108,12 +108,12 @@
     },
     {
      "name": "voice",
-     "label": "Voz",
+      "label": "Voice",
      "type": "text",
      "arg": "--voice",
      "placeholder": "pt_BR-cadu-medium",
      "group": "primary",
-     "tooltip": "Voz do catálogo Piper; vazio = automática pelo idioma. Veja também: aigametools audio voices.",
+      "tooltip": "Piper catalog voice; empty = automatic by language. See also: aigametools audio voices.",
      "datalist": [
       "pt_BR-cadu-medium",
       "en_US-hfc_female-medium"
@@ -121,42 +121,42 @@
     },
     {
      "name": "length_scale",
-     "label": "Velocidade",
+      "label": "Speed",
      "type": "number",
      "arg": "--length-scale",
      "default": 1.0,
      "min": 0.25,
      "max": 4.0,
      "step": 0.05,
-     "help": "1.0 = normal; valores maiores deixam mais lento.",
-     "group": "primary",
-     "tooltip": "Velocidade da fala. 1,0 = normal; maior que 1 deixa mais lento."
+      "help": "1.0 = normal; higher values make it slower.",
+      "group": "primary",
+      "tooltip": "Speech speed. 1.0 = normal; greater than 1 makes it slower."
     },
     {
      "name": "noise_scale",
-     "label": "Variação da pronúncia",
+      "label": "Pronunciation variation",
      "type": "number",
      "arg": "--noise-scale",
      "min": 0,
      "max": 2,
      "step": 0.05,
      "group": "advanced",
-     "tooltip": "Variabilidade do timbre entre falas: baixo = mais estável, alto = mais expressivo."
+      "tooltip": "Timbre variability between utterances: low = more stable, high = more expressive."
     },
     {
      "name": "noise_w",
-     "label": "Variação de ritmo",
+      "label": "Rhythm variation",
      "type": "number",
      "arg": "--noise-w",
      "min": 0,
      "max": 2,
      "step": 0.05,
      "group": "advanced",
-     "tooltip": "Variação do ritmo dos fonemas: alto = durações menos previsíveis."
+      "tooltip": "Variation in phoneme timing: high = less predictable durations."
     },
     {
      "name": "sentence_silence",
-     "label": "Silêncio entre frases (s)",
+      "label": "Silence between sentences (s)",
      "type": "number",
      "arg": "--sentence-silence",
      "min": 0,
@@ -167,8 +167,8 @@
    ],
    "ui": {
     "icon": "speak",
-    "tagline": "Converte texto em fala natural com vozes Piper.",
-    "generateAgain": "outro",
+     "tagline": "Converts text into natural speech with Piper voices.",
+    "generateAgain": "another",
     "source": {
      "label": "Piper",
      "url": "https://github.com/rhasspy/piper"
@@ -176,9 +176,9 @@
    }
   },
   "audio.music": {
-   "label": "Música",
+   "label": "Music",
    "category": "audio",
-   "description": "Texto/letra para música com ACE-Step. CPU; faixas longas podem demorar.",
+   "description": "Text/lyrics to music with ACE-Step. CPU; long tracks may take a while.",
    "command": [
     "audio",
     "music"
@@ -218,16 +218,16 @@
    "fields": [
     {
      "name": "prompt",
-     "label": "Prompt / descrição",
+      "label": "Prompt / description",
      "type": "textarea",
      "arg": "--prompt",
      "required": true,
-     "placeholder": "rock instrumental, guitarra limpa, bateria forte",
+      "placeholder": "instrumental rock, clean guitar, heavy drums",
      "group": "primary"
     },
     {
      "name": "lyrics",
-     "label": "Letra (opcional)",
+      "label": "Lyrics (optional)",
      "type": "textarea",
      "arg": "--lyrics",
      "placeholder": "[verse]\n...",
@@ -235,7 +235,7 @@
     },
     {
      "name": "duration",
-     "label": "Duração (s)",
+     "label": "Duration (s)",
      "type": "number",
      "arg": "--duration",
      "default": 120,
@@ -250,7 +250,7 @@
      "type": "checkbox",
      "arg": "--instrumental",
      "group": "primary",
-     "tooltip": "Gera música sem voz; a letra (lyrics) é ignorada neste caso."
+      "tooltip": "Generates music without vocals; lyrics are ignored in this case."
     },
     {
      "name": "bpm",
@@ -260,11 +260,11 @@
      "min": 30,
      "max": 300,
      "group": "advanced",
-     "tooltip": "Andamento em batidas por minuto (30–300)."
+      "tooltip": "Tempo in beats per minute (30–300)."
     },
     {
      "name": "keyscale",
-     "label": "Tonalidade",
+      "label": "Key",
      "type": "text",
      "arg": "--keyscale",
      "placeholder": "C major",
@@ -286,7 +286,7 @@
     },
     {
      "name": "timesignature",
-     "label": "Compasso",
+      "label": "Time signature",
      "type": "text",
      "arg": "--timesignature",
      "placeholder": "4/4",
@@ -303,7 +303,7 @@
     },
     {
      "name": "format",
-     "label": "Formato do arquivo",
+      "label": "File format",
      "type": "select",
      "arg": "--format",
      "options": [
@@ -327,7 +327,7 @@
     },
     {
      "name": "count",
-     "label": "Quantidade de variações",
+      "label": "Number of variations",
      "type": "integer",
      "arg": "--count",
      "default": 1,
@@ -337,27 +337,27 @@
     },
     {
      "name": "seed",
-     "label": "Semente (seed)",
+      "label": "Seed",
      "type": "integer",
      "arg": "--seed",
      "default": -1,
      "group": "advanced",
-     "tooltip": "Fixa a aleatoriedade para reproduzir o mesmo resultado; vazio = aleatória."
+      "tooltip": "Fixes randomness to reproduce the same result; empty = random."
     },
     {
      "name": "steps",
-     "label": "Passos de difusão",
+     "label": "Diffusion steps",
      "type": "integer",
      "arg": "--steps",
      "min": 1,
      "max": 200,
-     "help": "Vazio usa o padrão do modelo.",
-     "group": "advanced",
-     "tooltip": "Quantos passos o modelo de difusão roda; vazio usa o padrão do modelo escolhido."
+      "help": "Empty uses the model default.",
+      "group": "advanced",
+      "tooltip": "How many steps the diffusion model runs; empty uses the default of the chosen model."
     },
     {
      "name": "model",
-     "label": "Modelo de difusão",
+      "label": "Diffusion model",
      "type": "select",
      "arg": "--model",
      "options": [
@@ -365,15 +365,15 @@
       "acestep-v15-base"
      ],
      "group": "advanced",
-     "tooltip": "turbo = geração rápida; base = mais qualidade com mais passos.",
-     "optionLabels": {
-      "acestep-v15-turbo": "Turbo (rápido)",
-      "acestep-v15-base": "Base (qualidade)"
-     }
+      "tooltip": "turbo = fast generation; base = more quality with more steps.",
+      "optionLabels": {
+       "acestep-v15-turbo": "Turbo (fast)",
+       "acestep-v15-base": "Base (quality)"
+      }
     },
     {
      "name": "lm",
-     "label": "Modelo de linguagem (LM)",
+      "label": "Language model (LM)",
      "type": "select",
      "arg": "--lm",
      "options": [
@@ -381,71 +381,71 @@
       "acestep-5Hz-lm-1.7B"
      ],
      "group": "advanced",
-     "tooltip": "Modelo de linguagem que escreve caption/letra/metadados no modo simples.",
-     "optionLabels": {
-      "acestep-5Hz-lm-0.6B": "Leve (0.6B)",
-      "acestep-5Hz-lm-1.7B": "Completo (1.7B)"
-     }
+      "tooltip": "Language model that writes caption/lyrics/metadata in simple mode.",
+      "optionLabels": {
+       "acestep-5Hz-lm-0.6B": "Light (0.6B)",
+       "acestep-5Hz-lm-1.7B": "Full (1.7B)"
+      }
     },
     {
      "name": "no_lm",
-     "label": "Desativar o LM",
+      "label": "Disable the LM",
      "type": "checkbox",
      "arg": "--no-lm",
      "group": "advanced",
-     "tooltip": "Desativa o modelo de linguagem nesta geração (usa só prompt/letra)."
+      "tooltip": "Disables the language model for this generation (uses only prompt/lyrics)."
     },
     {
      "name": "sample_query",
-     "label": "Instrução ao LM",
+      "label": "LM instruction",
      "type": "text",
      "arg": "--sample-query",
-     "help": "Modo simples: o LM escreve caption/letra/metadados.",
-     "group": "advanced",
-     "tooltip": "Pedido em linguagem natural para o LM (ex.: 'música épica de batalha com coro')."
+      "help": "Simple mode: the LM writes caption/lyrics/metadata.",
+      "group": "advanced",
+      "tooltip": "Natural-language request for the LM (e.g. 'epic battle music with choir')."
     },
     {
      "name": "format_input",
-     "label": "LM melhora prompt/letra",
+      "label": "LM improves prompt/lyrics",
      "type": "checkbox",
      "arg": "--format-input",
      "group": "advanced",
-     "tooltip": "O LM reformula o prompt e a letra antes de gerar."
+      "tooltip": "The LM rewrites the prompt and lyrics before generating."
     },
     {
      "name": "reference_audio",
-     "label": "Áudio de referência",
+      "label": "Reference audio",
      "type": "file",
      "arg": "--reference-audio",
      "accept": "audio/*",
      "group": "primary",
-     "tooltip": "Áudio que guia estilo/ritmo da composição (envie de Falar/SFX ou arraste de Assets)."
+      "tooltip": "Audio that guides the style/rhythm of the composition (send from Speech/SFX or drag from Assets)."
     },
     {
      "name": "lora",
-     "label": "LoRA (ajuste fino)",
+      "label": "LoRA (fine-tune)",
      "type": "file",
      "arg": "--lora",
      "accept": ".safetensors,.pt,.bin",
      "group": "advanced",
-     "tooltip": "Checkpoint LoRA/LoKr opcional (.safetensors/.pt/.bin)."
+      "tooltip": "Optional LoRA/LoKr checkpoint (.safetensors/.pt/.bin)."
     },
     {
      "name": "lora_scale",
-     "label": "Intensidade do LoRA",
+      "label": "LoRA strength",
      "type": "number",
      "arg": "--lora-scale",
      "min": 0,
      "max": 1,
      "step": 0.05,
      "group": "advanced",
-     "tooltip": "0 a 1: quanto o LoRA influencia o resultado."
+      "tooltip": "0 to 1: how much the LoRA influences the result."
     }
    ],
    "ui": {
     "icon": "music",
-    "tagline": "Gera músicas a partir de descrição ou letra com ACE-Step.",
-    "generateAgain": "outra",
+    "tagline": "Generates music from a description or lyrics with ACE-Step.",
+    "generateAgain": "another",
     "source": {
      "label": "ACE-Step 1.5",
      "url": "https://github.com/ACE-Music/ACE-Step-1.5"
@@ -453,9 +453,9 @@
    }
   },
   "audio.effect": {
-   "label": "Efeito sonoro",
+   "label": "Sound effect",
    "category": "audio",
-   "description": "Efeitos sonoros com MOSS SoundEffect. Prompts em inglês ou chinês. GPU (ROCm/CUDA).",
+   "description": "Sound effects with MOSS SoundEffect. Prompts in English or Chinese. GPU (ROCm/CUDA).",
    "command": [
     "audio",
     "effect"
@@ -474,7 +474,7 @@
    "fields": [
     {
      "name": "prompt",
-     "label": "Descrição do efeito",
+      "label": "Effect description",
      "type": "textarea",
      "positional": true,
      "required": true,
@@ -483,7 +483,7 @@
     },
     {
      "name": "seconds",
-     "label": "Duração (s)",
+     "label": "Duration (s)",
      "type": "number",
      "arg": "--seconds",
      "default": 10,
@@ -494,18 +494,18 @@
     },
     {
      "name": "steps",
-     "label": "Passos de difusão",
+     "label": "Diffusion steps",
      "type": "integer",
      "arg": "--steps",
      "default": 100,
      "min": 10,
      "max": 150,
      "group": "advanced",
-     "tooltip": "Passos de difusão; mais passos = efeito mais detalhado."
+      "tooltip": "Diffusion steps; more steps = more detailed effect."
     },
     {
      "name": "cfg_scale",
-     "label": "Fidelidade ao prompt (CFG)",
+      "label": "Prompt fidelity (CFG)",
      "type": "number",
      "arg": "--cfg-scale",
      "default": 4.0,
@@ -513,11 +513,11 @@
      "max": 8,
      "step": 0.1,
      "group": "advanced",
-     "tooltip": "Quanto o resultado segue o prompt (1–8). Valores altos ficam mais literais."
+      "tooltip": "How closely the result follows the prompt (1–8). Higher values are more literal."
     },
     {
      "name": "sigma_shift",
-     "label": "Desvio de ruído (sigma shift)",
+      "label": "Noise shift (sigma shift)",
      "type": "number",
      "arg": "--sigma-shift",
      "default": 5.0,
@@ -525,7 +525,7 @@
      "max": 10,
      "step": 0.1,
      "group": "advanced",
-     "tooltip": "Curva de ruído do sampler: desloca onde o ruído é removido."
+      "tooltip": "Sampler noise curve: shifts where noise is removed."
     },
     {
      "name": "seed",
@@ -537,27 +537,27 @@
     },
     {
      "name": "negative_prompt",
-     "label": "Prompt negativo",
+      "label": "Negative prompt",
      "type": "text",
      "arg": "--negative-prompt",
      "placeholder": "music, speech, hiss",
      "group": "advanced",
-     "tooltip": "O que evitar no efeito (ex.: music, speech, hiss)."
+      "tooltip": "What to avoid in the effect (e.g. music, speech, hiss)."
     },
     {
      "name": "max_inference_seconds",
-     "label": "Janela de inferência (s)",
+      "label": "Inference window (s)",
      "type": "integer",
      "arg": "--max-inference-seconds",
      "default": 30,
      "min": 1,
      "max": 30,
      "group": "advanced",
-     "tooltip": "Tempo máximo por janela de inferência; protege a fila de travar."
+      "tooltip": "Maximum time per inference window; keeps the queue from stalling."
     },
     {
      "name": "device",
-     "label": "Dispositivo",
+     "label": "Device",
      "type": "select",
      "arg": "--device",
      "options": [
@@ -566,7 +566,7 @@
      ],
      "default": "cuda",
      "group": "advanced",
-     "tooltip": "cuda = GPU (ROCm/CUDA, rápido); cpu = mais lento e estável.",
+      "tooltip": "cuda = GPU (ROCm/CUDA, fast); cpu = slower and stable.",
      "optionLabels": {
       "cuda": "GPU (ROCm/CUDA)",
       "cpu": "CPU"
@@ -574,7 +574,7 @@
     },
     {
      "name": "dtype",
-     "label": "Precisão (dtype)",
+      "label": "Precision (dtype)",
      "type": "select",
      "arg": "--dtype",
      "options": [
@@ -584,18 +584,18 @@
      ],
      "default": "bfloat16",
      "group": "advanced",
-     "tooltip": "bfloat16 é recomendado em RDNA3; float32 é o mais estável.",
-     "optionLabels": {
-      "bfloat16": "bfloat16 (recomendado)",
-      "float16": "float16",
-      "float32": "float32 (estável)"
-     }
+      "tooltip": "bfloat16 is recommended on RDNA3; float32 is the most stable.",
+      "optionLabels": {
+       "bfloat16": "bfloat16 (recommended)",
+       "float16": "float16",
+       "float32": "float32 (stable)"
+      }
     }
    ],
    "ui": {
     "icon": "sfx",
-    "tagline": "Cria efeitos sonoros a partir de uma descrição textual.",
-    "generateAgain": "outro",
+    "tagline": "Creates sound effects from a text description.",
+    "generateAgain": "another",
     "source": {
      "label": "MOSS SoundEffect",
      "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
@@ -603,9 +603,9 @@
    }
   },
   "image.create": {
-   "label": "Criação de imagem",
+   "label": "Image creation",
    "category": "image",
-   "description": "Texto para imagem com FLUX.2 Klein 4B (Vulkan).",
+   "description": "Text to image with FLUX.2 Klein 4B (Vulkan).",
    "command": [
     "image",
     "create"
@@ -633,14 +633,14 @@
     },
     {
      "name": "negative",
-     "label": "Prompt negativo (o que evitar)",
+     "label": "Negative prompt (what to avoid)",
      "type": "textarea",
      "arg": "--negative",
      "group": "primary"
     },
     {
      "name": "preset",
-     "label": "Estilo (preset)",
+     "label": "Style (preset)",
      "type": "select",
      "arg": "--preset",
      "options": [
@@ -653,20 +653,20 @@
       "edit"
      ],
      "group": "primary",
-     "tooltip": "Atalho que ajusta passos/CFG/proporção de uma vez.",
-     "optionLabels": {
-      "standard": "Padrão",
-      "fast": "Rápido",
-      "quality": "Qualidade",
-      "print": "Impressão",
-      "portrait": "Retrato",
-      "landscape": "Paisagem",
-      "edit": "Edição"
-     }
+      "tooltip": "Shortcut that adjusts steps/CFG/aspect at once.",
+      "optionLabels": {
+       "standard": "Standard",
+       "fast": "Fast",
+       "quality": "Quality",
+       "print": "Print",
+       "portrait": "Portrait",
+       "landscape": "Landscape",
+       "edit": "Edit"
+      }
     },
     {
      "name": "profile",
-     "label": "Perfil do modelo",
+     "label": "Model profile",
      "type": "select",
      "arg": "--profile",
      "options": [
@@ -674,15 +674,15 @@
       "base"
      ],
      "group": "advanced",
-     "tooltip": "distilled = 4 passos rápidos (CFG 1,0); base = mais passos e CFG clássico.",
+      "tooltip": "distilled = 4 fast steps (CFG 1.0); base = more steps and classic CFG.",
      "optionLabels": {
-      "distilled": "Destilado (rápido)",
-      "base": "Base (qualidade)"
+      "distilled": "Distilled (fast)",
+      "base": "Base (quality)"
      }
     },
     {
      "name": "aspect",
-     "label": "Proporção",
+      "label": "Aspect ratio",
      "type": "select",
      "arg": "--aspect",
      "options": [
@@ -693,11 +693,11 @@
       "16:9"
      ],
      "group": "primary",
-     "tooltip": "Proporção da imagem; largura/altura reais ficam nos campos avançados."
+      "tooltip": "Image aspect ratio; actual width/height are in the advanced fields."
     },
     {
      "name": "width",
-     "label": "Largura",
+     "label": "Width",
      "type": "integer",
      "arg": "--width",
      "min": 256,
@@ -719,7 +719,7 @@
     },
     {
      "name": "height",
-     "label": "Altura",
+     "label": "Height",
      "type": "integer",
      "arg": "--height",
      "min": 256,
@@ -747,7 +747,7 @@
      "min": 1,
      "max": 100,
      "group": "advanced",
-     "tooltip": "Passos de difusão; o preset já escolhe um bom valor."
+      "tooltip": "Diffusion steps; the preset already picks a good value."
     },
     {
      "name": "cfg",
@@ -758,7 +758,7 @@
      "max": 20,
      "step": 0.1,
      "group": "advanced",
-     "tooltip": "Fidelidade ao prompt (0–20). distilled pede CFG 1,0."
+      "tooltip": "Prompt fidelity (0–20). distilled expects CFG 1.0."
     },
     {
      "name": "seed",
@@ -767,18 +767,18 @@
      "arg": "--seed",
      "default": 42,
      "group": "advanced",
-     "tooltip": "Fixa a aleatoriedade; vazio = aleatória a cada geração."
+      "tooltip": "Fixes randomness; empty = random on each generation."
     },
     {
      "name": "batch",
-     "label": "Quantidade de imagens",
+      "label": "Number of images",
      "type": "integer",
      "arg": "--batch",
      "default": 1,
      "min": 1,
      "max": 16,
      "group": "primary",
-     "tooltip": "Quantas variações gerar em um job."
+      "tooltip": "How many variations to generate in one job."
     },
     {
      "name": "sampler",
@@ -795,8 +795,8 @@
       "lcm",
       "res_multistep"
      ],
-     "placeholder": "padrão do preset",
-     "tooltip": "Algoritmo de amostragem do ruído. O preset já escolhe um bom par sampler/scheduler.",
+     "placeholder": "preset default",
+     "tooltip": "Noise sampling algorithm. The preset already picks a good sampler/scheduler pair.",
      "group": "advanced"
     },
     {
@@ -819,8 +819,8 @@
       "bong_tangent",
       "ltx2"
      ],
-     "placeholder": "padrão do preset",
-     "tooltip": "Curva de ruído (sigma) usada junto do sampler.",
+     "placeholder": "preset default",
+     "tooltip": "Noise curve (sigma) used with the sampler.",
      "group": "advanced"
     },
     {
@@ -831,16 +831,16 @@
      "min": 0,
      "max": 30,
      "step": 0.5,
-     "tooltip": "Orientação extra do FLUX.2 — só ajuste se souber o que está fazendo; o preset resolve.",
+     "tooltip": "Extra FLUX.2 guidance — only adjust if you know what you're doing; the preset handles it.",
      "group": "advanced"
     },
     {
      "name": "sigmas",
-     "label": "Sigmas (avançado)",
+     "label": "Sigmas (advanced)",
      "type": "text",
      "arg": "--sigmas",
-     "placeholder": "lista customizada",
-     "tooltip": "Curva customizada de sigmas separada por vírgulas. Deixe vazio.",
+     "placeholder": "custom list",
+     "tooltip": "Custom comma-separated sigmas curve. Leave empty.",
      "group": "advanced"
     },
     {
@@ -848,7 +848,7 @@
      "label": "Clip skip",
      "type": "integer",
      "arg": "--clip-skip",
-     "tooltip": "Pula camadas do encoder de texto (legado de SD1.5; FLUX normalmente não precisa).",
+     "tooltip": "Skips text encoder layers (SD1.5 legacy; FLUX usually doesn't need it).",
      "group": "advanced"
     },
     {
@@ -859,7 +859,7 @@
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Ruído extra de alguns samplers (dpm++2s_a, res_multistep…).",
+     "tooltip": "Extra noise for some samplers (dpm++2s_a, res_multistep…).",
      "group": "advanced"
     },
     {
@@ -870,57 +870,57 @@
      "min": 0,
      "max": 25,
      "step": 0.5,
-     "tooltip": "Desloca a curva de flow do FLUX: valores altos detalham mais.",
+     "tooltip": "Shifts the FLUX flow curve: higher values add more detail.",
      "group": "advanced"
     },
     {
      "name": "offload_to_cpu",
-     "label": "Descarregar pesos p/ CPU",
+     "label": "Offload weights to CPU",
      "type": "checkbox",
      "arg": "--offload-to-cpu",
-     "tooltip": "Move componentes para a RAM quando a VRAM não comporta; mais lento.",
+     "tooltip": "Moves components to RAM when VRAM can't fit them; slower.",
      "group": "advanced"
     },
     {
      "name": "vae_tiling",
-     "label": "Textura em tiles (VAE tiling)",
+     "label": "Tiled texture (VAE tiling)",
      "type": "checkbox",
      "arg": "--vae-tiling",
-     "tooltip": "Decodifica a imagem em tiles — evita estouro de VRAM em imagens grandes.",
+     "tooltip": "Decodes the image in tiles — avoids VRAM overflow on large images.",
      "group": "advanced"
     },
     {
      "name": "vae_tile_size",
-     "label": "Tile do VAE (px)",
+     "label": "VAE tile (px)",
      "type": "text",
      "arg": "--vae-tile-size",
-     "placeholder": "ex.: 64",
-     "tooltip": "Tamanho do tile quando o VAE tiling está ligado.",
+     "placeholder": "e.g. 64",
+     "tooltip": "Tile size when VAE tiling is enabled.",
      "group": "advanced"
     },
     {
      "name": "vae_tile_overlap",
-     "label": "Overlap do tile do VAE",
+     "label": "VAE tile overlap",
      "type": "text",
      "arg": "--vae-tile-overlap",
-     "placeholder": "ex.: 16",
-     "tooltip": "Sobreposição entre tiles para evitar emendas visíveis.",
+     "placeholder": "e.g. 16",
+     "tooltip": "Overlap between tiles to avoid visible seams.",
      "group": "advanced"
     },
     {
      "name": "vae_on_cpu",
-     "label": "VAE na CPU",
+     "label": "VAE on CPU",
      "type": "checkbox",
      "arg": "--vae-on-cpu",
-     "tooltip": "Decodifica o VAE na CPU (libera VRAM; mais lento).",
+     "tooltip": "Decodes the VAE on CPU (frees VRAM; slower).",
      "group": "advanced"
     },
     {
      "name": "clip_on_cpu",
-     "label": "Encoder de texto na CPU",
+     "label": "Text encoder on CPU",
      "type": "checkbox",
      "arg": "--clip-on-cpu",
-     "tooltip": "Roda o encoder Qwen3 na CPU (libera VRAM; mais lento).",
+     "tooltip": "Runs the Qwen3 encoder on CPU (frees VRAM; slower).",
      "group": "advanced"
     },
     {
@@ -934,29 +934,29 @@
       "off"
      ],
      "optionLabels": {
-      "auto": "Automático",
-      "on": "Ligado",
+      "auto": "Automatic",
+      "on": "On",
       "off": "Desligado"
      },
-     "tooltip": "Implementação da atenção; on/off podem mudar performance/VRAM.",
+     "tooltip": "Attention implementation; on/off can change performance/VRAM.",
      "group": "advanced"
     },
     {
      "name": "backend",
-     "label": "Atribuição de dispositivos",
+     "label": "Device assignment",
      "type": "text",
      "arg": "--backend",
-     "placeholder": "ex.: diffusion=vulkan0,te=cpu",
-     "tooltip": "Define qual dispositivo roda cada componente (sd-cli). Vazio = automático.",
+     "placeholder": "e.g. diffusion=vulkan0,te=cpu",
+     "tooltip": "Defines which device runs each component (sd-cli). Empty = automatic.",
      "group": "advanced"
     },
     {
      "name": "params_backend",
-     "label": "Backend dos parâmetros",
+     "label": "Parameters backend",
      "type": "text",
      "arg": "--params-backend",
-     "placeholder": "ex.: disk, diffusion=disk",
-     "tooltip": "De onde vêm os pesos: disk lê do disco, cpu mantém na RAM.",
+     "placeholder": "e.g. disk, diffusion=disk",
+     "tooltip": "Where the weights come from: disk reads from disk, cpu keeps them in RAM.",
      "group": "advanced"
     },
     {
@@ -964,30 +964,30 @@
      "label": "Threads (CPU)",
      "type": "integer",
      "arg": "--threads",
-     "tooltip": "Threads usadas nas partes que rodam em CPU.",
+     "tooltip": "Threads used in the parts that run on CPU.",
      "group": "advanced"
     },
     {
      "name": "max_vram",
-     "label": "Limite de VRAM",
+     "label": "VRAM limit",
      "type": "text",
      "arg": "--max-vram",
-     "placeholder": "ex.: 6G",
-     "tooltip": "Teto de VRAM por GPU para o planejamento automático de memória.",
+     "placeholder": "e.g. 6G",
+     "tooltip": "VRAM cap per GPU for automatic memory planning.",
      "group": "advanced"
     },
     {
      "name": "max_ram",
-     "label": "Limite de RAM",
+     "label": "RAM limit",
      "type": "text",
      "arg": "--max-ram",
-     "placeholder": "ex.: 16G",
-     "tooltip": "Teto de RAM usada no offload.",
+     "placeholder": "e.g. 16G",
+     "tooltip": "RAM cap used for offload.",
      "group": "advanced"
     },
     {
      "name": "cache_mode",
-     "label": "Cache de passos",
+     "label": "Step cache",
      "type": "text",
      "arg": "--cache-mode",
      "datalist": [
@@ -997,48 +997,48 @@
       "taylorseer",
       "spectrum"
      ],
-     "tooltip": "Reusa cálculos de passos parecidos (acelera muito; qualidade levemente menor).",
+     "tooltip": "Reuses calculations from similar steps (much faster; slightly lower quality).",
      "group": "advanced"
     },
     {
      "name": "cache_option",
-     "label": "Opções do cache",
+     "label": "Cache options",
      "type": "text",
      "arg": "--cache-option",
      "placeholder": "key=value",
-     "tooltip": "Parâmetros key=value do método de cache escolhido (avançado).",
+     "tooltip": "key=value parameters of the chosen cache method (advanced).",
      "group": "advanced"
     },
     {
      "name": "disable_metadata",
-     "label": "Remover metadados do PNG",
+     "label": "Remove PNG metadata",
      "type": "checkbox",
      "arg": "--disable-image-metadata",
-     "tooltip": "Por padrão o PNG guarda prompt/parâmetros usados.",
+     "tooltip": "By default the PNG stores the prompt/parameters used.",
      "group": "advanced"
     },
     {
      "name": "hires",
-     "label": "Upscale HiRes (2ª passagem)",
+     "label": "HiRes upscale (2nd pass)",
      "type": "checkbox",
      "arg": "--hires",
-     "tooltip": "Gera em resolução menor e refaz em tamanho maior — mais detalhe, mais tempo.",
+     "tooltip": "Generates at a lower resolution and redoes it at a larger size — more detail, more time.",
      "group": "advanced"
     },
     {
      "name": "hires_scale",
-     "label": "Fator HiRes",
+     "label": "HiRes factor",
      "type": "number",
      "arg": "--hires-scale",
      "min": 1,
      "max": 4,
      "step": 0.25,
-     "tooltip": "Multiplicador de resolução da 2ª passagem (1–4).",
+     "tooltip": "Resolution multiplier for the 2nd pass (1–4).",
      "group": "advanced"
     },
     {
      "name": "hires_width",
-     "label": "Largura HiRes",
+     "label": "HiRes width",
      "type": "integer",
      "arg": "--hires-width",
      "datalist": [
@@ -1052,12 +1052,12 @@
       "1536",
       "2048"
      ],
-     "tooltip": "Largura final da 2ª passagem (se definida, vence o fator).",
+     "tooltip": "Final width of the 2nd pass (if set, overrides the factor).",
      "group": "advanced"
     },
     {
      "name": "hires_height",
-     "label": "Altura HiRes",
+     "label": "HiRes height",
      "type": "integer",
      "arg": "--hires-height",
      "datalist": [
@@ -1071,31 +1071,31 @@
       "1536",
       "2048"
      ],
-     "tooltip": "Altura final da 2ª passagem (se definida, vence o fator).",
+     "tooltip": "Final height of the 2nd pass (if set, overrides the factor).",
      "group": "advanced"
     },
     {
      "name": "hires_steps",
-     "label": "Passos HiRes",
+     "label": "HiRes steps",
      "type": "integer",
      "arg": "--hires-steps",
-     "tooltip": "Passos de difusão da 2ª passagem.",
+     "tooltip": "Diffusion steps for the 2nd pass.",
      "group": "advanced"
     },
     {
      "name": "hires_denoise",
-     "label": "Força HiRes",
+     "label": "HiRes strength",
      "type": "number",
      "arg": "--hires-denoising-strength",
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Quanto a 2ª passagem pode mudar a imagem (0–1).",
+     "tooltip": "How much the 2nd pass can change the image (0–1).",
      "group": "advanced"
     },
     {
      "name": "hires_upscaler",
-     "label": "Upscaler HiRes",
+     "label": "HiRes upscaler",
      "type": "text",
      "arg": "--hires-upscaler",
      "datalist": [
@@ -1108,38 +1108,38 @@
       "Latent (bicubic)",
       "Latent (bicubic antialiased)"
      ],
-     "tooltip": "Método de ampliação antes da 2ª passagem.",
+     "tooltip": "Upscaling method before the 2nd pass.",
      "group": "advanced"
     },
     {
      "name": "hires_sigmas",
-     "label": "Sigmas HiRes (avançado)",
+     "label": "HiRes sigmas (advanced)",
      "type": "text",
      "arg": "--hires-sigmas",
-     "tooltip": "Curva de sigmas própria da 2ª passagem. Deixe vazio.",
+     "tooltip": "Custom sigmas curve for the 2nd pass. Leave empty.",
      "group": "advanced"
     },
     {
      "name": "control_image",
-     "label": "Imagem de controle",
+     "label": "Control image",
      "type": "file",
      "arg": "--control-image",
      "accept": "image/*",
-     "tooltip": "Imagem guia (pose/profundiidade/bordas) usada com um modelo ControlNet.",
+     "tooltip": "Guide image (pose/depth/edges) used with a ControlNet model.",
      "group": "advanced"
     },
     {
      "name": "control_net",
-     "label": "Modelo ControlNet",
+     "label": "ControlNet model",
      "type": "text",
      "arg": "--control-net",
-     "placeholder": "caminho do .safetensors",
-     "tooltip": "Arquivo do ControlNet compatível com sd-cli.",
+     "placeholder": ".safetensors path",
+     "tooltip": "ControlNet file compatible with sd-cli.",
      "group": "advanced"
     },
     {
      "name": "control_type",
-     "label": "Tipo de controle",
+     "label": "Control type",
      "type": "select",
      "arg": "--control-type",
      "options": [
@@ -1152,43 +1152,43 @@
       "tile",
       "repaint"
      ],
-     "tooltip": "Tipo da imagem de controle (usado por ControlNet Union).",
+     "tooltip": "Type of the control image (used by ControlNet Union).",
      "group": "advanced"
     },
     {
      "name": "control_strength",
-     "label": "Força do controle",
+     "label": "Control strength",
      "type": "number",
      "arg": "--control-strength",
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Quanto a composição segue a imagem de controle.",
+     "tooltip": "How much the composition follows the control image.",
      "group": "advanced"
     },
     {
      "name": "init_image",
-     "label": "Imagem inicial (img2img)",
+     "label": "Init image (img2img)",
      "type": "file",
      "arg": "--init-img",
      "accept": "image/*",
-     "tooltip": "Começa a geração a partir de uma imagem existente.",
+           "tooltip": "Starts generation from an existing image.",
      "group": "advanced"
     },
     {
      "name": "mask",
-     "label": "Máscara (img2img)",
+      "label": "Mask (img2img)",
      "type": "file",
      "arg": "--mask",
      "accept": "image/*",
-     "tooltip": "Área branca é regenerada, preta preservada (com init-img).",
+           "tooltip": "White area is regenerated, black is preserved (with init-img).",
      "group": "advanced"
     }
    ],
    "ui": {
     "icon": "image",
-    "tagline": "Gera imagens a partir de texto com FLUX.2 Klein 4B.",
-    "generateAgain": "outra",
+    "tagline": "Generates images from text with FLUX.2 Klein 4B.",
+    "generateAgain": "another",
     "source": {
      "label": "FLUX.2 Klein 4B",
      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
@@ -1196,9 +1196,9 @@
    }
   },
   "image.edit": {
-   "label": "Edição de imagem",
+   "label": "Image editing",
    "category": "image",
-   "description": "Edição/inpainting com FLUX.2 Klein 4B.",
+   "description": "Editing/inpainting with FLUX.2 Klein 4B.",
    "command": [
     "image",
     "edit"
@@ -1217,7 +1217,7 @@
    "fields": [
     {
      "name": "ref_image",
-     "label": "Imagem original",
+      "label": "Original image",
      "type": "file",
      "arg": "--ref-image",
      "accept": "image/*",
@@ -1226,25 +1226,25 @@
     },
     {
      "name": "init_image",
-     "label": "Imagem inicial (img2img)",
+     "label": "Init image (img2img)",
      "type": "file",
      "arg": "--init-image",
      "accept": "image/*",
      "group": "advanced",
-     "tooltip": "Base img2img opcional (em vez da referência)."
+      "tooltip": "Optional img2img base (instead of the reference)."
     },
     {
      "name": "mask",
-     "label": "Máscara (opcional)",
+      "label": "Mask (optional)",
      "type": "file",
      "arg": "--mask",
      "accept": "image/*",
      "group": "advanced",
-     "tooltip": "Máscara opcional: área branca é editada, preta preservada."
+      "tooltip": "Optional mask: white area is edited, black is preserved."
     },
     {
      "name": "prompt",
-     "label": "Prompt da edição",
+      "label": "Edit prompt",
      "type": "textarea",
      "arg": "--prompt",
      "required": true,
@@ -1253,14 +1253,14 @@
     },
     {
      "name": "negative",
-     "label": "Prompt negativo (o que evitar)",
+     "label": "Negative prompt (what to avoid)",
      "type": "textarea",
      "arg": "--negative",
      "group": "advanced"
     },
     {
      "name": "strength",
-     "label": "Força da edição",
+      "label": "Edit strength",
      "type": "number",
      "arg": "--strength",
      "default": 0.75,
@@ -1268,11 +1268,11 @@
      "max": 1,
      "step": 0.05,
      "group": "primary",
-     "tooltip": "0 = mantém a imagem original; 1 = ignora e gera do zero."
+      "tooltip": "0 = keeps the original image; 1 = ignores it and generates from scratch."
     },
     {
      "name": "preset",
-     "label": "Estilo (preset)",
+     "label": "Style (preset)",
      "type": "select",
      "arg": "--preset",
      "options": [
@@ -1285,19 +1285,19 @@
       "edit"
      ],
      "group": "advanced",
-     "optionLabels": {
-      "standard": "Padrão",
-      "fast": "Rápido",
-      "quality": "Qualidade",
-      "print": "Impressão",
-      "portrait": "Retrato",
-      "landscape": "Paisagem",
-      "edit": "Edição"
-     }
+      "optionLabels": {
+       "standard": "Standard",
+       "fast": "Fast",
+       "quality": "Quality",
+       "print": "Print",
+       "portrait": "Portrait",
+       "landscape": "Landscape",
+       "edit": "Edit"
+      }
     },
     {
      "name": "profile",
-     "label": "Perfil do modelo",
+     "label": "Model profile",
      "type": "select",
      "arg": "--profile",
      "options": [
@@ -1306,13 +1306,13 @@
      ],
      "group": "advanced",
      "optionLabels": {
-      "distilled": "Destilado (rápido)",
-      "base": "Base (qualidade)"
+      "distilled": "Distilled (fast)",
+      "base": "Base (quality)"
      }
     },
     {
      "name": "width",
-     "label": "Largura",
+     "label": "Width",
      "type": "integer",
      "arg": "--width",
      "min": 256,
@@ -1334,7 +1334,7 @@
     },
     {
      "name": "height",
-     "label": "Altura",
+     "label": "Height",
      "type": "integer",
      "arg": "--height",
      "min": 256,
@@ -1396,8 +1396,8 @@
       "lcm",
       "res_multistep"
      ],
-     "placeholder": "padrão do preset",
-     "tooltip": "Algoritmo de amostragem do ruído. O preset já escolhe um bom par sampler/scheduler.",
+     "placeholder": "preset default",
+     "tooltip": "Noise sampling algorithm. The preset already picks a good sampler/scheduler pair.",
      "group": "advanced"
     },
     {
@@ -1420,8 +1420,8 @@
       "bong_tangent",
       "ltx2"
      ],
-     "placeholder": "padrão do preset",
-     "tooltip": "Curva de ruído (sigma) usada junto do sampler.",
+     "placeholder": "preset default",
+     "tooltip": "Noise curve (sigma) used with the sampler.",
      "group": "advanced"
     },
     {
@@ -1432,16 +1432,16 @@
      "min": 0,
      "max": 30,
      "step": 0.5,
-     "tooltip": "Orientação extra do FLUX.2 — só ajuste se souber o que está fazendo; o preset resolve.",
+     "tooltip": "Extra FLUX.2 guidance — only adjust if you know what you're doing; the preset handles it.",
      "group": "advanced"
     },
     {
      "name": "sigmas",
-     "label": "Sigmas (avançado)",
+     "label": "Sigmas (advanced)",
      "type": "text",
      "arg": "--sigmas",
-     "placeholder": "lista customizada",
-     "tooltip": "Curva customizada de sigmas separada por vírgulas. Deixe vazio.",
+     "placeholder": "custom list",
+     "tooltip": "Custom comma-separated sigmas curve. Leave empty.",
      "group": "advanced"
     },
     {
@@ -1449,7 +1449,7 @@
      "label": "Clip skip",
      "type": "integer",
      "arg": "--clip-skip",
-     "tooltip": "Pula camadas do encoder de texto (legado de SD1.5; FLUX normalmente não precisa).",
+     "tooltip": "Skips text encoder layers (SD1.5 legacy; FLUX usually doesn't need it).",
      "group": "advanced"
     },
     {
@@ -1460,7 +1460,7 @@
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Ruído extra de alguns samplers (dpm++2s_a, res_multistep…).",
+     "tooltip": "Extra noise for some samplers (dpm++2s_a, res_multistep…).",
      "group": "advanced"
     },
     {
@@ -1471,57 +1471,57 @@
      "min": 0,
      "max": 25,
      "step": 0.5,
-     "tooltip": "Desloca a curva de flow do FLUX: valores altos detalham mais.",
+     "tooltip": "Shifts the FLUX flow curve: higher values add more detail.",
      "group": "advanced"
     },
     {
      "name": "offload_to_cpu",
-     "label": "Descarregar pesos p/ CPU",
+     "label": "Offload weights to CPU",
      "type": "checkbox",
      "arg": "--offload-to-cpu",
-     "tooltip": "Move componentes para a RAM quando a VRAM não comporta; mais lento.",
+     "tooltip": "Moves components to RAM when VRAM can't fit them; slower.",
      "group": "advanced"
     },
     {
      "name": "vae_tiling",
-     "label": "Textura em tiles (VAE tiling)",
+     "label": "Tiled texture (VAE tiling)",
      "type": "checkbox",
      "arg": "--vae-tiling",
-     "tooltip": "Decodifica a imagem em tiles — evita estouro de VRAM em imagens grandes.",
+     "tooltip": "Decodes the image in tiles — avoids VRAM overflow on large images.",
      "group": "advanced"
     },
     {
      "name": "vae_tile_size",
-     "label": "Tile do VAE (px)",
+     "label": "VAE tile (px)",
      "type": "text",
      "arg": "--vae-tile-size",
-     "placeholder": "ex.: 64",
-     "tooltip": "Tamanho do tile quando o VAE tiling está ligado.",
+     "placeholder": "e.g. 64",
+     "tooltip": "Tile size when VAE tiling is enabled.",
      "group": "advanced"
     },
     {
      "name": "vae_tile_overlap",
-     "label": "Overlap do tile do VAE",
+     "label": "VAE tile overlap",
      "type": "text",
      "arg": "--vae-tile-overlap",
-     "placeholder": "ex.: 16",
-     "tooltip": "Sobreposição entre tiles para evitar emendas visíveis.",
+     "placeholder": "e.g. 16",
+     "tooltip": "Overlap between tiles to avoid visible seams.",
      "group": "advanced"
     },
     {
      "name": "vae_on_cpu",
-     "label": "VAE na CPU",
+     "label": "VAE on CPU",
      "type": "checkbox",
      "arg": "--vae-on-cpu",
-     "tooltip": "Decodifica o VAE na CPU (libera VRAM; mais lento).",
+     "tooltip": "Decodes the VAE on CPU (frees VRAM; slower).",
      "group": "advanced"
     },
     {
      "name": "clip_on_cpu",
-     "label": "Encoder de texto na CPU",
+     "label": "Text encoder on CPU",
      "type": "checkbox",
      "arg": "--clip-on-cpu",
-     "tooltip": "Roda o encoder Qwen3 na CPU (libera VRAM; mais lento).",
+     "tooltip": "Runs the Qwen3 encoder on CPU (frees VRAM; slower).",
      "group": "advanced"
     },
     {
@@ -1535,29 +1535,29 @@
       "off"
      ],
      "optionLabels": {
-      "auto": "Automático",
-      "on": "Ligado",
+      "auto": "Automatic",
+      "on": "On",
       "off": "Desligado"
      },
-     "tooltip": "Implementação da atenção; on/off podem mudar performance/VRAM.",
+     "tooltip": "Attention implementation; on/off can change performance/VRAM.",
      "group": "advanced"
     },
     {
      "name": "backend",
-     "label": "Atribuição de dispositivos",
+     "label": "Device assignment",
      "type": "text",
      "arg": "--backend",
-     "placeholder": "ex.: diffusion=vulkan0,te=cpu",
-     "tooltip": "Define qual dispositivo roda cada componente (sd-cli). Vazio = automático.",
+     "placeholder": "e.g. diffusion=vulkan0,te=cpu",
+     "tooltip": "Defines which device runs each component (sd-cli). Empty = automatic.",
      "group": "advanced"
     },
     {
      "name": "params_backend",
-     "label": "Backend dos parâmetros",
+     "label": "Parameters backend",
      "type": "text",
      "arg": "--params-backend",
-     "placeholder": "ex.: disk, diffusion=disk",
-     "tooltip": "De onde vêm os pesos: disk lê do disco, cpu mantém na RAM.",
+     "placeholder": "e.g. disk, diffusion=disk",
+     "tooltip": "Where the weights come from: disk reads from disk, cpu keeps them in RAM.",
      "group": "advanced"
     },
     {
@@ -1565,30 +1565,30 @@
      "label": "Threads (CPU)",
      "type": "integer",
      "arg": "--threads",
-     "tooltip": "Threads usadas nas partes que rodam em CPU.",
+     "tooltip": "Threads used in the parts that run on CPU.",
      "group": "advanced"
     },
     {
      "name": "max_vram",
-     "label": "Limite de VRAM",
+     "label": "VRAM limit",
      "type": "text",
      "arg": "--max-vram",
-     "placeholder": "ex.: 6G",
-     "tooltip": "Teto de VRAM por GPU para o planejamento automático de memória.",
+     "placeholder": "e.g. 6G",
+     "tooltip": "VRAM cap per GPU for automatic memory planning.",
      "group": "advanced"
     },
     {
      "name": "max_ram",
-     "label": "Limite de RAM",
+     "label": "RAM limit",
      "type": "text",
      "arg": "--max-ram",
-     "placeholder": "ex.: 16G",
-     "tooltip": "Teto de RAM usada no offload.",
+     "placeholder": "e.g. 16G",
+     "tooltip": "RAM cap used for offload.",
      "group": "advanced"
     },
     {
      "name": "cache_mode",
-     "label": "Cache de passos",
+     "label": "Step cache",
      "type": "text",
      "arg": "--cache-mode",
      "datalist": [
@@ -1598,48 +1598,48 @@
       "taylorseer",
       "spectrum"
      ],
-     "tooltip": "Reusa cálculos de passos parecidos (acelera muito; qualidade levemente menor).",
+     "tooltip": "Reuses calculations from similar steps (much faster; slightly lower quality).",
      "group": "advanced"
     },
     {
      "name": "cache_option",
-     "label": "Opções do cache",
+     "label": "Cache options",
      "type": "text",
      "arg": "--cache-option",
      "placeholder": "key=value",
-     "tooltip": "Parâmetros key=value do método de cache escolhido (avançado).",
+     "tooltip": "key=value parameters of the chosen cache method (advanced).",
      "group": "advanced"
     },
     {
      "name": "disable_metadata",
-     "label": "Remover metadados do PNG",
+     "label": "Remove PNG metadata",
      "type": "checkbox",
      "arg": "--disable-image-metadata",
-     "tooltip": "Por padrão o PNG guarda prompt/parâmetros usados.",
+     "tooltip": "By default the PNG stores the prompt/parameters used.",
      "group": "advanced"
     },
     {
      "name": "hires",
-     "label": "Upscale HiRes (2ª passagem)",
+     "label": "HiRes upscale (2nd pass)",
      "type": "checkbox",
      "arg": "--hires",
-     "tooltip": "Gera em resolução menor e refaz em tamanho maior — mais detalhe, mais tempo.",
+     "tooltip": "Generates at a lower resolution and redoes it at a larger size — more detail, more time.",
      "group": "advanced"
     },
     {
      "name": "hires_scale",
-     "label": "Fator HiRes",
+     "label": "HiRes factor",
      "type": "number",
      "arg": "--hires-scale",
      "min": 1,
      "max": 4,
      "step": 0.25,
-     "tooltip": "Multiplicador de resolução da 2ª passagem (1–4).",
+     "tooltip": "Resolution multiplier for the 2nd pass (1–4).",
      "group": "advanced"
     },
     {
      "name": "hires_width",
-     "label": "Largura HiRes",
+     "label": "HiRes width",
      "type": "integer",
      "arg": "--hires-width",
      "datalist": [
@@ -1653,12 +1653,12 @@
       "1536",
       "2048"
      ],
-     "tooltip": "Largura final da 2ª passagem (se definida, vence o fator).",
+     "tooltip": "Final width of the 2nd pass (if set, overrides the factor).",
      "group": "advanced"
     },
     {
      "name": "hires_height",
-     "label": "Altura HiRes",
+     "label": "HiRes height",
      "type": "integer",
      "arg": "--hires-height",
      "datalist": [
@@ -1672,31 +1672,31 @@
       "1536",
       "2048"
      ],
-     "tooltip": "Altura final da 2ª passagem (se definida, vence o fator).",
+     "tooltip": "Final height of the 2nd pass (if set, overrides the factor).",
      "group": "advanced"
     },
     {
      "name": "hires_steps",
-     "label": "Passos HiRes",
+     "label": "HiRes steps",
      "type": "integer",
      "arg": "--hires-steps",
-     "tooltip": "Passos de difusão da 2ª passagem.",
+     "tooltip": "Diffusion steps for the 2nd pass.",
      "group": "advanced"
     },
     {
      "name": "hires_denoise",
-     "label": "Força HiRes",
+     "label": "HiRes strength",
      "type": "number",
      "arg": "--hires-denoising-strength",
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Quanto a 2ª passagem pode mudar a imagem (0–1).",
+     "tooltip": "How much the 2nd pass can change the image (0–1).",
      "group": "advanced"
     },
     {
      "name": "hires_upscaler",
-     "label": "Upscaler HiRes",
+     "label": "HiRes upscaler",
      "type": "text",
      "arg": "--hires-upscaler",
      "datalist": [
@@ -1709,38 +1709,38 @@
       "Latent (bicubic)",
       "Latent (bicubic antialiased)"
      ],
-     "tooltip": "Método de ampliação antes da 2ª passagem.",
+     "tooltip": "Upscaling method before the 2nd pass.",
      "group": "advanced"
     },
     {
      "name": "hires_sigmas",
-     "label": "Sigmas HiRes (avançado)",
+     "label": "HiRes sigmas (advanced)",
      "type": "text",
      "arg": "--hires-sigmas",
-     "tooltip": "Curva de sigmas própria da 2ª passagem. Deixe vazio.",
+     "tooltip": "Custom sigmas curve for the 2nd pass. Leave empty.",
      "group": "advanced"
     },
     {
      "name": "control_image",
-     "label": "Imagem de controle",
+     "label": "Control image",
      "type": "file",
      "arg": "--control-image",
      "accept": "image/*",
-     "tooltip": "Imagem guia (pose/profundiidade/bordas) usada com um modelo ControlNet.",
+     "tooltip": "Guide image (pose/depth/edges) used with a ControlNet model.",
      "group": "advanced"
     },
     {
      "name": "control_net",
-     "label": "Modelo ControlNet",
+     "label": "ControlNet model",
      "type": "text",
      "arg": "--control-net",
-     "placeholder": "caminho do .safetensors",
-     "tooltip": "Arquivo do ControlNet compatível com sd-cli.",
+     "placeholder": ".safetensors path",
+     "tooltip": "ControlNet file compatible with sd-cli.",
      "group": "advanced"
     },
     {
      "name": "control_type",
-     "label": "Tipo de controle",
+     "label": "Control type",
      "type": "select",
      "arg": "--control-type",
      "options": [
@@ -1753,25 +1753,25 @@
       "tile",
       "repaint"
      ],
-     "tooltip": "Tipo da imagem de controle (usado por ControlNet Union).",
+     "tooltip": "Type of the control image (used by ControlNet Union).",
      "group": "advanced"
     },
     {
      "name": "control_strength",
-     "label": "Força do controle",
+     "label": "Control strength",
      "type": "number",
      "arg": "--control-strength",
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "tooltip": "Quanto a composição segue a imagem de controle.",
+     "tooltip": "How much the composition follows the control image.",
      "group": "advanced"
     }
    ],
    "ui": {
     "icon": "imageEdit",
-    "tagline": "Edita imagens e faz inpainting com FLUX.2 Klein 4B.",
-    "generateAgain": "outra",
+    "tagline": "Edits images and does inpainting with FLUX.2 Klein 4B.",
+    "generateAgain": "another",
     "source": {
      "label": "FLUX.2 Klein 4B",
      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
@@ -1779,10 +1779,10 @@
    }
   },
   "model3d.create": {
-   "label": "3D rápido",
+   "label": "Fast 3D",
    "category": "model3d",
    "stage": "full",
-   "description": "Imagem para GLB texturizado em uma passada (sem etapas salvas). GPU (ROCm/CUDA).",
+   "description": "Image to textured GLB in one pass (no saved stages). GPU (ROCm/CUDA).",
    "command": [
     "model3d",
     "create"
@@ -1806,7 +1806,7 @@
    "fields": [
     {
      "name": "image",
-     "label": "Imagem de entrada",
+     "label": "Input image",
      "type": "file",
      "positional": true,
      "accept": "image/*",
@@ -1816,7 +1816,7 @@
     },
     {
      "name": "pipeline",
-     "label": "Qualidade da malha",
+      "label": "Mesh quality",
      "type": "select",
      "arg": "--pipeline",
      "options": [
@@ -1826,12 +1826,12 @@
      ],
      "default": "512",
      "group": "primary",
-     "tooltip": "512 = rápida; 1024 = padrão; 1024_cascade = melhor topologia da malha.",
-     "optionLabels": {
-      "512": "Rápida (512)",
-      "1024": "Padrão (1024)",
-      "1024_cascade": "Cascade (melhor topologia)"
-     }
+      "tooltip": "512 = fast; 1024 = standard; 1024_cascade = better mesh topology.",
+      "optionLabels": {
+       "512": "Fast (512)",
+       "1024": "Standard (1024)",
+       "1024_cascade": "Cascade (better topology)"
+      }
     },
     {
      "name": "seed",
@@ -1843,18 +1843,18 @@
     },
     {
      "name": "steps",
-     "label": "Passos de amostragem",
+      "label": "Sampling steps",
      "type": "integer",
      "arg": "--steps",
      "default": 12,
      "min": 4,
      "max": 50,
      "group": "primary",
-     "tooltip": "Passos de amostragem da forma (4–50)."
+      "tooltip": "Shape sampling steps (4–50)."
     },
     {
      "name": "texture_size",
-     "label": "Resolução da textura",
+      "label": "Texture resolution",
      "type": "select",
      "arg": "--texture-size",
      "options": [
@@ -1864,7 +1864,7 @@
      ],
      "default": "1024",
      "group": "primary",
-     "tooltip": "Resolução da textura gerada no GLB.",
+      "tooltip": "Resolution of the texture generated in the GLB.",
      "optionLabels": {
       "1024": "1024",
       "2048": "2048",
@@ -1873,14 +1873,14 @@
     },
     {
      "name": "decimation",
-     "label": "Faces alvo",
+     "label": "Target faces",
      "type": "integer",
      "arg": "--decimation",
      "default": 200000,
      "min": 5000,
      "max": 1000000,
      "group": "primary",
-     "tooltip": "Teto de polígonos da malha final.",
+      "tooltip": "Polygon cap for the final mesh.",
      "datalist": [
       "10000",
       "50000",
@@ -1899,30 +1899,30 @@
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Gera mapa de normais (detalhe barato em polígonos)."
+      "tooltip": "Generates a normal map (cheap detail on polygons)."
     },
     {
      "name": "remove_hidden",
-     "label": "Remover faces internas",
+     "label": "Remove interior faces",
      "type": "checkbox",
      "arg": "--remove-hidden",
      "false_arg": "--no-remove-hidden",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Apaga faces internas invisíveis (arquivo menor)."
+      "tooltip": "Deletes invisible interior faces (smaller file)."
     },
     {
      "name": "one_sided_remesh",
-     "label": "Remalha de um lado só",
+      "label": "One-sided remesh",
      "type": "checkbox",
      "arg": "--one-sided-remesh",
      "group": "advanced",
-     "tooltip": "Remalha só um dos lados — para malhas abertas/planas."
+      "tooltip": "Remeshes only one side — for open/flat meshes."
     },
     {
      "name": "simplifier",
-     "label": "Motor de simplificação",
+      "label": "Simplification engine",
      "type": "select",
      "arg": "--simplifier",
      "options": [
@@ -1932,16 +1932,16 @@
      ],
      "default": "auto",
      "group": "advanced",
-     "tooltip": "Motor que reduz a malha ao Faces alvo.",
+      "tooltip": "Engine that reduces the mesh to the target faces.",
      "optionLabels": {
-      "auto": "Automático",
+      "auto": "Automatic",
       "cumesh": "CuMesh",
       "meshopt": "MeshOpt"
      }
     },
     {
      "name": "profile",
-     "label": "Perfil de VRAM",
+      "label": "VRAM profile",
      "type": "select",
      "arg": "--profile",
      "options": [
@@ -1950,26 +1950,26 @@
      ],
      "default": "low-vram",
      "group": "advanced",
-     "tooltip": "low-vram = streaming de pesos; all-gpu = máxima velocidade.",
-     "optionLabels": {
-      "low-vram": "Pouca VRAM",
-      "all-gpu": "Toda a GPU"
-     }
+      "tooltip": "low-vram = weight streaming; all-gpu = maximum speed.",
+      "optionLabels": {
+       "low-vram": "Low VRAM",
+       "all-gpu": "All GPU"
+      }
     },
     {
      "name": "stream",
-     "label": "Streaming de pesos (VRAM)",
+      "label": "Weight streaming (VRAM)",
      "type": "checkbox",
      "arg": "--stream",
      "false_arg": "--no-stream",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Carrega pesos em blocos quando a VRAM é pequena."
+      "tooltip": "Loads weights in blocks when VRAM is small."
     },
     {
      "name": "attn",
-     "label": "Atenção (backend)",
+      "label": "Attention (backend)",
      "type": "select",
      "arg": "--attn",
      "options": [
@@ -1979,16 +1979,16 @@
      ],
      "default": "sdpa",
      "group": "advanced",
-     "tooltip": "Implementação da atenção; auto escolhe o melhor suportado.",
+           "tooltip": "Attention implementation; auto picks the best supported one.",
      "optionLabels": {
-      "auto": "Automático",
+      "auto": "Automatic",
       "flash_attn": "FlashAttention",
       "sdpa": "SDPA"
      }
     },
     {
      "name": "decode_tiles",
-     "label": "Tiles de decodificação",
+      "label": "Decode tiles",
      "type": "select",
      "arg": "--decode-tiles",
      "options": [
@@ -1998,16 +1998,16 @@
      ],
      "default": "auto",
      "group": "advanced",
-     "tooltip": "Decodifica a textura em tiles quando a VRAM não comporta inteira.",
+      "tooltip": "Decodes the texture in tiles when VRAM can't hold it entirely.",
      "optionLabels": {
-      "auto": "Automático",
-      "off": "Desligado",
-      "force": "Forçado"
+      "auto": "Automatic",
+      "off": "Off",
+      "force": "Forced"
      }
     },
     {
      "name": "bvh",
-     "label": "Aceleração (BVH)",
+      "label": "Acceleration (BVH)",
      "type": "select",
      "arg": "--bvh",
      "options": [
@@ -2016,7 +2016,7 @@
      ],
      "default": "gpu",
      "group": "advanced",
-     "tooltip": "Estrutura de aceleração usada no bake de textura.",
+      "tooltip": "Acceleration structure used in texture baking.",
      "optionLabels": {
       "gpu": "GPU",
       "cpu": "CPU"
@@ -2024,7 +2024,7 @@
     },
     {
      "name": "texture_fill",
-     "label": "Preenchimento de textura",
+      "label": "Texture fill",
      "type": "select",
      "arg": "--texture-fill",
      "options": [
@@ -2033,9 +2033,9 @@
      ],
      "default": "gpu",
      "group": "advanced",
-     "tooltip": "Preenchimento de buracos na textura: gpu é rápido, telea é inpaint.",
+      "tooltip": "Hole filling in the texture: gpu is fast, telea is inpaint.",
      "optionLabels": {
-      "gpu": "GPU (rápido)",
+      "gpu": "GPU (fast)",
       "telea": "Telea (inpaint)"
      }
     },
@@ -2045,13 +2045,13 @@
      "type": "checkbox",
      "arg": "--alpha-mask",
      "group": "advanced",
-     "tooltip": "Usa o alfa da imagem para recortar o objeto do fundo."
+      "tooltip": "Uses the image alpha to cut the object from the background."
     }
    ],
    "ui": {
     "icon": "fast3d",
-    "tagline": "Transforma uma imagem em GLB texturizado em uma única passada.",
-    "generateAgain": "outro",
+    "tagline": "Turns an image into a textured GLB in a single pass.",
+    "generateAgain": "another",
     "source": {
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
@@ -2059,10 +2059,10 @@
    }
   },
   "model3d.shape": {
-   "label": "Shape 3D",
+   "label": "3D shape",
    "category": "model3d",
    "stage": "shape",
-   "description": "Imagem para shape 3D. Escolha apenas shape, shape + textura ou shape + textura integrada.",
+   "description": "Image to 3D shape. Choose shape only, shape + texture, or shape + integrated texture.",
    "command": [
     "model3d",
     "shape"
@@ -2181,7 +2181,7 @@
    "fields": [
     {
      "name": "image",
-     "label": "Imagem de entrada",
+     "label": "Input image",
      "type": "file",
      "positional": true,
      "accept": "image/*",
@@ -2208,18 +2208,18 @@
     },
     {
      "name": "mode",
-     "label": "Modo",
+      "label": "Mode",
      "type": "select",
      "options": [
       "shape",
       "staged",
       "integrated"
      ],
-     "optionLabels": {
-      "shape": "Apenas shape",
-      "staged": "Shape + Textura",
-      "integrated": "Shape + Textura integrada"
-     },
+      "optionLabels": {
+       "shape": "Shape only",
+       "staged": "Shape + Texture",
+       "integrated": "Shape + Integrated texture"
+      },
      "default": "staged",
      "group": "primary"
     },
@@ -2243,7 +2243,7 @@
     },
     {
      "name": "texture_size",
-     "label": "Textura",
+     "label": "Texture",
      "type": "select",
      "arg": "--texture-size",
      "options": [
@@ -2256,7 +2256,7 @@
     },
     {
      "name": "faces",
-     "label": "Faces alvo",
+     "label": "Target faces",
      "type": "integer",
      "arg": "--faces",
      "default": 200000,
@@ -2289,7 +2289,7 @@
     },
     {
      "name": "remove_hidden",
-     "label": "Remover faces internas",
+     "label": "Remove interior faces",
      "type": "checkbox",
      "arg": "--remove-hidden",
      "false_arg": "--no-remove-hidden",
@@ -2320,7 +2320,7 @@
     },
     {
      "name": "decimation",
-     "label": "Faces alvo (integrada)",
+      "label": "Target faces (integrated)",
      "type": "integer",
      "arg": "--decimation",
      "default": 200000,
@@ -2331,8 +2331,8 @@
    ],
    "ui": {
     "icon": "shape",
-    "tagline": "Cria o shape 3D a partir de uma imagem, com textura opcional.",
-    "generateAgain": "outro",
+    "tagline": "Creates the 3D shape from an image, with optional texture.",
+    "generateAgain": "another",
     "source": {
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
@@ -2340,10 +2340,10 @@
    }
   },
   "model3d.texture": {
-   "label": "Textura 3D",
+   "label": "3D texture",
    "category": "model3d",
    "stage": "texture",
-   "description": "Gere ou regenere a textura de um shape ou de uma malha GLB/OBJ usando TRELLIS.2.",
+   "description": "Generate or regenerate the texture of a shape or a GLB/OBJ mesh using TRELLIS.2.",
    "command": [
     "model3d",
     "texture"
@@ -2429,7 +2429,7 @@
    "fields": [
     {
      "name": "texture_mode",
-     "label": "Origem da textura",
+      "label": "Texture source",
      "type": "select",
      "options": [
       "shape",
@@ -2440,13 +2440,13 @@
     },
     {
      "name": "source_job",
-     "label": "Shape de origem",
+      "label": "Source shape",
      "type": "job",
      "group": "primary"
     },
     {
      "name": "mesh",
-     "label": "Malha (.glb/.gltf/.obj)",
+      "label": "Mesh (.glb/.gltf/.obj)",
      "type": "file",
      "arg": "--mesh",
      "accept": ".glb,.gltf,.obj",
@@ -2454,13 +2454,13 @@
     },
     {
      "name": "reference_job",
-     "label": "Referência do projeto",
+      "label": "Project reference",
      "type": "job",
      "group": "primary"
     },
     {
      "name": "reference_image",
-     "label": "Imagem de referência",
+      "label": "Reference image",
      "type": "file",
      "arg": "--image",
      "accept": "image/*",
@@ -2490,7 +2490,7 @@
     },
     {
      "name": "texture_size",
-     "label": "Textura",
+     "label": "Texture",
      "type": "select",
      "arg": "--texture-size",
      "options": [
@@ -2503,7 +2503,7 @@
     },
     {
      "name": "faces",
-     "label": "Faces alvo",
+     "label": "Target faces",
      "type": "integer",
      "arg": "--faces",
      "default": 200000,
@@ -2536,7 +2536,7 @@
     },
     {
      "name": "remove_hidden",
-     "label": "Remover faces internas",
+     "label": "Remove interior faces",
      "type": "checkbox",
      "arg": "--remove-hidden",
      "false_arg": "--no-remove-hidden",
@@ -2559,7 +2559,7 @@
     },
     {
      "name": "resolution",
-     "label": "Resolução latente (malha)",
+      "label": "Latent resolution (mesh)",
      "type": "select",
      "arg": "--opt",
      "value_prefix": "resolution=",
@@ -2572,7 +2572,7 @@
     },
     {
      "name": "remesh",
-     "label": "Remesh da malha",
+      "label": "Mesh remesh",
      "type": "select",
      "arg": "--opt",
      "value_prefix": "remesh=",
@@ -2586,8 +2586,8 @@
    ],
    "ui": {
     "icon": "texture",
-    "tagline": "Gera uma nova textura para um shape ou malha 3D existente.",
-    "generateAgain": "outro",
+    "tagline": "Generates a new texture for an existing 3D shape or mesh.",
+    "generateAgain": "another",
     "source": {
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
@@ -2595,10 +2595,10 @@
    }
   },
   "model3d.background": {
-   "label": "Remoção de fundo",
+   "label": "Background removal",
    "category": "image",
    "stage": "background",
-   "description": "Remove o fundo de qualquer imagem com BiRefNet (TRELLIS) e gera um novo asset RGBA.",
+   "description": "Removes the background of any image with BiRefNet (TRELLIS) and generates a new RGBA asset.",
    "command": [
     "model3d",
     "background"
@@ -2619,7 +2619,7 @@
    "fields": [
     {
      "name": "image",
-     "label": "Imagem",
+     "label": "Image",
      "type": "file",
      "positional": true,
      "accept": "image/*",
@@ -2629,8 +2629,8 @@
    ],
    "ui": {
     "icon": "cutout",
-    "tagline": "Remove o fundo de qualquer imagem e gera um PNG RGBA.",
-    "generateAgain": "outra",
+    "tagline": "Removes the background of any image and generates an RGBA PNG.",
+    "generateAgain": "another",
     "source": {
      "label": "BiRefNet",
      "url": "https://huggingface.co/ZhengPeng7/BiRefNet"
@@ -2638,10 +2638,10 @@
    }
   },
   "mesh.cleanup": {
-   "label": "Limpeza de malha",
+   "label": "Mesh cleanup",
    "category": "mesh",
    "stage": "mesh",
-   "description": "Limpa o GLB e deixa watertight quando possível com Blender. Preserva rig/UV/animação por padrão.",
+   "description": "Cleans the GLB and makes it watertight when possible with Blender. Preserves rig/UV/animation by default.",
    "command": [
     "mesh",
     "cleanup"
@@ -2667,17 +2667,17 @@
    "fields": [
     {
      "name": "mesh",
-     "label": "Malha (.glb/.obj/.fbx)",
+     "label": "Mesh (.glb/.obj/.fbx)",
      "type": "file",
      "positional": true,
      "accept": ".glb,.obj,.fbx",
      "required": true,
      "group": "primary",
-     "tooltip": "Modelo de entrada. Pode vir do Shape, Textura, Rig ou Animação."
+      "tooltip": "Input model. Can come from Shape, Texture, Rig or Animation."
     },
     {
      "name": "mode",
-     "label": "Modo de limpeza",
+      "label": "Cleanup mode",
      "type": "select",
      "arg": "--mode",
      "options": [
@@ -2685,16 +2685,16 @@
       "solid"
      ],
      "default": "preserve",
-     "optionLabels": {
-      "preserve": "Preservar rig/UV/animação",
-      "solid": "Sólido (voxel remesh, destrutivo)"
-     },
+      "optionLabels": {
+       "preserve": "Preserve rig/UV/animation",
+       "solid": "Solid (voxel remesh, destructive)"
+      },
      "group": "primary",
-     "tooltip": "preserve mantém UV, materiais, pesos e animações. solid garante um sólido fechado, mas descarta UV/rig/animação."
+      "tooltip": "preserve keeps UVs, materials, weights and animations. solid guarantees a closed solid, but discards UV/rig/animation."
     },
     {
      "name": "target_faces",
-     "label": "Faces alvo",
+     "label": "Target faces",
      "type": "integer",
      "arg": "--target-faces",
      "default": 0,
@@ -2702,11 +2702,11 @@
      "max": 5000000,
      "step": 1000,
      "group": "primary",
-     "tooltip": "Decima a malha para este total de faces. 0 = não decimar."
+      "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
     },
     {
      "name": "merge_distance",
-     "label": "Distância de merge",
+      "label": "Merge distance",
      "type": "number",
      "arg": "--merge-distance",
      "default": 0.0001,
@@ -2714,22 +2714,22 @@
      "max": 1,
      "step": 0.0001,
      "group": "advanced",
-     "tooltip": "Junta vértices mais próximos que este valor (em unidades do modelo)."
+      "tooltip": "Merges vertices closer than this value (in model units)."
     },
     {
      "name": "voxel_size",
-     "label": "Voxel (modo sólido)",
+      "label": "Voxel (solid mode)",
      "type": "number",
      "arg": "--voxel-size",
      "default": 0,
      "min": 0,
      "step": 0.001,
      "group": "advanced",
-     "tooltip": "Tamanho do voxel do remesh no modo solid. 0 = automático pelo bounding box."
+      "tooltip": "Voxel size for remesh in solid mode. 0 = automatic from the bounding box."
     },
     {
      "name": "fill_holes",
-     "label": "Preencher buracos",
+      "label": "Fill holes",
      "type": "checkbox",
      "arg": "--fill-holes",
      "false_arg": "--no-fill-holes",
@@ -2739,7 +2739,7 @@
     },
     {
      "name": "remove_interior",
-     "label": "Remover faces internas",
+     "label": "Remove interior faces",
      "type": "checkbox",
      "arg": "--remove-interior",
      "false_arg": "--no-remove-interior",
@@ -2749,7 +2749,7 @@
     },
     {
      "name": "remove_degenerate",
-     "label": "Remover degenerados",
+      "label": "Remove degenerate",
      "type": "checkbox",
      "arg": "--remove-degenerate",
      "false_arg": "--no-remove-degenerate",
@@ -2759,7 +2759,7 @@
     },
     {
      "name": "remove_loose",
-     "label": "Remover loose",
+      "label": "Remove loose",
      "type": "checkbox",
      "arg": "--remove-loose",
      "false_arg": "--no-remove-loose",
@@ -2769,7 +2769,7 @@
     },
     {
      "name": "recalc_normals",
-     "label": "Recalcular normais",
+      "label": "Recalculate normals",
      "type": "checkbox",
      "arg": "--recalc-normals",
      "false_arg": "--no-recalc-normals",
@@ -2779,20 +2779,20 @@
     },
     {
      "name": "apply_transforms",
-     "label": "Aplicar transformações",
+      "label": "Apply transforms",
      "type": "checkbox",
      "arg": "--apply-transforms",
      "false_arg": "--no-apply-transforms",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Aplica escala/rotação no mesh. Ignorado automaticamente quando há rig no modo preserve."
+      "tooltip": "Applies scale/rotation to the mesh. Automatically ignored when there is a rig in preserve mode."
     }
    ],
    "ui": {
     "icon": "mesh",
-    "tagline": "Limpa a malha e tenta deixá-la fechada (watertight).",
-    "generateAgain": "outra",
+    "tagline": "Cleans the mesh and tries to make it closed (watertight).",
+    "generateAgain": "another",
     "source": {
      "label": "Blender",
      "url": "https://www.blender.org"
@@ -2803,7 +2803,7 @@
    "label": "LODs",
    "category": "mesh",
    "stage": "mesh",
-   "description": "Gera níveis LOD em GLB (com normal map opcional) e um lods.json para uso no jogo.",
+   "description": "Generates LOD levels in GLB (with optional normal map) and a lods.json for use in the game.",
    "command": [
     "mesh",
     "lod"
@@ -2833,24 +2833,24 @@
    "fields": [
     {
      "name": "mesh",
-     "label": "Malha (.glb/.obj/.fbx)",
+     "label": "Mesh (.glb/.obj/.fbx)",
      "type": "file",
      "positional": true,
      "accept": ".glb,.obj,.fbx",
      "required": true,
      "group": "primary",
-     "tooltip": "Modelo de entrada. Pode vir do Shape, Textura, Rig ou Animação."
+      "tooltip": "Input model. Can come from Shape, Texture, Rig or Animation."
     },
     {
      "name": "levels",
-     "label": "Níveis (incluindo LOD0)",
+      "label": "Levels (including LOD0)",
      "type": "integer",
      "arg": "--levels",
      "default": 3,
      "min": 2,
      "max": 6,
      "group": "primary",
-     "tooltip": "Quantidade total de LODs: LOD0 (original limpo) + N-1 reduzidos."
+      "tooltip": "Total number of LODs: LOD0 (cleaned original) + N-1 reduced."
     },
     {
      "name": "preset",
@@ -2871,11 +2871,11 @@
       "custom": "Custom"
      },
      "group": "primary",
-     "tooltip": "mobile = mais agressivo; desktop = equilíbrio; hero = preserva mais detalhe; custom usa ratios/faces."
+      "tooltip": "mobile = more aggressive; desktop = balanced; hero = preserves more detail; custom uses ratios/faces."
     },
     {
      "name": "method",
-     "label": "Método",
+      "label": "Method",
      "type": "select",
      "arg": "--method",
      "options": [
@@ -2883,10 +2883,10 @@
       "faces"
      ],
      "default": "ratio",
-     "optionLabels": {
-      "ratio": "Por proporção",
-      "faces": "Por faces alvo"
-     },
+      "optionLabels": {
+       "ratio": "By ratio",
+       "faces": "By target faces"
+      },
      "group": "primary"
     },
     {
@@ -2896,31 +2896,31 @@
      "arg": "--ratios",
      "placeholder": "0.5,0.25,0.125",
      "group": "primary",
-     "tooltip": "Proporções de faces para cada LOD reduzido. Vazio usa o preset."
+      "tooltip": "Face proportions for each reduced LOD. Empty uses the preset."
     },
     {
      "name": "faces",
-     "label": "Faces alvo (LOD1..N)",
+      "label": "Target faces (LOD1..N)",
      "type": "text",
      "arg": "--faces",
      "placeholder": "50000,15000,5000",
      "group": "primary",
-     "tooltip": "Lista de faces alvo para cada LOD reduzido (método faces). Vazio usa o preset."
+      "tooltip": "List of target faces for each reduced LOD (faces method). Empty uses the preset."
     },
     {
      "name": "bake_normals",
-     "label": "Bake de normal map",
+      "label": "Normal map bake",
      "type": "checkbox",
      "arg": "--bake-normals",
      "false_arg": "--no-bake-normals",
      "default": true,
      "omit_true": true,
      "group": "primary",
-     "tooltip": "Assa o detalhe do LOD0 nos LODs menores (Cycles CPU). Pode demorar."
+      "tooltip": "Bakes LOD0 detail into the smaller LODs (Cycles CPU). May take a while."
     },
     {
      "name": "normal_resolution",
-     "label": "Resolução do normal map",
+      "label": "Normal map resolution",
      "type": "select",
      "arg": "--normal-resolution",
      "options": [
@@ -2933,20 +2933,20 @@
     },
     {
      "name": "cleanup",
-     "label": "Limpar antes dos LODs",
+      "label": "Clean before LODs",
      "type": "checkbox",
      "arg": "--cleanup",
      "false_arg": "--no-cleanup",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Roda merge/buracos/faces internas/normais no LOD0 antes de reduzir."
+      "tooltip": "Runs merge/holes/interior faces/normals on LOD0 before reducing."
     }
    ],
    "ui": {
     "icon": "lod",
-    "tagline": "Gera níveis LOD e normal maps para modelos 3D.",
-    "generateAgain": "outro",
+    "tagline": "Generates LOD levels and normal maps for 3D models.",
+    "generateAgain": "another",
     "source": {
      "label": "Blender",
      "url": "https://www.blender.org"
@@ -2954,10 +2954,10 @@
    }
   },
   "rig.create": {
-   "label": "Rig automático",
+   "label": "Automatic rig",
    "category": "rig",
    "stage": "rig",
-   "description": "Malha 3D para esqueleto + skin com SkinTokens. GPU (ROCm/CUDA).",
+   "description": "3D mesh to skeleton + skin with SkinTokens. GPU (ROCm/CUDA).",
    "command": [
     "rig",
     "create"
@@ -2976,7 +2976,7 @@
    "fields": [
     {
      "name": "input",
-     "label": "Malha (.glb/.obj/.fbx)",
+     "label": "Mesh (.glb/.obj/.fbx)",
      "type": "file",
      "positional": true,
      "accept": ".glb,.gltf,.obj,.fbx",
@@ -2985,30 +2985,30 @@
     },
     {
      "name": "use_transfer",
-     "label": "Preservar textura/escala",
+      "label": "Preserve texture/scale",
      "type": "checkbox",
      "arg": "--use-transfer",
      "false_arg": "--no-transfer",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Mantém textura/escala da malha original no resultado."
+      "tooltip": "Keeps the texture/scale of the original mesh in the result."
     },
     {
      "name": "use_skeleton",
-     "label": "Skin-only (usar esqueleto existente)",
+      "label": "Skin-only (use existing skeleton)",
      "type": "checkbox",
      "arg": "--use-skeleton",
      "group": "primary",
-     "tooltip": "Aproveita o esqueleto já presente na malha em vez de gerar um novo."
+      "tooltip": "Reuses the skeleton already present in the mesh instead of generating a new one."
     },
     {
      "name": "use_postprocess",
-     "label": "Suavizar pesos (voxel)",
+      "label": "Smooth weights (voxel)",
      "type": "checkbox",
      "arg": "--use-postprocess",
      "group": "advanced",
-     "tooltip": "Suaviza pesos de skin via voxel (reduz artefatos)."
+      "tooltip": "Smooths skin weights via voxel (reduces artifacts)."
     },
     {
      "name": "top_k",
@@ -3019,7 +3019,7 @@
      "min": 1,
      "max": 200,
      "group": "advanced",
-     "tooltip": "Amostragem do LM que gera o esqueleto: limita candidatos por passo."
+      "tooltip": "LM sampling that generates the skeleton: limits candidates per step."
     },
     {
      "name": "top_p",
@@ -3031,11 +3031,11 @@
      "max": 1,
      "step": 0.01,
      "group": "advanced",
-     "tooltip": "Amostragem nucleus: corta a cauda de probabilidade."
+      "tooltip": "Nucleus sampling: cuts the probability tail."
     },
     {
      "name": "temperature",
-     "label": "Temperatura",
+      "label": "Temperature",
      "type": "number",
      "arg": "--temperature",
      "default": 1.0,
@@ -3043,11 +3043,11 @@
      "max": 2,
      "step": 0.05,
      "group": "advanced",
-     "tooltip": "Criatividade do LM: maior = esqueletos mais variados."
+      "tooltip": "LM creativity: higher = more varied skeletons."
     },
     {
      "name": "repetition_penalty",
-     "label": "Penalidade de repetição",
+      "label": "Repetition penalty",
      "type": "number",
      "arg": "--repetition-penalty",
      "default": 2.0,
@@ -3055,22 +3055,22 @@
      "max": 3,
      "step": 0.1,
      "group": "advanced",
-     "tooltip": "Penaliza repetição de ossos/labels iguais."
+      "tooltip": "Penalizes repeated identical bones/labels."
     },
     {
      "name": "num_beams",
-     "label": "Feixes de busca (beams)",
+      "label": "Search beams (beams)",
      "type": "integer",
      "arg": "--num-beams",
      "default": 10,
      "min": 1,
      "max": 20,
      "group": "advanced",
-     "tooltip": "Feixes de busca: mais feixes = esqueleto melhor, mais lento."
+      "tooltip": "Search beams: more beams = better skeleton, slower."
     },
     {
      "name": "device",
-     "label": "Dispositivo",
+     "label": "Device",
      "type": "select",
      "arg": "--device",
      "options": [
@@ -3081,27 +3081,27 @@
      "default": "auto",
      "group": "advanced",
      "optionLabels": {
-      "auto": "Automático",
+      "auto": "Automatic",
       "cuda": "GPU (ROCm/CUDA)",
       "cpu": "CPU"
      }
     },
     {
      "name": "auto_cpu_fallback",
-     "label": "Fallback automático para CPU",
+      "label": "Automatic CPU fallback",
      "type": "checkbox",
      "arg": "--auto-cpu-fallback",
      "false_arg": "--no-auto-cpu-fallback",
      "default": true,
      "omit_true": true,
      "group": "advanced",
-     "tooltip": "Se a GPU falhar, tenta CPU automaticamente."
+      "tooltip": "If the GPU fails, tries CPU automatically."
     }
    ],
    "ui": {
     "icon": "rigAuto",
-    "tagline": "Cria esqueleto e skin automáticos para uma malha.",
-    "generateAgain": "outro",
+    "tagline": "Creates automatic skeleton and skin for a mesh.",
+    "generateAgain": "another",
     "source": {
      "label": "SkinTokens",
      "url": "https://huggingface.co/VAST-AI/SkinTokens"
@@ -3109,9 +3109,9 @@
    }
   },
   "rig.manual": {
-   "label": "Rig manual",
+   "label": "Manual rig",
    "category": "rig",
-   "description": "Rig manual com presets Mesh2Motion: posicione ossos, faça binding e pinte pesos.",
+   "description": "Manual rig with Mesh2Motion presets: place bones, do binding and paint weights.",
    "command": [
     "rig",
     "manual"
@@ -3130,17 +3130,17 @@
    "fields": [
     {
      "name": "model",
-     "label": "Modelo para rigar (.glb/.gltf/.fbx)",
+      "label": "Model to rig (.glb/.gltf/.fbx)",
      "type": "file",
      "positional": true,
      "accept": ".glb,.gltf,.fbx",
      "required": true,
      "group": "primary",
-     "help": "Malha sem rig que receberá o esqueleto manual."
+      "help": "Unrigged mesh that will receive the manual skeleton."
     },
     {
      "name": "preset",
-     "label": "Preset de esqueleto",
+      "label": "Skeleton preset",
      "type": "select",
      "arg": "--preset",
      "options": [
@@ -3155,11 +3155,11 @@
       "horse"
      ],
      "group": "primary",
-     "tooltip": "Preset de esqueleto do Mesh2Motion."
+      "tooltip": "Mesh2Motion skeleton preset."
     },
     {
      "name": "hand_type",
-     "label": "Variante de mão",
+      "label": "Hand variant",
      "type": "select",
      "arg": "--hand",
      "options": [
@@ -3170,17 +3170,17 @@
      ],
      "default": "all-fingers",
      "group": "primary",
-     "tooltip": "Variante de mão para o preset humano."
+      "tooltip": "Hand variant for the human preset."
     },
     {
      "name": "scale",
-     "label": "Escala do esqueleto",
+      "label": "Skeleton scale",
      "type": "text",
      "arg": "--scale",
      "default": "auto",
-     "placeholder": "auto ou número",
+      "placeholder": "auto or number",
      "group": "primary",
-     "tooltip": "auto ajusta ao modelo; número fixa a escala."
+      "tooltip": "auto fits the model; a number fixes the scale."
     },
     {
      "name": "layout",
@@ -3189,16 +3189,16 @@
      "arg": "--layout",
      "accept": ".json",
      "group": "advanced",
-     "tooltip": "rig-layout.json exportado da UI ou escrito manualmente."
+      "tooltip": "rig-layout.json exported from the UI or written manually."
     },
     {
      "name": "weights",
-     "label": "Overrides de pesos JSON",
+      "label": "Weight overrides JSON",
      "type": "file",
      "arg": "--weights",
      "accept": ".json",
      "group": "advanced",
-     "tooltip": "Overrides de weight painting por geometria/vértice."
+      "tooltip": "Weight painting overrides per geometry/vertex."
     },
     {
      "name": "paint_script",
@@ -3207,21 +3207,21 @@
      "arg": "--paint-script",
      "accept": ".json",
      "group": "advanced",
-     "tooltip": "Operações declarativas add/subtract/smooth."
+      "tooltip": "Declarative add/subtract/smooth operations."
     },
     {
      "name": "head_correction",
-     "label": "Correção de cabeça",
+      "label": "Head correction",
      "type": "checkbox",
      "arg": "--head-correction",
      "false_arg": "--no-head-correction",
      "default": false,
      "group": "advanced",
-     "tooltip": "Reatribui vértices altos de braços para a cabeça (preset humano)."
+      "tooltip": "Reassigns high arm vertices to the head (human preset)."
     },
     {
      "name": "head_plane_height",
-     "label": "Plano da cabeça",
+      "label": "Head plane",
      "type": "number",
      "arg": "--head-plane",
      "default": 1.4,
@@ -3229,16 +3229,16 @@
     },
     {
      "name": "clips",
-     "label": "Clipes do catálogo",
+     "label": "Catalog clips",
      "type": "text",
      "arg": "--clips",
      "group": "advanced",
-     "tooltip": "all, none ou IDs separados por vírgula."
+      "tooltip": "all, none or comma-separated IDs."
     }
    ],
    "ui": {
     "icon": "rigManual",
-    "tagline": "Monta esqueleto, binding e pesos manualmente.",
+    "tagline": "Builds skeleton, binding and weights manually.",
     "client": true,
     "source": {
      "label": "Mesh2Motion",
@@ -3250,7 +3250,7 @@
    "label": "Retarget",
    "category": "animation",
    "stage": "animation",
-   "description": "Aplica clipes em um rig com Blender headless (arquivo ou catálogo Mesh2Motion).",
+   "description": "Applies clips to a rig with headless Blender (file or Mesh2Motion catalog).",
    "command": [
     "animation",
     "create"
@@ -3276,35 +3276,35 @@
    "fields": [
     {
      "name": "target",
-     "label": "Modelo rigado (.glb/.gltf/.fbx)",
+      "label": "Rigged model (.glb/.gltf/.fbx)",
      "type": "file",
      "positional": true,
      "accept": ".glb,.gltf,.fbx",
      "required": true,
      "group": "primary",
-     "tooltip": "Malha com esqueleto (saída do Rig)."
+      "tooltip": "Mesh with skeleton (Rig output)."
     },
     {
      "name": "source",
-     "label": "Animação de origem (.glb/.gltf/.fbx)",
+      "label": "Source animation (.glb/.gltf/.fbx)",
      "type": "file",
      "arg": "--source",
      "accept": ".glb,.gltf,.fbx",
      "group": "primary",
-     "tooltip": "Arquivo com um ou mais clipes. Alternativa ao catálogo."
+      "tooltip": "File with one or more clips. Alternative to the catalog."
     },
     {
      "name": "catalog",
-     "label": "Clipes do catálogo",
+     "label": "Catalog clips",
      "type": "text",
      "arg": "--catalog",
      "placeholder": "horse/walk,human/idle",
      "group": "primary",
-     "tooltip": "IDs separados por vírgula (use animation catalog list para ver)."
+      "tooltip": "Comma-separated IDs (use animation catalog list to see them)."
     },
     {
      "name": "mode",
-     "label": "Modo de retarget",
+     "label": "Retarget mode",
      "type": "select",
      "arg": "--mode",
      "options": [
@@ -3313,14 +3313,14 @@
      ],
      "default": "retarget",
      "optionLabels": {
-      "retarget": "Compensar rest-pose (recomendado)",
-      "simple": "Copiar rotações"
+      "retarget": "Compensate rest-pose (recommended)",
+      "simple": "Copy rotations"
      },
      "group": "primary"
     },
     {
      "name": "map",
-     "label": "Mapeamento de ossos",
+      "label": "Bone mapping",
      "type": "select",
      "arg": "--map",
      "options": [
@@ -3330,15 +3330,15 @@
      ],
      "default": "auto",
      "optionLabels": {
-      "auto": "Automático",
-      "names": "Por nome",
-      "position": "Por posição"
+      "auto": "Automatic",
+      "names": "By name",
+      "position": "By position"
      },
      "group": "primary"
     },
     {
      "name": "root_motion",
-     "label": "Aplicar root motion",
+      "label": "Apply root motion",
      "type": "checkbox",
      "arg": "--root-motion",
      "false_arg": "--no-root-motion",
@@ -3348,36 +3348,36 @@
     },
     {
      "name": "clips",
-     "label": "Clipes de origem",
+      "label": "Source clips",
      "type": "text",
      "arg": "--clips",
      "default": "all",
      "placeholder": "all | first | Walk,Run",
      "group": "advanced",
-     "tooltip": "Quais clipes do arquivo fonte retargetar."
+      "tooltip": "Which clips from the source file to retarget."
     },
     {
      "name": "target_clips",
-     "label": "Clipes já no alvo",
+      "label": "Clips already on target",
      "type": "text",
      "arg": "--target-clips",
      "default": "all",
      "placeholder": "all | none | Idle",
      "group": "advanced",
-     "tooltip": "Preserva clipes existentes no modelo alvo."
+      "tooltip": "Preserves existing clips in the target model."
     },
     {
      "name": "bone_map",
-     "label": "Mapa manual de ossos",
+      "label": "Manual bone map",
      "type": "text",
      "arg": "--bone-map",
      "placeholder": "Hips=bone_0,Spine=bone_1",
      "group": "advanced",
-     "tooltip": "Pares origem=alvo separados por vírgula."
+      "tooltip": "source=target pairs separated by commas."
     },
     {
      "name": "mapping_file",
-     "label": "Arquivo de mapeamento JSON",
+      "label": "JSON mapping file",
      "type": "file",
      "arg": "--mapping-file",
      "accept": ".json",
@@ -3385,18 +3385,18 @@
     },
     {
      "name": "catalog_dir",
-     "label": "Diretório do catálogo",
+      "label": "Catalog directory",
      "type": "text",
      "arg": "--catalog-dir",
      "placeholder": "animation-catalog-cli",
      "group": "advanced",
-     "tooltip": "Vazio usa o catálogo descomprimido embutido."
+      "tooltip": "Empty uses the built-in uncompressed catalog."
     }
    ],
    "ui": {
     "icon": "retarget",
-    "tagline": "Transfere animações para um rig usando Blender.",
-    "generateAgain": "outra",
+    "tagline": "Transfers animations to a rig using Blender.",
+    "generateAgain": "another",
     "source": {
      "label": "Blender",
      "url": "https://www.blender.org"
@@ -3404,10 +3404,10 @@
    }
   },
   "animation.create": {
-   "label": "Animação",
+   "label": "Animation",
    "category": "animation",
    "stage": "animation",
-   "description": "Aplique e combine clipes de animação em um rig existente, com mapeamento de ossos.",
+   "description": "Apply and combine animation clips on an existing rig, with bone mapping.",
    "command": [],
    "output": {
     "arg": "-o",
@@ -3423,48 +3423,48 @@
    "fields": [
     {
      "name": "target",
-     "label": "Modelo rigado",
+      "label": "Rigged model",
      "type": "file",
      "accept": ".glb,.gltf,.fbx",
      "required": true,
      "group": "primary",
-     "help": "Malha com esqueleto (saída do Rig ou upload)."
+      "help": "Mesh with skeleton (Rig output or upload)."
     },
     {
      "name": "animation_source",
-     "label": "Animação de origem",
+      "label": "Source animation",
      "type": "file",
      "accept": ".glb,.gltf,.fbx",
      "group": "primary",
-     "help": "Modelo com clipes de animação para retargetar. Opcional se o rig já tiver clipes."
+      "help": "Model with animation clips to retarget. Optional if the rig already has clips."
     },
     {
      "name": "retarget_mode",
-     "label": "Modo de retarget",
+     "label": "Retarget mode",
      "type": "select",
      "options": [
       "retarget",
       "simple"
      ],
      "optionLabels": {
-      "retarget": "Compensar rest-pose (recomendado)",
-      "simple": "Copiar rotações (rigs compatíveis)"
+      "retarget": "Compensate rest-pose (recommended)",
+      "simple": "Copy rotations (compatible rigs)"
      },
      "default": "retarget",
      "group": "primary"
     },
     {
      "name": "root_motion",
-     "label": "Aplicar root motion (translação)",
+      "label": "Apply root motion (translation)",
      "type": "checkbox",
      "default": true,
      "group": "primary",
-     "tooltip": "Copia também a translação do osso raiz da animação."
+      "tooltip": "Also copies the root bone translation from the animation."
     }
    ],
    "ui": {
     "icon": "animation",
-    "tagline": "Aplica e combina animações em um modelo rigado.",
+    "tagline": "Applies and combines animations on a rigged model.",
     "client": true,
     "source": {
      "label": "Mesh2Motion",
@@ -3476,7 +3476,7 @@
  "types": [
   {
    "id": "audio",
-   "label": "Áudio",
+   "label": "Audio",
    "icon": "music",
    "tools": [
     "audio.speak",
@@ -3486,7 +3486,7 @@
   },
   {
    "id": "image",
-   "label": "Imagem",
+   "label": "Image",
    "icon": "image",
    "tools": [
     "image.create",

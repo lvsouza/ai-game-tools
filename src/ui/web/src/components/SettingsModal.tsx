@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, formatDuration, formatSize } from "../api/client";
+import { LOCALES } from "../i18n";
 import { useWorkspace } from "../state/store";
 import { iconFor } from "./ToolRail";
 import {
@@ -22,14 +23,18 @@ import type {
 
 const PART_LABEL: Record<string, string> = {
   runtime: "Runtime",
-  models: "Modelos / dados",
+  models: "Models / data",
 };
 
-function modeLabel(mode?: string, embedded?: boolean): string {
+function modeLabel(
+  mode: string | undefined,
+  embedded: boolean | undefined,
+  t: (key: string) => string
+): string {
   if (mode === "appimage") {
-    return embedded ? "AppImage (offline)" : "AppImage (downloads sob demanda)";
+    return embedded ? "AppImage (offline)" : t("AppImage (on-demand downloads)");
   }
-  if (mode === "container") return "Container (downloads sob demanda)";
+  if (mode === "container") return t("Container (on-demand downloads)");
   return "—";
 }
 
@@ -41,15 +46,15 @@ function formatSpeed(value?: number): string {
 function statusLabel(status: DependencyPartStatus | string): string {
   switch (status) {
     case "installed":
-      return "Instalado";
+      return "Installed";
     case "embedded":
-      return "Incluído";
+      return "Bundled";
     case "partial":
-      return "Parcial";
+      return "Partial";
     case "missing":
-      return "Não instalado";
+      return "Not installed";
     case "not-required":
-      return "Não necessário";
+      return "Not required";
     default:
       return status;
   }
@@ -80,6 +85,9 @@ export function SettingsModal() {
     settingsTab: tab,
     setSettingsTab: setTab,
     closeSettings,
+    locale,
+    setLocale,
+    t,
   } = useWorkspace();
   const onClose = closeSettings;
   const [health, setHealth] = useState<HealthInfo | null>(null);
@@ -186,8 +194,8 @@ export function SettingsModal() {
       await api.updateUiState({ naming: { auto: next } });
       toast(
         next
-          ? "Nomeação automática de jobs e assets ativada."
-          : "Nomeação automática desativada.",
+          ? t("Automatic job and asset naming enabled.")
+          : t("Automatic naming disabled."),
         "ok"
       );
     } catch (error) {
@@ -220,10 +228,10 @@ export function SettingsModal() {
         <header className="settings-head">
           <div>
             <h2 id="settings-title" className="settings-title">
-              Configurações
+              {t("Settings")}
             </h2>
             <p className="settings-subtitle">
-              Detalhes gerais e dependências externas executadas localmente.
+              {t("General details and external dependencies running locally.")}
             </p>
           </div>
           <button
@@ -231,14 +239,14 @@ export function SettingsModal() {
             type="button"
             className="icon-btn"
             onClick={onClose}
-            title="Fechar (Esc)"
-            aria-label="Fechar configurações"
+            title={t("Close (Esc)")}
+            aria-label={t("Close settings")}
           >
             <IconX size={17} />
           </button>
         </header>
 
-        <div className="settings-tabs" role="tablist" aria-label="Seções de configuração">
+        <div className="settings-tabs" role="tablist" aria-label={t("Settings sections")}>
           <button
             type="button"
             role="tab"
@@ -246,7 +254,7 @@ export function SettingsModal() {
             className={`settings-tab${tab === "general" ? " active" : ""}`}
             onClick={() => setTab("general")}
           >
-            Geral
+            {t("General")}
           </button>
           <button
             type="button"
@@ -255,7 +263,7 @@ export function SettingsModal() {
             className={`settings-tab${tab === "tools" ? " active" : ""}`}
             onClick={() => setTab("tools")}
           >
-            Ferramentas
+            {t("Tools")}
             {summary && summary.missing > 0 && (
               <span className="settings-tab-badge">{summary.missing}</span>
             )}
@@ -264,24 +272,28 @@ export function SettingsModal() {
 
         <div className="settings-body">
           {tab === "general" ? (
-            <section className="settings-section" aria-label="Detalhes gerais">
+            <section className="settings-section" aria-label={t("General details")}>
               <div className="settings-card">
                 <h3>
-                  <IconInfo size={15} /> Aplicação
+                  <IconInfo size={15} /> {t("Application")}
                 </h3>
                 <dl className="settings-kv">
                   <div>
-                    <dt>Versão do catálogo</dt>
+                    <dt>{t("Catalog version")}</dt>
                     <dd>{config?.version || health?.version || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Modo</dt>
-                    <dd>{modeLabel(deps.status?.mode || health?.mode, embedded)}</dd>
+                    <dt>{t("Mode")}</dt>
+                    <dd>{modeLabel(deps.status?.mode || health?.mode, embedded, t)}</dd>
                   </div>
                   <div>
-                    <dt>Servidor</dt>
+                    <dt>{t("Server")}</dt>
                     <dd className={health?.ok ? "ok" : "err"}>
-                      {health?.ok ? "online" : healthError ? "indisponível" : "verificando…"}
+                      {health?.ok
+                        ? t("online")
+                        : healthError
+                          ? t("unavailable")
+                          : t("checking…")}
                     </dd>
                   </div>
                   <div>
@@ -289,14 +301,14 @@ export function SettingsModal() {
                     <dd className="mono">{window.location.origin}</dd>
                   </div>
                   <div>
-                    <dt>Ferramentas no catálogo</dt>
+                    <dt>{t("Tools in catalog")}</dt>
                     <dd>{health?.tools_count ?? (config ? Object.keys(config.tools).length : "—")}</dd>
                   </div>
                 </dl>
               </div>
 
               <div className="settings-card">
-                <h3>Workspace e dados</h3>
+                <h3>{t("Workspace and data")}</h3>
                 <dl className="settings-kv">
                   <div>
                     <dt>Workspace</dt>
@@ -307,11 +319,11 @@ export function SettingsModal() {
                     <dd className="mono">{health?.uploads_dir || config?.uploads_dir || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Saídas</dt>
+                    <dt>{t("Outputs")}</dt>
                     <dd className="mono">{health?.outputs_dir || config?.outputs_dir || "—"}</dd>
                   </div>
                   <div>
-                    <dt>Estado</dt>
+                    <dt>{t("State")}</dt>
                     <dd className="mono">{health?.data_dir || deps.status?.data_dir || "—"}</dd>
                   </div>
                   <div>
@@ -322,7 +334,27 @@ export function SettingsModal() {
               </div>
 
               <div className="settings-card">
-                <h3>Nomeação de jobs e assets</h3>
+                <h3>{t("Language")}</h3>
+                <p className="muted">
+                  {t("Interface language")}: English is the default; Brazilian Portuguese is
+                  available for the web interface.
+                </p>
+                <div className="settings-language-options">
+                  {LOCALES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`settings-language-option${locale === item.id ? " active" : ""}`}
+                      onClick={() => setLocale(item.id)}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="settings-card">
+                <h3>{t("Job and asset naming")}</h3>
                 <label className="settings-toggle">
                   <input
                     type="checkbox"
@@ -331,25 +363,25 @@ export function SettingsModal() {
                     onChange={(event) => void toggleNaming(event.target.checked)}
                   />
                   <span>
-                    <b>Nomear automaticamente com IA local</b>
+                    <b>{t("Name automatically with local AI")}</b>
                     <span className="muted">
-                      Após gerar o asset, usa o Bonsai 2 2B local para criar nomes em inglês
-                      (snake_case) para o job e para cada asset. Desligado ou sem o pacote, os
-                      nomes seguem o comportamento atual.
+                      {t(
+                        "After generating the asset, uses the local Bonsai 2 2B to create English (snake_case) names for the job and for each asset. When off or without the package, names follow the current behavior."
+                      )}
                     </span>
                   </span>
                 </label>
                 {installable && (
                   <p className="settings-hint">
                     {namingInstalled
-                      ? "Pacote IA local instalado."
-                      : "Pacote IA local não instalado — baixe em Configurações → Ferramentas."}
+                      ? t("Local AI package installed.")
+                      : t("Local AI package not installed — download it in Settings → Tools.")}
                   </p>
                 )}
               </div>
 
               <div className="settings-card">
-                <h3>Armazenamento</h3>
+                <h3>{t("Storage")}</h3>
                 {disk ? (
                   <>
                     <div className="disk-bar" aria-hidden="true">
@@ -361,17 +393,17 @@ export function SettingsModal() {
                     </div>
                     <dl className="settings-kv">
                       <div>
-                        <dt>Livre</dt>
+                        <dt>{t("Free")}</dt>
                         <dd className="ok">{formatSize(disk.free)}</dd>
                       </div>
                       <div>
-                        <dt>Em uso</dt>
+                        <dt>{t("In use")}</dt>
                         <dd>
                           {formatSize(disk.used)} / {formatSize(disk.total)}
                         </dd>
                       </div>
                       <div>
-                        <dt>Dependências instaladas</dt>
+                        <dt>{t("Installed dependencies")}</dt>
                         <dd>
                           {summary ? `${summary.installed}/${summary.total}` : "—"}
                         </dd>
@@ -379,54 +411,64 @@ export function SettingsModal() {
                     </dl>
                   </>
                 ) : (
-                  <p className="muted">Informação de disco indisponível.</p>
+                  <p className="muted">{t("Disk information unavailable.")}</p>
                 )}
               </div>
 
               <div className="settings-card">
-                <h3>Dispositivo</h3>
+                <h3>{t("Device")}</h3>
                 <dl className="settings-kv">
                   <div>
                     <dt>GPU</dt>
                     <dd className={device?.gpu ? "ok" : "warn"}>
                       {device?.gpu
-                        ? `disponível (${device.vendor === "nvidia" ? "NVIDIA/CUDA" : device.vendor === "amd" ? "AMD/ROCm" : "GPU"})`
-                        : "não detectada"}
+                        ? t("available ({vendor})", {
+                            vendor:
+                              device.vendor === "nvidia"
+                                ? "NVIDIA/CUDA"
+                                : device.vendor === "amd"
+                                  ? "AMD/ROCm"
+                                  : "GPU",
+                          })
+                        : t("not detected")}
                     </dd>
                   </div>
                   <div>
                     <dt>/dev/kfd (AMD)</dt>
-                    <dd className="mono">{device?.kfd ? "ok" : "ausente"}</dd>
+                    <dd className="mono">{device?.kfd ? "ok" : t("absent")}</dd>
                   </div>
                   <div>
                     <dt>/dev/dri</dt>
-                    <dd className="mono">{device?.dri ? "ok" : "ausente"}</dd>
+                    <dd className="mono">{device?.dri ? "ok" : t("absent")}</dd>
                   </div>
                   <div>
                     <dt>/dev/nvidiactl</dt>
-                    <dd className="mono">{device?.nvidia ? "ok" : "ausente"}</dd>
+                    <dd className="mono">{device?.nvidia ? "ok" : t("absent")}</dd>
                   </div>
                   <div>
-                    <dt>Arquitetura GPU</dt>
+                    <dt>{t("GPU architecture")}</dt>
                     <dd className="mono">{device?.arch || device?.gpu_arch || "—"}</dd>
                   </div>
                 </dl>
               </div>
 
               <div className="settings-note">
-                <b>Fila única.</b> Todos os jobs (UI e CLI) são serializados — nunca há duas
-                ferramentas usando a GPU ao mesmo tempo. Créditos, modelos e licenças estão em{" "}
+                <b>{t("Single queue.")}</b>{" "}
+                {t(
+                  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Credits, models and licenses are in"
+                )}{" "}
                 <code>NOTICE.md</code>.
               </div>
             </section>
           ) : (
-            <section className="settings-section" aria-label="Dependências das ferramentas">
+            <section className="settings-section" aria-label={t("Tool dependencies")}>
               <div className="settings-tools-head">
                 <div>
-                  <h3>Dependências externas</h3>
+                  <h3>{t("External dependencies")}</h3>
                   <p className="muted">
-                    Baixe somente o runtime e os pesos da ferramenta que for usar. Nada de
-                    terceiros é embutido nesta instalação.
+                    {t(
+                      "Download only the runtime and weights of the tool you are going to use. Nothing from third parties is bundled in this installation."
+                    )}
                   </p>
                 </div>
                 <button
@@ -435,14 +477,15 @@ export function SettingsModal() {
                   onClick={() => void deps.refresh()}
                   disabled={deps.loading}
                 >
-                  <IconRefresh size={14} /> Atualizar
+                  <IconRefresh size={14} /> {t("Refresh")}
                 </button>
               </div>
 
               {embedded && (
                 <div className="settings-note">
-                  Este AppImage já inclui runtimes, pesos e o catálogo de animações. As ações
-                  de download ficam desabilitadas.
+                  {t(
+                    "This AppImage already includes runtimes, weights and the animation catalog. Download actions are disabled."
+                  )}
                 </div>
               )}
 
@@ -454,7 +497,7 @@ export function SettingsModal() {
 
               {!deps.status && deps.loading && (
                 <div className="settings-loading">
-                  <span className="spinner" /> Carregando dependências…
+                  <span className="spinner" /> {t("Loading dependencies…")}
                 </div>
               )}
 
@@ -465,11 +508,11 @@ export function SettingsModal() {
                   labels={Object.fromEntries(
                     (deps.status.tools || []).map((item) => [item.id, item.label])
                   )}
-                  onPause={(id) => run(deps.pause(id), "Download pausado.")}
-                  onResume={(id) => run(deps.resume(id), "Download retomado.")}
-                  onCancel={(id) => run(deps.cancel(id), "Cancelamento solicitado.")}
+                  onPause={(id) => run(deps.pause(id), t("Download paused."))}
+                  onResume={(id) => run(deps.resume(id), t("Download resumed."))}
+                  onCancel={(id) => run(deps.cancel(id), t("Cancellation requested."))}
                   onCancelQueued={(opId) =>
-                    run(deps.cancelOperation(opId), "Operação removida da fila.")
+                    run(deps.cancelOperation(opId), t("Operation removed from the queue."))
                   }
                 />
               )}
@@ -484,19 +527,19 @@ export function SettingsModal() {
                   installable={installable}
                   uiToolLabels={uiToolLabels}
                   onInstall={(id, parts, token, mirror) =>
-                    run(deps.install(id, { parts, token, mirror }), "Download iniciado.")
+                    run(deps.install(id, { parts, token, mirror }), t("Download started."))
                   }
                   onRemove={(id, parts) =>
-                    run(deps.remove(id, parts), "Remoção iniciada.")
+                    run(deps.remove(id, parts), t("Removal started."))
                   }
-                  onCancel={(id) => run(deps.cancel(id), "Cancelamento solicitado.")}
-                  onPause={(id) => run(deps.pause(id), "Download pausado.")}
-                  onResume={(id) => run(deps.resume(id), "Download retomado.")}
+                  onCancel={(id) => run(deps.cancel(id), t("Cancellation requested."))}
+                  onPause={(id) => run(deps.pause(id), t("Download paused."))}
+                  onResume={(id) => run(deps.resume(id), t("Download resumed."))}
                 />
               ))}
 
               {deps.status && deps.status.tools.length === 0 && (
-                <p className="muted">Nenhuma dependência cadastrada neste ambiente.</p>
+                <p className="muted">{t("No dependency registered in this environment.")}</p>
               )}
             </section>
           )}
@@ -525,17 +568,22 @@ function DownloadManager({
   onCancel,
   onCancelQueued,
 }: DownloadManagerProps) {
+  const { t } = useWorkspace();
   if (!active && queue.length === 0) return null;
   const label = (id: string) => labels[id] || id;
   const paused = active?.status === "paused";
   return (
-    <div className="dep-manager" aria-label="Gerenciador de downloads">
+    <div className="dep-manager" aria-label={t("Download manager")}>
       {active && (
         <div className="dep-manager-active" aria-live="polite">
           <div className="dep-manager-top">
             <span className="dep-manager-title">
               <IconLoader size={14} />{" "}
-              {active.kind === "remove" ? "Removendo" : paused ? "Pausado" : "Baixando"}{" "}
+              {active.kind === "remove"
+                ? t("Removing")
+                : paused
+                  ? t("Paused")
+                  : t("Downloading")}{" "}
               {label(active.tool)}
             </span>
             <span className="dep-manager-pct">{Math.round(active.progress || 0)}%</span>
@@ -544,7 +592,7 @@ function DownloadManager({
             <span style={{ width: `${Math.max(4, active.progress || 0)}%` }} />
           </div>
           <div className="dep-manager-meta">
-            <span>{active.step || "preparando"}</span>
+            <span>{active.step || t("preparing")}</span>
             {active.speed ? <span>{formatSpeed(active.speed)}</span> : null}
             {active.eta ? <span>~{formatDuration(active.eta)}</span> : null}
           </div>
@@ -555,7 +603,7 @@ function DownloadManager({
                 className="btn ghost small"
                 onClick={() => onResume(active.tool)}
               >
-                <IconRefresh size={13} /> Retomar
+                <IconRefresh size={13} /> {t("Resume")}
               </button>
             ) : (
               <button
@@ -563,11 +611,11 @@ function DownloadManager({
                 className="btn ghost small"
                 onClick={() => onPause(active.tool)}
               >
-                <IconLoader size={13} /> Pausar
+                <IconLoader size={13} /> {t("Pause")}
               </button>
             )}
             <button type="button" className="btn ghost small" onClick={() => onCancel(active.tool)}>
-              <IconX size={13} /> Cancelar
+              <IconX size={13} /> {t("Cancel")}
             </button>
           </div>
         </div>
@@ -579,14 +627,14 @@ function DownloadManager({
               <span className="dep-manager-pos">{index + 1}</span>
               <span className="dep-manager-name">{label(op.tool)}</span>
               <span className="dep-manager-kind">
-                {op.kind === "remove" ? "remoção" : "download"}
+                {op.kind === "remove" ? t("removal") : t("download")}
               </span>
               <button
                 type="button"
                 className="btn ghost small"
                 onClick={() => onCancelQueued(op.id)}
               >
-                <IconX size={13} /> Remover
+                <IconX size={13} /> {t("Remove")}
               </button>
             </li>
           ))}
@@ -623,6 +671,7 @@ function DependencyCard({
   onPause,
   onResume,
 }: DependencyCardProps) {
+  const { t } = useWorkspace();
   const [tokenParts, setTokenParts] = useState<string | null>(null);
   const [token, setToken] = useState("");
   const [mirror, setMirror] = useState(false);
@@ -684,7 +733,7 @@ function DependencyCard({
     if (busy || busyOther || isActive || isQueued) return;
     const parts = installedParts.join(",");
     if (!parts) return;
-    if (!window.confirm(`Remover ${tool.label} (${parts})? Os arquivos baixados serão apagados.`)) {
+    if (!window.confirm(t("Remove {tool} ({parts})? The downloaded files will be deleted.", { tool: tool.label, parts }))) {
       return;
     }
     setBusy(true);
@@ -706,12 +755,12 @@ function DependencyCard({
               tool.status === "partial" ? "warn" : "missing"
             }`}>
               {isActive ? (
-                isPaused ? "Pausado" : "Baixando"
+                isPaused ? t("Paused") : t("Downloading")
               ) : isQueued ? (
-                "Na fila"
+                t("In queue")
               ) : (
                 <>
-                  {statusIcon(tool.status)} {statusLabel(tool.status)}
+                  {statusIcon(tool.status)} {t(statusLabel(tool.status))}
                 </>
               )}
             </span>
@@ -732,19 +781,19 @@ function DependencyCard({
       <div className="dep-meta">
         {tool.model?.name && (
           <div>
-            <span>Modelo</span>
+            <span>{t("Model")}</span>
             <b>{tool.model.name}</b>
           </div>
         )}
         {tool.model?.license && (
           <div>
-            <span>Licença</span>
+            <span>{t("License")}</span>
             <b>{tool.model.license}</b>
           </div>
         )}
         {tool.model?.repo && (
           <div>
-            <span>Origem</span>
+            <span>{t("Source")}</span>
             <a href={tool.model.repo} target="_blank" rel="noreferrer">
               {tool.model.repo.replace(/^https?:\/\//, "")}
             </a>
@@ -759,12 +808,12 @@ function DependencyCard({
           return (
             <div className="dep-part" key={key}>
               <span className={`dep-dot ${part.status}`} />
-              <span className="dep-part-label">{part.label || PART_LABEL[key]}</span>
+              <span className="dep-part-label">{part.label || t(PART_LABEL[key])}</span>
               <span className="dep-part-size">{formatSize(part.size || 0)}</span>
-              <span className="dep-part-state">{statusLabel(part.status)}</span>
+              <span className="dep-part-state">{t(statusLabel(part.status))}</span>
               {part.status === "partial" && part.missing?.length ? (
                 <span className="dep-part-missing" title={part.missing.join("\n")}>
-                  faltam {part.missing.length}
+                  {t("{count} missing", { count: part.missing.length })}
                 </span>
               ) : null}
             </div>
@@ -772,7 +821,7 @@ function DependencyCard({
         })}
         {tool.total_size > 0 && (
           <div className="dep-total">
-            Total do pacote: <b>{formatSize(tool.total_size)}</b>
+            {t("Package total:")} <b>{formatSize(tool.total_size)}</b>
           </div>
         )}
       </div>
@@ -781,7 +830,11 @@ function DependencyCard({
         <div className="dep-progress" aria-live="polite">
           <div className="dep-progress-head">
             <span>
-              {active.kind === "remove" ? "Removendo" : isPaused ? "Pausado" : "Baixando"}…
+              {active.kind === "remove"
+                ? t("Removing…")
+                : isPaused
+                  ? t("Paused…")
+                  : t("Downloading…")}
             </span>
             <span>{Math.round(active.progress || 0)}%</span>
           </div>
@@ -797,7 +850,7 @@ function DependencyCard({
             {active.speed ? <span>{formatSpeed(active.speed)}</span> : null}
             {active.eta ? <span>~{formatDuration(active.eta)}</span> : null}
           </div>
-          <div className="dep-progress-step">{active.step || "preparando"}</div>
+          <div className="dep-progress-step">{active.step || t("preparing")}</div>
           <div className="dep-progress-actions">
             {isPaused ? (
               <button
@@ -805,7 +858,7 @@ function DependencyCard({
                 className="btn ghost small"
                 onClick={() => void onResume(tool.id)}
               >
-                <IconRefresh size={13} /> Retomar
+                <IconRefresh size={13} /> {t("Resume")}
               </button>
             ) : (
               <button
@@ -813,16 +866,16 @@ function DependencyCard({
                 className="btn ghost small"
                 onClick={() => void onPause(tool.id)}
               >
-                <IconLoader size={13} /> Pausar
+                <IconLoader size={13} /> {t("Pause")}
               </button>
             )}
             <button type="button" className="btn ghost small" onClick={() => void onCancel(tool.id)}>
-              <IconX size={13} /> Cancelar
+              <IconX size={13} /> {t("Cancel")}
             </button>
           </div>
           {active.logs && active.logs.length > 0 && (
             <details className="dep-logs">
-              <summary>Log da instalação</summary>
+              <summary>{t("Installation log")}</summary>
               <pre>{active.logs.slice(-18).join("\n")}</pre>
             </details>
           )}
@@ -832,23 +885,23 @@ function DependencyCard({
       {isQueued && (
         <div className="dep-queued">
           <span className="dep-wait">
-            <IconLoader size={14} /> Na fila para iniciar…
+            <IconLoader size={14} /> {t("Queued to start…")}
           </span>
           <button type="button" className="btn ghost small" onClick={() => void onCancel(tool.id)}>
-            <IconX size={13} /> Remover da fila
+            <IconX size={13} /> {t("Remove from queue")}
           </button>
         </div>
       )}
 
       {activeFailed && (
         <div className="error-banner dep-error">
-          <IconAlert size={15} /> {lastOp?.error || "Falha na instalação."}
+          <IconAlert size={15} /> {lastOp?.error || t("Installation failed.")}
           <button
             type="button"
             className="btn ghost small"
             onClick={() => requestInstall((lastOp?.parts || []).join(",") || "all")}
           >
-            <IconRefresh size={13} /> Tentar novamente
+            <IconRefresh size={13} /> {t("Try again")}
           </button>
         </div>
       )}
@@ -856,19 +909,19 @@ function DependencyCard({
       {installable && tokenParts && (
         <div className="dep-token">
           <div className="dep-token-title">
-            <IconInfo size={14} /> Token externo necessário
+            <IconInfo size={14} /> {t("External token required")}
           </div>
-          <p>{tool.token_hint || "Informe um token para baixar os pesos deste modelo."}</p>
+          <p>{tool.token_hint || t("Enter a token to download this model's weights.")}</p>
           {tool.token_url && (
             <a href={tool.token_url} target="_blank" rel="noreferrer">
-              Abrir página do modelo / aceitar licença
+              {t("Open model page / accept license")}
             </a>
           )}
           <input
             type="password"
             autoComplete="off"
             spellCheck={false}
-            placeholder="hf_… (não é salvo)"
+            placeholder={t("hf_… (not saved)")}
             value={token}
             onChange={(event) => setToken(event.target.value)}
             disabled={mirror}
@@ -880,12 +933,12 @@ function DependencyCard({
                 checked={mirror}
                 onChange={(event) => setMirror(event.target.checked)}
               />
-              Usar espelho público sem token
+              {t("Use public mirror without token")}
             </label>
           )}
           <div className="dep-token-actions">
             <button type="button" className="btn ghost small" onClick={() => setTokenParts(null)}>
-              Cancelar
+              {t("Cancel")}
             </button>
             <button
               type="button"
@@ -893,7 +946,7 @@ function DependencyCard({
               disabled={busy || (!token && !mirror)}
               onClick={confirmTokenInstall}
             >
-              <IconDownload size={14} /> Iniciar download
+              <IconDownload size={14} /> {t("Start download")}
             </button>
           </div>
         </div>
@@ -908,7 +961,7 @@ function DependencyCard({
               disabled={busy || busyOther || isActive || isQueued}
               onClick={() => requestInstall("runtime,models")}
             >
-              <IconDownload size={14} /> Baixar tudo
+              <IconDownload size={14} /> {t("Download all")}
             </button>
           )}
           {needsRuntime && (
@@ -918,7 +971,8 @@ function DependencyCard({
               disabled={busy || busyOther || isActive || isQueued}
               onClick={() => requestInstall("runtime")}
             >
-              <IconDownload size={14} /> {runtime?.status === "partial" ? "Reinstalar runtime" : "Baixar runtime"}
+              <IconDownload size={14} />{" "}
+              {runtime?.status === "partial" ? t("Reinstall runtime") : t("Download runtime")}
             </button>
           )}
           {needsModels && (
@@ -928,7 +982,8 @@ function DependencyCard({
               disabled={busy || busyOther || isActive || isQueued}
               onClick={() => requestInstall("models")}
             >
-              <IconDownload size={14} /> {models?.status === "partial" ? "Reinstalar modelos" : "Baixar modelos"}
+              <IconDownload size={14} />{" "}
+              {models?.status === "partial" ? t("Reinstall models") : t("Download models")}
             </button>
           )}
           {installedParts.length > 0 && tool.status !== "not-required" && (
@@ -938,12 +993,12 @@ function DependencyCard({
               disabled={busy || busyOther || isActive || isQueued}
               onClick={removeParts}
             >
-              <IconTrash size={14} /> Remover
+              <IconTrash size={14} /> {t("Remove")}
             </button>
           )}
           {(busy || busyOther) && !isActive && !isQueued && (
             <span className="dep-wait">
-              <IconLoader size={14} /> Aguarde a operação atual…
+              <IconLoader size={14} /> {t("Wait for the current operation…")}
             </span>
           )}
         </div>

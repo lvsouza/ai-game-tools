@@ -27,13 +27,13 @@ def strip_demo(path: str) -> None:
     text = "".join(out)
     text = text.replace(
         "    if args.gradio or not args.input:\n        launch_gradio()\n    else:\n        run_cli(args)\n",
-        "    if not args.input:\n        parser.error(\"--input é obrigatório; a UI web foi removida (use aigametools ui)\")\n    run_cli(args)\n",
+        "    if not args.input:\n        parser.error(\"--input is required; the web UI was removed (use aigametools ui)\")\n    run_cli(args)\n",
     )
     if "args.gradio" in text:
         # Fallback for slightly different upstream formatting.
         text = re.sub(
             r"if\s+args\.gradio\s+or\s+not\s+args\.input:\s*\n\s*launch_gradio\(\)\s*\n\s*else:\s*\n\s*run_cli\(args\)",
-            "if not args.input:\n        parser.error(\"--input é obrigatório; a UI web foi removida (use aigametools ui)\")\n    run_cli(args)",
+            "if not args.input:\n        parser.error(\"--input is required; the web UI was removed (use aigametools ui)\")\n    run_cli(args)",
             text,
         )
     with open(path, "w", encoding="utf-8") as handle:

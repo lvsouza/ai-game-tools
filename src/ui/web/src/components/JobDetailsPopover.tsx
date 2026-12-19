@@ -39,8 +39,12 @@ function fileKind(field: ToolField, path: string): "image" | "audio" | "model" |
   return "file";
 }
 
-function formatFieldValue(field: ToolField, value: unknown): string {
-  if (field.type === "checkbox") return value === true ? "Sim" : "Não";
+function formatFieldValue(
+  field: ToolField,
+  value: unknown,
+  t: (key: string) => string
+): string {
+  if (field.type === "checkbox") return value === true ? t("Yes") : t("No");
   if (field.type === "select") {
     const raw = String(value);
     return field.optionLabels?.[raw] || raw;
@@ -50,16 +54,19 @@ function formatFieldValue(field: ToolField, value: unknown): string {
   return String(value);
 }
 
-function formatRawValue(value: unknown): string {
-  if (typeof value === "boolean") return value ? "Sim" : "Não";
+function formatRawValue(
+  value: unknown,
+  t: (key: string) => string
+): string {
+  if (typeof value === "boolean") return value ? t("Yes") : t("No");
   if (Array.isArray(value)) return value.map((item) => String(item)).join(", ");
   if (typeof value === "object" && value !== null) return JSON.stringify(value, null, 2);
   return String(value);
 }
 
-/** Conteúdo completo de detalhes do job (usado no popover da barra inferior). */
+/** Full job details content (used in the bottom bar popover). */
 export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverProps) {
-  const { selectJob, refreshJobs, toast, setValue, setFile, setToolId } = useWorkspace();
+  const { selectJob, refreshJobs, toast, setValue, setFile, setToolId, t } = useWorkspace();
   const tool = useTool(job.tool);
   const [restoring, setRestoring] = useState(false);
   const actions = useArtifactActions(artifact, job.tool, job);
@@ -97,7 +104,10 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
         const response = await fetch(url);
         if (!response.ok) {
           throw new Error(
-            `falha ao carregar ${field.label || field.name} (HTTP ${response.status})`
+            t("failed to load {field} (HTTP {status})", {
+              field: field.label || field.name,
+              status: response.status,
+            })
           );
         }
         const blob = await response.blob();
@@ -123,11 +133,13 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
         else setValue(tool.id, field.name, "");
       }
       setToolId(tool.id);
-      toast("Parâmetros restaurados no formulário.", "ok");
+      toast(t("Parameters restored in the form."), "ok");
       onClose();
     } catch (error) {
       toast(
-        `Falha ao restaurar parâmetros: ${error instanceof Error ? error.message : error}`,
+        t("Failed to restore parameters: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
         "error"
       );
     } finally {
@@ -138,7 +150,7 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
   const cancelJob = async () => {
     try {
       await api.cancelJob(job.id);
-      toast("Cancelamento solicitado.", "info");
+      toast(t("Cancellation requested."), "info");
       void refreshJobs();
     } catch (error) {
       toast(error instanceof Error ? error.message : String(error), "error");
@@ -146,13 +158,13 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
   };
 
   return (
-    <div className="va-details-popover" role="dialog" aria-label="Detalhes do asset">
+    <div className="va-details-popover" role="dialog" aria-label={t("Asset details")}>
       <div className="details-head">
         <div className="details-head-title">
           <JobStatusBadge status={job.status} queuePosition={job.queue_position} />
           <strong>{jobTitle({ title: job.title, label: job.label, tool: job.tool })}</strong>
         </div>
-        <button type="button" className="icon-btn" title="Fechar detalhes" onClick={onClose}>
+        <button type="button" className="icon-btn" title={t("Close details")} onClick={onClose}>
           <IconX size={14} />
         </button>
       </div>
@@ -175,23 +187,23 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
       {job.error && <div className="error-banner"><span>{job.error}</span></div>}
 
       <div className="details-rows">
-        {artifact?.title && <DetailRow label="Nome do asset" value={artifact.title} />}
-        <DetailRow label="Arquivo" value={artifact ? artifact.name : "—"} />
+        {artifact?.title && <DetailRow label={t("Asset name")} value={artifact.title} />}
+        <DetailRow label={t("File")} value={artifact ? artifact.name : "—"} />
         {artifact?.path && <DetailRow label="Path" value={artifact.path} />}
-        <DetailRow label="Ferramenta" value={tool?.label || job.tool} />
-        {job.stage && <DetailRow label="Etapa" value={job.stage} />}
-        {job.parent_job_id && <DetailRow label="Origem" value={job.parent_job_id} />}
-        <DetailRow label="Criado" value={formatDateTime(job.created)} />
-        {job.finished && <DetailRow label="Concluído" value={formatDateTime(job.finished)} />}
-        {duration !== null && <DetailRow label="Duração" value={`${duration}s`} />}
-        {artifact && <DetailRow label="Formato" value={artifact.mime || artifact.type} />}
-        {artifact && <DetailRow label="Tamanho" value={formatSize(artifact.size)} />}
+        <DetailRow label={t("Tool")} value={tool?.label || job.tool} />
+        {job.stage && <DetailRow label={t("Stage")} value={job.stage} />}
+        {job.parent_job_id && <DetailRow label={t("Source")} value={job.parent_job_id} />}
+        <DetailRow label={t("Created")} value={formatDateTime(job.created)} />
+        {job.finished && <DetailRow label={t("Completed")} value={formatDateTime(job.finished)} />}
+        {duration !== null && <DetailRow label={t("Duration")} value={`${duration}s`} />}
+        {artifact && <DetailRow label={t("Format")} value={artifact.mime || artifact.type} />}
+        {artifact && <DetailRow label={t("Size")} value={formatSize(artifact.size)} />}
         <DetailRow label="Job" value={job.id} />
       </div>
 
       {usedFields.length > 0 && (
         <div className="details-inputs">
-          <span className="section-title">Entradas / Prompt</span>
+          <span className="section-title">{t("Inputs / Prompt")}</span>
           {usedFields.map((field) => {
             const value = values[field.name];
             return (
@@ -212,12 +224,12 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
 
       {extraValues.length > 0 && (
         <div className="details-params">
-          <span className="section-title">Outros parâmetros</span>
+          <span className="section-title">{t("Other parameters")}</span>
           <div className="details-extra-list">
             {extraValues.map(([key, value]) => (
               <div key={key} className="details-extra-row">
                 <b>{key}</b>
-                <pre>{formatRawValue(value)}</pre>
+                <pre>{formatRawValue(value, t)}</pre>
               </div>
             ))}
           </div>
@@ -226,28 +238,28 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
 
       {job.advanced && (
         <div className="details-params">
-          <span className="section-title">Parâmetros avançados</span>
+          <span className="section-title">{t("Advanced parameters")}</span>
           <pre className="details-code">{job.advanced}</pre>
         </div>
       )}
 
       {job.command && job.command.length > 0 && (
         <details className="details-raw">
-          <summary>Comando executado</summary>
+          <summary>{t("Command executed")}</summary>
           <pre className="details-code">{job.command.join(" ")}</pre>
         </details>
       )}
 
       {internalArtifacts.length > 0 && (
         <div className="details-internal">
-          <span className="section-title">Arquivos internos</span>
+          <span className="section-title">{t("Internal files")}</span>
           <div className="details-internal-list">
             {internalArtifacts.map((item) => (
               <a
                 key={item.url}
                 className="details-internal-item"
                 href={`${item.url}?download=1`}
-                title={`Baixar ${item.name}`}
+                title={t("Download {name}", { name: item.name })}
               >
                 <IconFile size={14} />
                 <span className="details-internal-name">{item.name}</span>
@@ -262,7 +274,7 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
       <div className="details-actions">
         {artifact && (
           <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-            <IconDownload size={14} /> Baixar
+            <IconDownload size={14} /> {t("Download")}
           </a>
         )}
         {tool && job.values && Object.keys(job.values).length > 0 && (
@@ -272,19 +284,19 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
             onClick={() => void restoreParams()}
             disabled={restoring}
           >
-            <IconRefresh size={14} /> {restoring ? "Restaurando…" : "Restaurar parâmetros"}
+            <IconRefresh size={14} /> {restoring ? t("Restoring…") : t("Restore parameters")}
           </button>
         )}
         {!isTerminalStatus(job.status) && (
           <button type="button" className="btn subtle small" onClick={cancelJob}>
-            <IconX size={14} /> Cancelar job
+            <IconX size={14} /> {t("Cancel job")}
           </button>
         )}
       </div>
 
       {actions.length > 0 && (
         <div className="details-chain">
-          <span className="section-title">Enviar para…</span>
+          <span className="section-title">{t("Send to…")}</span>
           <div className="details-chain-list">
             {actions.map((action) => {
               const Icon = action.icon;
@@ -313,7 +325,7 @@ function InputField({
   value: unknown;
   onOpenJob: (jobId: string) => void;
 }) {
-  const { jobs } = useWorkspace();
+  const { jobs, t } = useWorkspace();
   const label = field.label || field.name;
 
   if (field.type === "file") {
@@ -354,7 +366,7 @@ function InputField({
           className="details-input-job"
           onClick={() => ref && onOpenJob(ref.id)}
           disabled={!ref}
-          title={ref ? "Abrir job referenciado" : refId}
+          title={ref ? t("Open referenced job") : refId}
         >
           <span className="details-input-job-thumb">
             {refArtifact ? (
@@ -365,7 +377,7 @@ function InputField({
           </span>
           <span className="details-input-job-info">
             <strong>{ref ? jobTitle({ title: ref.title, label: ref.label, tool: ref.tool }) : refId}</strong>
-            <span>{ref ? `${ref.tool} · ${ref.id}` : "job não encontrado"}</span>
+            <span>{ref ? `${ref.tool} · ${ref.id}` : t("job not found")}</span>
             {refPath && <code className="details-input-path">{refPath}</code>}
           </span>
         </button>
@@ -385,7 +397,7 @@ function InputField({
   return (
     <div className="details-input">
       <span className="details-input-label">{label}</span>
-      <span className="details-input-value">{formatFieldValue(field, value)}</span>
+      <span className="details-input-value">{formatFieldValue(field, value, t)}</span>
     </div>
   );
 }

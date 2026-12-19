@@ -21,4 +21,4 @@ step "SkinTokens: config/tokenizer do Qwen3-0.6B"
 for name in config.json generation_config.json tokenizer_config.json tokenizer.json vocab.json merges.txt; do
   hf_file "Qwen/Qwen3-0.6B" "$name" "$SRC/models/Qwen3-0.6B/$name" "${QWEN3_REVISION:-}"
 done
-progress 100 "pesos instalados"
+progress 100 "weights installed"

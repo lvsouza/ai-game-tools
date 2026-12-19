@@ -19,7 +19,7 @@ MANIFEST = ROOT / "src" / "cli" / "dependencies.json"
 
 def copy_asset(source: Path, dest: Path) -> None:
     if not source.exists():
-        raise SystemExit(f"asset ausente: {source}")
+        raise SystemExit(f"missing asset: {source}")
     if source.is_dir():
         shutil.copytree(source, dest, dirs_exist_ok=True)
     else:
@@ -44,14 +44,14 @@ def main(argv: list[str]) -> int:
             try:
                 dest.relative_to(dest_root)
             except ValueError:
-                raise SystemExit(f"destino de asset inválido: {dest}") from None
+                raise SystemExit(f"invalid asset destination: {dest}") from None
             copy_asset(source, dest)
         for spec in specs:
             dest = (dest_root / str(spec.get("to") or "")).resolve()
             if not dest.exists():
                 missing.append(f"{tool}:{spec.get('to')}")
     if missing:
-        raise SystemExit("assets ausentes no pacote staged: " + ", ".join(missing))
+        raise SystemExit("assets missing from the staged package: " + ", ".join(missing))
     common = dest_root / "common"
     common.mkdir(parents=True, exist_ok=True)
     constraints = ROOT / "build" / "constraints-common.txt"

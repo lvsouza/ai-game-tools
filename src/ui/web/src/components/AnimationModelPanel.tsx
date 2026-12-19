@@ -1,5 +1,6 @@
 import { animationEngine, type ModelAdjust } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
+import { useWorkspace } from "../state/store";
 import { Collapsible } from "./AdvancedSettings";
 import { SwitchControl } from "./FormControls";
 
@@ -69,6 +70,7 @@ function AdjustControls({
   kind: AdjustTarget;
   adjust: ModelAdjust;
 }) {
+  const { t } = useWorkspace();
   const apply = (patch: Partial<ModelAdjust>) => {
     if (kind === "target") animationEngine.setTargetAdjust(patch);
     else animationEngine.setSourceAdjust(patch);
@@ -76,18 +78,18 @@ function AdjustControls({
   return (
     <div className="anim-adjust">
       <div className="anim-adjust-head">
-        <strong>{kind === "target" ? "Modelo alvo" : "Origem (fantasma)"}</strong>
+        <strong>{kind === "target" ? t("Target model") : t("Source (ghost)")}</strong>
         <button
           type="button"
           className="btn subtle small"
           onClick={() => animationEngine.resetModelAdjust(kind)}
         >
-          Resetar
+          {t("Reset")}
         </button>
       </div>
       <div className="anim-adjust-row">
         <NumberField
-          label="Escala"
+          label={t("Scale")}
           value={adjust.scale}
           step={0.05}
           onChange={(scale) => apply({ scale: scale > 0 ? scale : 1 })}
@@ -110,12 +112,13 @@ function AdjustControls({
   );
 }
 
-/** Ajustes visuais/estruturais do alvo e do esqueleto de origem. */
+/** Visual/structural adjustments for the target and the source skeleton. */
 export function AnimationModelPanel() {
   const state = useAnimationState();
+  const { t } = useWorkspace();
   if (state.targetBones.length === 0 && state.sourceBones.length === 0) return null;
   return (
-    <Collapsible title="Alinhamento e ajustes do modelo" defaultOpen>
+    <Collapsible title={t("Model alignment and adjustments")} defaultOpen>
       <div className="anim-model-panel">
         <div className="anim-align-actions">
           <button
@@ -123,31 +126,32 @@ export function AnimationModelPanel() {
             className="btn primary small"
             disabled={state.targetBones.length === 0 || state.sourceBones.length === 0}
             onClick={() => animationEngine.autoAlignSource()}
-            title="Posiciona, escala e rotaciona o esqueleto da origem sobre o modelo alvo"
+            title={t("Positions, scales and rotates the source skeleton onto the target model")}
           >
-            Alinhar automaticamente
+            {t("Align automatically")}
           </button>
           <button
             type="button"
             className="btn subtle small"
             disabled={!state.selectedSourceBone || !state.selectedTargetBone}
             onClick={() => animationEngine.snapSelectedSourceToTarget()}
-            title="Move o esqueleto de origem para o osso de origem selecionado coincidir com o destino"
+            title={t("Moves the source skeleton so the selected source bone matches the target")}
           >
-            Snap selecionados
+            {t("Snap selected")}
           </button>
         </div>
         <p className="hint">
-          O alinhamento é não destrutivo: serve para visualizar e mapear os ossos; o GLB
-          exportado mantém o modelo alvo original.
+          {t(
+            "Alignment is non-destructive: it is meant for visualizing and mapping bones; the exported GLB keeps the original target model."
+          )}
         </p>
         {state.targetBones.length > 0 && (
           <>
             <SwitchControl
               checked={state.showTargetSkeleton}
               onChange={(checked) => animationEngine.setShowTargetSkeleton(checked)}
-              label="Mostrar esqueleto do alvo"
-              description="Exibe os ossos do modelo para clicar e mapear."
+              label={t("Show target skeleton")}
+              description={t("Displays the model bones so you can click and map them.")}
             />
             <AdjustControls kind="target" adjust={state.targetAdjust} />
           </>
@@ -157,14 +161,14 @@ export function AnimationModelPanel() {
             <SwitchControl
               checked={state.showSourceGhost}
               onChange={(checked) => animationEngine.setShowSourceGhost(checked)}
-              label="Mostrar esqueleto da origem"
-              description="Esqueleto ciano em repouso para alinhar visualmente os ossos."
+              label={t("Show source skeleton")}
+              description={t("Cyan rest-pose skeleton to visually align the bones.")}
             />
             <SwitchControl
               checked={state.showMappingLines}
               onChange={(checked) => animationEngine.setShowMappingLines(checked)}
-              label="Linhas de correspondência"
-              description="Liga cada osso de origem ao seu destino mapeado no viewport."
+              label={t("Mapping lines")}
+              description={t("Connects each source bone to its mapped target in the viewport.")}
             />
             <AdjustControls kind="source" adjust={state.sourceAdjust} />
           </>

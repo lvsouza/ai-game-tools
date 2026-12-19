@@ -57,8 +57,8 @@ else
   MODE="container"
 fi
 
-# EMBEDDED=1 apenas para o AppImage antigo/offline, que carrega runtimes e pesos
-# no próprio bundle. A casca (AppImage slim) e o container instalam sob demanda.
+# EMBEDDED=1 only for the legacy/offline AppImage, which carries runtimes and
+# weights inside the bundle. The shell (slim AppImage) and the container install on demand.
 if [ -n "${AIGAMETOOLS_EMBEDDED:-}" ]; then
   EMBEDDED="$AIGAMETOOLS_EMBEDDED"
 elif [ "$MODE" = "appimage" ] && [ -d "$TOOLS_DIR" ] && [ -n "$(ls -A "$TOOLS_DIR" 2>/dev/null)" ]; then
@@ -68,8 +68,8 @@ else
 fi
 export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
 
-# Runtimes instalados sob demanda ficam fora do bundle (pasta de dados
-# gravável), para que o AppImage permaneça somente leitura.
+# Runtimes installed on demand live outside the bundle (writable data
+# directory), so the AppImage stays read-only.
 RUNTIMES_DIR="${AIGAMETOOLS_RUNTIMES_DIR:-}"
 if [ -z "$RUNTIMES_DIR" ] && [ "$EMBEDDED" = "0" ]; then
   RUNTIMES_DIR="$DATA_DIR/runtimes"
@@ -116,13 +116,13 @@ tool_file() {
 
 tool_label() {
   case "$1" in
-    acestepmusic) printf '%s\n' "Música (ACE-Step)" ;;
-    fluximage) printf '%s\n' "Imagem (FLUX.2 Klein)" ;;
+    acestepmusic) printf '%s\n' "Music (ACE-Step)" ;;
+    fluximage) printf '%s\n' "Image (FLUX.2 Klein)" ;;
     mosssfx) printf '%s\n' "Sound Effect (MOSS)" ;;
-    pipertts) printf '%s\n' "Fala (Piper TTS)" ;;
+    pipertts) printf '%s\n' "Speech (Piper TTS)" ;;
     skintokensrig) printf '%s\n' "Rig (SkinTokens)" ;;
     trellis2model) printf '%s\n' "3D (TRELLIS.2)" ;;
-    meshtools) printf '%s\n' "Blender (malha/animação)" ;;
+    meshtools) printf '%s\n' "Blender (mesh/animation)" ;;
     *) printf '%s\n' "$1" ;;
   esac
 }
@@ -139,13 +139,13 @@ sha256_file() {
   elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{print $1}'
   else
-    printf 'error: sha256sum/shasum ausente para validar downloads\n' >&2
+    printf 'error: sha256sum/shasum missing; cannot validate downloads\n' >&2
     return 1
   fi
 }
 
 # ---------------------------------------------------------------------------
-# GPU: detecta o vendor (AMD/ROCm ou NVIDIA/CUDA) e a arquitetura
+# GPU: detect the vendor (AMD/ROCm or NVIDIA/CUDA) and the architecture
 # ---------------------------------------------------------------------------
 gpu_vendor() {
   if [ -n "${AIGAMETOOLS_GPU_VENDOR:-}" ]; then
@@ -204,8 +204,8 @@ ensure_gpu_env() {
 }
 
 # ---------------------------------------------------------------------------
-# Python: usa o do host quando compatível; senão baixa um standalone portátil
-# para a pasta de dados (removível na desinstalação).
+# Python: use the host one when compatible; otherwise download a portable
+# standalone into the data directory (removable on uninstall).
 # ---------------------------------------------------------------------------
 PYTHON_MIN_MAJOR=3
 PYTHON_MIN_MINOR=10
@@ -249,11 +249,11 @@ python_runtime_config() {
       if [ -f "$candidate" ]; then config="$candidate"; break; fi
     done
   fi
-  [ -f "$config" ] || die "Python 3.10+ não encontrado e configuração de bootstrap ausente (python-runtime.env)"
+  [ -f "$config" ] || die "Python 3.10+ not found and bootstrap config missing (python-runtime.env)"
   # shellcheck disable=SC1090
   . "$config"
   [ -n "${PYTHON_RUNTIME_URL:-}" ] && [ -n "${PYTHON_RUNTIME_SHA256:-}" ] \
-    || die "python-runtime.env inválido"
+    || die "invalid python-runtime.env"
 }
 
 download_with_progress() {
@@ -268,7 +268,7 @@ download_with_progress() {
   elif command -v wget >/dev/null 2>&1; then
     wget -q -O "$dest.part" "$url"
   else
-    die "curl ou wget é necessário para baixar o Python"
+    die "curl or wget is required to download Python"
   fi
   mv "$dest.part" "$dest"
 }
@@ -295,33 +295,33 @@ bootstrap_python() {
       have_lock=1
     else
       exec 9>&-
-      die "outra instância está preparando o Python há mais de 5 minutos"
+      die "another instance has been preparing Python for more than 5 minutes"
     fi
   fi
 
   if ! python_ok "$dest/bin/python3"; then
-    printf 'Python 3.10+ não encontrado; baixando runtime portátil (%s)…\n' \
+    printf 'Python 3.10+ not found; downloading portable runtime (%s)…\n' \
       "${PYTHON_RUNTIME_VERSION:-standalone}" >&2
     if command -v notify-send >/dev/null 2>&1; then
-      notify-send "aigametools" "Baixando o Python necessário (primeira execução)…" || true
+      notify-send "aigametools" "Downloading the required Python (first run)…" || true
     fi
     [ -f "$archive" ] || download_with_progress "$PYTHON_RUNTIME_URL" "$archive"
     local sha
-    sha="$(sha256_file "$archive")" || die "não foi possível validar o Python baixado"
+    sha="$(sha256_file "$archive")" || die "could not validate the downloaded Python"
     if [ "$sha" != "$PYTHON_RUNTIME_SHA256" ]; then
       rm -f "$archive"
-      die "sha256 inválido para o Python baixado"
+      die "invalid sha256 for the downloaded Python"
     fi
     rm -rf "$cache/extract"
     mkdir -p "$cache/extract"
     tar -xzf "$archive" -C "$cache/extract"
-    [ -x "$cache/extract/python/bin/python3" ] || die "pacote do Python inválido"
+    [ -x "$cache/extract/python/bin/python3" ] || die "invalid Python package"
     rm -rf "$dest"
     mkdir -p "$(dirname "$dest")"
     mv "$cache/extract/python" "$dest"
     rm -rf "$cache/extract"
     if command -v notify-send >/dev/null 2>&1; then
-      notify-send "aigametools" "Python pronto." || true
+      notify-send "aigametools" "Python ready." || true
     fi
   fi
 
@@ -329,7 +329,7 @@ bootstrap_python() {
     flock -u 9 2>/dev/null || true
     exec 9>&-
   fi
-  python_ok "$dest/bin/python3" || die "falha ao preparar o Python"
+  python_ok "$dest/bin/python3" || die "failed to prepare Python"
   printf '%s\n' "$dest/bin/python3"
 }
 
@@ -416,8 +416,8 @@ print_dry_run() {
 }
 
 ui_tool_for() {
-  # comando generativo -> id da ferramenta na UI (tools.json). Só comandos que
-  # produzem resultado são registrados no histórico.
+  # generative command -> UI tool id (tools.json). Only commands that
+  # produce a result are recorded in history.
   case "$1:${2:-}" in
     pipertts:speak) printf '%s\n' "audio.speak" ;;
     acestepmusic:generate) printf '%s\n' "audio.music" ;;
@@ -444,7 +444,7 @@ has_output_arg() {
 }
 
 strip_no_record() {
-  # remove --no-record da lista (é um flag do dispatcher, não da ferramenta)
+  # strip --no-record from the list (it is a dispatcher flag, not a tool flag)
   local arg
   for arg in "$@"; do
     [ "$arg" = "--no-record" ] && continue
@@ -456,8 +456,8 @@ run_tool() {
   local tool="$1"
   shift || true
   local bin
-  bin="$(tool_file "$tool")" || die "ferramenta desconhecida: $tool"
-  [ -x "$bin" ] || die "payload ausente para '$tool': $bin (bundle: $BUNDLE)" "$EXIT_NOT_FOUND"
+  bin="$(tool_file "$tool")" || die "unknown tool: $tool"
+  [ -x "$bin" ] || die "missing payload for '$tool': $bin (bundle: $BUNDLE)" "$EXIT_NOT_FOUND"
   ensure_gpu_env
   setup_env "$tool"
   if [ "${AIGAMETOOLS_DRY_RUN:-0}" = "1" ]; then
@@ -474,8 +474,8 @@ run_tool() {
     exec "$bin" "$@"
   fi
 
-  # registro no histórico compartilhado CLI↔UI (desligável com
-  # AIGAMETOOLS_RECORD_JOBS=0 ou --no-record)
+  # record in the shared CLI<->UI history (disable with
+  # AIGAMETOOLS_RECORD_JOBS=0 or --no-record)
   local no_record=0
   for arg in "$@"; do
     [ "$arg" = "--no-record" ] && no_record=1
@@ -501,7 +501,7 @@ run_tool() {
 }
 
 serve_guard() {
-  die "o servidor web por ferramenta foi removido; use: aigametools ui" "$EXIT_USAGE"
+  die "per-tool web server was removed; use: aigametools ui" "$EXIT_USAGE"
 }
 
 # ---------------------------------------------------------------------------
@@ -554,7 +554,7 @@ cmd_audio() {
     music|ttm|text-to-music) audio_music "$@" ;;
     effect|sfx|sound-effect) audio_effect "$@" ;;
     ""|help|-h|--help) help_audio ;;
-    *) die "comando de áudio desconhecido: $sub (use: speak, music, effect)" ;;
+    *) die "unknown audio command: $sub (use: speak, music, effect)" ;;
   esac
 }
 
@@ -601,7 +601,7 @@ cmd_mesh() {
     inspect|info|metadata) run_tool meshtools inspect "$@" ;;
     schema) run_tool meshtools schema "$@" ;;
     ""|help|-h|--help) help_mesh ;;
-    *) die "comando de malha desconhecido: $sub (use: cleanup, lod, inspect)" ;;
+    *) die "unknown mesh command: $sub (use: cleanup, lod, inspect)" ;;
   esac
 }
 
@@ -614,7 +614,7 @@ cmd_animation() {
     inspect|info) run_tool meshtools animation inspect "$@" ;;
     schema) run_tool meshtools schema "$@" ;;
     ""|help|-h|--help) help_animation ;;
-    *) die "comando de animação desconhecido: $sub (use: create, catalog, inspect)" ;;
+    *) die "unknown animation command: $sub (use: create, catalog, inspect)" ;;
   esac
 }
 
@@ -637,7 +637,7 @@ cmd_rig() {
 # ui
 # ---------------------------------------------------------------------------
 ui_main() {
-  [ -f "$UI_DIR/server.py" ] || die "UI não encontrada: $UI_DIR/server.py" "$EXIT_NOT_FOUND"
+  [ -f "$UI_DIR/server.py" ] || die "UI not found: $UI_DIR/server.py" "$EXIT_NOT_FOUND"
   ensure_python
   ensure_gpu_env
   local py="$AIGAMETOOLS_UI_PYTHON"
@@ -654,11 +654,11 @@ ui_main() {
 }
 
 # ---------------------------------------------------------------------------
-# fetch (pesos sob demanda)
+# fetch (weights on demand)
 # ---------------------------------------------------------------------------
 fetch_main() {
   if [ "$EMBEDDED" = "1" ]; then
-    printf 'fetch indisponível: os pesos já estão embutidos neste AppImage.\n' >&2
+    printf 'fetch unavailable: weights are already embedded in this AppImage.\n' >&2
     return "$EXIT_USAGE"
   fi
   ensure_python
@@ -666,7 +666,7 @@ fetch_main() {
   local py="$AIGAMETOOLS_UI_PYTHON"
   local fetch_py="$HOME_DIR/cli/fetch.py"
   [ -f "$fetch_py" ] || fetch_py="$SELF_DIR/fetch.py"
-  [ -f "$fetch_py" ] || die "fetch.py não encontrado" "$EXIT_NOT_FOUND"
+  [ -f "$fetch_py" ] || die "fetch.py not found" "$EXIT_NOT_FOUND"
   local -a args=("$@")
   if [ ${#args[@]} -gt 0 ] && [ "${args[0]}" = "all" ]; then
     args=(--all "${args[@]:1}")
@@ -682,11 +682,11 @@ fetch_main() {
 }
 
 # ---------------------------------------------------------------------------
-# deps: runtimes, pesos e catálogo sob demanda
+# deps: runtimes, weights and catalog on demand
 # ---------------------------------------------------------------------------
 deps_main() {
   if [ "$EMBEDDED" = "1" ]; then
-    printf 'dependências já embutidas no AppImage (offline).\n' >&2
+    printf 'dependencies already embedded in the AppImage (offline).\n' >&2
     return "$EXIT_USAGE"
   fi
   ensure_python
@@ -694,7 +694,7 @@ deps_main() {
   local py="$AIGAMETOOLS_UI_PYTHON"
   local installer="$HOME_DIR/cli/installer.py"
   [ -f "$installer" ] || installer="$SELF_DIR/installer.py"
-  [ -f "$installer" ] || die "instalador não encontrado" "$EXIT_NOT_FOUND"
+  [ -f "$installer" ] || die "installer not found" "$EXIT_NOT_FOUND"
   export AIGAMETOOLS_HOME="$HOME_DIR"
   export AIGAMETOOLS_MODE="$MODE"
   export AIGAMETOOLS_EMBEDDED="$EMBEDDED"
@@ -711,272 +711,272 @@ deps_main() {
 # ---------------------------------------------------------------------------
 help_main() {
   cat <<'EOF'
-aigametools - suíte local de geração com IA em um único AppImage
+aigametools - local AI generation suite in a single AppImage
 
-USO
-  aigametools <grupo> <ação> [opções]
+USAGE
+  aigametools <group> <action> [options]
   aigametools ui [--host 127.0.0.1] [--port 7860] [--workspace DIR] [--open]
 
-PRIMEIRO USO
-  Este AppImage é uma casca: runtimes, pesos e o catálogo de animações são
-  baixados sob demanda. Abra `aigametools ui` e use Configurações → Ferramentas
-  para baixar só o que for usar. Ferramentas com modelo gated pedem um token
-  próprio (Hugging Face) na hora do download; o token não é salvo.
-  Tudo é instalado em ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}, que
-  pode ser apagado para desinstalar runtimes, pesos e caches.
+FIRST RUN
+  This AppImage is a shell: runtimes, weights and the animation catalog are
+  downloaded on demand. Open `aigametools ui` and use Settings → Tools to
+  download only what you need. Tools with gated models ask for your own
+  (Hugging Face) token at download time; the token is not saved.
+  Everything is installed under ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools},
+  which can be deleted to uninstall runtimes, weights and caches.
 
-GRUPOS
-  audio speak     texto -> fala WAV (Piper, CPU)
-  audio music     texto/letra -> música (ACE-Step, CPU)
-  audio effect    texto -> efeito sonoro (MOSS, GPU)
-  image create    texto -> imagem (FLUX.2, Vulkan)
-  image edit      imagem + prompt -> imagem editada
-  model3d create  imagem -> GLB texturizado (TRELLIS.2, GPU)
-  animation create rig + clipes -> GLB animado (Blender, CPU)
-  mesh cleanup    malha -> watertight/limpa (Blender, CPU)
-  mesh lod        malha -> LODs GLB + lods.json (Blender, CPU)
-  rig create      malha -> esqueleto + skin (SkinTokens, GPU)
+GROUPS
+  audio speak     text -> WAV speech (Piper, CPU)
+  audio music     text/lyrics -> music (ACE-Step, CPU)
+  audio effect    text -> sound effect (MOSS, GPU)
+  image create    text -> image (FLUX.2, Vulkan)
+  image edit      image + prompt -> edited image
+  model3d create  image -> textured GLB (TRELLIS.2, GPU)
+  animation create rig + clips -> animated GLB (Blender, CPU)
+  mesh cleanup    mesh -> watertight/clean mesh (Blender, CPU)
+  mesh lod        mesh -> GLB LODs + lods.json (Blender, CPU)
+  rig create      mesh -> skeleton + skin (SkinTokens, GPU)
 
-AJUDA POR FERRAMENTA
-  aigametools help audio|image|model3d|mesh|rig|animation   opções completas de cada grupo
-  aigametools <grupo> <ação> --help          referência do motor (sd-cli etc.)
+PER-TOOL HELP
+  aigametools help audio|image|model3d|mesh|rig|animation   full options for each group
+  aigametools <group> <action> --help          engine reference (sd-cli etc.)
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
-  dos jobs da UI e o resultado volta para o terminal.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE: the CLI job is enqueued in order, runs after the
+  UI jobs and its result comes back to the terminal.
 
-  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
-  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
-  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
-  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+  Disable recording: AIGAMETOOLS_RECORD_JOBS=0 or --no-record on the command.
+  Published outputs: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  UI forms use the SAME parameters as plain fields; the CLI has its own
+  shape (flags) listed below — 1:1 with the form fields.
 
-OUTROS
-  aigametools tools          lista as ferramentas
-  aigametools info [--json]  versões, bundle e diretório de dados
-  aigametools devices        disponibilidade de GPU (ROCm/CUDA) no host
-  aigametools schema [grupo] schema JSON (quando disponível)
-  aigametools run <tool> ... executa um binário interno diretamente
-  aigametools deps status    lista runtimes/pesos e o que falta baixar
+OTHER
+  aigametools tools          list the tools
+  aigametools info [--json]  versions, bundle and data directory
+  aigametools devices        GPU availability (ROCm/CUDA) on the host
+  aigametools schema [group] JSON schema (when available)
+  aigametools run <tool> ... run an internal binary directly
+  aigametools deps status    list runtimes/weights and what is missing
   aigametools deps install <tool> [--parts runtime,models] [--token TOKEN]
   aigametools deps remove <tool> [--parts runtime,models]
-  aigametools fetch [tool|all] baixa somente pesos (modo container)
-  aigametools setup          cria o wrapper no PATH (sem copiar payloads)
-  aigametools unsetup        remove o wrapper do PATH
-  aigametools version        versão do dispatcher
+  aigametools fetch [tool|all] download weights only (container mode)
+  aigametools setup          create the wrapper on PATH (no payload copy)
+  aigametools unsetup        remove the wrapper from PATH
+  aigametools version        dispatcher version
 
-EXEMPLOS
-  aigametools audio speak --text "Olá, tudo bem?" --language pt_BR -o fala.wav
-  aigametools audio music --prompt "rock instrumental" --duration 60 -o musica.wav
+EXAMPLES
+  aigametools audio speak --text "Hello there!" --language en_US -o speech.wav
+  aigametools audio music --prompt "instrumental rock" --duration 60 -o music.wav
   aigametools audio effect "A dog barking in a park." --seconds 5 -o dog.wav
   aigametools image create --prompt "a red fox" --aspect 16:9 -o fox.png
-  aigametools model3d create foto.png -o modelo.glb
-  aigametools rig modelo.glb -o modelo_rigged.glb
+  aigametools model3d create photo.png -o model.glb
+  aigametools rig model.glb -o model_rigged.glb
   aigametools ui --open
 
-O AppImage contém apenas nosso código; os runtimes e pesos são baixados
-sob demanda em Configurações → Ferramentas (ou via `aigametools deps`).
-Estado/cache/fila/runtimes: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
-Saídas (CLI e UI): <diretório invocado>/.aigametools/outputs
-Nenhum payload é copiado no primeiro uso.
+The AppImage contains only our code; runtimes and weights are downloaded on
+demand in Settings → Tools (or via `aigametools deps`).
+State/cache/queue/runtimes: ${AIGAMETOOLS_DATA_DIR:-~/.local/share/aigametools}
+Outputs (CLI and UI): <invoked directory>/.aigametools/outputs
+No payload is copied on first use.
 EOF
 }
 
 help_audio() {
   cat <<'EOF'
-aigametools audio — áudio local
+aigametools audio — local audio
 
-Falar (TTS):
-    --text TEXTO  *
-    --language TEXTO
-    --voice TEXTO
-    --length-scale NÚMERO  — 1.0 = normal; valores maiores deixam mais lento.
-    avançados:
-    --noise-scale NÚMERO
-    --noise-w NÚMERO
-    --sentence-silence NÚMERO
+Speak (TTS):
+    --text TEXT  *
+    --language TEXT
+    --voice TEXT
+    --length-scale NUMBER  — 1.0 = normal; higher values speak slower.
+    advanced:
+    --noise-scale NUMBER
+    --noise-w NUMBER
+    --sentence-silence NUMBER
 
-Música:
-    --prompt TEXTO  *
-    --lyrics TEXTO
-    --duration NÚMERO
+Music:
+    --prompt TEXT  *
+    --lyrics TEXT
+    --duration NUMBER
     --instrumental
     --format wav|wav32|flac|mp3|opus|aac
     --count N
-    avançados:
+    advanced:
     --bpm N
-    --keyscale TEXTO
-    --timesignature TEXTO
+    --keyscale TEXT
+    --timesignature TEXT
     --seed N
-    --steps N  — Vazio usa o padrão do modelo.
+    --steps N  — Empty uses the model default.
     --model acestep-v15-turbo|acestep-v15-base
     --lm acestep-5Hz-lm-0.6B|acestep-5Hz-lm-1.7B
     --no-lm
-    --sample-query TEXTO  — Modo simples: o LM escreve caption/letra/metadados.
+    --sample-query TEXT  — Simple mode: the LM writes caption/lyrics/metadata.
     --format-input
-    --reference-audio ARQUIVO
-    --lora ARQUIVO
-    --lora-scale NÚMERO
+    --reference-audio FILE
+    --lora FILE
+    --lora-scale NUMBER
 
 Sound Effect:
-    DESCRIÇÃO_DO_EFEITO  *
-    --seconds NÚMERO
-    avançados:
+    EFFECT_DESCRIPTION  *
+    --seconds NUMBER
+    advanced:
     --steps N
-    --cfg-scale NÚMERO
-    --sigma-shift NÚMERO
+    --cfg-scale NUMBER
+    --sigma-shift NUMBER
     --seed N
-    --negative-prompt TEXTO
+    --negative-prompt TEXT
     --max-inference-seconds N
     --device cuda|cpu
     --dtype bfloat16|float16|float32
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
-  dos jobs da UI e o resultado volta para o terminal.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE: the CLI job is enqueued in order, runs after the
+  UI jobs and its result comes back to the terminal.
 
-  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
-  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
-  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
-  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+  Disable recording: AIGAMETOOLS_RECORD_JOBS=0 or --no-record on the command.
+  Published outputs: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  UI forms use the SAME parameters as plain fields; the CLI has its own
+  shape (flags) listed below — 1:1 with the form fields.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
 help_image() {
   cat <<'EOF'
-aigametools image — imagens (FLUX.2 Klein 4B, Vulkan)
+aigametools image — images (FLUX.2 Klein 4B, Vulkan)
 
-Criar imagem:
-    --prompt TEXTO  *
-    --negative TEXTO
+Create image:
+    --prompt TEXT  *
+    --negative TEXT
     --preset standard|fast|quality|print|portrait|landscape|edit
     --aspect 1:1|3:4|4:3|9:16|16:9
     --batch N
-    avançados:
+    advanced:
     --profile distilled|base
     --width N
     --height N
     --steps N
-    --cfg NÚMERO
+    --cfg NUMBER
     --seed N
-    --sampling-method TEXTO
-    --scheduler TEXTO
-    --guidance NÚMERO
-    --sigmas TEXTO
+    --sampling-method TEXT
+    --scheduler TEXT
+    --guidance NUMBER
+    --sigmas TEXT
     --clip-skip N
-    --eta NÚMERO
-    --flow-shift NÚMERO
+    --eta NUMBER
+    --flow-shift NUMBER
     --offload-to-cpu
     --vae-tiling
-    --vae-tile-size TEXTO
-    --vae-tile-overlap TEXTO
+    --vae-tile-size TEXT
+    --vae-tile-overlap TEXT
     --vae-on-cpu
     --clip-on-cpu
     --flash-attn auto|on|off
-    --backend TEXTO
-    --params-backend TEXTO
+    --backend TEXT
+    --params-backend TEXT
     --threads N
-    --max-vram TEXTO
-    --max-ram TEXTO
-    --cache-mode TEXTO
-    --cache-option TEXTO
+    --max-vram TEXT
+    --max-ram TEXT
+    --cache-mode TEXT
+    --cache-option TEXT
     --disable-image-metadata
     --hires
-    --hires-scale NÚMERO
+    --hires-scale NUMBER
     --hires-width N
     --hires-height N
     --hires-steps N
-    --hires-denoising-strength NÚMERO
-    --hires-upscaler TEXTO
-    --hires-sigmas TEXTO
-    --control-image ARQUIVO
-    --control-net TEXTO
+    --hires-denoising-strength NUMBER
+    --hires-upscaler TEXT
+    --hires-sigmas TEXT
+    --control-image FILE
+    --control-net TEXT
     --control-type openpose|depth|scribble|canny|normal|segment|tile|repaint
-    --control-strength NÚMERO
-    --init-img ARQUIVO
-    --mask ARQUIVO
+    --control-strength NUMBER
+    --init-img FILE
+    --mask FILE
 
-Editar imagem:
-    --ref-image ARQUIVO  *
-    --prompt TEXTO  *
-    --strength NÚMERO
-    avançados:
-    --init-image ARQUIVO
-    --mask ARQUIVO
-    --negative TEXTO
+Edit image:
+    --ref-image FILE  *
+    --prompt TEXT  *
+    --strength NUMBER
+    advanced:
+    --init-image FILE
+    --mask FILE
+    --negative TEXT
     --preset standard|fast|quality|print|portrait|landscape|edit
     --profile distilled|base
     --width N
     --height N
     --steps N
-    --cfg NÚMERO
+    --cfg NUMBER
     --seed N
-    --sampling-method TEXTO
-    --scheduler TEXTO
-    --guidance NÚMERO
-    --sigmas TEXTO
+    --sampling-method TEXT
+    --scheduler TEXT
+    --guidance NUMBER
+    --sigmas TEXT
     --clip-skip N
-    --eta NÚMERO
-    --flow-shift NÚMERO
+    --eta NUMBER
+    --flow-shift NUMBER
     --offload-to-cpu
     --vae-tiling
-    --vae-tile-size TEXTO
-    --vae-tile-overlap TEXTO
+    --vae-tile-size TEXT
+    --vae-tile-overlap TEXT
     --vae-on-cpu
     --clip-on-cpu
     --flash-attn auto|on|off
-    --backend TEXTO
-    --params-backend TEXTO
+    --backend TEXT
+    --params-backend TEXT
     --threads N
-    --max-vram TEXTO
-    --max-ram TEXTO
-    --cache-mode TEXTO
-    --cache-option TEXTO
+    --max-vram TEXT
+    --max-ram TEXT
+    --cache-mode TEXT
+    --cache-option TEXT
     --disable-image-metadata
     --hires
-    --hires-scale NÚMERO
+    --hires-scale NUMBER
     --hires-width N
     --hires-height N
     --hires-steps N
-    --hires-denoising-strength NÚMERO
-    --hires-upscaler TEXTO
-    --hires-sigmas TEXTO
-    --control-image ARQUIVO
-    --control-net TEXTO
+    --hires-denoising-strength NUMBER
+    --hires-upscaler TEXT
+    --hires-sigmas TEXT
+    --control-image FILE
+    --control-net TEXT
     --control-type openpose|depth|scribble|canny|normal|segment|tile|repaint
-    --control-strength NÚMERO
+    --control-strength NUMBER
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
-  dos jobs da UI e o resultado volta para o terminal.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE: the CLI job is enqueued in order, runs after the
+  UI jobs and its result comes back to the terminal.
 
-  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
-  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
-  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
-  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+  Disable recording: AIGAMETOOLS_RECORD_JOBS=0 or --no-record on the command.
+  Published outputs: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  UI forms use the SAME parameters as plain fields; the CLI has its own
+  shape (flags) listed below — 1:1 with the form fields.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
 help_model3d() {
   cat <<'EOF'
-aigametools model3d — imagem para GLB (TRELLIS.2, GPU)
+aigametools model3d — image to GLB (TRELLIS.2, GPU)
 
-Imagem para 3D:
-    IMAGEM_DE_ENTRADA  *
+Image to 3D:
+    INPUT_IMAGE  *
     --pipeline 512|1024|1024_cascade
     --steps N
     --texture-size 1024|2048|4096
     --decimation N
-    avançados:
+    advanced:
     --seed N
     --normal-map
     --remove-hidden
@@ -990,38 +990,38 @@ Imagem para 3D:
     --texture-fill gpu|telea
     --alpha-mask
 
-Pós-processamento de malha (Blender, CPU):
-    model3d cleanup|watertight MALHA -o SAIDA.glb [--mode preserve|solid] [--target-faces N]
-    model3d lod MALHA -o SAIDA_lod0.glb [--preset desktop] [--levels N]
-    (equivalentes a: aigametools mesh cleanup|lod; use 'aigametools help mesh')
+Mesh post-processing (Blender, CPU):
+    model3d cleanup|watertight MESH -o OUTPUT.glb [--mode preserve|solid] [--target-faces N]
+    model3d lod MESH -o OUTPUT_lod0.glb [--preset desktop] [--levels N]
+    (equivalent to: aigametools mesh cleanup|lod; use 'aigametools help mesh')
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
-  dos jobs da UI e o resultado volta para o terminal.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE: the CLI job is enqueued in order, runs after the
+  UI jobs and its result comes back to the terminal.
 
-  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
-  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
-  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
-  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+  Disable recording: AIGAMETOOLS_RECORD_JOBS=0 or --no-record on the command.
+  Published outputs: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  UI forms use the SAME parameters as plain fields; the CLI has its own
+  shape (flags) listed below — 1:1 with the form fields.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
 help_mesh() {
   cat <<'EOF'
-aigametools mesh — pós-processamento de malhas (Blender headless)
+aigametools mesh — mesh post-processing (Blender headless)
 
-Limpar / deixar watertight:
-    MALHA_(.GLB/.GLTF/.OBJ/.FBX)  *
-    -o SAIDA.glb
-    --mode preserve|solid      preserve = mantém rig/UV/animação; solid = voxel remesh
-    --target-faces N           decima para N faces (0 = sem decimação)
-    avançados:
-    --merge-distance NÚMERO
-    --voxel-size NÚMERO        modo solid (0 = automático)
+Clean up / make watertight:
+    MESH_(.GLB/.GLTF/.OBJ/.FBX)  *
+    -o OUTPUT.glb
+    --mode preserve|solid      preserve = keeps rig/UV/animation; solid = voxel remesh
+    --target-faces N           decimate to N faces (0 = no decimation)
+    advanced:
+    --merge-distance NUMBER
+    --voxel-size NUMBER        solid mode (0 = automatic)
     --no-fill-holes
     --no-remove-interior
     --no-remove-degenerate
@@ -1029,10 +1029,10 @@ Limpar / deixar watertight:
     --no-recalc-normals
     --no-apply-transforms
 
-Gerar LODs:
-    MALHA_(.GLB/.GLTF/.OBJ/.FBX)  *
-    -o SAIDA_lod0.glb
-    --levels N                 total de níveis, incluindo LOD0 (2-6)
+Generate LODs:
+    MESH_(.GLB/.GLTF/.OBJ/.FBX)  *
+    -o OUTPUT_lod0.glb
+    --levels N                 total levels, including LOD0 (2-6)
     --preset mobile|desktop|hero|custom
     --method ratio|faces
     --ratios 0.5,0.25,0.125
@@ -1041,107 +1041,107 @@ Gerar LODs:
     --normal-resolution 512|1024|2048
     --cleanup / --no-cleanup
 
-Inspecionar:
-    MALHA_...  [--json]
+Inspect:
+    MESH_...  [--json]
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE.
 
-  No LOD, o -o é o LOD0 e os demais níveis ficam ao lado (_lod1, _lod2…),
-  junto de lods.json e dos normal maps.
+  For LOD, -o is LOD0 and the other levels are written beside it (_lod1, _lod2…),
+  together with lods.json and the normal maps.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
 help_animation() {
   cat <<'EOF'
-aigametools animation — retarget de animações (Blender headless)
+aigametools animation — animation retargeting (Blender headless)
 
-Criar animação:
+Create animation:
     TARGET_(GLB/.GLTF/.FBX)  *
-    -o SAIDA.glb
-    --source ANIM.glb                 arquivo com um ou mais clipes
-    --catalog ID[,ID...]              clipes do catálogo Mesh2Motion
-    --catalog-dir DIR                 catálogo descomprimido (opcional)
+    -o OUTPUT.glb
+    --source ANIM.glb                 file with one or more clips
+    --catalog ID[,ID...]              Mesh2Motion catalog clips
+    --catalog-dir DIR                 decompressed catalog (optional)
     --mode retarget|simple
     --map auto|names|position
-    --bone-map ORIGEM=ALVO[,ORIGEM=ALVO...]
+    --bone-map SOURCE=TARGET[,SOURCE=TARGET...]
     --mapping-file JSON
-    --clips all|first|NOME[,NOME...]
-    --target-clips all|none|NOME[,NOME...]
+    --clips all|first|NAME[,NAME...]
+    --target-clips all|none|NAME[,NAME...]
     --root-motion / --no-root-motion
 
-Catálogo:
+Catalog:
     aigametools animation catalog list   [--rig human] [--query walk] [--json]
     aigametools animation catalog search walk
 
-Inspecionar GLB:
-    aigametools animation inspect SAIDA.glb --json
+Inspect GLB:
+    aigametools animation inspect OUTPUT.glb --json
 
-Notas:
-  * A animação roda no Blender embutido; não usa GPU.
-  * O catálogo é descomprimido em build time (animation-catalog-cli).
-  * Fonte .glb com EXT_meshopt_compression não é importável pelo Blender; use
-    o catálogo CLI ou um GLB sem essa extensão.
-  * Toda criação com -o é registrada no histórico/Assets da UI.
+Notes:
+  * Animation runs in the bundled Blender; it does not use the GPU.
+  * The catalog is decompressed at build time (animation-catalog-cli).
+  * A .glb source using EXT_meshopt_compression cannot be imported by Blender;
+    use the CLI catalog or a GLB without that extension.
+  * Every creation with -o is recorded in the UI history/Assets.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
 help_rig() {
   cat <<'EOF'
-aigametools rig — rigging 3D (manual com presets Mesh2Motion ou IA SkinTokens)
+aigametools rig — 3D rigging (manual with Mesh2Motion presets or SkinTokens AI)
 
-Rig manual (presets Mesh2Motion, Blender headless/CPU):
-    MODELO_(.GLB/.GLTF/.FBX)  *
+Manual rig (Mesh2Motion presets, Blender headless/CPU):
+    MODEL_(.GLB/.GLTF/.FBX)  *
     --preset human|fox|bird|dragon|kaiju|spider|snake|shark|horse
     --hand all-fingers|thumb-and-index|simplified-hand|single-bone
-    --scale auto|NÚMERO
-    --layout rig-layout.json          (layout exportado da UI ou feito à mão)
-    --weights weights.json            (overrides de weight painting)
-    --paint-script paint.json         (operações add/subtract/smooth)
+    --scale auto|NUMBER
+    --layout rig-layout.json          (layout exported from the UI or hand-made)
+    --weights weights.json            (weight painting overrides)
+    --paint-script paint.json         (add/subtract/smooth operations)
     --head-correction / --no-head-correction
-    --head-plane NÚMERO
-    --clips all|none|ID[,ID...]       (clipes do catálogo no GLB exportado)
+    --head-plane NUMBER
+    --clips all|none|ID[,ID...]       (catalog clips in the exported GLB)
     --catalog-dir DIR
     --preset-dir DIR
     --skeleton-offset X,Y,Z  --skeleton-rotation RX,RY,RZ
-    --bone-pos OSSO=x,y,z  --bone-rot OSSO=rx,ry,rz  --bone-quat OSSO=x,y,z,w
-    -o SAIDA.glb
+    --bone-pos BONE=x,y,z  --bone-rot BONE=rx,ry,rz  --bone-quat BONE=x,y,z,w
+    -o OUTPUT.glb
 
     aigametools rig manual list-presets [--json]
-    aigametools rig manual create MODELO.glb --preset human --scale auto -o rigged.glb
+    aigametools rig manual create MODEL.glb --preset human --scale auto -o rigged.glb
 
-Rig de malha (IA SkinTokens, GPU):
-    MALHA_(.GLB/.OBJ/.FBX)  *
+Mesh rig (SkinTokens AI, GPU):
+    MESH_(.GLB/.OBJ/.FBX)  *
     --use-skeleton
-    avançados:
+    advanced:
     --use-transfer
     --use-postprocess
     --top-k N
-    --top-p NÚMERO
-    --temperature NÚMERO
-    --repetition-penalty NÚMERO
+    --top-p NUMBER
+    --temperature NUMBER
+    --repetition-penalty NUMBER
     --num-beams N
     --device auto|cuda|cpu
     --auto-cpu-fallback
 
-REGISTRO E HISTÓRICO (CLI <-> UI)
-  Toda geração com -o é registrada em <data>/jobs/ e aparece no histórico e
-  nos assets da UI (aigametools ui) — na mesma máquina via AppImage, CLI e UI
-  compartilham a MESMA FILA: o job da CLI entra em ordem, é executado depois
-  dos jobs da UI e o resultado volta para o terminal.
+RECORDING AND HISTORY (CLI <-> UI)
+  Every generation with -o is recorded under <data>/jobs/ and shows up in the
+  UI history and assets (aigametools ui) — on the same machine, AppImage CLI
+  and UI share the SAME QUEUE: the CLI job is enqueued in order, runs after the
+  UI jobs and its result comes back to the terminal.
 
-  Desligar o registro: AIGAMETOOLS_RECORD_JOBS=0 ou --no-record no comando.
-  Saídas publicadas: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
-  Formulários da UI usam os MESMOS parâmetros em campos simples; a CLI tem a
-  forma própria (flags) listada abaixo — 1:1 com os campos do form.
+  Disable recording: AIGAMETOOLS_RECORD_JOBS=0 or --no-record on the command.
+  Published outputs: <workspace>/.aigametools/outputs/<tool>-<job>.<ext>
+  UI forms use the SAME parameters as plain fields; the CLI has its own
+  shape (flags) listed below — 1:1 with the form fields.
 
-A UI única com todos os formulários: aigametools ui
+The single UI with every form: aigametools ui
 EOF
 }
 
@@ -1251,35 +1251,35 @@ info_main() {
   fi
   printf 'aigametools %s\n' "$AIGAMETOOLS_VERSION"
   printf 'mode:     %s\n' "$MODE"
-  printf 'embedded: %s\n' "$([ "$EMBEDDED" = "1" ] && printf sim || printf nao)"
+  printf 'embedded: %s\n' "$([ "$EMBEDDED" = "1" ] && printf yes || printf no)"
   printf 'bundle:   %s\n' "$BUNDLE"
   printf 'home:     %s\n' "$HOME_DIR"
   printf 'tools:    %s\n' "$TOOLS_DIR"
   printf 'data dir: %s\n' "$DATA_DIR"
   printf 'ui:       %s\n' "$UI_DIR"
-  printf 'ferramentas:\n'
+  printf 'tools:\n'
   local tool bin version state models
   for tool in "${tools[@]}"; do
     bin="$(tool_file "$tool")"
     version="$(read_version "$bin")"
     if [ -x "$bin" ]; then state="runtime"; else state="MISSING"; fi
-    if tool_models_present "$tool"; then models="pesos"; else models="sem-pesos"; fi
+    if tool_models_present "$tool"; then models="weights"; else models="no-weights"; fi
     printf '  %-16s %-10s %-9s %-9s %s\n' "$tool" "${version:-unknown}" "$state" "$models" "$(tool_label "$tool")"
   done
 }
 
 tools_main() {
   cat <<'EOF'
-Ferramentas:
-  acestepmusic    música (ACE-Step)
-  fluximage       imagem (FLUX.2 Klein)
-  mosssfx         efeitos sonoros (MOSS)
-  pipertts        fala (Piper)
+Tools:
+  acestepmusic    music (ACE-Step)
+  fluximage       image (FLUX.2 Klein)
+  mosssfx         sound effects (MOSS)
+  pipertts        speech (Piper)
   skintokensrig   rigging (SkinTokens)
   trellis2model   3D (TRELLIS.2)
-  meshtools       pós-processamento e animação (Blender)
+  meshtools       post-processing and animation (Blender)
 
-Comandos:
+Commands:
   audio speak|music|effect
   image create|edit
   model3d create|shape|texture|texture-mesh|preview|artifacts|cleanup|watertight|lod
@@ -1287,8 +1287,8 @@ Comandos:
   animation create|catalog|inspect
   rig create
   ui
-  deps status|install|remove   (runtimes e pesos sob demanda)
-  fetch [tool|all]   (apenas pesos; alias legado)
+  deps status|install|remove   (runtimes and weights on demand)
+  fetch [tool|all]   (weights only; legacy alias)
 EOF
 }
 
@@ -1309,13 +1309,13 @@ devices_main() {
       "$kfd" "$dri" "$nvidia"
     return 0
   fi
-  printf 'CPU: sempre disponível\n'
-  printf 'GPU: %s (vendor: %s, arquitetura: %s)\n' "$gpu" "$vendor" "${arch:-—}"
+  printf 'CPU: always available\n'
+  printf 'GPU: %s (vendor: %s, architecture: %s)\n' "$gpu" "$vendor" "${arch:-—}"
   printf '  /dev/kfd: %s  /dev/dri: %s  /dev/nvidiactl: %s\n' \
-    "$([ "$kfd" = true ] && printf ok || printf ausente)" \
-    "$([ "$dri" = true ] && printf ok || printf ausente)" \
-    "$([ "$nvidia" = true ] && printf ok || printf ausente)"
-  printf 'Detalhes por ferramenta:\n'
+    "$([ "$kfd" = true ] && printf ok || printf missing)" \
+    "$([ "$dri" = true ] && printf ok || printf missing)" \
+    "$([ "$nvidia" = true ] && printf ok || printf missing)"
+  printf 'Per-tool details:\n'
   printf '  aigametools audio effect devices\n'
   printf '  aigametools model3d devices\n'
   printf '  aigametools rig devices\n'
@@ -1354,7 +1354,7 @@ json.dump(merged, sys.stdout, indent=1, ensure_ascii=False)
 sys.stdout.write("\n")
 PY
           else
-            printf 'schema agregado indisponível; use: aigametools schema <grupo>\n'
+            printf 'aggregated schema unavailable; use: aigametools schema <group>\n'
           fi
         fi ;;
     audio)
@@ -1363,7 +1363,7 @@ PY
       case "$sub" in
         music) run_tool acestepmusic schema "$@" ;;
         effect) run_tool mosssfx schema "$@" ;;
-        speak) printf 'pipertts não expõe schema JSON; use: aigametools audio speak --help\n' ;;
+        speak) printf 'pipertts does not expose a JSON schema; use: aigametools audio speak --help\n' ;;
         *) die "use: aigametools schema audio music|effect|speak" ;;
       esac ;;
     image) run_tool fluximage schema "$@" ;;
@@ -1373,7 +1373,7 @@ PY
     animation) run_tool meshtools schema "$@" ;;
     acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
       run_tool "$group" schema "$@" ;;
-    *) die "grupo desconhecido: $group" ;;
+    *) die "unknown group: $group" ;;
   esac
 }
 
@@ -1382,20 +1382,20 @@ PY
 # ---------------------------------------------------------------------------
 setup_main() {
   local appimage="${AIGAMETOOLS_APPIMAGE:-${APPIMAGE:-}}"
-  [ -n "$appimage" ] || die "execute 'aigametools setup' a partir do AppImage" "$EXIT_INSTALL"
+  [ -n "$appimage" ] || die "run 'aigametools setup' from the AppImage" "$EXIT_INSTALL"
   local bin_dir="${AIGAMETOOLS_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
   mkdir -p "$bin_dir"
   local link="$bin_dir/aigametools"
   if [ -L "$link" ]; then
     ln -sfn "$appimage" "$link"
   elif [ -e "$link" ]; then
-    die "'$link' existe e não é um symlink" "$EXIT_INSTALL"
+    die "'$link' exists and is not a symlink" "$EXIT_INSTALL"
   else
     ln -s "$appimage" "$link"
   fi
-  printf 'wrapper criado: %s -> %s\n' "$link" "$appimage"
+  printf 'wrapper created: %s -> %s\n' "$link" "$appimage"
   case ":$PATH:" in *":$bin_dir:"*) ;; *)
-    printf 'aviso: %s não está no PATH. Adicione ao seu shell.\n' "$bin_dir"
+    printf 'warning: %s is not on PATH. Add it to your shell.\n' "$bin_dir"
     ;;
   esac
 }
@@ -1403,8 +1403,8 @@ setup_main() {
 unsetup_main() {
   local bin_dir="${AIGAMETOOLS_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
   local link="$bin_dir/aigametools"
-  [ -L "$link" ] && rm -f "$link" && printf 'wrapper removido: %s\n' "$link"
-  printf 'nenhum payload foi removido.\n'
+  [ -L "$link" ] && rm -f "$link" && printf 'wrapper removed: %s\n' "$link"
+  printf 'no payload was removed.\n'
 }
 
 # ---------------------------------------------------------------------------
@@ -1444,10 +1444,10 @@ case "$cmd" in
     ;;
   version|--version|-V) printf '%s\n' "$AIGAMETOOLS_VERSION" ;;
   run)
-    [ $# -gt 0 ] || die "uso: aigametools run <tool> ..."
+    [ $# -gt 0 ] || die "usage: aigametools run <tool> ..."
     tool="$1"; shift
     run_tool "$tool" "$@" ;;
   acestepmusic|fluximage|mosssfx|pipertts|skintokensrig|trellis2model|meshtools)
     run_tool "$cmd" "$@" ;;
-  *) die "comando desconhecido: $cmd (use: aigametools help)" ;;
+  *) die "unknown command: $cmd (use: aigametools help)" ;;
 esac

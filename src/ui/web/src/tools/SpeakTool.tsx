@@ -6,7 +6,7 @@ import { AdvancedSettings } from "../components/AdvancedSettings";
 
 export function SpeakTool() {
   const tool = useTool("audio.speak");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
 
@@ -20,7 +20,7 @@ export function SpeakTool() {
         counter
       />
 
-      <FormSection title="Voz">
+      <FormSection title={t("Voice")}>
         <FormPair>
           <FieldRenderer
             field={fields.language}

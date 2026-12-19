@@ -17,9 +17,9 @@ import { IconSearch } from "./icons";
 
 const TOOL_ID = "animation.create";
 
-/** Catálogo pesquisável de animações prontas (Mesh2Motion, CC0). */
+/** Searchable catalog of ready-made animations (Mesh2Motion, CC0). */
 export function AnimationCatalog() {
-  const { setFile, toast } = useWorkspace();
+  const { setFile, toast, t } = useWorkspace();
   const state = useAnimationState();
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function AnimationCatalog() {
   const select = (clip: CatalogClip) => {
     setFile(TOOL_ID, "animation_source", null);
     void animationEngine.loadCatalogClip(clip);
-    toast(`Animação "${prettyName(clip.name)}" carregada do catálogo.`, "ok");
+    toast(t('Animation "{name}" loaded from the catalog.', { name: prettyName(clip.name) }), "ok");
   };
 
   if (error) {
@@ -64,8 +64,8 @@ export function AnimationCatalog() {
       <div className="catalog-notice">
         <p className="anim-error">{error}</p>
         <p className="hint">
-          Instale em <b>Configurações → Ferramentas → Catálogo de animações</b>. No
-          checkout de desenvolvimento, gere com{" "}
+          {t("Install it in")} <b>{t("Settings → Tools → Animation catalog")}</b>.{" "}
+          {t("In a development checkout, generate it with")}{" "}
           <code>python3 build/vendor-mesh2motion-animations.py</code>.
         </p>
       </div>
@@ -75,7 +75,7 @@ export function AnimationCatalog() {
   if (!catalog) {
     return (
       <div className="catalog-notice">
-        <span className="spinner" /> Carregando catálogo…
+        <span className="spinner" /> {t("Loading catalog…")}
       </div>
     );
   }
@@ -89,22 +89,25 @@ export function AnimationCatalog() {
     <div className="catalog">
       {!targetLoaded && (
         <div className="catalog-target-warning">
-          Carregue o modelo rigado acima para aplicar as animações.
+          {t("Load the rigged model above to apply the animations.")}
         </div>
       )}
 
       {kind && compatible.length > 0 && (
         <div className="catalog-compat-hint">
-          Modelo detectado: <b>{KIND_LABEL[kind]}</b> — recomendado:{" "}
-          {compatible.map((rig) => rig.label).join(", ")}.
+          {t("Model detected:")} <b>{t(KIND_LABEL[kind])}</b>{" "}
+          {t("— recommended: {rigs}.", {
+            rigs: compatible.map((rig) => rig.label).join(", "),
+          })}
         </div>
       )}
 
       {kind && compatible.length === 0 && (
         <div className="catalog-compat-warning">
-          Nenhuma animação do catálogo é compatível com este rig (detectado:{" "}
-          <b>{KIND_LABEL[kind]}</b>). Envie uma animação própria na aba Upload ou
-          tente mapear manualmente outro tipo.
+          {t(
+            "No catalog animation is compatible with this rig (detected: {kind}). Upload your own animation in the Upload tab or try mapping another type manually.",
+            { kind: t(KIND_LABEL[kind]) }
+          )}
         </div>
       )}
 
@@ -112,7 +115,7 @@ export function AnimationCatalog() {
         <IconSearch size={15} />
         <input
           type="search"
-          placeholder="Buscar animação (nome, tag, rig)…"
+          placeholder={t("Search animation (name, tag, rig)…")}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
@@ -120,7 +123,7 @@ export function AnimationCatalog() {
           <button
             type="button"
             className="catalog-clear"
-            title="Limpar busca"
+            title={t("Clear search")}
             onClick={() => setQuery("")}
           >
             ×
@@ -146,7 +149,7 @@ export function AnimationCatalog() {
           Root motion
         </button>
         <span className="catalog-count">
-          {clips.length} de {catalog.clips.length}
+          {t("{shown} of {total}", { shown: clips.length, total: catalog.clips.length })}
         </span>
       </div>
 
@@ -155,7 +158,7 @@ export function AnimationCatalog() {
         return (
         <Collapsible
           key={group.id}
-          title={recommended ? `${group.label} · recomendado` : group.label}
+          title={recommended ? t("{label} · recommended", { label: group.label }) : group.label}
           badge={<span className="catalog-group-count">{group.clips.length}</span>}
           defaultOpen
         >
@@ -197,8 +200,8 @@ export function AnimationCatalog() {
       {clips.length === 0 && (
         <p className="hint" style={{ padding: "8px 4px" }}>
           {query
-            ? `Nenhuma animação encontrada para “${query}”.`
-            : "Nenhuma animação encontrada com os filtros atuais."}
+            ? t("No animation found for “{query}”.", { query })
+            : t("No animation found with the current filters.")}
         </p>
       )}
     </div>

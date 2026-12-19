@@ -66,10 +66,10 @@ pip_install \
   "setuptools>=77,<81" \
   "imageio-ffmpeg"
 
-log "removendo a UI web Gradio (substituída por aigametools ui)"
+log "removing the Gradio web UI (replaced by aigametools ui)"
 "$PY" -m pip uninstall -y gradio gradio_client >/dev/null 2>&1 || true
 if "$PY" -c 'import gradio' >/dev/null 2>&1; then
-  die "gradio ainda está instalado no prefixo"
+  die "gradio is still installed in the prefix"
 fi
 
 log "verify the CPU torch is intact"

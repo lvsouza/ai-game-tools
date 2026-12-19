@@ -13,7 +13,7 @@ interface ImageArtifactProps {
 
 /** Single image with hover actions: view (lightbox), download, reuse. */
 export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps) {
-  const { openLightbox } = useWorkspace();
+  const { openLightbox, t } = useWorkspace();
   return (
     <div className="image-stage">
       <img
@@ -28,7 +28,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
         <button
           type="button"
           className="icon-btn"
-          title="Visualizar ampliado"
+          title={t("View enlarged")}
           onClick={() => openLightbox(artifact.url, assetName(artifact))}
         >
           <IconEye size={15} />
@@ -37,7 +37,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
           <button
             type="button"
             className="icon-btn"
-            title="Usar como referência em outra ferramenta"
+            title={t("Use as reference in another tool")}
             onClick={() => onUseAsReference(artifact)}
           >
             <IconReference size={15} />
@@ -47,7 +47,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
           className="icon-btn"
           href={`${artifact.url}?download=1`}
           download
-          title={`Baixar (${formatSize(artifact.size)})`}
+          title={t("Download ({size})", { size: formatSize(artifact.size) })}
         >
           <IconDownload size={15} />
         </a>
@@ -58,7 +58,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
 
 /** Maximized view with actions (rendered via store.lightbox). */
 export function Lightbox() {
-  const { lightbox, closeLightbox } = useWorkspace();
+  const { lightbox, closeLightbox, t } = useWorkspace();
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (event: KeyboardEvent) => {
@@ -71,10 +71,10 @@ export function Lightbox() {
   return (
     <div className="lightbox" onClick={closeLightbox}>
       <div className="lightbox-actions" onClick={(event) => event.stopPropagation()}>
-        <a className="icon-btn" href={`${lightbox.url}?download=1`} download title="Baixar">
+        <a className="icon-btn" href={`${lightbox.url}?download=1`} download title={t("Download")}>
           <IconDownload size={16} />
         </a>
-        <button type="button" className="icon-btn" title="Fechar (Esc)" onClick={closeLightbox}>
+        <button type="button" className="icon-btn" title={t("Close (Esc)")} onClick={closeLightbox}>
           <IconX size={16} />
         </button>
       </div>

@@ -32,17 +32,17 @@ while [ $# -gt 0 ]; do
     --baseline) BASELINE=1; shift ;;
     --report) REPORT=1; shift ;;
     --with-tests) WITH_TESTS=1; shift ;;
-    --appimage) [ $# -ge 2 ] || { echo "error: --appimage exige valor" >&2; exit 2; }; APPIMAGE_OVERRIDE="$2"; shift 2 ;;
+    --appimage) [ $# -ge 2 ] || { echo "error: --appimage requires a value" >&2; exit 2; }; APPIMAGE_OVERRIDE="$2"; shift 2 ;;
     --appimage=*) APPIMAGE_OVERRIDE="${1#*=}"; shift ;;
     -h|--help)
-      printf 'Uso: build/regression.sh --baseline [--with-tests] | --report [--appimage PATH]\n'
+      printf 'Usage: build/regression.sh --baseline [--with-tests] | --report [--appimage PATH]\n'
       exit 0 ;;
-    *) echo "error: opção desconhecida: $1" >&2; exit 2 ;;
+    *) echo "error: unknown option: $1" >&2; exit 2 ;;
   esac
 done
 
 if [ "$BASELINE" = "0" ] && [ "$REPORT" = "0" ]; then
-  echo "error: use --baseline ou --report" >&2
+  echo "error: use --baseline or --report" >&2
   exit 2
 fi
 
@@ -80,7 +80,7 @@ metrics = {
 }
 with open(out, "w", encoding="utf-8") as fh:
     json.dump(metrics, fh, indent=1)
-print(f"métricas: {out}")
+print(f"metrics: {out}")
 if appdir_bytes:
     print(f"  AppDir: {appdir_bytes/1073741824:.2f} GiB")
 PY
@@ -89,16 +89,16 @@ PY
 if [ "$BASELINE" = "1" ]; then
   collect "$BASELINE_FILE"
   if [ "$WITH_TESTS" = "1" ]; then
-    echo "==> bateria completa de testes (baseline)"
+    echo "==> full test battery (baseline)"
     bash "$ROOT_DIR/build/test_appimage.sh"
     cp "$BUILD_DIR/tests/summary.txt" "$REG_DIR/baseline-summary.txt"
-    echo "baseline de testes: $REG_DIR/baseline-summary.txt"
+    echo "test baseline: $REG_DIR/baseline-summary.txt"
   fi
   exit 0
 fi
 
 # --report
-[ -f "$BASELINE_FILE" ] || { echo "error: baseline ausente: $BASELINE_FILE (rode --baseline antes)" >&2; exit 2; }
+[ -f "$BASELINE_FILE" ] || { echo "error: baseline missing: $BASELINE_FILE (run --baseline first)" >&2; exit 2; }
 collect "$CURRENT"
 python3 - "$BASELINE_FILE" "$CURRENT" <<'PY'
 import json, sys
@@ -110,7 +110,7 @@ def human(v):
     return f"{v/GIB:6.2f} GiB" if v is not None else "      –   "
 
 print("\n==> diff vs baseline")
-print(f"{'':22} {'baseline':>14} {'atual':>14} {'delta':>12}")
+print(f"{'':22} {'baseline':>14} {'current':>14} {'delta':>12}")
 appdir_b, appdir_c = base.get("appdir_bytes"), cur.get("appdir_bytes")
 print(f"{'AppDir (total)':22} {human(appdir_b)} {human(appdir_c)} {human((appdir_c or 0)-(appdir_b or 0))}")
 img_b, img_c = base.get("appimage_bytes"), cur.get("appimage_bytes")

@@ -1,5 +1,6 @@
 import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
+import { useWorkspace } from "../state/store";
 import { Waveform } from "./Waveform";
 import { IconPlay, IconPause, IconVolume, IconVolumeX, IconDownload, IconFile } from "./icons";
 import { assetName } from "../tools/shared";
@@ -14,6 +15,7 @@ interface WaveformPlayerProps {
  * (play/pause, seek by click, volume, download).
  */
 export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
+  const { t } = useWorkspace();
   const {
     audioRef,
     audioProps,
@@ -40,7 +42,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
       </div>
       {failed ? (
         <p className="muted" style={{ fontSize: 13 }}>
-          Não foi possível reproduzir no navegador — use o download abaixo.
+          {t("Could not play in the browser — use the download below.")}
         </p>
       ) : (
         <Waveform
@@ -51,13 +53,13 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
         />
       )}
       <div className="wp-controls">
-        <button type="button" className="wp-play" onClick={toggle} title={playing ? "Pausar" : "Tocar"}>
+        <button type="button" className="wp-play" onClick={toggle} title={playing ? t("Pause") : t("Play audio")}>
           {playing ? <IconPause size={18} /> : <IconPlay size={18} style={{ marginLeft: 2 }} />}
         </button>
         <span className="wp-time">{formatDuration(position)}</span>
         <span className="wp-time muted">{formatDuration(duration)}</span>
         <span style={{ flex: 1 }} />
-        <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? "Ativar som" : "Silenciar"}>
+        <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? t("Unmute") : t("Mute")}>
           {muted ? <IconVolumeX size={15} /> : <IconVolume size={15} />}
         </button>
         <input
@@ -69,7 +71,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
           onChange={(event) => changeVolume(Number(event.target.value))}
           className="wp-volume"
         />
-        <a className="icon-btn" href={`${artifact.url}?download=1`} title="Baixar áudio">
+        <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download audio")}>
           <IconDownload size={15} />
         </a>
       </div>

@@ -11,7 +11,11 @@ import { WeightPaintBrush } from "./weight-painting/WeightPaintBrush";
 import { generateDeterministicBoneColors } from "./weight-painting/colors";
 import { type WeightPaintMode } from "./weight-painting/interfaces/WeightPaintMode";
 import { IndependentBoneMovement } from "./IndependentBoneMovement";
+import { readStoredLocale, translate } from "../i18n";
 import { calculateBoneBaseName, isLeafBone } from "./skinning/Utilities";
+
+const t = (key: string, params?: Record<string, string | number>) =>
+  translate(readStoredLocale() ?? "en", key, params);
 
 export type RigStep = "model" | "preset" | "joints" | "weights" | "test";
 export type RigEditMode = "drag" | "gizmo" | "model";
@@ -295,7 +299,7 @@ export class ManualRigEngine {
 
   async loadModel(url: string, filename: string): Promise<void> {
     const seq = ++this.modelSeq;
-    this.patch({ status: "loading", message: `Carregando modelo: ${filename}…`, error: null });
+    this.patch({ status: "loading", message: t("Loading model: {filename}…", { filename }), error: null });
     try {
       let root: THREE.Object3D;
       const lower = filename.toLowerCase();
@@ -316,7 +320,7 @@ export class ManualRigEngine {
         if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) return;
         meshes.push(mesh);
       });
-      if (meshes.length === 0) throw new Error("Nenhuma malha encontrada no modelo.");
+      if (meshes.length === 0) throw new Error(t("No mesh found in the model."));
       this.disposeModel();
       this.disposeSkinned();
       this.modelGroup.visible = true;
@@ -350,7 +354,9 @@ export class ManualRigEngine {
       this.patch({
         status: "error",
         message: null,
-        error: `Falha ao carregar modelo: ${error instanceof Error ? error.message : error}`,
+        error: t("Failed to load model: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   }
@@ -359,7 +365,7 @@ export class ManualRigEngine {
     const preset = this.state.presets.find((item) => item.id === presetId);
     if (!preset) return;
     const seq = ++this.skeletonSeq;
-    this.patch({ status: "loading", message: `Carregando preset: ${preset.label}…`, error: null });
+    this.patch({ status: "loading", message: t("Loading preset: {preset}…", { preset: preset.label }), error: null });
     try {
       const loader = new GLTFLoader();
       loader.setMeshoptDecoder(MeshoptDecoder);
@@ -379,7 +385,7 @@ export class ManualRigEngine {
       root.traverse((object) => {
         if (object instanceof THREE.Bone) remaining.push(object);
       });
-      if (remaining.length === 0) throw new Error("O preset não contém ossos.");
+      if (remaining.length === 0) throw new Error(t("The preset has no bones."));
       this.skeletonGroup.add(root);
       this.skeletonGroup.updateMatrixWorld(true);
       this.bones = remaining;
@@ -419,7 +425,9 @@ export class ManualRigEngine {
       this.patch({
         status: "error",
         message: null,
-        error: `Falha ao carregar preset: ${error instanceof Error ? error.message : error}`,
+        error: t("Failed to load preset: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   }
@@ -848,7 +856,9 @@ export class ManualRigEngine {
     } catch (error) {
       this.patch({
         skinning: false,
-        error: `Falha no bind/skinning: ${error instanceof Error ? error.message : error}`,
+        error: t("Bind/skinning failed: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
       });
     }
   }
@@ -1048,7 +1058,11 @@ export class ManualRigEngine {
       action.play();
       this.patch({ previewClipId: clipId });
     } catch (error) {
-      this.patch({ error: `Falha ao reproduzir clipe: ${error instanceof Error ? error.message : error}` });
+      this.patch({
+        error: t("Failed to play clip: {error}", {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      });
     }
   }
 
@@ -1130,7 +1144,7 @@ export class ManualRigEngine {
   async importLayout(layout: Record<string, unknown>): Promise<void> {
     const presetId = String(layout.preset || "");
     const hand = String(layout.hand_variant || "all-fingers") as HandVariant;
-    if (!presetId) throw new Error("Layout sem preset.");
+    if (!presetId) throw new Error(t("Layout without a preset."));
     await this.selectPreset(presetId, hand);
     const skeleton = (layout.skeleton || {}) as Record<string, unknown>;
     const offset = Array.isArray(skeleton.offset) ? skeleton.offset : [0, 0, 0];
@@ -1206,7 +1220,7 @@ export class ManualRigEngine {
 
   async exportGlb(): Promise<Blob> {
     if (!this.state.skinReady || !this.skeleton) {
-      throw new Error("Faça o bind/skinning antes de exportar.");
+      throw new Error(t("Bind/skin before exporting."));
     }
     this.stopPreview();
     this.patch({ exporting: true });
@@ -1234,7 +1248,7 @@ export class ManualRigEngine {
           onlyVisible: true,
           animations,
         });
-        if (!(result instanceof ArrayBuffer)) throw new Error("Exportador não retornou GLB binário.");
+        if (!(result instanceof ArrayBuffer)) throw new Error(t("Exporter did not return binary GLB."));
         return new Blob([result], { type: "model/gltf-binary" });
       } finally {
         if (wasSkeletonInScene) this.scene.add(this.skeletonGroup);

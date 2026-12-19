@@ -13,7 +13,7 @@ PY="$PAYLOAD/python"
 WORK="$CACHE/trellis2-work"
 SRC="$WORK/src"
 
-step "TRELLIS.2: dependências de build"
+step "TRELLIS.2: build dependencies"
 apt_install git curl ca-certificates build-essential pkg-config tar gzip \
   python3 python3-venv python3-dev libjpeg-dev zlib1g-dev \
   libgl1 libglib2.0-0 libnuma1 libdrm2 libelf1 libpciaccess0 libgomp1 \
@@ -35,7 +35,7 @@ else
 fi
 torch_assert_gpu "$PY/bin/python3.12"
 
-step "TRELLIS.2: código upstream @ $TRELLIS_COMMIT"
+step "TRELLIS.2: upstream code @ $TRELLIS_COMMIT"
 mkdir -p "$WORK"
 if [ ! -d "$SRC/.git" ]; then
   rm -rf "$SRC"
@@ -50,12 +50,12 @@ for f in "$SRC/requirements-lock.txt" "$SRC/requirements.txt"; do
 done
 
 CONSTRAINTS="$COMMON_ASSETS/constraints-common.txt"
-[ -f "$CONSTRAINTS" ] || die "constraints-common.txt ausente"
+[ -f "$CONSTRAINTS" ] || die "constraints-common.txt missing"
 AIGAMETOOLS_CONSTRAINTS="$CONSTRAINTS" \
   "$PY/bin/python3.12" "$ASSETS/trellis2model/apply-constraints.py" \
   "$SRC/requirements-lock.txt" "$SRC/requirements.txt"
 
-step "TRELLIS.2: dependências e extensões HIP (pode demorar bastante)"
+step "TRELLIS.2: HIP dependencies and extensions (may take a long time)"
 PREFIX="$PY" WORK="$WORK" GPU_ARCH="$GPU_ARCH" MAX_JOBS="$MAX_JOBS" \
   AIGAMETOOLS_CONSTRAINTS="$CONSTRAINTS" \
   AIGAMETOOLS_PATCH_RUNS="$ASSETS/trellis2model/patch-runs-dir.py" \
@@ -71,4 +71,4 @@ install_wrapper "$TARGET/usr/bin/trellis2model"
 cp -a "$ASSETS/trellis2model/schema.json" "$PAYLOAD/schema.json"
 mkdir -p "$PAYLOAD/docs"
 cp -a "$ASSETS/trellis2model/docs/." "$PAYLOAD/docs/"
-progress 100 "runtime instalado"
+progress 100 "runtime installed"

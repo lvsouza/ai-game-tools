@@ -30,7 +30,7 @@ interface FieldRendererProps {
 export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererProps) {
   const id = useId();
   const datalistId = `${id}-options`;
-  const { getRandomSeed, setRandomSeed, formRestoring } = useWorkspace();
+  const { getRandomSeed, setRandomSeed, formRestoring, t } = useWorkspace();
   const formDisabled = formRestoring;
   const isSeed = field.name === "seed" || field.name.endsWith("_seed");
   const randomSeed = !!toolId && isSeed && getRandomSeed(toolId);
@@ -38,8 +38,8 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
     <button
       type="button"
       className={`seed-random-btn${randomSeed ? " active" : ""}`}
-      title={randomSeed ? "Desativar seed aleatória" : "Ativar seed aleatória"}
-      aria-label={randomSeed ? "Desativar seed aleatória" : "Ativar seed aleatória"}
+      title={randomSeed ? t("Disable random seed") : t("Enable random seed")}
+      aria-label={randomSeed ? t("Disable random seed") : t("Enable random seed")}
       aria-pressed={randomSeed}
       onClick={() => setRandomSeed(toolId, !randomSeed)}
       disabled={formDisabled}
@@ -50,7 +50,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
 
   if (field.type === "file") {
     if (!toolId) {
-      console.warn(`FieldRenderer: campo file ${field.name} sem toolId`);
+      console.warn(`FieldRenderer: file field ${field.name} without toolId`);
       return null;
     }
     return <UploadArea toolId={toolId} field={field} compact label={field.label} />;
@@ -76,7 +76,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
     const asSlider =
       field.min !== undefined && field.max !== undefined && field.max - field.min <= 620;
     const hint = randomSeed
-      ? "Seed aleatória: um novo valor inteiro é sorteado a cada envio."
+      ? t("Random seed: a new integer value is drawn on every submit.")
       : field.help;
     return (
       <FormField
@@ -95,7 +95,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
             step={field.step ?? 1}
             value={value}
             disabled={randomSeed || formDisabled}
-            placeholder={randomSeed ? "aleatório" : "padrão"}
+            placeholder={randomSeed ? t("random") : t("default")}
             onChange={onChange}
           />
         ) : (
@@ -106,7 +106,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
               min={field.min}
               max={field.max}
               step={field.type === "integer" ? 1 : field.step ?? "any"}
-              placeholder={randomSeed ? "aleatório" : field.placeholder ?? "padrão"}
+              placeholder={randomSeed ? t("random") : field.placeholder ?? t("default")}
               value={value === undefined || value === null ? "" : String(value)}
               disabled={randomSeed || formDisabled}
               onChange={(event) => {
@@ -137,7 +137,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
           disabled={formDisabled}
           onChange={(event) => onChange(event.target.value)}
         >
-          {field.default === undefined && <option value="">padrão</option>}
+          {field.default === undefined && <option value="">{t("default")}</option>}
           {(field.options || []).map((option) => (
             <option key={option} value={option}>
               {field.optionLabels?.[option] ?? option}
@@ -170,7 +170,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       <input
         id={id}
         type="text"
-        placeholder={field.placeholder ?? "padrão"}
+        placeholder={field.placeholder ?? t("default")}
         value={typeof value === "string" ? value : ""}
         disabled={formDisabled}
         onChange={(event) => onChange(event.target.value)}

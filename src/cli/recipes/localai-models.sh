@@ -12,4 +12,4 @@ MODEL_SIZE=546689504
 step "IA local: Bonsai 2 2B Q2_0 (~547 MB)"
 mkdir -p "$TARGET/models"
 fetch_file "$MODEL_URL" "$TARGET/models/$MODEL_NAME" "$MODEL_SIZE" "$MODEL_SHA256"
-progress 100 "pesos instalados"
+progress 100 "weights installed"

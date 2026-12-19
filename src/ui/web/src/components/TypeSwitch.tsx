@@ -5,7 +5,7 @@ import { iconFor } from "./ToolRail";
 
 /** Central segmented switch between the three workspace content types. */
 export function TypeSwitch() {
-  const { config, activeType, setToolType, toolReadiness, isToolReady } = useWorkspace();
+  const { config, activeType, setToolType, toolReadiness, isToolReady, t } = useWorkspace();
   const types = config?.types || [];
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
@@ -96,7 +96,7 @@ export function TypeSwitch() {
     <div
       className="type-switch"
       role="radiogroup"
-      aria-label="Tipo de conteúdo"
+      aria-label={t("Content type")}
       ref={containerRef}
       style={
         {
@@ -124,7 +124,7 @@ export function TypeSwitch() {
             aria-checked={active}
             disabled={!ready}
             className={`type-switch-btn${active ? " active" : ""}`}
-            title={ready ? type.label : `${type.label}: nenhuma ferramenta pronta`}
+            title={ready ? type.label : t("{label}: no tool ready", { label: type.label })}
             onClick={() => setToolType(type.id)}
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" || event.key === "ArrowDown") {

@@ -7,7 +7,7 @@ import { CanvasSourceButton } from "../components/CanvasSourceButton";
 
 export function MeshLodTool() {
   const tool = useTool("mesh.lod");
-  const { getValue, setValue } = useWorkspace();
+  const { getValue, setValue, t } = useWorkspace();
   if (!tool) return null;
   const fields = Object.fromEntries(tool.fields.map((field) => [field.name, field]));
   const method = String(getValue(tool.id, "method") || "ratio");
@@ -15,11 +15,12 @@ export function MeshLodTool() {
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.mesh} label="Malha de entrada" />
+      <UploadArea toolId={tool.id} field={fields.mesh} label={t("Input mesh")} />
       <CanvasSourceButton toolId={tool.id} field={fields.mesh} types={["model"]} />
       <p className="hint">
-        Gera LOD0 (malha limpa) + níveis reduzidos, `lods.json` e normal maps assados do LOD0.
-        O `-o` da CLI é o LOD0; os demais ficam ao lado.
+        {t(
+          "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. The CLI `-o` is the LOD0; the rest go alongside."
+        )}
       </p>
 
       <FormSection title="LODs">
@@ -54,8 +55,10 @@ export function MeshLodTool() {
         )}
         <p className="hint">
           {preset === "custom"
-            ? "Custom: preencha os ratios ou as faces alvo."
-            : `Preset ${preset}: ratios padrão são usados quando os campos estão vazios.`}
+            ? t("Custom: fill in the ratios or target faces.")
+            : t("Preset {preset}: default ratios are used when the fields are empty.", {
+                preset,
+              })}
         </p>
         <FieldRenderer
           field={fields.bake_normals}

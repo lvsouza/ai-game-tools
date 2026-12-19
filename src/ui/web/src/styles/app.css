@@ -524,14 +524,14 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 16px 56px; /* reserva final: tooltip da última linha visível */
+  padding: 16px 16px 56px; /* final reserve: tooltip of the last visible row */
   display: flex;
   flex-direction: column;
   gap: 14px;
   scrollbar-width: auto;
   scrollbar-color: var(--surface-3) transparent;
   animation: config-tool-in 240ms var(--ease) both;
-  /* todo o conteúdo abaixo do header rola: nenhum filho pode encolher/travar */
+  /* everything below the header scrolls: no child may shrink/stick */
 }
 @keyframes config-tool-in {
   from {
@@ -578,7 +578,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 20px 20px 88px; /* reserva a barra flutuante de ações */
+  padding: 20px 20px 88px; /* reserves space for the floating action bar */
   overflow-y: auto;
 }
 
@@ -645,7 +645,7 @@
   min-height: 0;
   height: auto;
 }
-/* canvas limitado: a barra flutuante nunca cobre o conteúdo */
+/* bounded canvas: the floating bar never covers the content */
 .viewport-stage .image-stage img.main-img,
 .viewport-stage .compare img {
   max-height: calc(100vh - 300px);
@@ -659,7 +659,7 @@
   height: 100%;
   object-fit: contain;
 }
-/* garante a sobreposição correta dentro do viewport (especificidade) */
+/* ensures correct stacking inside the viewport (specificity) */
 .viewport-stage .compare .compare-after img {
   object-fit: contain;
 }
@@ -966,8 +966,8 @@
   color: var(--accent-2);
 }
 
-/* O viewport pode ficar estreito com os painéis abertos: some com os rótulos
-   e o nome do arquivo antes que a barra passe da tela. */
+/* The viewport can get narrow with the panels open: hide the labels
+   and the file name before the bar overflows the screen. */
 @container (max-width: 520px) {
   .viewport-actions .va-chain {
     width: 32px;
@@ -979,7 +979,7 @@
   }
 }
 
-/* ação de encadeamento entre ferramentas (viewport + detalhes) */
+/* chaining action between tools (viewport + details) */
 .va-chain {
   display: inline-flex;
   align-items: center;
@@ -1779,7 +1779,7 @@ img {
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-l);
   background: transparent;
-  overflow: visible; /* tooltips da última linha não podem ser cortados */
+  overflow: visible; /* tooltips of the last row must not be clipped */
   transition: border-color var(--t-fast) var(--ease);
 }
 .adv-settings:hover {
@@ -1862,9 +1862,9 @@ img {
   cursor: not-allowed;
 }
 
-/* tooltips de campos técnicos: renderizados pela linha inteira (::after com
- * data-tip), alinhados à esquerda do painel — sem clipping lateral e sempre
- * acima das linhas seguintes (z-index no hover). Teclado: :focus-within. */
+/* tooltips for technical fields: rendered by the whole row (::after with
+ * data-tip), aligned to the left of the panel — no lateral clipping and always
+ * above the following rows (z-index on hover). Keyboard: :focus-within. */
 .field-label-row,
 .switch {
   position: relative;
@@ -1963,7 +1963,7 @@ img {
 }
 
 /* upload area -------------------------------------------------------------------- */
-/* botão "usar do canvas" (abaixo dos uploads de Editar/3D/Rig) */
+/* "use from canvas" button (below the Edit/3D/Rig uploads) */
 .canvas-ref-btn {
   display: flex;
   align-items: center;
@@ -2747,7 +2747,7 @@ img {
   }
 }
 
-/* ---------- Estúdio de Animação ---------- */
+/* ---------- Animation Studio ---------- */
 .anim-workspace {
   position: relative;
   flex: 1;
@@ -3363,7 +3363,7 @@ img {
   margin: 0;
 }
 
-/* ---------- Abas e catálogo de animações ---------- */
+/* ---------- Animation tabs and catalog ---------- */
 .anim-tabs {
   display: flex;
   gap: 4px;
@@ -3489,7 +3489,7 @@ img {
 }
 
 
-/* Compatibilidade do catálogo com o tipo de rig detectado */
+/* Catalog compatibility with the detected rig type */
 .catalog-compat-hint,
 .catalog-compat-warning {
   padding: 8px 10px;
@@ -3521,6 +3521,132 @@ img {
   padding: min(5vh, 40px) 16px;
   background: rgba(5, 7, 12, 0.72);
   backdrop-filter: blur(7px);
+}
+
+.onboarding-backdrop {
+  z-index: 140;
+}
+
+.onboarding-modal {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 32px 32px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow-2);
+  animation: fade-up var(--t-med) var(--ease) both;
+}
+
+.onboarding-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+}
+
+.onboarding-title {
+  margin: 4px 0 0;
+  font-size: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.onboarding-title-alt {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.onboarding-lead {
+  margin: 0;
+  max-width: 380px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+
+.onboarding-lead-alt {
+  margin-top: -6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.onboarding-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.onboarding-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease);
+}
+
+.onboarding-option:hover {
+  border-color: var(--accent);
+}
+
+.onboarding-option.primary {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+}
+
+.onboarding-option-label {
+  font-weight: 600;
+}
+
+.onboarding-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft, rgba(124, 108, 255, 0.18));
+  color: var(--accent-2);
+}
+
+.settings-language-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.settings-language-option {
+  padding: 8px 14px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.settings-language-option.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  font-weight: 600;
 }
 
 .confirm-modal {
@@ -5846,7 +5972,7 @@ img {
   }
 }
 
-/* Extensão / instalar ferramentas (último item do rail quando falta algo) */
+/* Extension / install tools (last rail item when something is missing) */
 .rail-extension {
   margin-top: 10px;
   color: var(--accent-2);

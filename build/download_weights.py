@@ -121,7 +121,7 @@ def verify_tool(key: str, cfg: dict[str, Any]) -> tuple[bool, list[str]]:
         else:
             snap = snapshot_dir(hf_home, cfg["repo"])
             if snap is None:
-                missing.append(f"{cfg['repo']} (sem snapshot)")
+                missing.append(f"{cfg['repo']} (no snapshot)")
             else:
                 for rel in cfg.get("required") or []:
                     if not present(snap / rel):
@@ -209,15 +209,15 @@ def hf_snapshot_mirror(mirror_repo: str, official_repo: str, revision: str, hf_h
     model = target / "model.safetensors"
     expected_sha = "dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179"
     if not model.is_file():
-        raise RuntimeError(f"mirror DINOv3 sem model.safetensors: {target}")
+        raise RuntimeError(f"DINOv3 mirror without model.safetensors: {target}")
     if model.stat().st_size != 1212559808:
-        raise RuntimeError(f"tamanho inesperado do DINOv3: {model.stat().st_size}")
+        raise RuntimeError(f"unexpected DINOv3 size: {model.stat().st_size}")
     if sha256(model) != expected_sha:
-        raise RuntimeError("SHA-256 do DINOv3 não confere com o oficial")
+        raise RuntimeError("DINOv3 SHA-256 does not match the official one")
     for name in ("config.json", "preprocessor_config.json", "LICENSE.md", "README.md"):
         if not (target / name).is_file():
-            raise RuntimeError(f"arquivo ausente no mirror DINOv3: {name}")
-    log("  [mirror] DINOv3 verificado (SHA-256 oficial)")
+            raise RuntimeError(f"missing file in DINOv3 mirror: {name}")
+    log("  [mirror] DINOv3 verified (official SHA-256)")
 
 
 def hardlink_flux(cfg: dict[str, Any]) -> None:
@@ -228,12 +228,12 @@ def hardlink_flux(cfg: dict[str, Any]) -> None:
         src = models / spec["file"]
         dst = app_models / spec["file"]
         if not src.is_file():
-            raise RuntimeError(f"FLUX canônico ausente: {src}")
+            raise RuntimeError(f"canonical FLUX missing: {src}")
         if dst.exists():
             if dst.is_file() and dst.stat().st_size == src.stat().st_size:
                 dst.unlink()
             else:
-                raise RuntimeError(f"destino FLUX inesperado: {dst}")
+                raise RuntimeError(f"unexpected FLUX destination: {dst}")
         try:
             os.link(src, dst)
             log(f"  [hardlink] {dst.relative_to(ROOT)}")
@@ -243,7 +243,7 @@ def hardlink_flux(cfg: dict[str, Any]) -> None:
     old = ROOT / cfg["remove_dir"]
     if old.exists():
         if not verify_tool("flux", cfg)[0]:
-            raise RuntimeError("FLUX canônico inválido; não removendo a pasta antiga")
+            raise RuntimeError("invalid canonical FLUX; not removing the old folder")
         shutil.rmtree(old)
         log(f"  [remove] {old.relative_to(ROOT)}")
 
@@ -277,7 +277,7 @@ def download_tool(key: str, cfg: dict[str, Any], token: str | None, force: bool)
                     )
                     continue
                 if repo.get("gated") and not token:
-                    raise RuntimeError(f"{repo['repo']} é gated; defina HF_TOKEN em src/tools/trellis2/.env")
+                    raise RuntimeError(f"{repo['repo']} is gated; set HF_TOKEN in src/tools/trellis2/.env")
                 hf_snapshot(
                     repo["repo"],
                     cache_dir=cache,
@@ -305,7 +305,7 @@ def download_tool(key: str, cfg: dict[str, Any], token: str | None, force: bool)
             hardlink_flux(cfg)
         # piper is only verified
     else:
-        raise RuntimeError(f"tipo desconhecido em {key}: {kind}")
+        raise RuntimeError(f"unknown type in {key}: {kind}")
 
 
 def write_marker(key: str, cfg: dict[str, Any], ok: bool, missing: list[str]) -> None:
@@ -322,8 +322,8 @@ def write_marker(key: str, cfg: dict[str, Any], ok: bool, missing: list[str]) ->
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(prog="download-weights", description="Baixa e verifica pesos do build")
-    parser.add_argument("tools", nargs="*", help="ferramentas (ace, moss, skin, trellis, flux, piper)")
+    parser = argparse.ArgumentParser(prog="download-weights", description="Download and verify build weights")
+    parser.add_argument("tools", nargs="*", help="tools (ace, moss, skin, trellis, flux, piper)")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--only", default="")
     parser.add_argument("--force", action="store_true")
@@ -348,13 +348,13 @@ def main() -> int:
     requested = list(dict.fromkeys(requested))
     unknown = [x for x in requested if x not in tools_cfg]
     if unknown:
-        print(f"error: ferramentas desconhecidas: {', '.join(unknown)}", file=sys.stderr)
+        print(f"error: unknown tools: {', '.join(unknown)}", file=sys.stderr)
         return 2
 
     if not args.verify and not args.dry_run:
         free = shutil.disk_usage(ROOT).free
         if free < 60 * 1024**3:
-            print(f"error: espaço livre insuficiente: {human(free)} (mínimo 60 GiB)", file=sys.stderr)
+            print(f"error: insufficient free space: {human(free)} (minimum 60 GiB)", file=sys.stderr)
             return 1
 
     results = []
@@ -403,11 +403,11 @@ def main() -> int:
     if args.json:
         print(json.dumps(payload, indent=1, ensure_ascii=False))
     else:
-        log("\n==> resumo")
+        log("\n==> summary")
         for item in results:
             extra = item.get("error") or (", ".join(item.get("missing", [])) if item.get("missing") else "")
             log(f"  {item['tool']:<8} {item['status']:<16} {extra}")
-        log(f"  espaço livre: {human(free)}")
+        log(f"  free space: {human(free)}")
     return 0 if failed == 0 else 1
 
 

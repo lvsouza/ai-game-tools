@@ -159,7 +159,7 @@ def download_file(url: str, dest: Path, spec: dict[str, Any], token: str | None 
                     log(f"    {human_size(done)}")
     if not verify_file(tmp, spec):
         tmp.unlink(missing_ok=True)
-        raise RuntimeError(f"verificação falhou para {dest.name}")
+        raise RuntimeError(f"verification failed for {dest.name}")
     tmp.replace(dest)
     log(f"  [ok] {dest.name} ({human_size(dest.stat().st_size)})")
 
@@ -217,7 +217,7 @@ def run_module(
 def download_voices(tools_dir: Path, target: Path, voices: list[str]) -> None:
     piper = tools_dir / "pipertts" / "usr" / "bin" / "pipertts"
     if not piper.is_file():
-        raise RuntimeError(f"pipertts não encontrado em {piper}")
+        raise RuntimeError(f"pipertts not found at {piper}")
     data_dir = target.parent
     env = os.environ.copy()
     env["PIPERTTS_ROOT"] = str(tools_dir / "pipertts")
@@ -244,7 +244,7 @@ def fetch_tool(
         return status
     if kind == "todo":
         status["status"] = "pending"
-        status["note"] = cfg.get("note", "não implementado")
+        status["note"] = cfg.get("note", "not implemented")
         return status
     if dry_run:
         status["status"] = "would-download"
@@ -256,11 +256,11 @@ def fetch_tool(
             download_file(spec["url"], target / spec["file"], spec, token)
     elif kind == "hf_snapshot":
         if not python:
-            raise RuntimeError(f"python do {tool} não encontrado em {tools_dir}")
+            raise RuntimeError(f"python for {tool} not found in {tools_dir}")
         run_hf_snapshot(python, cfg["repo"], target, token)
     elif kind == "script":
         if not python:
-            raise RuntimeError(f"python do {tool} não encontrado em {tools_dir}")
+            raise RuntimeError(f"python for {tool} not found in {tools_dir}")
         cwd = (tools_dir / cfg["cwd"]).resolve() if cfg.get("cwd") else (tools_dir / tool).resolve()
         if not cwd.exists():
             cwd = (tools_dir / tool).resolve()
@@ -268,27 +268,27 @@ def fetch_tool(
         run_script(python, script, cwd, list(cfg.get("args") or []), target, dict(cfg.get("env") or {}), token)
     elif kind == "module":
         if not python:
-            raise RuntimeError(f"python do {tool} não encontrado em {tools_dir}")
+            raise RuntimeError(f"python for {tool} not found in {tools_dir}")
         run_module(python, cfg["module"], target, dict(cfg.get("env") or {}), token)
     elif kind == "voices":
         download_voices(tools_dir, target, list(cfg.get("voices") or []))
     else:
-        raise RuntimeError(f"tipo de fetch desconhecido para {tool}: {kind}")
+        raise RuntimeError(f"unknown fetch kind for {tool}: {kind}")
 
     if not is_complete(target, cfg, False):
-        raise RuntimeError(f"download incompleto para {tool}; arquivos esperados não estão em {target}")
+        raise RuntimeError(f"incomplete download for {tool}; expected files are missing in {target}")
     write_marker(target, tool, cfg)
     status["status"] = "installed"
     return status
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="aigametools fetch", description="Baixa pesos sob demanda (modo container)")
-    parser.add_argument("tools", nargs="*", help="ferramentas (vazio com --all)")
-    parser.add_argument("--all", action="store_true", help="baixar todas as ferramentas")
-    parser.add_argument("--force", action="store_true", help="rebaixar mesmo se já instalado")
-    parser.add_argument("--dry-run", action="store_true", help="apenas mostrar o plano")
-    parser.add_argument("--json", action="store_true", help="saída JSON")
+    parser = argparse.ArgumentParser(prog="aigametools fetch", description="Download weights on demand (container mode)")
+    parser.add_argument("tools", nargs="*", help="tools (empty with --all)")
+    parser.add_argument("--all", action="store_true", help="download all tools")
+    parser.add_argument("--force", action="store_true", help="re-download even if already installed")
+    parser.add_argument("--dry-run", action="store_true", help="only show the plan")
+    parser.add_argument("--json", action="store_true", help="JSON output")
     parser.add_argument("--config", default=str(DEFAULT_CONFIG))
     parser.add_argument("--data-dir", default=os.environ.get("AIGAMETOOLS_DATA_DIR"))
     parser.add_argument("--tools-dir", default=os.environ.get("AIGAMETOOLS_TOOLS_DIR"))
