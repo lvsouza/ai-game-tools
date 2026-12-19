@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
@@ -35,7 +35,13 @@ interface AssetDragPayload {
   url: string;
   name: string;
   type: string;
+  jobId?: string;
   thumbnail?: string;
+}
+
+function jobIdFromUrl(url: string): string | null {
+  const match = /\/api\/jobs\/([^/]+)\/files\//.exec(url);
+  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetDragPayload | null {
@@ -48,6 +54,8 @@ function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetD
         url: parsed.url,
         name: parsed.name,
         type: parsed.type,
+        jobId:
+          typeof parsed.jobId === "string" ? parsed.jobId : jobIdFromUrl(parsed.url) || undefined,
         thumbnail: typeof parsed.thumbnail === "string" ? parsed.thumbnail : undefined,
       };
     }
@@ -57,7 +65,7 @@ function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetD
   return null;
 }
 
-/** Drag & drop of an asset from the Assets panel: downloads and sends it via /api/upload. */
+/** Drag & drop of an asset from the Assets panel: reuses the original file when possible. */
 function useAssetDrop() {
   const { toast, t } = useWorkspace();
   return async (
@@ -68,11 +76,21 @@ function useAssetDrop() {
     ) => Promise<void> | void
   ) => {
     try {
-      const response = await fetch(payload.url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const file = new File([blob], payload.name, { type: blob.type || "application/octet-stream" });
-      const result = await api.upload(file, file.name);
+      let result;
+      if (payload.jobId) {
+        result = await api.attachAsset({
+          job_id: payload.jobId,
+          artifact: payload.name,
+        });
+      } else {
+        const response = await fetch(payload.url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        const file = new File([blob], payload.name, {
+          type: blob.type || "application/octet-stream",
+        });
+        result = await api.upload(file, file.name);
+      }
       await apply(result, payload.thumbnail);
       toast(t("{name} applied from the assets panel.", { name: payload.name }), "ok");
     } catch (error) {
@@ -84,6 +102,36 @@ function useAssetDrop() {
       );
     }
   };
+}
+
+interface HiddenInputProps {
+  inputRef: MutableRefObject<HTMLInputElement | null>;
+  accept?: string;
+  disabled?: boolean;
+  onSelect: (file: File) => void;
+}
+
+/**
+ * File input kept outside the upload area's render tree identity: defining it
+ * at module level avoids remounting the input on every re-render (the app
+ * polls jobs constantly), which would lose a selection made while the native
+ * file picker is open.
+ */
+function HiddenInput({ inputRef, accept, disabled, onSelect }: HiddenInputProps) {
+  return (
+    <input
+      ref={inputRef}
+      type="file"
+      accept={accept}
+      hidden
+      disabled={disabled}
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (file && !disabled) onSelect(file);
+        event.target.value = "";
+      }}
+    />
+  );
 }
 
 /** Drag-and-drop upload zone wired to POST /api/upload; also accepts assets dragged from the Assets panel. */
@@ -301,7 +349,12 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             </div>
           </div>
         )}
-        <HiddenInput />
+        <HiddenInput
+          inputRef={inputRef}
+          accept={field.accept}
+          disabled={locked}
+          onSelect={(file) => void upload(file)}
+        />
       </FormField>
     );
   }
@@ -352,24 +405,12 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           </>
         )}
       </div>
-      <HiddenInput />
+      <HiddenInput
+        inputRef={inputRef}
+        accept={field.accept}
+        disabled={locked}
+        onSelect={(file) => void upload(file)}
+      />
     </FormField>
   );
-
-  function HiddenInput() {
-    return (
-      <input
-        ref={inputRef}
-        type="file"
-        accept={field.accept}
-        hidden
-        disabled={locked}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file && !locked) void upload(file);
-          event.target.value = "";
-        }}
-      />
-    );
-  }
 }

@@ -13,6 +13,7 @@ import contextlib
 import fcntl
 import fnmatch
 import glob
+import hashlib
 import json
 import mimetypes
 import os
@@ -83,6 +84,7 @@ PT_BR_MESSAGES: dict[str, str] = {
     "File not found": "arquivo não encontrado",
     "File type not allowed": "arquivo não permitido",
     "File was not uploaded by the UI: {name}": "arquivo não enviado pela UI: {name}",
+    "Input file is outside the allowed folders: {name}": "arquivo de entrada fora das pastas permitidas: {name}",
     "Frontend not built": "Frontend não compilado",
     "Incomplete body": "corpo incompleto",
     "Input file not found": "arquivo de entrada não encontrado",
@@ -399,6 +401,7 @@ class JobManager:
         self.ui_state = self._load_ui_state()
 
         self.lock = threading.RLock()
+        self.upload_lock = threading.Lock()
         self.jobs: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
         self.work: queue.Queue[str | None] = queue.Queue()
@@ -920,12 +923,69 @@ class JobManager:
             return {"jobs": page, "total": total}
 
     def upload_path(self, name: str, data: bytes) -> dict[str, Any]:
+        """Grava um upload em `uploads/`, reaproveitando o arquivo de mesmo conteúdo.
+
+        O nome carrega o digest do conteúdo: enviar o mesmo arquivo (mesmo nome)
+        de novo devolve o caminho já existente em vez de duplicar os bytes.
+        """
         name = safe_name(name)
-        stored = f"{uuid.uuid4().hex}-{name}"
+        digest = hashlib.sha256(data).hexdigest()[:32]
+        stored = f"{digest}-{name}"
         path = os.path.join(self.uploads_dir, stored)
-        with open(path, "wb") as handle:
-            handle.write(data)
+        with self.upload_lock:
+            if not os.path.isfile(path):
+                tmp = f"{path}.{uuid.uuid4().hex}.tmp"
+                with open(tmp, "wb") as handle:
+                    handle.write(data)
+                os.replace(tmp, path)
         return {"path": path, "name": name, "size": len(data)}
+
+    def attach_input(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Reaproveita um arquivo já existente como entrada, sem copiar.
+
+        Aceita `{job_id, field}` (entrada usada por um job) ou
+        `{job_id, artifact}` (artefato publicado por um job). O caminho
+        retornado é o arquivo original, dentro de `outputs/` ou do job dir.
+        """
+        if not isinstance(payload, dict):
+            raise ValueError(tr("Invalid field"))
+        job_id = str(payload.get("job_id") or "").strip()
+        with self.lock:
+            known = job_id in self.jobs
+        if not job_id or not known:
+            raise ValueError(tr("Job not found"))
+        field_name = str(payload.get("field") or "").strip()
+        artifact_name = str(payload.get("artifact") or "").strip()
+        if field_name:
+            resolved = self.input_file(job_id, field_name)
+            if resolved is None:
+                raise ValueError(tr("Input file not found"))
+            path = resolved[0]
+        elif artifact_name:
+            path = self.artifact_path(job_id, artifact_name)
+            if path is None:
+                raise ValueError(tr("File not found"))
+        else:
+            raise ValueError(tr("Invalid field"))
+        path = os.path.abspath(path)
+        return {"path": path, "name": os.path.basename(path), "size": file_size(path)}
+
+    def _input_roots(self) -> list[str]:
+        """Diretórios de onde entradas de jobs podem vir (uploads e saídas)."""
+        roots = [self.uploads_dir, self.outputs_dir, self.jobs_dir]
+        for job in self.jobs.values():
+            for key in ("job_dir", "outputs_dir"):
+                value = job.get(key)
+                if value:
+                    roots.append(str(value))
+            workspace = job.get("workspace")
+            if workspace:
+                roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs"))
+                roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "uploads"))
+        return list(dict.fromkeys(roots))
+
+    def _is_input_path(self, path: str) -> bool:
+        return any(is_within(root, path) for root in self._input_roots())
 
     # ------------------------------------------------------------- presets
     def _preset_path(self, preset_id: str) -> str | None:
@@ -1062,9 +1122,12 @@ class JobManager:
             if field.get("required") and (value is None or str(value).strip() == ""):
                 raise ValueError(tr("Required field: {field}", field=field.get("label", name)))
             if field.get("type") == "file" and value:
-                if not is_within(self.uploads_dir, str(value)):
-                    raise ValueError(tr("File was not uploaded by the UI: {name}", name=name))
-                if not os.path.isfile(str(value)):
+                path = os.path.abspath(str(value))
+                if not self._is_input_path(path):
+                    raise ValueError(
+                        tr("Input file is outside the allowed folders: {name}", name=name)
+                    )
+                if not os.path.isfile(path):
                     raise ValueError(tr("Input file not found: {name}", name=name))
             if field.get("type") == "job" and value:
                 job_id = str(value)
@@ -1917,13 +1980,7 @@ class JobManager:
                 base = str(workspace) if origin == "cli" and workspace else str(job.get("job_dir") or "")
                 path = os.path.join(base, path)
             path = os.path.abspath(path)
-            roots = [self.uploads_dir]
-            if workspace:
-                roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "uploads"))
-            job_dir = job.get("job_dir")
-            if job_dir:
-                roots.append(str(job_dir))
-            if not any(is_within(root, path) for root in roots) and origin != "cli":
+            if not self._is_input_path(path) and origin != "cli":
                 return None
             if not os.path.isfile(path):
                 return None
@@ -3515,6 +3572,10 @@ class UIHandler(BaseHTTPRequestHandler):
                 name = urllib.parse.unquote(name)
                 data = self._read_body(MAX_UPLOAD)
                 self._send_json(self.manager.upload_path(name, data))
+                return
+            if path == "/api/assets/attach":
+                payload = self._read_json()
+                self._send_json(self.manager.attach_input(payload))
                 return
             if path == "/api/ui-state":
                 payload = self._read_json()

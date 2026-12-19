@@ -84,6 +84,9 @@ derived from the prompt/input, with fallback to the label).
   server validation; the empty-field `continue` must never skip the
   required check).
 - Uploads use `UploadArea` (POST `/api/upload`, header `X-Filename`).
+  Attaching an asset that already exists reuses the original file through
+  `POST /api/assets/attach` (`{job_id, artifact}` or `{job_id, field}`)
+  instead of copying it into `uploads/` again.
 - The CLI help is **generated from tools.json** (script
   `.build-aigametools/gen-helps.py`): every field change must regenerate
   `aigametools help <group>` to keep the form↔CLI correspondence 1:1.
@@ -110,9 +113,11 @@ Rules:
 
 - **The actions always appear** (even with the user already on the target tool);
   the label may adapt ("Continue editing from this").
-- The technical flow is always the same: download the artifact (`fetch`) → send via
-  `/api/upload` → `setFile` on the target tool → switch tool → toast
-  with the destination.
+- The technical flow is always the same: attach the original file by
+  reference (`POST /api/assets/attach`) → `setFile` on the target tool →
+  switch tool → toast with the destination. Only assets without a known job
+  fall back to downloading the blob (`fetch`) and sending it via
+  `/api/upload`.
 - Action exposure points:
   1. **Viewport floating bar** (`FloatingActions`) — `.va-chain` buttons
      with label, plus zoom/download and the info icon that opens the
@@ -126,8 +131,8 @@ Rules:
   artifact of the accepted type in the job selected in the viewport (image for
   Edit/3D, model for Rig).
 - **Asset drag & drop**: Assets cards are `draggable` with payload
-  `application/x-aigametools-asset` (JSON: `url`, `name`, `type`);
-  `UploadArea` accepts the drop (download → upload → setFile) **without breaking**
+  `application/x-aigametools-asset` (JSON: `url`, `name`, `type`, `jobId`);
+  `UploadArea` accepts the drop (attach by reference → setFile) **without breaking**
   the drop of regular files.
 
 ## Artifact actions and post-processing tools

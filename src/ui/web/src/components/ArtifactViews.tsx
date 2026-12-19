@@ -8,24 +8,47 @@ import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation, IconCutout } from "./icons";
 import type { ComponentType } from "react";
 import { assetName } from "../tools/shared";
-import type { Artifact, JobSnapshot } from "../types";
+import type { Artifact, JobSnapshot, UploadResult } from "../types";
 
 /**
- * Reuses a generated artifact in another tool: downloads the blob and uploads
- * it to /api/upload (the only way the backend accepts file inputs).
+ * Reuses a generated artifact in another tool. When the artifact belongs to a
+ * known job, the original file is attached by reference (no copy into
+ * uploads); otherwise the blob is downloaded and sent through /api/upload.
  */
+function jobIdFromArtifactUrl(url: string): string | null {
+  const match = /\/api\/jobs\/([^/]+)\/files\//.exec(url || "");
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export function useArtifactAsReference() {
   const { config, setToolId, setFile, setValue, toast, t } = useWorkspace();
   const removeBackground = useRemoveBackground();
 
-  return async (artifact: Artifact, targetToolId: string, fieldName: string, label?: string) => {
+  return async (
+    artifact: Artifact,
+    targetToolId: string,
+    fieldName: string,
+    label?: string,
+    sourceJobId?: string
+  ) => {
     try {
       toast(t("Preparing reference…"), "info");
-      const response = await fetch(artifact.url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const upload = await api.upload(blob, artifact.name);
-      const blobUrl = URL.createObjectURL(blob);
+      const jobId = sourceJobId || jobIdFromArtifactUrl(artifact.url);
+      let upload: UploadResult;
+      let blobUrl: string;
+      let detectionSource: Blob | string;
+      if (jobId) {
+        upload = await api.attachAsset({ job_id: jobId, artifact: artifact.name });
+        blobUrl = artifact.url;
+        detectionSource = artifact.url;
+      } else {
+        const response = await fetch(artifact.url);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const blob = await response.blob();
+        upload = await api.upload(blob, artifact.name);
+        blobUrl = URL.createObjectURL(blob);
+        detectionSource = blob;
+      }
       const targetField = config?.tools?.[targetToolId]?.fields?.find(
         (field) => field.name === fieldName
       );
@@ -36,7 +59,7 @@ export function useArtifactAsReference() {
       };
 
       if (targetField?.remove_bg) {
-        if (await imageHasTransparency(blob)) {
+        if (await imageHasTransparency(detectionSource)) {
           setFile(targetToolId, fieldName, {
             path: upload.path,
             name: upload.name,
@@ -124,7 +147,7 @@ export function useArtifactActions(
         id,
         label,
         icon,
-        run: () => void sendAsReference(artifact, targetToolId, fieldName, label),
+        run: () => void sendAsReference(artifact, targetToolId, fieldName, label, sourceJob?.id),
       });
     };
 

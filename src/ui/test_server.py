@@ -812,6 +812,106 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(data["size"], 11)
         self.assertTrue(data["path"].startswith(self.uploads_dir))
 
+    def test_upload_deduplicates_same_content(self) -> None:
+        payload = b"dedupe-me"
+        status, first = self.request_json(
+            "POST", "/api/upload", raw=payload, headers={"X-Filename": "dedupe.png"}
+        )
+        self.assertEqual(status, 200, first)
+        status, second = self.request_json(
+            "POST", "/api/upload", raw=payload, headers={"X-Filename": "dedupe.png"}
+        )
+        self.assertEqual(status, 200, second)
+        first = cast(dict[str, Any], first)
+        second = cast(dict[str, Any], second)
+        self.assertEqual(first["path"], second["path"])
+        self.assertEqual(len(glob.glob(os.path.join(self.uploads_dir, "*-dedupe.png"))), 1)
+
+    def test_attach_reuses_job_artifact_without_copy(self) -> None:
+        job = self.submit("image.create", {"prompt": "attach", "mock_sleep": 0.05})
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        artifact = next(item for item in done["artifacts"] if item["type"] == "image")
+        before = set(glob.glob(os.path.join(self.uploads_dir, "*")))
+        status, attached = self.request_json(
+            "POST",
+            "/api/assets/attach",
+            payload={"job_id": done["id"], "artifact": artifact["name"]},
+        )
+        self.assertEqual(status, 200, attached)
+        attached = cast(dict[str, Any], attached)
+        self.assertEqual(attached["path"], artifact["path"])
+        self.assertEqual(set(glob.glob(os.path.join(self.uploads_dir, "*"))), before)
+
+    def test_attach_reuses_job_input(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"input-bytes", headers={"X-Filename": "base.png"}
+        )
+        self.assertEqual(status, 200, upload)
+        upload = cast(dict[str, Any], upload)
+        job = self.submit(
+            "image.edit",
+            {"ref_image": upload["path"], "prompt": "edit", "mock_sleep": 0.05},
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        status, attached = self.request_json(
+            "POST", "/api/assets/attach", payload={"job_id": done["id"], "field": "ref_image"}
+        )
+        self.assertEqual(status, 200, attached)
+        self.assertEqual(cast(dict[str, Any], attached)["path"], upload["path"])
+
+    def test_job_accepts_output_artifact_as_input(self) -> None:
+        source = self.submit("image.create", {"prompt": "source", "mock_sleep": 0.05})
+        source = self.wait_status(source, {"done", "error", "canceled"})
+        self.assertEqual(source["status"], "done", source.get("error"))
+        artifact = next(item for item in source["artifacts"] if item["type"] == "image")
+        job = self.submit(
+            "image.edit",
+            {"ref_image": artifact["path"], "prompt": "reuse", "mock_sleep": 0.05},
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        status, body, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/ref_image")
+        self.assertEqual(status, 200)
+        with open(artifact["path"], "rb") as handle:
+            self.assertEqual(body, handle.read())
+
+    def test_attach_rejects_unknown_targets(self) -> None:
+        for payload in (
+            {"job_id": "nope", "artifact": "x.png"},
+            {"job_id": "nope", "field": "image"},
+        ):
+            status, data = self.request_json("POST", "/api/assets/attach", payload=payload)
+            self.assertEqual(status, 400, (payload, data))
+        source = self.submit("image.create", {"prompt": "reject", "mock_sleep": 0.05})
+        source = self.wait_status(source, {"done", "error", "canceled"})
+        for payload in (
+            {"job_id": source["id"], "field": "prompt"},
+            {"job_id": source["id"], "artifact": "missing.png"},
+            {"job_id": source["id"]},
+        ):
+            status, data = self.request_json("POST", "/api/assets/attach", payload=payload)
+            self.assertEqual(status, 400, (payload, data))
+
+    def test_job_rejects_input_outside_allowed_folders(self) -> None:
+        folder = tempfile.mkdtemp(prefix="ui-outside-", dir=BASE_TMP)
+        outside = os.path.join(folder, "segredo.png")
+        with open(outside, "wb") as handle:
+            handle.write(b"secret")
+        try:
+            status, data = self.request_json(
+                "POST",
+                "/api/jobs",
+                payload={
+                    "tool": "image.edit",
+                    "values": {"ref_image": outside, "prompt": "x"},
+                },
+            )
+            self.assertEqual(status, 400, data)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_queue_is_serialized_and_artifacts_work(self) -> None:
         first = self.submit("audio.speak", {"text": "hello", "language": "pt", "mock_sleep": 1.2})
         self.wait_status(first, {"running"})

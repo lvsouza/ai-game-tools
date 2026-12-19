@@ -296,7 +296,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const refreshJobs = useCallback(async () => {
     try {
-      setJobs(await api.listJobs());
+      const next = await api.listJobs();
+      setJobs((current) =>
+        JSON.stringify(current) === JSON.stringify(next) ? current : next
+      );
     } catch {
       /* transient; next tick retries */
     }
@@ -730,24 +733,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             continue;
           }
           const url = `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(field.name)}`;
-          const response = await fetch(url);
-          if (!response.ok) {
-            throw new Error(
-              t("Failed to load {field} (HTTP {status})", {
-                field: field.label || field.name,
-                status: response.status,
-              })
-            );
-          }
-          const blob = await response.blob();
-          const rawName = raw.split("/").pop() || field.name;
+          const attached = await api.attachAsset({ job_id: jobId, field: field.name });
+          const rawName = attached.name || field.name;
           const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
-          const upload = await api.upload(blob, filename);
           restoredFiles.set(field.name, {
-            path: upload.path,
-            name: upload.name,
-            size: upload.size,
-            blobUrl: URL.createObjectURL(blob),
+            path: attached.path,
+            name: filename,
+            size: attached.size,
+            blobUrl: url,
           });
         }
         if (seq !== formSeqRef.current) return;

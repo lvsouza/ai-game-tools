@@ -178,6 +178,10 @@ export const api = {
     return data as UploadResult;
   },
 
+  /** Reuses a file already produced by a job (artifact or input) as a form input. */
+  attachAsset: (payload: { job_id: string; field?: string; artifact?: string }) =>
+    post<UploadResult>("/api/assets/attach", payload),
+
   /** Save a browser-generated artifact (e.g. animated GLB) into history. */
   importArtifact: async (
     blob: Blob,

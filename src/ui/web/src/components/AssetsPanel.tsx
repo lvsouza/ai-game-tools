@@ -322,6 +322,7 @@ function AssetCard({
             url: artifact.url,
             name: artifact.name,
             type: artifact.type,
+            jobId: job.id,
             thumbnail: artifact.type === "image" ? artifact.url : job.thumbnail_url,
           })
         );

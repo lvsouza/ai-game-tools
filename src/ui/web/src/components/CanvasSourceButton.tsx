@@ -38,7 +38,13 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
       className="canvas-ref-btn"
       onClick={() => {
         if (!locked)
-          void sendAsReference(artifact, toolId, field.name, t("{label} sent to the form.", { label }));
+          void sendAsReference(
+            artifact,
+            toolId,
+            field.name,
+            t("{label} sent to the form.", { label }),
+            job?.id
+          );
       }}
       disabled={locked}
       title={`${label} (${artifact.name})`}

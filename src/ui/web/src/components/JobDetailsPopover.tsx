@@ -101,24 +101,14 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
           continue;
         }
         const url = `/api/jobs/${encodeURIComponent(job.id)}/inputs/${encodeURIComponent(field.name)}`;
-        const response = await fetch(url);
-        if (!response.ok) {
-          throw new Error(
-            t("failed to load {field} (HTTP {status})", {
-              field: field.label || field.name,
-              status: response.status,
-            })
-          );
-        }
-        const blob = await response.blob();
-        const rawName = raw.split("/").pop() || field.name;
+        const attached = await api.attachAsset({ job_id: job.id, field: field.name });
+        const rawName = attached.name || field.name;
         const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
-        const upload = await api.upload(blob, filename);
         restoredFiles.set(field.name, {
-          path: upload.path,
-          name: upload.name,
-          size: upload.size,
-          blobUrl: URL.createObjectURL(blob),
+          path: attached.path,
+          name: filename,
+          size: attached.size,
+          blobUrl: url,
         });
       }
       for (const field of tool.fields || []) {

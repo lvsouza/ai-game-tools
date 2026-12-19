@@ -10,7 +10,7 @@ export interface RemoveBackgroundResult {
 
 const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-/** Creates a background removal job and returns a cropped copy in uploads. */
+/** Creates a background removal job and reuses its cutout artifact as input. */
 export function useRemoveBackground() {
   const { refreshJobs, t } = useWorkspace();
 
@@ -35,11 +35,7 @@ export function useRemoveBackground() {
       const artifact =
         snapshot.artifacts.find((item) => item.type === "image") || snapshot.artifacts[0];
       if (!artifact) throw new Error(t("the background job did not generate an image"));
-      const response = await fetch(artifact.url);
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const blob = await response.blob();
-      const base = original.name.replace(/\.[^.]+$/, "") || "image";
-      const upload = await api.upload(blob, `${base}-no-background.png`);
+      const upload = await api.attachAsset({ job_id: job.id, artifact: artifact.name });
       void refreshJobs();
       return { upload, artifact };
     },
