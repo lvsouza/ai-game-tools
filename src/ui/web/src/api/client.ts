@@ -82,12 +82,11 @@ export const api = {
 
   installDependency: (
     id: string,
-    opts: { parts?: string | string[]; token?: string; mirror?: boolean } = {}
+    opts: { parts?: string | string[]; token?: string } = {}
   ) =>
     post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/install`, {
       parts: opts.parts ?? "all",
       token: opts.token || undefined,
-      mirror: Boolean(opts.mirror),
     }),
 
   removeDependency: (id: string, parts: string | string[] = "all", purge = false) =>

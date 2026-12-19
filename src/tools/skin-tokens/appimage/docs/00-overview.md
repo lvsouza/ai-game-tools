@@ -72,7 +72,7 @@ skintokensrig rig meshes/ -o rigged/ --json
 
 | Run | Time |
 |---|---|
-| `rig examples/cow.glb -o cow.glb` | ~60–70 s (~45 s inference) |
+| `rig model.glb -o model_rigged.glb` | ~60–70 s (~45 s inference) |
 | model load (inside the run) | ~10–15 s |
 | `serve` startup | ~30 s |
 

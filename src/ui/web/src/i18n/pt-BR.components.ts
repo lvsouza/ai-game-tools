@@ -474,7 +474,6 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Use model from canvas": "Usar modelo do canvas",
   "Use orthographic projection": "Usar projeção ortográfica",
   "Use perspective projection": "Usar projeção perspectiva",
-  "Use public mirror without token": "Usar espelho público sem token",
   "used": "usado",
   "Value": "Valor",
   "Variation {index}": "Variação {index}",

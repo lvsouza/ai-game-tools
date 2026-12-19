@@ -9,7 +9,7 @@ export interface DependencyActions {
   refresh: () => Promise<void>;
   install: (
     id: string,
-    opts?: { parts?: string | string[]; token?: string; mirror?: boolean }
+    opts?: { parts?: string | string[]; token?: string }
   ) => Promise<DependenciesStatus>;
   remove: (id: string, parts?: string | string[]) => Promise<DependenciesStatus>;
   cancel: (id: string) => Promise<DependenciesStatus>;
@@ -60,7 +60,7 @@ export function useDependencies(enabled: boolean): DependencyActions {
   const install = useCallback(
     async (
       id: string,
-      opts: { parts?: string | string[]; token?: string; mirror?: boolean } = {}
+      opts: { parts?: string | string[]; token?: string } = {}
     ) => {
       const data = await api.installDependency(id, opts);
       setStatus(data);

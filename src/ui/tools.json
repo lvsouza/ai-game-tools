@@ -88,22 +88,14 @@
      "name": "language",
       "label": "Text language",
      "type": "text",
-     "arg": "--language",
-     "default": "pt",
-     "placeholder": "pt, pt_BR, en",
-     "group": "primary",
-      "tooltip": "BCP-47 code of the text (pt, pt_BR, en…). The default voice is chosen by the language.",
-     "datalist": [
+      "arg": "--language",
+      "default": "pt_BR",
+      "placeholder": "pt_BR",
+      "group": "primary",
+       "tooltip": "BCP-47 code of the text. The default voice is chosen by the language.",
+      "datalist": [
       "pt",
-      "pt_BR",
-      "en",
-      "en_US",
-      "es",
-      "fr",
-      "de",
-      "it",
-      "ja",
-      "zh"
+      "pt_BR"
      ]
     },
     {
@@ -115,8 +107,7 @@
      "group": "primary",
       "tooltip": "Piper catalog voice; empty = automatic by language. See also: aigametools audio voices.",
      "datalist": [
-      "pt_BR-cadu-medium",
-      "en_US-hfc_female-medium"
+      "pt_BR-cadu-medium"
      ]
     },
     {

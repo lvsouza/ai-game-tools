@@ -13,7 +13,7 @@
       "model": {
         "name": "Piper voices (pt_BR / en_US)",
         "repo": "https://huggingface.co/rhasspy/piper-voices",
-        "license": "piper-tts (MIT); voices per the source repository"
+        "license": "piper-tts (MIT); default voice pt_BR-cadu-medium (training data CC0)"
       },
       "requires_token": false,
       "runtime": {
@@ -33,8 +33,7 @@
         "recipe": "pipertts-models.sh",
         "target": "tools/pipertts",
         "required": [
-          "voices/pt_BR-cadu-medium.onnx",
-          "voices/en_US-hfc_female-medium.onnx"
+          "voices/pt_BR-cadu-medium.onnx"
         ]
       },
       "assets": [
@@ -55,7 +54,7 @@
       "model": {
         "name": "ACE-Step 1.5",
         "repo": "https://github.com/ACE-Music/ACE-Step-1.5",
-        "license": "See the repository and weight cards (commercial use per the model license)"
+        "license": "ACE-Step 1.5: MIT (code and weights; commercial use of generated music allowed)"
       },
       "requires_token": false,
       "runtime": {
@@ -128,7 +127,7 @@
       "model": {
         "name": "MOSS-SoundEffect-v2.0",
         "repo": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0",
-        "license": "See the repository and model card"
+        "license": "MOSS-SoundEffect-v2.0: Apache-2.0 (commercial outputs allowed)"
       },
       "requires_token": false,
       "runtime": {
@@ -188,7 +187,7 @@
       "model": {
         "name": "FLUX.2 Klein 4B (Q8)",
         "repo": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF",
-        "license": "FLUX.2 Klein (Apache-2.0); components per their repositories"
+        "license": "FLUX.2 Klein 4B/Base 4B and FLUX.2 VAE: Apache-2.0; Qwen3-4B: Apache-2.0"
       },
       "requires": [
         "qwen3"
@@ -240,15 +239,14 @@
       "model": {
         "name": "TRELLIS.2-4B + DINOv3 + BiRefNet",
         "repo": "https://huggingface.co/microsoft/TRELLIS.2-4B",
-        "license": "See the model cards (DINOv3 is gated; BiRefNet MIT)"
+        "license": "TRELLIS.2-4B and TRELLIS-image-large: MIT; BiRefNet: MIT; DINOv3: DINOv3 License (gated, commercial use allowed, weights not redistributed)"
       },
       "requires_token": true,
       "token_parts": [
         "models"
       ],
-      "token_hint": "DINOv3 is gated on Hugging Face. Accept the license and provide a read token.",
+      "token_hint": "DINOv3 is gated on Hugging Face. Accept the DINOv3 License and provide a read token.",
       "token_url": "https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m",
-      "allow_mirror": true,
       "runtime": {
         "label": "TRELLIS.2 runtime",
         "size": 8500000000,
@@ -310,7 +308,7 @@
       "model": {
         "name": "SkinTokens + Qwen3-0.6B (config/tokenizer)",
         "repo": "https://huggingface.co/VAST-AI/SkinTokens",
-        "license": "See the repository and weight cards"
+        "license": "SkinTokens: MIT (code and weights; Michelangelo subtree GPL-3.0-or-later); Qwen3-0.6B config Apache-2.0"
       },
       "requires_token": false,
       "runtime": {
@@ -376,7 +374,7 @@
       "model": {
         "name": "Blender 4.5.9 LTS (no AI model)",
         "repo": "https://www.blender.org",
-        "license": "GPL-3.0; mesh scripts GPL-3.0-or-later"
+        "license": "Blender GPL-3.0 (outputs not covered); mesh scripts GPL-3.0-or-later"
       },
       "requires_token": false,
       "runtime": {

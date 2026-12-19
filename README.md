@@ -314,8 +314,9 @@ docker run --rm -v aigametools-data:/data aigametools:slim deps remove fluximage
 ```
 
 The Hugging Face token (DINOv3 gated) is requested at the start of the download
-and is valid only for that run; there is also the option to use the public
-mirror. `AIGAMETOOLS_FETCH_ON_JOB` stays `0` in the slim container: jobs of a
+and is valid only for that run; DINOv3 weights are downloaded from Meta's
+official repository and are never redistributed with this project.
+`AIGAMETOOLS_FETCH_ON_JOB` stays `0` in the slim container: jobs of a
 tool without a runtime fail with a message pointing to Settings → Tools.
 
 The **AppImage** follows the same shell model (`./build-appimage.sh`), running
@@ -429,3 +430,31 @@ rm -rf <pasta-do-workspace>/.aigametools
 This project integrates and packages third-party software. Authors, repositories,
 pinned commits and licenses are listed in [NOTICE.md](NOTICE.md). The license
 files of vendored components are kept alongside the corresponding code.
+
+## License
+
+Copyright 2026 Lucas Souza.
+
+The code of this project is licensed under the **Apache License 2.0**
+(see [LICENSE](LICENSE)). Generated outputs (music, images, 3D models, rigs,
+audio) may be used commercially, subject to the license of the model that
+produced them; the commercial-use status of every component is listed in
+[NOTICE.md](NOTICE.md).
+
+Exceptions, which keep their own upstream licenses and are not covered by the
+Apache-2.0 grant:
+
+- `src/tools/skin-tokens/app/src/model/michelangelo/**` - GPL-3.0-or-later
+  (Michelangelo subtree from the upstream SkinTokens/UniRig lineage).
+- `src/tools/mesh-tools/appimage/scripts/**` - GPL-3.0-or-later (runs inside
+  Blender's `bpy`, which is GPL-3.0).
+- `src/tools/skin-tokens/app/**` - MIT (VAST-AI-Research).
+- `src/tools/moss-soundeffect/**` - Apache-2.0/MIT/BSD components, see its
+  `LICENSES/` and `THIRD_PARTY_NOTICES.md`.
+- `src/tools/local-llm/licenses/**` - Apache-2.0 notices of the shared text
+  model.
+- `src/ui/web/public/animation-catalog/**` - CC0-1.0 (Mesh2Motion), adapted
+  Mesh2Motion code in `src/ui/web/src/rig/**` is MIT.
+
+Third-party models and runtimes are not distributed in this repository; they are
+downloaded at install time under their own licenses (see NOTICE.md).

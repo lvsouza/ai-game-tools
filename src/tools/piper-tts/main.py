@@ -45,9 +45,9 @@ def generate_tts(
     body: TTSRequest,
 
     # Model
-    language: str = Query("en_US"),
-    country: str = Query("en"),
-    voice: str = Query("hfc_female"),
+    language: str = Query("pt_BR"),
+    country: str = Query("pt"),
+    voice: str = Query("cadu"),
     quality: str = Query("medium"),
 
     # Synthesis

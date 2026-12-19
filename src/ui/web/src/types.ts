@@ -175,7 +175,6 @@ export interface DependencyTool {
   token_parts: string[];
   token_hint?: string;
   token_url?: string;
-  allow_mirror?: boolean;
   mode?: string;
   embedded?: boolean;
   status: DependencyStatus;

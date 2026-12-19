@@ -24,6 +24,57 @@ log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 summary_line() { printf '%s\n' "$*" >> "$TESTS/summary.txt"; }
 
+# Procedural test fixtures (generated locally, no third-party assets).
+make_test_mesh() {
+  "$PYTHON" - "$1" <<'PY'
+import math, sys
+path = sys.argv[1]
+seg, rings = 24, 16
+verts, faces = [], []
+for i in range(rings + 1):
+    theta = math.pi * i / rings
+    for j in range(seg):
+        phi = 2 * math.pi * j / seg
+        verts.append((math.sin(theta) * math.cos(phi), math.cos(theta), math.sin(theta) * math.sin(phi)))
+for i in range(rings):
+    for j in range(seg):
+        a = i * seg + j + 1
+        b = i * seg + (j + 1) % seg + 1
+        c = (i + 1) * seg + (j + 1) % seg + 1
+        d = (i + 1) * seg + j + 1
+        faces.append((a, b, c, d))
+with open(path, "w", encoding="utf-8") as handle:
+    handle.write("# procedural UV sphere (test fixture)\n")
+    for x, y, z in verts:
+        handle.write(f"v {x:.6f} {y:.6f} {z:.6f}\n")
+    for a, b, c, d in faces:
+        handle.write(f"f {a} {b} {c} {d}\n")
+PY
+}
+
+make_test_png() {
+  "$PYTHON" - "$1" <<'PY'
+import struct, sys, zlib
+w = h = 512
+rows = []
+for y in range(h):
+    row = bytearray([0])
+    for x in range(w):
+        dx, dy = x - w / 2, y - h / 2
+        inside = dx * dx + dy * dy < (w * 0.3) ** 2
+        row += bytes((210, 110, 50)) if inside else bytes((245, 245, 245))
+    rows.append(bytes(row))
+raw = b"".join(rows)
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n"
+png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+png += chunk(b"IDAT", zlib.compress(raw, 9))
+png += chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+}
+
 usage() {
   cat <<'EOF'
 Usage: build/test_appimage.sh [options]
@@ -226,16 +277,16 @@ run_skin() {
   host_snapshot "skin before"
   local dir="$OUT/skin" data="$STATE"
   mkdir -p "$dir" "$data"
-  local input="$ROOT_DIR/src/tools/skin-tokens/examples/cow.glb"
-  [ -f "$input" ] || die "skin input missing: $input"
+  local input="$dir/sphere.obj"
+  make_test_mesh "$input"
   AIGAMETOOLS_DATA_DIR="$data" run_timed skin 1500 \
-    "$APPIMAGE" rig create "$input" -o "$dir/cow_rigged.glb" --num-beams 1 --json \
+    "$APPIMAGE" rig create "$input" -o "$dir/model_rigged.glb" --num-beams 1 --json \
     || die "skin failed (see $LOGS/skin.log)"
-  check_glb "$dir/cow_rigged.glb"
-  AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" rig inspect "$dir/cow_rigged.glb" --json \
+  check_glb "$dir/model_rigged.glb"
+  AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" rig inspect "$dir/model_rigged.glb" --json \
     > "$LOGS/skin-inspect.log" 2>&1 || true
   grep -q '"has_weights": true' "$LOGS/skin-inspect.log" || warn_skin_inspect
-  summary_line "skin OK $(stat -c %s "$dir/cow_rigged.glb") bytes $(cat "$TESTS/.last" | cut -f3)s"
+  summary_line "skin OK $(stat -c %s "$dir/model_rigged.glb") bytes $(cat "$TESTS/.last" | cut -f3)s"
   wait_after_job
 }
 
@@ -251,20 +302,20 @@ run_trellis() {
   host_snapshot "trellis before"
   local dir="$OUT/trellis" data="$STATE"
   mkdir -p "$dir" "$data"
-  local input="$ROOT_DIR/src/tools/trellis2/example/cozy_cow_left.jpeg"
-  [ -f "$input" ] || die "trellis input missing: $input"
+  local input="$dir/input.png"
+  make_test_png "$input"
   AIGAMETOOLS_DATA_DIR="$data" run_timed trellis 2400 \
-    "$APPIMAGE" model3d create "$input" -o "$dir/cow.glb" --pipeline 512 \
+    "$APPIMAGE" model3d create "$input" -o "$dir/model.glb" --pipeline 512 \
     --steps 8 --texture-size 1024 --decimation 50000 --profile low-vram \
     --seed 42 --json || { log "TRELLIS failed; retrying with reduced parameters"; \
       AIGAMETOOLS_DATA_DIR="$data" run_timed trellis-small 2400 \
-        "$APPIMAGE" model3d create "$input" -o "$dir/cow.glb" --pipeline 512 \
+        "$APPIMAGE" model3d create "$input" -o "$dir/model.glb" --pipeline 512 \
         --steps 4 --texture-size 1024 --decimation 20000 --profile low-vram \
         --seed 42 --json || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"; }
-  check_glb "$dir/cow.glb"
-  AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" model3d inspect "$dir/cow.glb" \
+  check_glb "$dir/model.glb"
+  AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" model3d inspect "$dir/model.glb" \
     > "$LOGS/trellis-inspect.log" 2>&1 || true
-  summary_line "trellis OK $(stat -c %s "$dir/cow.glb") bytes $(cat "$TESTS/.last" | cut -f3)s"
+  summary_line "trellis OK $(stat -c %s "$dir/model.glb") bytes $(cat "$TESTS/.last" | cut -f3)s"
   wait_after_job
 }
 
@@ -272,9 +323,8 @@ run_mesh() {
   selected mesh || return 0
   local dir="$OUT/mesh" data="$STATE" input
   mkdir -p "$dir"
-  input="$OUT/trellis/cow.glb"
-  [ -f "$input" ] || input="$ROOT_DIR/src/tools/trellis2/data/outputs/cozy_cow_left.glb"
-  [ -f "$input" ] || die "mesh input missing (run the trellis test or use an example GLB)"
+  input="$OUT/trellis/model.glb"
+  [ -f "$input" ] || die "mesh input missing (run the trellis test first)"
   host_snapshot "mesh before"
 
   AIGAMETOOLS_DATA_DIR="$data" run_timed mesh-cleanup 600 \

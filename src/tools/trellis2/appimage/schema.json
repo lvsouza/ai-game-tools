@@ -30,7 +30,7 @@
         "remesh-project": {"type": "number", "default": 0.0, "minimum": 0.0, "maximum": 1.0, "description": "Move the remeshed surface back toward the extracted surface. Try 0.5-1.0 if the result looks inflated/offset."},
         "simplifier": {"type": "enum", "enum": ["auto", "cumesh", "meshopt"], "default": "auto", "description": "Final simplification. auto = meshoptimizer (CPU) at or below 50000 faces, CuMesh above. meshopt closes gaps better at low budgets."},
         "alpha-mask": {"type": "boolean", "default": false, "description": "Convert transparent texels to a glTF alpha mask (cutoff 0.1) instead of black planes. For foliage, hair, cloth, cut-outs; may cut real glass."},
-        "rembg": {"type": "enum", "enum": ["birefnet", "rmbg2"], "default": "birefnet", "description": "Background removal model. birefnet (MIT) is bundled/offline. rmbg2 is non-commercial and not bundled."},
+        "rembg": {"type": "enum", "enum": ["birefnet"], "default": "birefnet", "description": "Background removal model: birefnet (MIT), bundled/offline."},
         "rembg-dtype": {"type": "enum", "enum": ["fp16", "fp32"], "default": "fp16", "description": "BiRefNet precision. fp32 is slower but more accurate on difficult masks."},
         "profile": {"type": "enum", "enum": ["low-vram", "all-gpu"], "default": "low-vram", "description": "low-vram loads models one at a time (required for 8 GB). all-gpu keeps everything resident."},
         "stream": {"type": "boolean", "default": true, "description": "Weight streaming reads weights from disk into VRAM while a model runs. --no-stream requires --profile all-gpu."},

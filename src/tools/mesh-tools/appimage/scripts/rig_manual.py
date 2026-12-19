@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Manual rig with Mesh2Motion skeleton presets, automatic skinning and weight painting.
 
 CLI is headless via Blender. It consumes the same `rig-layout.json` exported by

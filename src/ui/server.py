@@ -2415,7 +2415,7 @@ class DependencyManager:
         keys = (
             "id", "kind", "tool", "parts", "status", "progress", "bytes_done",
             "bytes_total", "speed", "eta", "step", "error", "created", "started",
-            "finished", "cancel_requested", "paused", "mirror", "purge", "log_path",
+            "finished", "cancel_requested", "paused", "purge", "log_path",
         )
         return {key: op.get(key) for key in keys if key in op}
 
@@ -2525,7 +2525,6 @@ class DependencyManager:
                 "token_parts": cfg.get("token_parts") or [],
                 "token_hint": cfg.get("token_hint") or "",
                 "token_url": cfg.get("token_url") or "",
-                "allow_mirror": bool(cfg.get("allow_mirror")),
                 "mode": "appimage",
                 "parts": {},
                 "status": "embedded",
@@ -2681,7 +2680,7 @@ class DependencyManager:
         )
 
     # ------------------------------------------------------------ install/remove
-    def _validate(self, tool_id: str, parts: Any, token: str | None, mirror: bool) -> tuple[list[str], bool]:
+    def _validate(self, tool_id: str, parts: Any, token: str | None) -> tuple[list[str], bool]:
         module = self.module()
         cfg = self.tool_metadata(tool_id)
         if module is None or cfg is None:
@@ -2694,7 +2693,7 @@ class DependencyManager:
         if not requested:
             raise ValueError(tr("{tool} has no installable dependencies", tool=tool_id))
         needs_token = module.token_required(cfg, requested)
-        if needs_token and not token and not mirror:
+        if needs_token and not token:
             raise ValueError(cfg.get("token_hint") or tr("{tool} requires an external token", tool=tool_id))
         return requested, needs_token
 
@@ -2703,7 +2702,6 @@ class DependencyManager:
         kind: str,
         tool_id: str,
         parts: list[str],
-        mirror: bool = False,
         purge: bool = False,
     ) -> dict[str, Any]:
         op: dict[str, Any] = {
@@ -2729,7 +2727,6 @@ class DependencyManager:
             "finished": None,
             "cancel_requested": False,
             "paused": False,
-            "mirror": mirror,
             "purge": purge,
         }
         op["log_path"] = os.path.join(
@@ -2754,12 +2751,12 @@ class DependencyManager:
             self.worker.start()
 
     def start_install(
-        self, tool_id: str, parts: Any, token: str | None, mirror: bool
+        self, tool_id: str, parts: Any, token: str | None
     ) -> dict[str, Any]:
         if self.embedded:
             raise ValueError(tr("This AppImage already includes all dependencies"))
-        requested, _ = self._validate(tool_id, parts, token, mirror)
-        op = self._new_op("install", tool_id, requested, mirror=mirror)
+        requested, _ = self._validate(tool_id, parts, token)
+        op = self._new_op("install", tool_id, requested)
         with self.lock:
             pending = [self.active, *self.queue]
             if any(
@@ -2930,8 +2927,6 @@ class DependencyManager:
         args = [op["kind"], op["tool"], "--parts", ",".join(op["parts"])]
         if op["kind"] == "remove" and op.get("purge"):
             args.append("--purge")
-        if op.get("mirror"):
-            args.append("--mirror")
         cmd = [
             sys.executable,
             self.installer_path,
@@ -3647,10 +3642,9 @@ class UIHandler(BaseHTTPRequestHandler):
                 if token is not None and not isinstance(token, str):
                     raise ValueError(tr("Invalid token"))
                 parts = payload.get("parts", "all")
-                mirror = bool(payload.get("mirror"))
                 self._send_json(
                     self.manager.dependencies.start_install(
-                        tool_id, parts, token or None, mirror
+                        tool_id, parts, token or None
                     ),
                     202,
                 )

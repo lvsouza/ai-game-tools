@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Generate level-of-detail GLBs (with optional normal-map baking).
 
 Usage:

@@ -33,7 +33,7 @@ mode for agents. `--dry-run` prints the underlying Python command without runnin
 ## Quality vs speed
 
 - **Default (10 beams)** is the quality setting validated on the RX 7600 8 GB:
-  `examples/cow.glb` rigged in ~60–70 s (~45 s inference).
+  a ~15 MB mesh rigged in ~60–70 s (~45 s inference).
 - **`--num-beams 1`** is much faster and uses less VRAM; quality may drop slightly.
   Use it for drafts, batch runs or when a larger mesh OOMs.
 - **`--num-beams 4–6`** is a good compromise when 10 is too slow but 1 is not enough.
@@ -43,7 +43,7 @@ mode for agents. `--dry-run` prints the underlying Python command without runnin
 
 ## Memory on 8 GB
 
-- Default transfer + 10 beams worked for `cow.glb` (~15 MB mesh). Larger meshes may OOM.
+- Default transfer + 10 beams worked for a ~15 MB mesh. Larger meshes may OOM.
 - If OOM: keep `--auto-cpu-fallback` on (default) or pre-emptively use
   `--num-beams 1 --no-postprocess`.
 - Do not run `serve` and `rig` at the same time; they share the GPU.

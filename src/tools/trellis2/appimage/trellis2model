@@ -9,6 +9,9 @@ set -euo pipefail
 
 TRELLIS2MODEL_VERSION="1.0.0"
 TRELLIS2_MODELS_COMMIT="577fb7c8f57be2202d149188059ed5f76610f1a9"
+DINOV3_REPO="facebook/dinov3-vitl16-pretrain-lvd1689m"
+DINOV3_REVISION="${TRELLIS2_DINOV3_REVISION:-ea8dc2863c51be0a264bab82070e3e8836b02d51}"
+DINOV3_CACHE_NAME="models--facebook--dinov3-vitl16-pretrain-lvd1689m"
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 BIN_DIR="$(dirname "$SELF")"
@@ -135,6 +138,31 @@ activate_env() {
   export MALLOC_ARENA_MAX=2
   export PATH="$PREFIX/bin:$PATH"
   mkdir -p "$TRITON_CACHE_DIR" "$TRELLIS2MODEL_RUNS_DIR" "$HF_MODULES_CACHE" "$DATA_DIR/outputs"
+}
+
+ensure_dinov3() {
+  local cache="$MODELS_HOME/hub"
+  [ -d "$cache/$DINOV3_CACHE_NAME/snapshots" ] && return 0
+  mkdir -p "$cache" 2>/dev/null || true
+  [ -w "$cache" ] || die "DINOv3 is missing and $MODELS_HOME is read-only; run --install first" "$EXIT_NOT_FOUND"
+  local token="${HF_TOKEN:-}"
+  if [ -z "$token" ] && [ -t 0 ]; then
+    printf 'DINOv3 (%s) is gated. Accept the DINOv3 License at https://huggingface.co/%s and paste your HF token: ' \
+      "$DINOV3_REPO" "$DINOV3_REPO" >&2
+    read -r -s token
+    printf '\n' >&2
+  fi
+  [ -n "$token" ] || die "DINOv3 requires HF_TOKEN (accept the DINOv3 License at https://huggingface.co/$DINOV3_REPO)" "$EXIT_NOT_ALLOWED"
+  info "downloading DINOv3 from Meta's official repository (first use only)"
+  HF_HUB_OFFLINE=0 TRANSFORMERS_OFFLINE=0 HF_TOKEN="$token" "$PY" - "$DINOV3_REPO" "$cache" "$DINOV3_REVISION" <<'PY'
+import os, sys
+from huggingface_hub import snapshot_download
+repo, cache, revision = sys.argv[1:4]
+snapshot_download(repo_id=repo, cache_dir=cache, revision=revision or None,
+                  token=os.environ.get("HF_TOKEN") or None)
+PY
+  [ -d "$cache/$DINOV3_CACHE_NAME/snapshots" ] || die "DINOv3 download failed" "$EXIT_INSTALL"
+  info "DINOv3 ready (built with DINOv3)"
 }
 
 require_gpu() {
@@ -365,6 +393,8 @@ USAGE
 
 Every command accepts -h/--help. Full topics: trellis2model help
 FIRST RUN: copies engine + ~17 GB weights to ~/.local/share/trellis2model.
+DINOv3 is downloaded on first generation from the official gated repository
+(accept the DINOv3 License and provide HF_TOKEN).
 
 GENERATE OPTIONS
   --pipeline 512|1024|1024_cascade   --seed N   --steps N
@@ -382,6 +412,8 @@ ENVIRONMENT
   TRELLIS2MODEL_DATA_DIR   install/data dir (default ~/.local/share/trellis2model)
   TRELLIS2MODEL_MODELS_DIR models dir (default $DATA_DIR/models)
   TRELLIS2MODEL_BIN_DIR    command dir (default ~/.local/bin)
+  HF_TOKEN                 read token for the gated DINOv3 download (not saved)
+  TRELLIS2_DINOV3_REVISION DINOv3 revision (default: pinned in this build)
   GPU_ARCH                 default: detectado (gfx1102 ou compute capability)
 EOF
 }
@@ -423,6 +455,7 @@ cmd_generate() {
   if [ $dry -eq 1 ]; then
     printf '%q %q' "$PY" "$SRC/generate.py"; printf ' %q' "${full[@]}"; printf '\n'; return 0
   fi
+  ensure_dinov3
   if [ $json -eq 1 ]; then
     local tmp="" status=0
     if [ $has_report -eq 0 ]; then tmp="$(mktemp)"; report="$tmp"; full+=(--report "$tmp"); fi
@@ -446,7 +479,7 @@ stage_cli() {
   esac; done
   [ $quiet -eq 1 ] && export TRELLIS2MODEL_QUIET=1
   if [ $dry -eq 1 ]; then printf '%q -m stages.cli' "$PY"; printf ' %q' "${args[@]}"; printf '\n'; return 0; fi
-  activate_env; require_gpu
+  activate_env; require_gpu; ensure_dinov3
   export TRELLIS2MODEL_TIMEOUT="$timeout_s"
   if [ $json -eq 1 ]; then
     local out folder="" line st=0
@@ -686,7 +719,7 @@ cmd_serve() {
     --host) host="$2"; shift 2 ;; --host=*) host="${1#*=}"; shift ;;
     --port) port="$2"; shift 2 ;; --port=*) port="${1#*=}"; shift ;;
     *) extra+=("$1"); shift ;; esac; done
-  activate_env; require_gpu
+  activate_env; require_gpu; ensure_dinov3
   mkdir -p "$DATA_DIR/outputs/app" "$DATA_DIR/outputs/staged"
   info "web UI: http://${host}:${port}"
   exec "$PY" "$SRC/app.py" --host "$host" --port "$port" \

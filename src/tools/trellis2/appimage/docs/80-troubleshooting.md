@@ -58,7 +58,9 @@ them; compare with and without it.
 
 ## `models verify` reports missing weights
 
-The AppImage embeds all weights. If something is missing, reinstall:
+The AppImage embeds the TRELLIS/BiRefNet weights; DINOv3 is downloaded on first
+generation (set `HF_TOKEN` after accepting the DINOv3 License). If something is
+missing, reinstall:
 
 ```sh
 ./Trellis2Model-x86_64.AppImage --uninstall

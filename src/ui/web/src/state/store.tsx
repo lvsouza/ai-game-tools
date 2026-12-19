@@ -96,7 +96,7 @@ interface WorkspaceContextValue {
   refreshDependencies: () => Promise<void>;
   installDependency: (
     id: string,
-    opts?: { parts?: string | string[]; token?: string; mirror?: boolean }
+    opts?: { parts?: string | string[]; token?: string }
   ) => Promise<DependenciesStatus>;
   removeDependency: (
     id: string,
@@ -406,7 +406,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const installDependency = useCallback(
     async (
       id: string,
-      opts: { parts?: string | string[]; token?: string; mirror?: boolean } = {}
+      opts: { parts?: string | string[]; token?: string } = {}
     ) => {
       const data = await api.installDependency(id, opts);
       setDependencies(data);

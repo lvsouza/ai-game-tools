@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Clean a generated mesh and (optionally) make it watertight.
 
 Usage:

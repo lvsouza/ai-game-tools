@@ -14,7 +14,7 @@
 #   PIPER_TTS_VERSION  piper-tts package version (default: 1.9.0)
 #   PYTHON_VERSION     portable CPython version (default: 3.12.16)
 #   PYTHON_BUILD_TAG   python-build-standalone tag (default: 20261201)
-#   PIPER_MODELS       "country|language|voice|quality" list (default: pt_BR cadu + en_US hfc_female)
+#   PIPER_MODELS       "country|language|voice|quality" list (default: pt_BR cadu)
 #
 set -euo pipefail
 
@@ -65,7 +65,7 @@ PYLIB_DIR="$BUILD_DIR/pylib-${PIPER_TTS_VERSION}-${PYTHON_RELEASE_ARCH}"
 VOICES_BASE_URL="${VOICES_BASE_URL:-https://huggingface.co/rhasspy/piper-voices/resolve/main}"
 VOICES_JSON_URL="${VOICES_BASE_URL}/voices.json"
 
-PIPER_MODELS="${PIPER_MODELS:-pt|pt_BR|cadu|medium en|en_US|hfc_female|medium}"
+PIPER_MODELS="${PIPER_MODELS:-pt|pt_BR|cadu|medium}"
 
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage}"
 APPIMAGETOOL="$BUILD_DIR/appimagetool-${APPIMAGE_ARCH}.AppImage"

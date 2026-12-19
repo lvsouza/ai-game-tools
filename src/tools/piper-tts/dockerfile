@@ -13,8 +13,6 @@ ENV PIPER_URL=https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION
 # country|language|voice|quality
 # -------------------------
 ARG PIPER_MODELS="\
-en|en_US|hfc_female|medium \
-en|en_US|hfc_male|medium \
 pt|pt_BR|cadu|medium\
 "
 

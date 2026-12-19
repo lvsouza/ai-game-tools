@@ -94,9 +94,7 @@
         {
           "repo": "facebook/dinov3-vitl16-pretrain-lvd1689m",
           "revision": "ea8dc2863c51be0a264bab82070e3e8836b02d51",
-          "gated": true,
-          "mirror": "camenduru/dinov3-vitl16-pretrain-lvd1689m",
-          "mirror_note": "Public mirror with model.safetensors SHA-256 dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179, identical to the official one."
+          "gated": true
         },
         {
           "repo": "ZhengPeng7/BiRefNet",
@@ -140,9 +138,7 @@
       "voices_dir": "src/tools/piper-tts/.build-appimage/voices",
       "voices": [
         "pt_BR-cadu-medium.onnx",
-        "pt_BR-cadu-medium.onnx.json",
-        "en_US-hfc_female-medium.onnx",
-        "en_US-hfc_female-medium.onnx.json"
+        "pt_BR-cadu-medium.onnx.json"
       ]
     },
     "qwen3": {

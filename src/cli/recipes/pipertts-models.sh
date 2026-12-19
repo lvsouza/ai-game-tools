@@ -5,18 +5,15 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$HERE/_common.sh"
 
 BASE="https://huggingface.co/rhasspy/piper-voices/resolve/main"
-step "Piper: downloading default voices"
+step "Piper: downloading default voice"
 apt_install python3 ca-certificates curl
 mkdir -p "$TARGET/voices"
 
+# Only the default voice is shipped: pt_BR-cadu-medium (training data CC0).
 fetch_file "$BASE/pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx" \
   "$TARGET/voices/pt_BR-cadu-medium.onnx" 0 ""
 fetch_file "$BASE/pt/pt_BR/cadu/medium/pt_BR-cadu-medium.onnx.json" \
   "$TARGET/voices/pt_BR-cadu-medium.onnx.json" 0 ""
-fetch_file "$BASE/en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx" \
-  "$TARGET/voices/en_US-hfc_female-medium.onnx" 0 ""
-fetch_file "$BASE/en/en_US/hfc_female/medium/en_US-hfc_female-medium.onnx.json" \
-  "$TARGET/voices/en_US-hfc_female-medium.onnx.json" 0 ""
 fetch_file "$BASE/voices.json" "$TARGET/voices.json" 0 ""
 
 step "Piper: generating catalog"

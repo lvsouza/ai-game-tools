@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Report mesh quality: watertight, non-manifold edges, components and rig.
 
 Usage:

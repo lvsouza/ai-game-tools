@@ -70,8 +70,7 @@
       "kind": "voices",
       "target": "tools/pipertts/voices",
       "voices": [
-        "pt_BR-cadu-medium",
-        "en_US-hfc_female-medium"
+        "pt_BR-cadu-medium"
       ]
     },
     "skintokensrig": {

@@ -188,38 +188,6 @@ def hf_file(repo: str, filename: str, target_dir: Path, token: str | None, force
     )
 
 
-def hf_snapshot_mirror(mirror_repo: str, official_repo: str, revision: str, hf_home: Path,
-                       force: bool) -> None:
-    """Download a public mirror into the official HF cache snapshot directory.
-
-    TRELLIS's model_weights.Item.present() looks only at
-    hub/models--<official>/snapshots/<revision>/<file> sizes, so real files in
-    that directory are enough. Used for the gated DINOv3 repo.
-    """
-    target = (
-        hf_home
-        / "hub"
-        / ("models--" + official_repo.replace("/", "--"))
-        / "snapshots"
-        / revision
-    )
-    target.mkdir(parents=True, exist_ok=True)
-    log(f"  [mirror] {mirror_repo} -> {official_repo}@{revision}")
-    hf_snapshot(mirror_repo, local_dir=target, cache_dir=META_CACHE, token=None, force=force)
-    model = target / "model.safetensors"
-    expected_sha = "dcb2e45127cccbf1601e5f42fef165eea275c8e5213197e8dcf3f48822718179"
-    if not model.is_file():
-        raise RuntimeError(f"DINOv3 mirror without model.safetensors: {target}")
-    if model.stat().st_size != 1212559808:
-        raise RuntimeError(f"unexpected DINOv3 size: {model.stat().st_size}")
-    if sha256(model) != expected_sha:
-        raise RuntimeError("DINOv3 SHA-256 does not match the official one")
-    for name in ("config.json", "preprocessor_config.json", "LICENSE.md", "README.md"):
-        if not (target / name).is_file():
-            raise RuntimeError(f"missing file in DINOv3 mirror: {name}")
-    log("  [mirror] DINOv3 verified (official SHA-256)")
-
-
 def hardlink_flux(cfg: dict[str, Any]) -> None:
     models = ROOT / cfg["models_dir"]
     app_models = ROOT / cfg["app_models_dir"]
@@ -266,16 +234,6 @@ def download_tool(key: str, cfg: dict[str, Any], token: str | None, force: bool)
         cache = hf_home / "hub"
         if key == "trellis":
             for repo in cfg.get("repos", []):
-                mirror = repo.get("mirror")
-                if mirror:
-                    hf_snapshot_mirror(
-                        mirror,
-                        repo["repo"],
-                        repo["revision"],
-                        hf_home,
-                        force,
-                    )
-                    continue
                 if repo.get("gated") and not token:
                     raise RuntimeError(f"{repo['repo']} is gated; set HF_TOKEN in src/tools/trellis2/.env")
                 hf_snapshot(

@@ -21,7 +21,8 @@ Use your browser/search engine.
   (non-CUDA backends), 169 (ROCm surface holes), 147 (DINOv3/transformers wrapper).
 - **The Hugging Face Space demo** of TRELLIS.2: useful to compare your outputs against
   the reference.
-- **DINOv3 license** (the image encoder) if you redistribute weights.
+- **DINOv3 license** (the image encoder) if you redistribute weights; this project
+  downloads them from Meta's official repository instead.
 
 ## Search queries that work
 
@@ -57,7 +58,8 @@ Use your browser/search engine.
 
 - Avoid unofficial weight conversions or mismatched checkpoints: they can silently
   change quality.
-- Respect model licenses (DINOv3 is a separate license; RMBG-2.0 is non-commercial and
-  is not bundled).
+- Respect model licenses (DINOv3 has its own license and is downloaded by the user
+  from Meta's official repository; it is not redistributed). RMBG-2.0 is
+  non-commercial and is not offered by this project - use the bundled BiRefNet (MIT).
 - Do not judge quality from one seed; sample a few.
 - Do not compare runs across different pipelines, resolutions or texture sizes.

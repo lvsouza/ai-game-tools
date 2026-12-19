@@ -10,64 +10,114 @@ the code.
 This project is not affiliated with the authors of the listed components. Trademarks and names
 belong to their respective owners.
 
+## Project license
+
+Copyright 2026 Lucas Souza.
+
+The code of this project is licensed under the **Apache License 2.0**
+(see [`LICENSE`](LICENSE)). This `NOTICE.md` is the NOTICE file of the
+Apache-2.0 work: it must be kept with redistributions of the project.
+
+Exceptions, which keep their own upstream licenses and are **not** covered by
+the Apache-2.0 grant:
+
+- `src/tools/skin-tokens/app/**` - MIT (VAST-AI-Research); the
+  `src/tools/skin-tokens/app/src/model/michelangelo/**` subtree is
+  **GPL-3.0-or-later**.
+- `src/tools/mesh-tools/appimage/scripts/**` - **GPL-3.0-or-later** (they run
+  inside Blender's `bpy`, which is GPL-3.0).
+- `src/tools/moss-soundeffect/**` - Apache-2.0/MIT/BSD components, see its
+  `LICENSES/` and `THIRD_PARTY_NOTICES.md`.
+- `src/tools/local-llm/licenses/**` - Apache-2.0 notices of the shared text
+  model.
+- `src/ui/web/public/animation-catalog/**` - CC0-1.0 (Mesh2Motion); the
+  adapted Mesh2Motion code in `src/ui/web/src/rig/**` is MIT.
+- Every third-party tool, model and runtime listed below.
+
+## Commercial use of generated content
+
+The models used by this project allow the commercial use of their outputs
+(music, images, 3D models, rigs, audio), subject to the terms below. The
+project does not bundle or download by default any non-commercial model.
+
+- Apache-2.0, MIT, BSD and CC0 components impose no restriction on outputs.
+- The **DINOv3 License** allows commercial use and disclaims ownership of
+  outputs/results; it imposes attribution and trade-control obligations on the
+  DINOv3 materials themselves (see below).
+- **GPL-3.0** components (Blender, the mesh scripts, the Michelangelo subtree)
+  do not cover the content they generate; outputs can be used commercially.
+- Third-party services or models installed by the user outside this project
+  (e.g. additional Piper voices) follow their own licenses.
+
 ## Tools and runtimes
 
-| Component | Authors | Source | Version/commit | Use |
-|---|---|---|---|---|
-| ACE-Step 1.5 | ACE Music | https://github.com/ACE-Music/ACE-Step-1.5 | `ca1e85fe9430179831e6bc6be790c332190a3866` | music generation |
-| MOSS-TTS / MOSS SoundEffect v2 | OpenMOSS | https://github.com/OpenMOSS/MOSS-TTS | `6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0` | sound effects |
-| SkinTokens | VAST-AI-Research | https://github.com/VAST-AI-Research/SkinTokens | `273b691d35989d71cd17ff2895fdc735097b92d1` | mesh rigging |
-| TRELLIS.2 (consumer fork) | Microsoft / 4lbi3 | https://github.com/4lbi3/trellis2-consumer | `577fb7c8f57be2202d149188059ed5f76610f1a9` | image → 3D |
-| Blender (headless, 4.5 LTS) | Blender Foundation | https://www.blender.org | `4.5.9` | cleanup/watertight and LODs |
-| stable-diffusion.cpp | leejet | https://github.com/leejet/stable-diffusion.cpp | `da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723` | FLUX inference |
-| Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | speech synthesis |
-| piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | — | ONNX voices |
-| llama.cpp | ggml-org | https://github.com/ggml-org/llama.cpp | release `b11556` | CPU runtime of Local AI (MIT) |
+| Component | Authors | Source | Version/commit | Use | License |
+|---|---|---|---|---|---|
+| ACE-Step 1.5 | ACE Music | https://github.com/ACE-Music/ACE-Step-1.5 | `ca1e85fe9430179831e6bc6be790c332190a3866` | music generation | MIT |
+| MOSS-TTS / MOSS SoundEffect v2 | OpenMOSS | https://github.com/OpenMOSS/MOSS-TTS | `6d24d68d3cb785c9ce8b627e18e1ae83c162c7f0` | sound effects | Apache-2.0 |
+| SkinTokens | VAST-AI-Research | https://github.com/VAST-AI-Research/SkinTokens | `273b691d35989d71cd17ff2895fdc735097b92d1` | mesh rigging | MIT (Michelangelo subtree GPL-3.0-or-later) |
+| TRELLIS.2 (consumer fork) | Microsoft / 4lbi3 | https://github.com/4lbi3/trellis2-consumer | `577fb7c8f57be2202d149188059ed5f76610f1a9` | image → 3D | MIT |
+| Blender (headless, 4.5 LTS) | Blender Foundation | https://www.blender.org | `4.5.9` | cleanup/watertight and LODs | GPL-3.0 |
+| stable-diffusion.cpp | leejet | https://github.com/leejet/stable-diffusion.cpp | `da1c031c0b1b0d3c4ee1a8fdfaa124be8eb8c723` | FLUX inference | MIT |
+| Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | speech synthesis | MIT |
+| piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | - | ONNX voices | per voice (see below) |
+| llama.cpp | ggml-org | https://github.com/ggml-org/llama.cpp | release `b11556` | CPU runtime of Local AI | MIT |
 
 ### Blender (GPL-3.0)
 
 The `meshtools` runtime embeds the official Blender 4.5 LTS. Blender is distributed
 under **GPL-3.0**; the scripts in `src/tools/mesh-tools/appimage/scripts/` use the
-Python API (`bpy`) and are made available under **GPL-3.0-or-later** to maintain
-compatibility. The content generated by the scripts (GLBs, reports, normal maps)
-is not affected by Blender's license.
+Python API (`bpy`) and are made available under **GPL-3.0-or-later** (SPDX headers
+in each file) to maintain compatibility. The content generated by the scripts
+(GLBs, reports, normal maps) is not affected by Blender's license.
 
-## Toolchain downloaded at runtime
+When an AppImage bundles Blender, the corresponding source code is available from
+the Blender Foundation at <https://www.blender.org> (version `4.5.9`).
 
-When the host lacks Python 3.10+, the AppImage downloads a portable CPython from
-[python-build-standalone](https://github.com/astral-sh/python-build-standalone)
-(MPL-2.0). The recipes use [`uv`](https://github.com/astral-sh/uv) (Astral,
-Apache-2.0/MIT) and, on hosts without root, [`micromamba`](https://github.com/mamba-org/micromamba-releases)
-(BSD-3-Clause) with conda-forge packages (each package keeps its license) to
-vendor native libraries in `$AIGAMETOOLS_DATA_DIR`. PyTorch
-(BSD-3-Clause) and the other wheels follow the licenses of their projects,
-including NVIDIA's CUDA libraries (NVIDIA EULA) when applicable.
+### DINOv3 (DINOv3 License)
+
+DINOv3 ViT-L/16 (<https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m>)
+is used by TRELLIS.2 for image conditioning. The DINOv3 License
+(<https://ai.meta.com/resources/models-and-libraries/dinov3-license/>) permits
+commercial use and does not restrict outputs.
+
+The DINOv3 weights are **not redistributed** with this project: the user accepts
+the license on Hugging Face and provides a read token; the application then
+downloads them from Meta's official repository. Built with DINOv3.
 
 ## Weights and models
 
-Weights are downloaded from the repositories below and are not versioned. Each
-model is distributed under the license indicated in its own repository.
+Weights are downloaded from the repositories below and are not versioned.
 
 - ACE-Step: `ACE-Step/Ace-Step1.5`, `ACE-Step/acestep-v15-base`,
-  `ACE-Step/acestep-5Hz-lm-0.6B`
-- MOSS: `OpenMOSS-Team/MOSS-SoundEffect-v2.0`
-- SkinTokens: `VAST-AI/SkinTokens`, `Qwen/Qwen3-0.6B`
-- TRELLIS.2: `microsoft/TRELLIS.2-4B`, `microsoft/TRELLIS-image-large`,
-  `ZhengPeng7/BiRefNet`, `facebook/dinov3-vitl16-pretrain-lvd1689m`
-  (public mirror `camenduru/dinov3-vitl16-pretrain-lvd1689m`)
+  `ACE-Step/acestep-5Hz-lm-0.6B` - MIT (commercial use of generated music
+  confirmed by the authors).
+- MOSS: `OpenMOSS-Team/MOSS-SoundEffect-v2.0` - Apache-2.0.
+- SkinTokens: `VAST-AI/SkinTokens`, `Qwen/Qwen3-0.6B` - MIT;
+  Qwen3-0.6B config Apache-2.0.
+- TRELLIS.2: `microsoft/TRELLIS.2-4B`, `microsoft/TRELLIS-image-large` - MIT;
+  `ZhengPeng7/BiRefNet` - MIT; `facebook/dinov3-vitl16-pretrain-lvd1689m` -
+  DINOv3 License (downloaded by the user from the official repository, not
+  redistributed).
 - FLUX.2 Klein: `leejet/FLUX.2-klein-4B-GGUF`,
-  `leejet/FLUX.2-klein-base-4B-GGUF`, `Comfy-Org/flux2-dev`
+  `leejet/FLUX.2-klein-base-4B-GGUF`, `Comfy-Org/flux2-dev` (only the FLUX.2
+  VAE, which Black Forest Labs releases under Apache-2.0).
 - Shared text model (FLUX.2 Klein and Local AI): `unsloth/Qwen3-4B-GGUF`
-  (`Qwen3-4B-Q8_0.gguf`, from `Qwen/Qwen3-4B`) — **Apache-2.0**. The `localai`
+  (`Qwen3-4B-Q8_0.gguf`, from `Qwen/Qwen3-4B`) - **Apache-2.0**. The `localai`
   runtime uses `llama.cpp` release `b11556` (MIT). The model license texts live
   in `tools/qwen3/licenses/` and the llama.cpp license in
   `usr/share/doc/localai/` in the runtime.
+- Piper: only `pt_BR-cadu-medium` is shipped by default. Its training data is
+  **CC0** (retrained from the CC0 `rdh` base), so it is on the Piper
+  commercial-use list. The voice catalog still lists other voices for the user
+  to download; many are non-commercial, so check the `MODEL_CARD` before using
+  a voice commercially.
 
 ## Build and packaging tools
 
-- AppImage / appimagetool — https://github.com/AppImage/appimage.github.io
-- uv — Astral — https://github.com/astral-sh/uv
-- python-build-standalone — https://github.com/astral-sh/python-build-standalone
+- AppImage / appimagetool - https://github.com/AppImage/appimage.github.io
+- uv - Astral - https://github.com/astral-sh/uv
+- python-build-standalone - https://github.com/astral-sh/python-build-standalone
 - AMD ROCm (`rocm[libraries,devel,device]`, `rocm/whl-next` wheels)
 - Ubuntu 24.04 and Python 3.10/3.12 official base images
 - PyTorch, torchvision, transformers, diffusers, Hugging Face Hub and other
@@ -80,8 +130,8 @@ the repository self-contained and avoid broken gitlinks in new clones, the
 nested `.git` directories were removed and the trees were vendored. Provenance
 is in [`build/vendor-commits.txt`](build/vendor-commits.txt):
 
-- `src/tools/piper-tts` — local development history (no remote).
-- `src/tools/skin-tokens/app` — upstream `VAST-AI-Research/SkinTokens`
+- `src/tools/piper-tts` - local development history (no remote).
+- `src/tools/skin-tokens/app` - upstream `VAST-AI-Research/SkinTokens`
   (keeps `app/LICENSE`).
 
 ## UI animation catalog (Mesh2Motion)

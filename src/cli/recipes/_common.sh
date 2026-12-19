@@ -453,27 +453,6 @@ snapshot_download(
 PY
 }
 
-hf_cache_mirror() {
-  local mirror="$1" official="$2" hub="$3"
-  local py
-  py="$(hf_python)"
-  mkdir -p "$hub"
-  info "HF cache (mirror): $mirror -> $official"
-  "$py" - "$mirror" "$official" "$hub" <<'PY'
-import os, shutil, sys
-from huggingface_hub import snapshot_download
-mirror, official, hub = sys.argv[1:4]
-snapshot_download(repo_id=mirror, cache_dir=hub, token=os.environ.get("HF_TOKEN") or None)
-mirror_dir = os.path.join(hub, "models--" + mirror.replace("/", "--"))
-official_dir = os.path.join(hub, "models--" + official.replace("/", "--"))
-if os.path.isdir(official_dir):
-    shutil.rmtree(official_dir)
-if not os.path.isdir(mirror_dir):
-    raise SystemExit(f"mirror cache not found: {mirror_dir}")
-os.replace(mirror_dir, official_dir)
-PY
-}
-
 hf_file() {
   local repo="$1" filename="$2" dest="$3" revision="${4:-}"
   local py

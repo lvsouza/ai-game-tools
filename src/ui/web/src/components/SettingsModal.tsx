@@ -527,8 +527,8 @@ export function SettingsModal() {
                   lastOp={(deps.status?.history || []).find((op) => op.tool === tool.id) || null}
                   installable={installable}
                   uiToolLabels={uiToolLabels}
-                  onInstall={(id, parts, token, mirror) =>
-                    run(deps.install(id, { parts, token, mirror }), t("Download started."))
+                  onInstall={(id, parts, token) =>
+                    run(deps.install(id, { parts, token }), t("Download started."))
                   }
                   onRemove={(id, parts) =>
                     run(deps.remove(id, parts), t("Removal started."))
@@ -652,7 +652,7 @@ interface DependencyCardProps {
   lastOp: DependencyOperation | null;
   installable: boolean;
   uiToolLabels: Record<string, string>;
-  onInstall: (id: string, parts: string, token?: string, mirror?: boolean) => Promise<void>;
+  onInstall: (id: string, parts: string, token?: string) => Promise<void>;
   onRemove: (id: string, parts: string, purge?: boolean) => Promise<void>;
   onCancel: (id: string) => Promise<void>;
   onPause: (id: string) => Promise<void>;
@@ -675,7 +675,6 @@ function DependencyCard({
   const { t } = useWorkspace();
   const [tokenParts, setTokenParts] = useState<string | null>(null);
   const [token, setToken] = useState("");
-  const [mirror, setMirror] = useState(false);
   const [busy, setBusy] = useState(false);
   const Icon = iconFor(tool.id, tool.icon);
   const runtime = tool.parts.runtime;
@@ -716,11 +715,10 @@ function DependencyCard({
   const confirmTokenInstall = () => {
     if (!tokenParts) return;
     setBusy(true);
-    void onInstall(tool.id, tokenParts, token || undefined, mirror)
+    void onInstall(tool.id, tokenParts, token || undefined)
       .then(() => {
         setTokenParts(null);
         setToken("");
-        setMirror(false);
       })
       .finally(() => setBusy(false));
   };
@@ -930,18 +928,7 @@ function DependencyCard({
             placeholder={t("hf_… (not saved)")}
             value={token}
             onChange={(event) => setToken(event.target.value)}
-            disabled={mirror}
           />
-          {tool.allow_mirror && (
-            <label className="dep-check">
-              <input
-                type="checkbox"
-                checked={mirror}
-                onChange={(event) => setMirror(event.target.checked)}
-              />
-              {t("Use public mirror without token")}
-            </label>
-          )}
           <div className="dep-token-actions">
             <button type="button" className="btn ghost small" onClick={() => setTokenParts(null)}>
               {t("Cancel")}
@@ -949,7 +936,7 @@ function DependencyCard({
             <button
               type="button"
               className="btn primary small"
-              disabled={busy || (!token && !mirror)}
+              disabled={busy || !token}
               onClick={confirmTokenInstall}
             >
               <IconDownload size={14} /> {t("Start download")}

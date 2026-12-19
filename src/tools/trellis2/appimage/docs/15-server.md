@@ -19,8 +19,9 @@ trellis2model serve --host 0.0.0.0 --auth user:pass
   keep a shape and try several textures, or to texture an external mesh. Equivalent to
   the `shape`/`texture` CLI stages.
 - **History** — every GLB produced under the data directory, with download links.
-- **Models** — weight inventory and download status. In the AppImage all weights are
-  already embedded, so this is only informational.
+- **Models** — weight inventory and download status. In the AppImage the TRELLIS/BiRefNet
+  weights are embedded; DINOv3 is downloaded on first generation (HF token), so this is
+  mostly informational.
 
 ## Behaviour
 

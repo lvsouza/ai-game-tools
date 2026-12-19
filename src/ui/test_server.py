@@ -313,7 +313,7 @@ class UITestCase(unittest.TestCase):
             installer.install_part(
                 "pipertts", cfg_with_recipe, "runtime", runtime_cfg,
                 recipes, data, runtimes, assets, common, None,
-                "gfx1102", "1", False, writer, None,
+                "gfx1102", "1", writer, None,
             )
             self.assertFalse((data / ".removed" / "pipertts.runtime").exists())
             self.assertFalse((runtimes / "pipertts").is_symlink())
@@ -433,7 +433,7 @@ class UITestCase(unittest.TestCase):
                     time.sleep(0.05)
                 return False
 
-            deps.start_install("faketool", "runtime", None, False)
+            deps.start_install("faketool", "runtime", None)
             self.assertTrue(
                 wait_for(lambda: deps.active and deps.active.get("status") == "running")
             )

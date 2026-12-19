@@ -456,7 +456,7 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   with cache cleanup) and cancel. Downloads are queued and run one at a
   time; the card shows "Queued", "Downloading" or "Paused".
 - External token (TRELLIS.2/DINOv3) is requested **on the card** when starting the download,
-  in a `password` field; it is not persisted. Public mirror is optional.
+  in a `password` field; it is not persisted.
 - Actions only disappear when the package is really embedded (`embedded`), as
   in the old offline AppImage; the AppImage shell and the container are
   `installable`.

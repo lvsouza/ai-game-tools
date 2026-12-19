@@ -87,13 +87,13 @@ VOICES OPTIONS
   refresh:  (no options)
 
 EXAMPLES
-  pipertts speak --text "Hello there!" --language en -o speech.wav
-  pipertts speak -t "Hello" --language en -o hello.wav
-  echo "text" | pipertts speak --language en_US -o out.wav
-  pipertts speak -t "text" -o - | ffplay -autoexit -
-  pipertts voices list --language en
-  pipertts voices download en_US-hfc_female-medium
-  pipertts voices remove en_US-hfc_female-medium
+  pipertts speak --text "Olá!" --language pt_BR -o speech.wav
+  pipertts speak -t "Olá" -o hello.wav
+  echo "texto" | pipertts speak --language pt_BR -o out.wav
+  pipertts speak -t "texto" -o - | ffplay -autoexit -
+  pipertts voices list --language pt_BR
+  pipertts voices download pt_BR-cadu-medium
+  pipertts voices remove pt_BR-cadu-medium
   /path/to/PiperTTS-x86_64.AppImage --path-install
   /path/to/PiperTTS-x86_64.AppImage --path-uninstall
 

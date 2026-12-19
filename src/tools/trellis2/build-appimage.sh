@@ -106,6 +106,9 @@ assemble() {
   log "model weights (~17 GB)"
   mkdir -p "$APPDIR/usr/share/trellis2model/models"
   link_or_copy "$models" "$APPDIR/usr/share/trellis2model/models/hf"
+  # DINOv3 is not redistributed: the wrapper downloads it from Meta's official
+  # gated repository on first use.
+  rm -rf "$APPDIR/usr/share/trellis2model/models/hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m"
 
   chmod +x "$APPDIR/AppRun" "$APPDIR/usr/bin/trellis2model"
   log "AppDir size: $(du -sh "$APPDIR" | awk '{print $1}')"

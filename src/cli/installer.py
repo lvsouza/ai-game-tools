@@ -177,7 +177,6 @@ def status_payload(
             "token_parts": cfg.get("token_parts") or [],
             "token_hint": cfg.get("token_hint") or "",
             "token_url": cfg.get("token_url") or "",
-            "allow_mirror": bool(cfg.get("allow_mirror")),
             "mode": mode,
             "parts": {},
             "status": "missing",
@@ -379,7 +378,6 @@ def recipe_env(
     token: str | None,
     gpu_arch: str,
     max_jobs: str,
-    use_mirror: bool,
 ) -> dict[str, str]:
     target = resolve_target(data_dir, str(part_cfg.get("target") or ""))
     env = os.environ.copy()
@@ -415,7 +413,6 @@ def recipe_env(
             "CACHE": str(data_dir / "cache"),
             "GPU_ARCH": gpu_arch,
             "MAX_JOBS": max_jobs,
-            "AIGAMETOOLS_USE_MIRROR": "1" if use_mirror else "0",
         }
     )
     env.pop("HF_TOKEN", None)
@@ -537,7 +534,6 @@ def install_part(
     token: str | None,
     gpu_arch: str,
     max_jobs: str,
-    use_mirror: bool,
     writer: EventWriter,
     cancel_file: Path | None,
 ) -> dict[str, Any]:
@@ -565,7 +561,7 @@ def install_part(
     target.mkdir(parents=True, exist_ok=True)
     env = recipe_env(
         tool, cfg, part, part_cfg, data_dir, runtimes_dir, assets, common,
-        token, gpu_arch, max_jobs, use_mirror,
+        token, gpu_arch, max_jobs,
     )
     rc = stream_process(["bash", str(recipe)], env, writer, cancel_file)
     if rc != 0:
@@ -602,7 +598,6 @@ def install(
     token: str | None,
     gpu_arch: str,
     max_jobs: str,
-    use_mirror: bool,
     writer: EventWriter,
     cancel_file: Path | None,
 ) -> dict[str, Any]:
@@ -610,14 +605,14 @@ def install(
     parts = requested_parts(cfg, parts_arg)
     if not parts:
         raise RuntimeError(f"{tool} has no installable parts")
-    if token_required(cfg, parts) and not token and not use_mirror:
+    if token_required(cfg, parts) and not token:
         raise RuntimeError(
             f"{tool} requires a token ({cfg.get('token_hint') or 'external token'})"
         )
 
     def install_one(name: str, wanted: list[str], skip_installed: bool) -> list[dict[str, Any]]:
         tool_cfg = tool_config(manifest, name)
-        if token_required(tool_cfg, wanted) and not token and not use_mirror:
+        if token_required(tool_cfg, wanted) and not token:
             raise RuntimeError(
                 f"{name} requires a token ({tool_cfg.get('token_hint') or 'external token'})"
             )
@@ -635,7 +630,7 @@ def install(
                 install_part(
                     name, tool_cfg, part, part_cfg, recipes_dir, data_dir,
                     runtimes_dir, assets, common, token, gpu_arch,
-                    max_jobs, use_mirror, writer, cancel_file,
+                    max_jobs, writer, cancel_file,
                 )
             )
         return results
@@ -706,7 +701,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--events", action="store_true", help="progress as JSON-lines")
     parser.add_argument("--json", action="store_true", help="JSON output (status/remove)")
     parser.add_argument("--token", default=None, help="HF token (not persisted)")
-    parser.add_argument("--mirror", action="store_true", help="use the public mirror when available")
     parser.add_argument("--gpu-arch", default=os.environ.get("GPU_ARCH", "gfx1102"))
     parser.add_argument("--max-jobs", default=os.environ.get("MAX_JOBS", str(min(os.cpu_count() or 4, 8))))
     parser.add_argument("--cancel-file", default=None)
@@ -720,7 +714,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     inst.add_argument("tool")
     inst.add_argument("--parts", default="all", help="runtime,models or all")
     inst.add_argument("--token", default=None, help="HF token (not persisted)")
-    inst.add_argument("--mirror", action="store_true", help="use the public mirror when available")
     inst.add_argument("--json", action="store_true")
 
     rem = sub.add_parser("remove")
@@ -768,7 +761,7 @@ def main(argv: list[str] | None = None) -> int:
                 manifest, args.tool, args.parts, data_dir, runtimes_dir,
                 Path(args.recipes_dir).resolve(), Path(args.assets_dir).resolve() if args.assets_dir else None,
                 Path(args.source_root).resolve() if args.source_root else None,
-                token, args.gpu_arch, str(args.max_jobs), bool(args.mirror),
+                token, args.gpu_arch, str(args.max_jobs),
                 writer, cancel_file,
             )
             writer.emit("done", **result)

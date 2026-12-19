@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Retarget animation clips onto a rigged GLB with Blender.
 
 Usage:

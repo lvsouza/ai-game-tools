@@ -38,9 +38,8 @@ CONFIG_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/
 
 ## AppImage (CLI with embedded voices)
 
-Generates a portable AppImage with the `pt_BR-cadu-medium` and
-`en_US-hfc_female-medium` voices embedded, plus a catalog with all the
-official voices for on-demand download.
+Generates a portable AppImage with the default `pt_BR-cadu-medium` voice
+embedded, plus a catalog with all the official voices for on-demand download.
 
 ### Build
 

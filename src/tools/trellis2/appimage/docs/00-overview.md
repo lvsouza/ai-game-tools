@@ -2,8 +2,10 @@
 
 `trellis2model` turns **one input image** into a **textured 3D GLB** (PBR: base color,
 metallic, roughness, alpha) with TRELLIS.2 4B, running locally on AMD ROCm
-(`gfx1102`). The AppImage is self-contained: ROCm, PyTorch and the model weights are
-embedded; the host only needs the `amdgpu` kernel driver and `/dev/kfd` + `/dev/dri`.
+(`gfx1102`). The AppImage is self-contained: ROCm, PyTorch and the TRELLIS/BiRefNet
+weights are embedded (DINOv3 is downloaded on first use from Meta's official
+repository with your HF token); the host only needs the `amdgpu` kernel driver and
+`/dev/kfd` + `/dev/dri`.
 
 ## Pipeline
 

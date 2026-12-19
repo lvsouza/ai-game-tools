@@ -12,17 +12,9 @@ hf_cache "microsoft/TRELLIS.2-4B" "$HUB" "${TRELLIS2_REVISION:-af44b45f2e35a4938
 hf_cache "microsoft/TRELLIS-image-large" "$HUB" "${TRELLIS_IMAGE_REVISION:-25e0d31ffbebe4b5a97464dd851910efc3002d96}"
 hf_cache "ZhengPeng7/BiRefNet" "$HUB" "${BIREFNET_REVISION:-e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4}"
 
-if [ "${AIGAMETOOLS_USE_MIRROR:-0}" = "1" ]; then
-  step "TRELLIS.2: DINOv3 via public mirror (no token)"
-  hf_cache_mirror \
-    "${DINOV3_MIRROR:-camenduru/dinov3-vitl16-pretrain-lvd1689m}" \
-    "facebook/dinov3-vitl16-pretrain-lvd1689m" \
-    "$HUB"
-else
-  step "TRELLIS.2: DINOv3 oficial (gated)"
-  [ -n "${HF_TOKEN:-}" ] || die "DINOv3 requer HF_TOKEN ou --mirror"
-  hf_cache "facebook/dinov3-vitl16-pretrain-lvd1689m" "$HUB" \
-    "${DINOV3_REVISION:-ea8dc2863c51be0a264bab82070e3e8836b02d51}"
-fi
+step "TRELLIS.2: DINOv3 oficial (gated)"
+[ -n "${HF_TOKEN:-}" ] || die "DINOv3 requer HF_TOKEN (aceite a licença em https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m)"
+hf_cache "facebook/dinov3-vitl16-pretrain-lvd1689m" "$HUB" \
+  "${DINOV3_REVISION:-ea8dc2863c51be0a264bab82070e3e8836b02d51}"
 
 progress 100 "weights installed"

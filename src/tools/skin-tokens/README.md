@@ -84,7 +84,7 @@ skintokensrig schema rig           # sub-schema for a command
 `--auto-cpu-fallback/--no-auto-cpu-fallback` · `--timeout` · `--json` · `--dry-run` ·
 `--quiet`.
 
-On the RX 7600 (8 GB) the default (`num_beams=10`, transfer enabled) rigs `cow.glb` in ~60–70 s (~45 s of inference).
+On the RX 7600 (8 GB) the default (`num_beams=10`, transfer enabled) rigs a ~15 MB mesh in ~60–70 s (~45 s of inference).
 For OOM/slowness use `--num-beams 1` (faster and lighter); the automatic CPU fallback
 exists, but it is much slower.
 
@@ -93,7 +93,7 @@ exists, but it is much slower.
 | Stage | Time |
 |---|---|
 | `--install` (runtime + ~1.6 GB weights, ~27 GB copied) | ~1 min |
-| `rig examples/cow.glb -o cow.glb` (default) | ~60–70 s (~45 s of inference) |
+| `rig model.glb -o model_rigged.glb` (default) | ~60–70 s (~45 s of inference) |
 | `rig ... --num-beams 1` | faster |
 | `serve` startup | ~20 s |
 
@@ -131,8 +131,8 @@ Details:
 ./build-appimage.sh
 ./SkinTokensRig-x86_64.AppImage --install
 skintokensrig models verify --json
-skintokensrig rig examples/cow.glb -o /tmp/cow_rigged.glb --json
-skintokensrig inspect /tmp/cow_rigged.glb --json
+skintokensrig rig model.glb -o /tmp/model_rigged.glb --json
+skintokensrig inspect /tmp/model_rigged.glb --json
 ```
 
 Expect `skins >= 1`, `joints > 0`, `has_weights: true` and, with transfer,

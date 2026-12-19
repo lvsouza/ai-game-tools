@@ -4,8 +4,9 @@
 in two formats:
 
 - **AppImage + CLI `trellis2model`** (main): self-contained, no Python/ROCm on the
-  host, with all weights embedded and a staged flow (re-texture as many
-  times as you want on the same shape). It also starts the web UI with `--server`.
+  host, with the TRELLIS/BiRefNet weights embedded (DINOv3 is downloaded on first
+  use) and a staged flow (re-texture as many times as you want on the same shape).
+  It also starts the web UI with `--server`.
 - **Docker** (alternative): the container used during development.
 
 Both use the fork [`4lbi3/trellis2-consumer`](https://github.com/4lbi3/trellis2-consumer)
@@ -21,7 +22,9 @@ Both use the fork [`4lbi3/trellis2-consumer`](https://github.com/4lbi3/trellis2-
   embedded. Only the kernel driver comes from the host.
 - ~25 GB of disk for the installation (~16 GB AppImage + installed copy).
 - Embedded weights: **512, 1024, 1024_cascade** pipelines + shape encoder (~17 GB).
-  DINOv3 is embedded (mirror with an identical SHA‑256), so there is **no** gate/HF token at runtime.
+  DINOv3 is **not** redistributed: on first use the wrapper downloads it from Meta's
+  official repository (`facebook/dinov3-vitl16-pretrain-lvd1689m`) with your HF token
+  after you accept the DINOv3 License.
 
 ### Install / use
 ```bash
@@ -156,10 +159,17 @@ Open <http://localhost:7860>. Structure: `Dockerfile`, `compose.yaml`,
 `entrypoint.sh`, `data/` (venv, third_party, cache, outputs, huggingface).
 
 Note: Docker downloads the weights on first use (Models tab) and DINOv3 is **gated**
-(Facebook). The AppImage, on the other hand, already ships everything embedded.
+(Facebook). The AppImage embeds the TRELLIS/BiRefNet weights and downloads DINOv3 on
+first use, with a token, from the official repository.
 
 ---
 
 ## Licenses
 TRELLIS.2 code: MIT. TRELLIS.2/TRELLIS-image-large weights: MIT. BiRefNet: MIT.
-DINOv3: DINOv3 License (embedded via a mirror with the same SHA as the official one).
+DINOv3: DINOv3 License (<https://ai.meta.com/resources/models-and-libraries/dinov3-license/>).
+Built with DINOv3. The DINOv3 weights are downloaded by the user from Meta's official
+repository and are not redistributed with this project.
+
+The model-generated 3D assets may be used commercially: MIT and the DINOv3 License
+place no non-commercial restriction on outputs (the DINOv3 License imposes export
+controls and attribution obligations on the DINO materials themselves).
