@@ -233,6 +233,8 @@ prune_animation_payloads() {
 
 assemble() {
   log "montando AppDir"
+  [ -f "$SRC_DIR/ui/server.py" ] || die "server da UI ausente: $SRC_DIR/ui/server.py"
+  [ -f "$SRC_DIR/ui/dist/index.html" ] || die "frontend não compilado: $SRC_DIR/ui/dist/index.html"
   rm -rf "$FINAL_APPDIR"
   mkdir -p "$FINAL_APPDIR/usr/bin" \
            "$FINAL_APPDIR/usr/share/aigametools/cli" \

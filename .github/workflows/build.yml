@@ -41,12 +41,19 @@ jobs:
         run: python3 src/ui/test_server.py
 
       - name: AppImage (casca)
+        # --skip-web reaproveita o dist compilado acima; a UI é empacotada no AppImage.
         run: ./build-appimage.sh --skip-web
 
       - name: Smoke do AppImage
         run: |
           ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
           ./squashfs-root/AppRun info --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="appimage" and d["embedded"] is False and d["installable"] is True, d; print("appimage shell OK")'
+          test -f squashfs-root/usr/share/aigametools/ui/dist/index.html
+          test -f squashfs-root/usr/share/aigametools/ui/server.py
+          test -f squashfs-root/usr/share/aigametools/cli/installer.py
+          test -f squashfs-root/usr/share/aigametools/cli/recipes/_common.sh
+          test -f squashfs-root/usr/share/aigametools/cli/installers/common/constraints-common.txt
+          echo "appimage payload OK"
 
       - name: Artifact do AppImage
         uses: actions/upload-artifact@v4
