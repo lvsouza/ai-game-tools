@@ -101,6 +101,7 @@ aigametools animation catalog list --rig human --query walk
 
 ```
 .
+├── .github/             # workflow de build (AppImage + container no push da main)
 ├── appimage/            # AppRun, .desktop e ícone do AppImage unificado
 ├── build/               # manifesto, testes e utilitários de build
 ├── build-appimage.sh    # build do AppImage casca (CLI + UI + instalador)

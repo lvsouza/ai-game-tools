@@ -5,7 +5,7 @@
 # The image contains only the server/UI, our CLI/installer and the small
 # project-owned installer assets. Runtimes, weights and the animation catalog
 # are downloaded by the user from upstream repositories through the settings
-# screen. The AppImage remains the full, offline artifact.
+# screen. The AppImage follows the same on-demand model.
 #
 set -euo pipefail
 
