@@ -15,8 +15,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Adjust the seed and click Generate.": "Ajuste a seed e clique em Gerar.",
   "Advanced parameters": "Parâmetros avançados",
   "Advanced settings": "Configurações avançadas",
-  "After generating the asset, uses the local Bonsai 2 2B to create English (snake_case) names for the job and for each asset. When off or without the package, names follow the current behavior.":
-    "Após gerar o asset, usa o Bonsai 2 2B local para criar nomes em inglês (snake_case) para o job e para cada asset. Desligado ou sem o pacote, os nomes seguem o comportamento atual.",
+  "After generating the asset, uses the local Qwen3-4B to create English (snake_case) names for the job and for each asset. When off or without the packages, names follow the current behavior.":
+    "Após gerar o asset, usa o Qwen3-4B local para criar nomes em inglês (snake_case) para o job e para cada asset. Desligado ou sem os pacotes, os nomes seguem o comportamento atual.",
   "Align automatically": "Alinhar automaticamente",
   "Alignment is non-destructive: it is meant for visualizing and mapping bones; the exported GLB keeps the original target model.":
     "O alinhamento é não destrutivo: serve para visualizar e mapear os ossos; o GLB exportado mantém o modelo alvo original.",
@@ -255,11 +255,11 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Loading workspace…": "Carregando workspace…",
   "Loading…": "Carregando…",
   "{loaded}/{total} completed": "{loaded}/{total} concluídos",
-  "Local AI package installed.": "Pacote IA local instalado.",
-  "Local AI package not installed — download it in Settings → Tools.":
-    "Pacote IA local não instalado — baixe em Configurações → Ferramentas.",
-  "Local AI unavailable — install it in Settings → Tools":
-    "IA local indisponível — instale em Configurações → Ferramentas",
+  "Local AI runtime and Qwen3-4B installed.": "Runtime de IA local e Qwen3-4B instalados.",
+  "Local AI runtime or Qwen3-4B not installed — download them in Settings → Tools.":
+    "Runtime de IA local ou Qwen3-4B não instalado — baixe em Configurações → Ferramentas.",
+  "Local AI unavailable — install the runtime and Qwen3-4B in Settings → Tools":
+    "IA local indisponível — instale o runtime e o Qwen3-4B em Configurações → Ferramentas",
   "local generation": "geração local",
   "Make watertight": "Deixar watertight",
   "Manual rig": "Rig manual",
@@ -357,6 +357,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "removal": "remoção",
   "Removal started.": "Remoção iniciada.",
   "Remove": "Remover",
+  "Requires: {tools}": "Requer: {tools}",
   "Remove background": "Remover fundo",
   "Remove file": "Remover arquivo",
   "Remove from favorites": "Remover dos favoritos",

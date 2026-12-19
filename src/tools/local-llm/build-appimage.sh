@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# build-appimage.sh - stage the lightweight local naming runtime (Bonsai 2 2B).
+# build-appimage.sh - stage the lightweight local AI runtime (llama.cpp CPU).
 #
-# Bundles a pinned CPU build of llama.cpp (upstream b11556, which supports the
-# ternary Q2_0 Bonsai weights) and the Ternary-Bonsai-2-2B-Q2_0.gguf model.
-# The runtime is CPU-only and does not need the vision projector.
+# Bundles a pinned CPU build of llama.cpp (upstream b11556) plus the
+# `assetnamer` wrapper. The shared Qwen3-4B weights are installed separately by
+# the `qwen3` package. The runtime is CPU-only and does not need the vision
+# projector.
 #
 set -euo pipefail
 
@@ -18,14 +19,6 @@ LLAMA_ARCHIVE="llama-${LLAMA_TAG}-bin-ubuntu-x64.tar.gz"
 LLAMA_URL="https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/${LLAMA_ARCHIVE}"
 LLAMA_SHA256="348194375ac304784844165b0632e041d312eead817fed7f37ec53afddabe7f4"
 LLAMA_SIZE=17716049
-
-MODEL_NAME="Ternary-Bonsai-2-2B-Q2_0.gguf"
-MODEL_URL="https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/main/${MODEL_NAME}"
-MODEL_SHA256="c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
-MODEL_SIZE=546689504
-
-MODELS_DIR="${LOCALAI_MODELS_DIR:-$ROOT_DIR/models}"
-MODEL_PATH="$MODELS_DIR/$MODEL_NAME"
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -68,25 +61,10 @@ fetch_llama() {
     log "[ok] $LLAMA_ARCHIVE"
 }
 
-fetch_model() {
-    mkdir -p "$MODELS_DIR"
-    if verify_file "$MODEL_PATH" "$MODEL_SHA256" "$MODEL_SIZE"; then
-        log "[ok] $MODEL_NAME"
-        return 0
-    fi
-    log "[download] $MODEL_NAME"
-    download "$MODEL_URL" "$MODEL_PATH"
-    verify_file "$MODEL_PATH" "$MODEL_SHA256" "$MODEL_SIZE" || {
-        rm -f "$MODEL_PATH"
-        die "invalid checksum/size for $MODEL_NAME"
-    }
-    log "[ok] $MODEL_NAME"
-}
-
 assemble_appdir() {
     log "assembling AppDir"
     rm -rf "$APPDIR"
-    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/localai/models" "$APPDIR/usr/share/doc/localai"
+    mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/doc/localai"
 
     local extract="$BUILD_DIR/llama-extract"
     rm -rf "$extract"
@@ -104,10 +82,6 @@ assemble_appdir() {
     cp -f "$APPIMAGE_SRC/assetnamer" "$APPDIR/usr/bin/assetnamer"
     chmod +x "$APPDIR/usr/bin/assetnamer" "$APPDIR/usr/bin/llama-completion"
     cp -f "$src/LICENSE" "$APPDIR/usr/share/doc/localai/LICENSE-llama.cpp" 2>/dev/null || true
-    cp -f "$ROOT_DIR/licenses/LICENSE-Bonsai-Apache-2.0.txt" "$APPDIR/usr/share/doc/localai/"
-    cp -f "$ROOT_DIR/licenses/NOTICE-Bonsai.txt" "$APPDIR/usr/share/doc/localai/"
-    cp -l "$MODEL_PATH" "$APPDIR/usr/share/localai/models/$MODEL_NAME" 2>/dev/null \
-        || cp -f "$MODEL_PATH" "$APPDIR/usr/share/localai/models/$MODEL_NAME"
 
     log "AppDir size: $(du -sh "$APPDIR" | awk '{print $1}')"
 }
@@ -115,7 +89,6 @@ assemble_appdir() {
 main() {
     mkdir -p "$BUILD_DIR"
     fetch_llama
-    fetch_model
     assemble_appdir
 }
 

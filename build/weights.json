@@ -128,11 +128,6 @@
           "sha256": "197fbc64147d4f0a0ddf4c9e667b05a3790a73ed12f92d391f0f4d286ee30fe8"
         },
         {
-          "file": "Qwen3-4B-Q8_0.gguf",
-          "size": 4280405792,
-          "sha256": "eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d"
-        },
-        {
           "file": "flux2-vae.safetensors",
           "size": 336213556,
           "sha256": "d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5"
@@ -150,19 +145,19 @@
         "en_US-hfc_female-medium.onnx.json"
       ]
     },
-    "localai": {
-      "label": "IA local (Bonsai 2 2B)",
+    "qwen3": {
+      "label": "Qwen3-4B (shared text model)",
       "kind": "files",
       "files": [
         {
-          "repo": "prism-ml/Ternary-Bonsai-2-2B-gguf",
-          "filename": "Ternary-Bonsai-2-2B-Q2_0.gguf",
+          "repo": "unsloth/Qwen3-4B-GGUF",
+          "filename": "Qwen3-4B-Q8_0.gguf",
           "target_dir": "src/tools/local-llm/models"
         }
       ],
-      "size_gb": 0.51,
+      "size_gb": 3.99,
       "required": [
-        "src/tools/local-llm/models/Ternary-Bonsai-2-2B-Q2_0.gguf"
+        "src/tools/local-llm/models/Qwen3-4B-Q8_0.gguf"
       ]
     }
   }

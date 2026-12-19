@@ -27,9 +27,6 @@ for lib in "$SRC"/lib*.so*; do
 done
 [ -f "$SRC/LICENSE" ] && cp -a "$SRC/LICENSE" "$TARGET/usr/share/doc/localai/LICENSE-llama.cpp"
 copy_asset "localai/assetnamer" "$TARGET/usr/bin/assetnamer"
-if [ -d "$ASSETS/localai/licenses" ]; then
-  cp -a "$ASSETS/localai/licenses/." "$TARGET/usr/share/doc/localai/"
-fi
 chmod 755 "$TARGET/usr/bin/assetnamer" "$TARGET/usr/bin/llama-completion"
 
 LD_LIBRARY_PATH="$TARGET/usr/bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \

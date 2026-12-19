@@ -39,8 +39,9 @@ synchronized in `/:type/:tool` (e.g. `/3d/model3d.shape`) and the selected job i
 
 ### Local job and asset naming (optional)
 
-With the **Local AI (Bonsai 2 2B)** package installed, in addition to the prompt
-buttons described below, each completed job receives a `snake_case` English name
+With the **Local AI runtime** and the shared **Qwen3-4B** model installed, in
+addition to the prompt buttons described below, each completed job receives a
+`snake_case` English name
 and each media asset (image, audio, model, texture) receives its own name,
 generated after the output exists. The job name appears in
 history/queue/details and the asset name in cards, players and viewport
@@ -114,7 +115,8 @@ aigametools animation catalog list --rig human --query walk
 ├── src/ui/web/          # React/Vite SPA (compiles to src/ui/dist)
 └── src/tools/<tool>/    # packaging sources, Dockerfiles, patches and .env.example
     # e.g. mesh-tools = Blender headless (cleanup/watertight and LODs)
-    #      local-llm = CPU runtime (llama.cpp) + Bonsai 2 2B for prompts and naming
+    #      local-llm = CPU runtime (llama.cpp) for prompts and naming
+    #      qwen3     = shared Qwen3-4B text model (FLUX + Local AI)
 ```
 
 Weights, build stages, `node_modules` and artifacts are ignored by git — see
@@ -233,14 +235,14 @@ The topbar gear opens a **modal** with two tabs:
   uploads/outputs, state directory, disk space, GPU (vendor/architecture).
 - **General**: reads `/api/health` and `/api/ui-state`; includes the toggle for
   automatic job/asset naming (default on) and the warning when the `localai`
-  package is not installed.
+  runtime or the `qwen3` model is not installed.
 - **Tools**: one card per dependency, with model, license, origin, runtime/weights
   status, size and download/reinstall/remove actions. Downloads join a
   **queue** (one installation at a time) with **pause/resume/cancel**,
   real progress (bytes, speed, ETA), current stage and log on the card itself.
   It applies equally in the AppImage and the container, including the **Local AI
-  (Bonsai 2 2B)** card to download/manage the runtime (`llama.cpp` CPU) and
-  weights.
+  runtime** card (`llama.cpp` CPU) and the **Qwen3-4B** card for the shared text
+  model weights used by FLUX and by prompt/naming.
 
 The catalog lives in `src/cli/dependencies.json` and the recipes in
 `src/cli/recipes/`. Each recipe downloads from upstream repositories pinned by
@@ -369,7 +371,7 @@ Dev environment with the code mounted via bind mount, live reload and
 - **Sidebar by readiness**: tools whose runtime/model package is not
   `installed`/`embedded` don't appear in the rail menus or chain actions; when at
   least one is missing, the **Extensions** button appears at the end of the rail, which opens
-  `Settings → Tools`. `localai` is optional and doesn't block tools.
+  `Settings → Tools`. `localai` and `qwen3` are optional and don't block tools.
 - **GPU**: `/dev/kfd` + `/dev/dri` with the host's `video`/`render` GIDs; on
   the AMD path the runtimes are compiled for **native gfx1102** — do not set
   `HSA_OVERRIDE_GFX_VERSION` (it breaks code object matching)

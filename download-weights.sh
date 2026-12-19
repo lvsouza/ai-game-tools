@@ -24,7 +24,7 @@ Wrapper options:
 
 Options passed through to download_weights.py:
   --all                download all tools
-  --only LIST          comma-separated tools (ace,moss,skin,trellis,flux,piper,localai)
+  --only LIST          comma-separated tools (ace,moss,skin,trellis,flux,piper,qwen3)
   --force              force re-download
   --dry-run            show the plan without downloading
   --verify             only verify existing files

@@ -186,10 +186,13 @@
         "image.edit"
       ],
       "model": {
-        "name": "FLUX.2 Klein 4B (Q8) + Qwen3-4B",
+        "name": "FLUX.2 Klein 4B (Q8)",
         "repo": "https://huggingface.co/leejet/FLUX.2-klein-4B-GGUF",
         "license": "FLUX.2 Klein (Apache-2.0); components per their repositories"
       },
+      "requires": [
+        "qwen3"
+      ],
       "requires_token": false,
       "runtime": {
         "label": "FLUX runtime",
@@ -203,13 +206,12 @@
       },
       "models": {
         "label": "FLUX weights",
-        "size": 13217878228,
+        "size": 8937472436,
         "recipe": "fluximage-models.sh",
         "target": "tools/fluximage",
         "required": [
           "models/flux-2-klein-4b-Q8_0.gguf",
           "models/flux-2-klein-base-4b-Q8_0.gguf",
-          "models/Qwen3-4B-Q8_0.gguf",
           "models/flux2-vae.safetensors"
         ]
       },
@@ -413,17 +415,43 @@
         }
       ]
     },
-    "localai": {
-      "label": "Local AI (Bonsai 2 2B)",
-      "description": "Translates and improves prompts, and generates English (snake_case) names for jobs and assets after generation, on CPU. Optional: without the package, prompts and names keep the default behavior.",
+    "qwen3": {
+      "label": "Qwen3-4B (shared text model)",
+      "description": "Text encoder shared by FLUX.2 Klein and by local prompt translation/improvement and asset naming. Downloaded once and used by both.",
       "icon": "texture",
       "category": "utility",
       "ui_tools": [],
       "model": {
-        "name": "Ternary-Bonsai-2-2B-Q2_0 + llama.cpp",
-        "repo": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf",
-        "license": "Apache-2.0 (model); llama.cpp MIT"
+        "name": "Qwen3-4B-Q8_0",
+        "repo": "https://huggingface.co/unsloth/Qwen3-4B-GGUF",
+        "license": "Apache-2.0"
       },
+      "requires_token": false,
+      "models": {
+        "label": "Qwen3-4B weights",
+        "size": 4280405792,
+        "recipe": "qwen3-models.sh",
+        "target": "tools/qwen3",
+        "required": [
+          "models/Qwen3-4B-Q8_0.gguf"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/local-llm/licenses",
+          "to": "qwen3/licenses"
+        }
+      ]
+    },
+    "localai": {
+      "label": "Local AI runtime (llama.cpp)",
+      "description": "CPU llama.cpp runtime used to translate and improve prompts and to generate English (snake_case) names for jobs and assets. Uses the shared Qwen3-4B model. Optional: without it, prompts and names keep the default behavior.",
+      "icon": "texture",
+      "category": "utility",
+      "ui_tools": [],
+      "requires": [
+        "qwen3"
+      ],
       "requires_token": false,
       "runtime": {
         "label": "llama.cpp runtime (CPU)",
@@ -435,23 +463,10 @@
           "usr/bin/llama-completion"
         ]
       },
-      "models": {
-        "label": "Bonsai 2 2B model",
-        "size": 546689504,
-        "recipe": "localai-models.sh",
-        "target": "tools/localai",
-        "required": [
-          "models/Ternary-Bonsai-2-2B-Q2_0.gguf"
-        ]
-      },
       "assets": [
         {
           "from": "src/tools/local-llm/appimage/assetnamer",
           "to": "localai/assetnamer"
-        },
-        {
-          "from": "src/tools/local-llm/licenses",
-          "to": "localai/licenses"
         }
       ]
     },

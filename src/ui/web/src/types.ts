@@ -170,6 +170,7 @@ export interface DependencyTool {
   category: string;
   ui_tools: string[];
   model: { name?: string; repo?: string; license?: string };
+  requires?: string[];
   requires_token: boolean;
   token_parts: string[];
   token_hint?: string;

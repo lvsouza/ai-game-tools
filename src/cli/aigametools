@@ -382,7 +382,18 @@ setup_env() {
 
   case "$tool" in
     acestepmusic) export ACESTEPMUSIC_ROOT="$root" ACESTEPMUSIC_DATA_DIR="$data" ;;
-    fluximage) export FLUXIMAGE_ROOT="$root" FLUXIMAGE_DATA_DIR="$data" ;;
+    fluximage)
+      export FLUXIMAGE_ROOT="$root" FLUXIMAGE_DATA_DIR="$data"
+      local shared_qwen=""
+      if [ -d "$DATA_DIR/tools/qwen3/models" ]; then
+        shared_qwen="$DATA_DIR/tools/qwen3/models"
+      elif [ -d "$TOOLS_DIR/qwen3/usr/share/qwen3/models" ]; then
+        shared_qwen="$TOOLS_DIR/qwen3/usr/share/qwen3/models"
+      elif [ -d "$TOOLS_DIR/qwen3/models" ]; then
+        shared_qwen="$TOOLS_DIR/qwen3/models"
+      fi
+      [ -n "$shared_qwen" ] && export FLUXIMAGE_SHARED_MODELS="$shared_qwen"
+      ;;
     mosssfx) export MOSSSFX_ROOT="$root" MOSSSFX_DATA_DIR="$data" ;;
     pipertts) export PIPERTTS_ROOT="$root" PIPERTTS_DATA_DIR="$data" ;;
     skintokensrig) export SKINTOKENS_ROOT="$root" SKINTOKENS_DATA_DIR="$data" ;;
@@ -1185,7 +1196,6 @@ tool_models_present() {
       base="$(tool_models_dir "$tool")"
       [ -f "$base/flux-2-klein-4b-Q8_0.gguf" ] || return 1
       [ -f "$base/flux-2-klein-base-4b-Q8_0.gguf" ] || return 1
-      [ -f "$base/Qwen3-4B-Q8_0.gguf" ] || return 1
       [ -f "$base/flux2-vae.safetensors" ] || return 1
       ;;
     mosssfx)

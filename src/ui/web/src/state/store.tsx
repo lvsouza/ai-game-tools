@@ -472,8 +472,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   );
 
   const localaiReady = useMemo(() => {
-    const dep = (dependencies?.tools || []).find((item) => item.id === "localai");
-    return Boolean(dep && (dep.status === "installed" || dep.status === "embedded"));
+    const tools = dependencies?.tools || [];
+    const ready = (id: string) => {
+      const dep = tools.find((item) => item.id === id);
+      return Boolean(dep && (dep.status === "installed" || dep.status === "embedded"));
+    };
+    return ready("localai") && ready("qwen3");
   }, [dependencies]);
 
   const setActiveType = useCallback((typeId: string | null) => {

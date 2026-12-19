@@ -207,9 +207,10 @@ export function SettingsModal() {
   };
 
   const localai = deps.status?.tools.find((item) => item.id === "localai");
-  const namingInstalled = Boolean(
-    localai && (localai.status === "installed" || localai.status === "embedded")
-  );
+  const qwen3 = deps.status?.tools.find((item) => item.id === "qwen3");
+  const ready = (dep: typeof localai) =>
+    Boolean(dep && (dep.status === "installed" || dep.status === "embedded"));
+  const namingInstalled = ready(localai) && ready(qwen3);
 
   return (
     <div
@@ -366,7 +367,7 @@ export function SettingsModal() {
                     <b>{t("Name automatically with local AI")}</b>
                     <span className="muted">
                       {t(
-                        "After generating the asset, uses the local Bonsai 2 2B to create English (snake_case) names for the job and for each asset. When off or without the package, names follow the current behavior."
+                        "After generating the asset, uses the local Qwen3-4B to create English (snake_case) names for the job and for each asset. When off or without the packages, names follow the current behavior."
                       )}
                     </span>
                   </span>
@@ -374,8 +375,8 @@ export function SettingsModal() {
                 {installable && (
                   <p className="settings-hint">
                     {namingInstalled
-                      ? t("Local AI package installed.")
-                      : t("Local AI package not installed — download it in Settings → Tools.")}
+                      ? t("Local AI runtime and Qwen3-4B installed.")
+                      : t("Local AI runtime or Qwen3-4B not installed — download them in Settings → Tools.")}
                   </p>
                 )}
               </div>
@@ -766,6 +767,11 @@ function DependencyCard({
             </span>
           </div>
           <p className="dep-desc">{tool.description}</p>
+          {tool.requires && tool.requires.length > 0 && (
+            <p className="dep-requires">
+              {t("Requires: {tools}", { tools: tool.requires.join(", ") })}
+            </p>
+          )}
           {tool.ui_tools.length > 0 && (
             <div className="dep-chips">
               {tool.ui_tools.map((id) => (

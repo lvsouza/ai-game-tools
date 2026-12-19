@@ -428,7 +428,7 @@ Tools that run in the browser use `ui.client: true` in `tools.json`:
   open Settings → Tools.
 - `useArtifactActions` also filters chain actions ("Send to…",
   "Image to 3D Shape", "Texture", etc.) whose `targetToolId` is not ready.
-- `localai` (prompts and naming) has no `ui_tools` and doesn't block any
+- `localai`/`qwen3` (prompts and naming) have no `ui_tools` and don't block any
   tool or the extensions button.
 - `settingsOpen`/`settingsTab` live in `WorkspaceProvider`: the Topbar gear
   opens on **General**; the rail **Extensions** button opens on
@@ -445,7 +445,7 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
 - **General** reads `/api/health` and `/api/ui-state`: mode, version, endpoint,
   workspace, uploads, outputs, data dir, runtimes dir, disk, GPU (vendor/architecture),
   architecture and the `naming.auto` toggle (automatically name jobs/assets with
-  the local Bonsai 2 2B model; default on).
+  the local Qwen3-4B model; default on).
 - **Tools** reads `/api/dependencies` and shows one card per package from
   `src/cli/dependencies.json`: model/license/origin, `runtime` and
   `models` parts, size, status, progress and log.
@@ -466,11 +466,14 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
 - New recipes: add an entry to the manifest, a script in
   `src/cli/recipes/`, small assets to the manifest and test status/installation
   without committing weights.
-- The **`localai`** package (Local AI) follows the same generic card, with
-  `ui_tools: []`: in the container it allows downloading/removing the runtime (`llama.cpp` CPU)
-  and weights (`Ternary-Bonsai-2-2B-Q2_0.gguf`); in the AppImage it appears as "Included".
-  Without the package or with `naming.auto=false`, the server/CLI keeps the current names
-  (prompt title and files `<tool>-<jobid>.<ext>`) without trying to download anything.
+- The **`localai`** package (Local AI runtime) follows the same generic card, with
+  `ui_tools: []`: in the container it allows downloading/removing the runtime
+  (`llama.cpp` CPU); in the AppImage it appears as "Included". The **`qwen3`**
+  card owns the shared text model (`Qwen3-4B-Q8_0.gguf`) used by FLUX and by
+  prompt/naming; installing `localai` or `fluximage` also installs it first.
+  Without the runtime/model or with `naming.auto=false`, the server/CLI keeps the
+  current names (prompt title and files `<tool>-<jobid>.<ext>`) without trying to
+  download anything.
 
 ## Default prompt editor and Local AI
 
@@ -481,10 +484,10 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   and **Improve** (wand icon, translates before improving).
 - The buttons are disabled with empty text, during the request, when
   restoring a job and when `localaiReady` is false; in the latter case the tooltip
-  guides installing the package in Settings → Tools. While the action runs,
+  guides installing the runtime and Qwen3-4B in Settings → Tools. While the action runs,
   the textarea is locked and the response of old requests is discarded.
 - `POST /api/prompts/translate` translates via `llama-completion` from the `localai`
-  package; `POST /api/prompts/improve` always translates first and then:
+  runtime using the shared `qwen3` model; `POST /api/prompts/improve` always translates first and then:
   - in `audio.music` (`prompt`/`lyrics`), prefers the native command
     `acestepmusic format-input` (the tool's LM format_sample, without loading
     DiT or generating audio) when the runtime exposes it;

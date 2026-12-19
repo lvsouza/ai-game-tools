@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Optional local asset/job naming with the Bonsai 2 2B model.
+"""Optional local asset/job naming with the shared Qwen3-4B model.
 
 Stdlib-only helper shared by the UI server and the CLI job recorder. Naming is
-strictly optional: when the `localai` runtime/model is not installed or the
-`naming.auto` preference is disabled, callers keep the existing prompt-derived
-job title and artifact filenames.
+strictly optional: when the `localai` runtime or the `qwen3` model is not
+installed or the `naming.auto` preference is disabled, callers keep the
+existing prompt-derived job title and artifact filenames.
 """
 
 from __future__ import annotations
@@ -15,11 +15,11 @@ import re
 import subprocess
 from typing import Any, Callable
 
-MODEL_FILENAME = "Ternary-Bonsai-2-2B-Q2_0.gguf"
+MODEL_FILENAME = "Qwen3-4B-Q8_0.gguf"
 NAME_MAX_LEN = 40
 NAME_MAX_WORDS = 4
 PROMPT_MAX_LEN = 1600
-DEFAULT_TIMEOUT = 25.0
+DEFAULT_TIMEOUT = float(os.environ.get("AIGAMETOOLS_NAMER_TIMEOUT", "60"))
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -49,11 +49,11 @@ def resolve_runtime(
     runtimes_dir: str | None = None,
     tools_dir: str | None = None,
 ) -> tuple[str, str] | None:
-    """Locate the `assetnamer` wrapper and the Bonsai GGUF.
+    """Locate the `assetnamer` wrapper and the shared Qwen3-4B GGUF.
 
     Honors `AIGAMETOOLS_NAMER_BIN` / `AIGAMETOOLS_NAMER_MODEL` overrides (useful
-    in tests and development) and the AppImage (`tools/localai/usr/...`) and
-    container (`runtimes/localai` + `tools/localai/models`) layouts.
+    in tests and development) and the AppImage (`tools/qwen3/usr/...`) and
+    container (`runtimes/localai` + `tools/qwen3/models`) layouts.
     """
     data_dir = os.path.abspath(data_dir) if data_dir else ""
     runtimes_dir = runtimes_dir or os.environ.get("AIGAMETOOLS_RUNTIMES_DIR") or (
@@ -80,15 +80,23 @@ def resolve_runtime(
         model_candidates.append(env_model)
     if tools_dir:
         model_candidates.append(
-            os.path.join(tools_dir, "localai", "usr", "share", "localai", "models", MODEL_FILENAME)
+            os.path.join(tools_dir, "qwen3", "usr", "share", "qwen3", "models", MODEL_FILENAME)
         )
-        model_candidates.append(os.path.join(tools_dir, "localai", "models", MODEL_FILENAME))
+        model_candidates.append(os.path.join(tools_dir, "qwen3", "models", MODEL_FILENAME))
     if data_dir:
-        model_candidates.append(os.path.join(data_dir, "tools", "localai", "models", MODEL_FILENAME))
+        model_candidates.append(os.path.join(data_dir, "tools", "qwen3", "models", MODEL_FILENAME))
     if runtimes_dir:
         model_candidates.append(
-            os.path.join(runtimes_dir, "localai", "usr", "share", "localai", "models", MODEL_FILENAME)
+            os.path.join(runtimes_dir, "qwen3", "usr", "share", "qwen3", "models", MODEL_FILENAME)
         )
+    # Legacy layout: the encoder used to be installed with the FLUX package.
+    if tools_dir:
+        model_candidates.append(
+            os.path.join(tools_dir, "fluximage", "usr", "share", "fluximage", "models", MODEL_FILENAME)
+        )
+        model_candidates.append(os.path.join(tools_dir, "fluximage", "models", MODEL_FILENAME))
+    if data_dir:
+        model_candidates.append(os.path.join(data_dir, "tools", "fluximage", "models", MODEL_FILENAME))
 
     binary = next(
         (path for path in bin_candidates if path and os.path.isfile(path) and os.access(path, os.X_OK)),

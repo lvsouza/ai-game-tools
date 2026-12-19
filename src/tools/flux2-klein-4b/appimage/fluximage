@@ -29,6 +29,7 @@ fi
 
 DATA_DIR="${FLUXIMAGE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/fluximage}"
 MODELS_DIR="${FLUXIMAGE_MODELS_DIR:-$DATA_DIR/models}"
+SHARED_MODELS="${FLUXIMAGE_SHARED_MODELS:-}"
 BIN_INSTALL_DIR="${FLUXIMAGE_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
 APP_DIR="$DATA_DIR/app"
 INSTALL_MARKER="$DATA_DIR/.installed"
@@ -48,7 +49,6 @@ VAE_SHA="d64f3a68e1cc4f9f4e29b6e0da38a0204fe9a49f2d4053f0ec1fa1ca02f9c4b5"
 MODEL_SPECS=(
     "distilled|$DISTILLED_FILE|$DISTILLED_SHA|4300629440"
     "base|$BASE_FILE|$BASE_SHA|4300629440"
-    "encoder|$ENCODER_FILE|$ENCODER_SHA|4280405792"
     "vae|$VAE_FILE|$VAE_SHA|336213556"
 )
 
@@ -122,7 +122,7 @@ COMMANDS
   generate (default)      Text-to-image generation (aliases: gen, t2i)
   edit                    Image editing (requires --ref-image or --init-image)
   inspect <image>         Print embedded metadata (alias: metadata)
-  models list             List embedded/user model profiles
+  models list             List model profiles (user, shared and embedded)
   models info <profile>   Show model paths, sizes and checksums
   models path <profile>   Print the diffusion model path
   models verify           Verify model checksums
@@ -135,10 +135,12 @@ COMMANDS
   help                    Show this help
 
 FIRST RUN
-  Running the AppImage installs the engine and Q8 models to
-  ~/.local/share/fluximage and creates ~/.local/bin/fluximage. After that,
-  use 'fluximage' directly: no AppImage mount and no extraction. Subsequent
-  runs print only model-loading and generation progress.
+  Running the AppImage installs the engine and FLUX Q8 models to
+  ~/.local/share/fluximage and creates ~/.local/bin/fluximage. The shared
+  Qwen3-4B text encoder is resolved from the Qwen3-4B package
+  (FLUXIMAGE_SHARED_MODELS) or from --encoder. After that, use 'fluximage'
+  directly: no AppImage mount and no extraction. Subsequent runs print only
+  model-loading and generation progress.
 
 PROFILES
   distilled (default)     Fast: 4 steps, cfg 1.0   (flux-2-klein-4b Q8)
@@ -297,7 +299,8 @@ USAGE
   fluximage models path <profile>
   fluximage models verify [--json]
 
-Profiles: distilled (default) and base. Shared files: text encoder and VAE.
+Profiles: distilled (default) and base. The text encoder is shared with the
+Qwen3-4B package (FLUXIMAGE_SHARED_MODELS); the VAE is embedded.
 EOF
 }
 
@@ -336,11 +339,13 @@ profile_cfg() {
 }
 
 resolve_file() {
-    local name="$1"
-    local candidate
-    for candidate in "$MODELS_DIR/$name" "$BUNDLED_MODELS/$name"; do
-        if [[ -f "$candidate" ]]; then
-            printf '%s\n' "$candidate"
+    local name="$1" dir
+    local -a dirs=("$MODELS_DIR")
+    [[ -n "$SHARED_MODELS" ]] && dirs+=("$SHARED_MODELS")
+    dirs+=("$BUNDLED_MODELS")
+    for dir in "${dirs[@]}"; do
+        if [[ -f "$dir/$name" ]]; then
+            printf '%s\n' "$dir/$name"
             return 0
         fi
     done
@@ -351,6 +356,8 @@ model_status() {
     local name="$1"
     if [[ -f "$MODELS_DIR/$name" ]]; then
         printf 'installed'
+    elif [[ -n "$SHARED_MODELS" && -f "$SHARED_MODELS/$name" ]]; then
+        printf 'shared'
     elif [[ -f "$BUNDLED_MODELS/$name" ]]; then
         printf 'bundled'
     else
@@ -1683,12 +1690,12 @@ cmd_info() {
     if installed_ok; then installed_flag=true; fi
 
     if [[ $json -eq 1 ]]; then
-        printf '{"version":"%s","engine_version":"%s","engine_commit":"%s","runtime_mode":"%s","installed":%s,"installed_version":"%s","root":"%s","sdcli":"%s","install_dir":"%s","app_dir":"%s","models_dir":"%s","bundled_models":"%s","profiles":{"distilled":"%s","base":"%s"},"encoder":"%s","vae":"%s"}\n' \
+        printf '{"version":"%s","engine_version":"%s","engine_commit":"%s","runtime_mode":"%s","installed":%s,"installed_version":"%s","root":"%s","sdcli":"%s","install_dir":"%s","app_dir":"%s","models_dir":"%s","shared_models":"%s","bundled_models":"%s","profiles":{"distilled":"%s","base":"%s"},"encoder":"%s","vae":"%s"}\n' \
             "$(json_escape "$FLUXIMAGE_VERSION")" "$(json_escape "$engine_version")" "$(json_escape "$engine_commit")" \
             "$mode" "$installed_flag" "$(json_escape "$install_ver")" \
             "$(json_escape "$ROOT")" "$(json_escape "$SDCLI")" \
             "$(json_escape "$DATA_DIR")" "$(json_escape "$APP_DIR")" "$(json_escape "$MODELS_DIR")" \
-            "$(json_escape "$BUNDLED_MODELS")" \
+            "$(json_escape "$SHARED_MODELS")" "$(json_escape "$BUNDLED_MODELS")" \
             "$(json_escape "$distilled_path")" "$(json_escape "$base_path")" \
             "$(json_escape "$encoder_path")" "$(json_escape "$vae_path")"
     else
@@ -1703,6 +1710,7 @@ cmd_info() {
         printf 'install dir:     %s\n' "$DATA_DIR"
         printf 'app dir:         %s\n' "$APP_DIR"
         printf 'models dir:      %s\n' "$MODELS_DIR"
+        printf 'shared models:   %s\n' "${SHARED_MODELS:-none}"
         printf 'bundled models:  %s\n' "$BUNDLED_MODELS"
         printf 'distilled:       %s\n' "${distilled_path:-missing}"
         printf 'base:            %s\n' "${base_path:-missing}"

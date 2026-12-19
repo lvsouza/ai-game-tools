@@ -56,14 +56,12 @@ model is distributed under the license indicated in its own repository.
   `ZhengPeng7/BiRefNet`, `facebook/dinov3-vitl16-pretrain-lvd1689m`
   (public mirror `camenduru/dinov3-vitl16-pretrain-lvd1689m`)
 - FLUX.2 Klein: `leejet/FLUX.2-klein-4B-GGUF`,
-  `leejet/FLUX.2-klein-base-4B-GGUF`, `unsloth/Qwen3-4B-GGUF`,
-  `Comfy-Org/flux2-dev`
-- Local AI (optional, prompts and naming): `prism-ml/Ternary-Bonsai-2-2B-gguf`
-  (`Ternary-Bonsai-2-2B-Q2_0.gguf`) — **Apache-2.0**, derived from
-  `Qwen/Qwen3.5-2B` (Apache-2.0). The `localai` runtime uses `llama.cpp` release
-  `b11556` (MIT). The license/notice texts of the model and llama.cpp are
-  packaged in `usr/share/doc/localai/` in the runtime and the model's `NOTICE.txt`
-  asks for optional attribution: "Created using Bonsai by Prism ML.".
+  `leejet/FLUX.2-klein-base-4B-GGUF`, `Comfy-Org/flux2-dev`
+- Shared text model (FLUX.2 Klein and Local AI): `unsloth/Qwen3-4B-GGUF`
+  (`Qwen3-4B-Q8_0.gguf`, from `Qwen/Qwen3-4B`) — **Apache-2.0**. The `localai`
+  runtime uses `llama.cpp` release `b11556` (MIT). The model license texts live
+  in `tools/qwen3/licenses/` and the llama.cpp license in
+  `usr/share/doc/localai/` in the runtime.
 
 ## Build and packaging tools
 

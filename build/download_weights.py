@@ -323,7 +323,7 @@ def write_marker(key: str, cfg: dict[str, Any], ok: bool, missing: list[str]) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(prog="download-weights", description="Download and verify build weights")
-    parser.add_argument("tools", nargs="*", help="tools (ace, moss, skin, trellis, flux, piper)")
+    parser.add_argument("tools", nargs="*", help="tools (ace, moss, skin, trellis, flux, piper, qwen3)")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--only", default="")
     parser.add_argument("--force", action="store_true")
@@ -392,6 +392,8 @@ def main() -> int:
                 size = dir_size(ROOT / "src/tools/skin-tokens/data")
             elif key == "ace":
                 size = dir_size(ROOT / "src/tools/ace-step-1.5/checkpoints")
+            elif key == "qwen3":
+                size = dir_size(ROOT / "src/tools/local-llm/models")
             results.append({"tool": key, "status": "installed" if not args.verify else "verified",
                             "size_bytes": size})
             log(f"  [ok] {human(size)}")

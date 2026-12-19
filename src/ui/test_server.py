@@ -130,10 +130,13 @@ class UITestCase(unittest.TestCase):
         self.assertIn("trellis2model", ids)
         self.assertIn("animationcatalog", ids)
         localai = next(item for item in data["tools"] if item["id"] == "localai")
-        self.assertIn("Bonsai", localai["label"])
-        self.assertEqual(localai["model"]["license"], "Apache-2.0 (model); llama.cpp MIT")
+        self.assertIn("llama.cpp", localai["label"])
         self.assertEqual(localai["parts"]["runtime"]["status"], "missing")
-        self.assertEqual(localai["parts"]["models"]["status"], "missing")
+        self.assertFalse(localai["parts"]["models"]["required"])
+        self.assertEqual(localai["requires"], ["qwen3"])
+        qwen3 = next(item for item in data["tools"] if item["id"] == "qwen3")
+        self.assertEqual(qwen3["model"]["license"], "Apache-2.0")
+        self.assertEqual(qwen3["parts"]["models"]["status"], "missing")
         self.assertIsNone(data.get("active"))
 
     def test_installer_staged_assets_are_strict_and_target_env(self) -> None:

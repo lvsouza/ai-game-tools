@@ -19,12 +19,6 @@
           "sha256": "197fbc64147d4f0a0ddf4c9e667b05a3790a73ed12f92d391f0f4d286ee30fe8"
         },
         {
-          "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf",
-          "file": "Qwen3-4B-Q8_0.gguf",
-          "size": 4280405792,
-          "sha256": "eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d"
-        },
-        {
           "url": "https://huggingface.co/Comfy-Org/flux2-dev/resolve/main/split_files/vae/flux2-vae.safetensors",
           "file": "flux2-vae.safetensors",
           "size": 336213556,
@@ -85,15 +79,15 @@
       "target": "tools/skintokensrig",
       "note": "SkinTokens needs a writable copy of the source under /data; to be implemented once the container ships runtimes."
     },
-    "localai": {
+    "qwen3": {
       "kind": "files",
-      "target": "tools/localai",
+      "target": "tools/qwen3",
       "files": [
         {
-          "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2-2B-gguf/resolve/main/Ternary-Bonsai-2-2B-Q2_0.gguf",
-          "file": "models/Ternary-Bonsai-2-2B-Q2_0.gguf",
-          "size": 546689504,
-          "sha256": "c2893fa6f951daee8b7263d5f49b455e57989ef56417a22125b03566dc560650"
+          "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q8_0.gguf",
+          "file": "models/Qwen3-4B-Q8_0.gguf",
+          "size": 4280405792,
+          "sha256": "eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d"
         }
       ]
     }

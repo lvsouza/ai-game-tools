@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Local prompt assistant: translate and improve prompts using local AI.
 
-Translation always runs on the local Bonsai model installed by the `localai`
-package. Prompt improvement first translates the user's text to English and
-then uses a tool-native optimizer when one is exposed as a prompt-only command
-(currently ACE-Step's `format-input`), falling back to the local model with
-tool-specific best practices.
+Translation always runs on the shared Qwen3-4B model installed by the `qwen3`
+package, using the `localai` llama.cpp runtime. Prompt improvement first
+translates the user's text to English and then uses a tool-native optimizer
+when one is exposed as a prompt-only command (currently ACE-Step's
+`format-input`), falling back to the local model with tool-specific best
+practices.
 """
 
 from __future__ import annotations
@@ -16,10 +17,10 @@ import re
 import subprocess
 from typing import Any
 
-MODEL_FILENAME = "Ternary-Bonsai-2-2B-Q2_0.gguf"
+MODEL_FILENAME = "Qwen3-4B-Q8_0.gguf"
 PROMPT_MAX_CHARS = 8000
-DEFAULT_TRANSLATE_TIMEOUT = 60.0
-DEFAULT_IMPROVE_TIMEOUT = 90.0
+DEFAULT_TRANSLATE_TIMEOUT = 120.0
+DEFAULT_IMPROVE_TIMEOUT = 180.0
 DEFAULT_NATIVE_TIMEOUT = 120.0
 LOCAL_THREADS = os.environ.get("AIGAMETOOLS_PROMPT_THREADS", "8")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -140,7 +141,7 @@ def resolve_localai(
     runtimes_dir: str | None = None,
     tools_dir: str | None = None,
 ) -> tuple[str, str] | None:
-    """Locate llama-completion and the Bonsai GGUF from the localai package."""
+    """Locate llama-completion and the shared Qwen3-4B GGUF."""
     data_dir = os.path.abspath(data_dir) if data_dir else ""
     runtimes_dir = runtimes_dir or os.environ.get("AIGAMETOOLS_RUNTIMES_DIR") or (
         os.path.join(data_dir, "runtimes") if data_dir else ""
@@ -168,15 +169,23 @@ def resolve_localai(
         model_candidates.append(env_model)
     if tools_dir:
         model_candidates.append(
-            os.path.join(tools_dir, "localai", "usr", "share", "localai", "models", MODEL_FILENAME)
+            os.path.join(tools_dir, "qwen3", "usr", "share", "qwen3", "models", MODEL_FILENAME)
         )
-        model_candidates.append(os.path.join(tools_dir, "localai", "models", MODEL_FILENAME))
+        model_candidates.append(os.path.join(tools_dir, "qwen3", "models", MODEL_FILENAME))
     if data_dir:
-        model_candidates.append(os.path.join(data_dir, "tools", "localai", "models", MODEL_FILENAME))
+        model_candidates.append(os.path.join(data_dir, "tools", "qwen3", "models", MODEL_FILENAME))
     if runtimes_dir:
         model_candidates.append(
-            os.path.join(runtimes_dir, "localai", "usr", "share", "localai", "models", MODEL_FILENAME)
+            os.path.join(runtimes_dir, "qwen3", "usr", "share", "qwen3", "models", MODEL_FILENAME)
         )
+    # Legacy layout: the encoder used to be installed with the FLUX package.
+    if tools_dir:
+        model_candidates.append(
+            os.path.join(tools_dir, "fluximage", "usr", "share", "fluximage", "models", MODEL_FILENAME)
+        )
+        model_candidates.append(os.path.join(tools_dir, "fluximage", "models", MODEL_FILENAME))
+    if data_dir:
+        model_candidates.append(os.path.join(data_dir, "tools", "fluximage", "models", MODEL_FILENAME))
 
     binary = next(
         (path for path in bin_candidates if path and os.path.isfile(path) and os.access(path, os.X_OK)),
@@ -230,7 +239,7 @@ def run_local(
         binary,
         "-m", model,
         "-ngl", "0",
-        "-c", "2048",
+        "-c", "4096",
         "-n", "640",
         "-t", LOCAL_THREADS,
         "-nr",

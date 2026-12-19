@@ -11,7 +11,8 @@ the CLI and the Q8 model weights for two profiles:
 | `distilled` (default) | `flux-2-klein-4b-Q8_0.gguf` | 4 steps, cfg 1.0 |
 | `base` | `flux-2-klein-base-4b-Q8_0.gguf` | 20 steps, cfg 4.0 |
 
-Shared: Qwen3-4B Q8 text encoder and the FLUX.2 VAE.
+Shared: the Qwen3-4B Q8 text encoder (installed by the `qwen3` package) and the
+FLUX.2 VAE.
 
 On first use the AppImage installs the engine and models into the user
 directory (`~/.local/share/fluximage`) and creates the `fluximage` command.
@@ -39,7 +40,7 @@ chmod +x FluxImage-x86_64.AppImage
 fluximage --prompt "a lovely cat" -o cat.png
 ```
 
-The first run copies ~13 GB, so ensure you have free disk space. The AppImage
+The first run copies ~9 GB, so ensure you have free disk space. The AppImage
 remains the offline installer and can be kept or deleted after installation.
 
 If FUSE is unavailable (only relevant while executing the AppImage):
@@ -61,7 +62,7 @@ build) or `SDCLI_BIN=/path/to/sd-cli`.
 ./build-appimage.sh
 ```
 
-Output: `FluxImage-x86_64.AppImage` (~12 GB, models embedded).
+Output: `FluxImage-x86_64.AppImage` (~9 GB, models embedded).
 
 Optional environment variables:
 
@@ -83,7 +84,7 @@ Installed layout:
 ~/.local/share/fluximage/
 ├── app/usr/bin/{fluximage,sd-cli}
 ├── app/usr/share/fluximage/schema.json
-├── models/                 # flux distilled/base Q8, Qwen3 Q8, VAE
+├── models/                 # flux distilled/base Q8, VAE (+ shared Qwen3 if installed)
 └── .installed              # version + engine commit + timestamp
 ~/.local/bin/fluximage -> ~/.local/share/fluximage/app/usr/bin/fluximage
 ```
@@ -178,6 +179,8 @@ fluximage --prompt "a cat" --seed 42 -o cat.png --json | jq -r .output
 
 - `FLUXIMAGE_DATA_DIR` — install/data dir (default `~/.local/share/fluximage`).
 - `FLUXIMAGE_MODELS_DIR` — models dir (default `$FLUXIMAGE_DATA_DIR/models`).
+- `FLUXIMAGE_SHARED_MODELS` — shared model dir (the `qwen3` package supplies the
+  Qwen3-4B text encoder).
 - `FLUXIMAGE_BIN_DIR` — command dir for `--install` (default `~/.local/bin`).
 - `FLUXIMAGE_SDCLI` — engine path override (default installed/bundled).
 - `FLUXIMAGE_PROFILE` — default profile (`distilled` or `base`).

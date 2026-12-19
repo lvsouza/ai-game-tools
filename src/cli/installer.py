@@ -173,6 +173,7 @@ def status_payload(
             "ui_tools": cfg.get("ui_tools") or [],
             "model": cfg.get("model") or {},
             "requires_token": bool(cfg.get("requires_token")),
+            "requires": [str(item) for item in cfg.get("requires") or []],
             "token_parts": cfg.get("token_parts") or [],
             "token_hint": cfg.get("token_hint") or "",
             "token_url": cfg.get("token_url") or "",
@@ -248,6 +249,31 @@ def token_required(cfg: dict[str, Any], parts: list[str]) -> bool:
         return False
     required = [str(item) for item in cfg.get("token_parts") or []]
     return any(part in required for part in parts)
+
+
+def required_tools(manifest: dict[str, Any], tool: str, seen: set[str] | None = None) -> list[str]:
+    """Transitive requirements in install order (dependencies first)."""
+    seen = seen if seen is not None else set()
+    cfg = tool_config(manifest, tool)
+    order: list[str] = []
+    for item in cfg.get("requires") or []:
+        name = str(item)
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        order.extend(required_tools(manifest, name, seen))
+        order.append(name)
+    return order
+
+
+def dependents(manifest: dict[str, Any], tool: str) -> list[str]:
+    result: list[str] = []
+    for name, cfg in (manifest.get("tools") or {}).items():
+        if not isinstance(cfg, dict):
+            continue
+        if tool in [str(item) for item in cfg.get("requires") or []]:
+            result.append(name)
+    return result
 
 
 @contextlib.contextmanager
@@ -588,20 +614,40 @@ def install(
         raise RuntimeError(
             f"{tool} requires a token ({cfg.get('token_hint') or 'external token'})"
         )
-    assets, common = prepare_assets(tool, cfg, data_dir, assets_dir, source_root)
-    with install_lock(data_dir):
-        results = []
-        for part in parts:
-            part_cfg = cfg.get(part)
+
+    def install_one(name: str, wanted: list[str], skip_installed: bool) -> list[dict[str, Any]]:
+        tool_cfg = tool_config(manifest, name)
+        if token_required(tool_cfg, wanted) and not token and not use_mirror:
+            raise RuntimeError(
+                f"{name} requires a token ({tool_cfg.get('token_hint') or 'external token'})"
+            )
+        assets, common = prepare_assets(name, tool_cfg, data_dir, assets_dir, source_root)
+        results: list[dict[str, Any]] = []
+        for part in wanted:
+            part_cfg = tool_cfg.get(part)
             if not isinstance(part_cfg, dict):
+                continue
+            target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
+            if skip_installed and part_status(part_cfg, target) == "installed":
+                writer.emit("step", name=f"{name}/{part} already installed (required by {tool})")
                 continue
             results.append(
                 install_part(
-                    tool, cfg, part, part_cfg, recipes_dir, data_dir,
+                    name, tool_cfg, part, part_cfg, recipes_dir, data_dir,
                     runtimes_dir, assets, common, token, gpu_arch,
                     max_jobs, use_mirror, writer, cancel_file,
                 )
             )
+        return results
+
+    with install_lock(data_dir):
+        results: list[dict[str, Any]] = []
+        for dependency in required_tools(manifest, tool):
+            dep_cfg = tool_config(manifest, dependency)
+            dep_parts = requested_parts(dep_cfg, "all")
+            if dep_parts:
+                results.extend(install_one(dependency, dep_parts, skip_installed=True))
+        results.extend(install_one(tool, parts, skip_installed=False))
     return {"tool": tool, "parts": results, "status": "installed"}
 
 
@@ -616,6 +662,8 @@ def remove(
 ) -> dict[str, Any]:
     cfg = tool_config(manifest, tool)
     parts = requested_parts(cfg, parts_arg)
+    for other in dependents(manifest, tool):
+        writer.log(f"warning: {other} requires {tool}; it may stop working after this removal")
     removed = []
     with install_lock(data_dir):
         for part in parts:
