@@ -364,7 +364,17 @@ cmd_speak() {
             die "no voice installed for language '$language'. Use 'pipertts voices list --language $language' and 'pipertts voices download <id>'." "$EXIT_NOT_FOUND"
         fi
     else
-        die "provide --language LANGUAGE or --voice ID (see 'pipertts speak --help')"
+        local installed=() f
+        for f in "$VOICES_DIR"/*.onnx "$BUNDLED_VOICES_DIR"/*.onnx; do
+            [[ -f "$f" ]] && installed+=("$f")
+        done
+        if (( ${#installed[@]} == 1 )); then
+            model="${installed[0]}"
+        elif (( ${#installed[@]} > 1 )); then
+            die "multiple voices installed; provide --language LANGUAGE or --voice ID (see 'pipertts speak --help')"
+        else
+            die "no voice installed; use 'pipertts voices download <id>'" "$EXIT_NOT_FOUND"
+        fi
     fi
 
     if [[ $output_set -eq 0 ]]; then

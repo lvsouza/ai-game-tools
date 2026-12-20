@@ -11,7 +11,7 @@
         "audio.speak"
       ],
       "model": {
-        "name": "Piper voices (pt_BR / en_US)",
+        "name": "Piper voice (pt_BR)",
         "repo": "https://huggingface.co/rhasspy/piper-voices",
         "license": "piper-tts (MIT); default voice pt_BR-cadu-medium (training data CC0)"
       },
@@ -264,10 +264,10 @@
         "recipe": "trellis2model-models.sh",
         "target": "tools/trellis2model",
         "required": [
-          "models/hf/hub/models--microsoft--TRELLIS.2-4B",
-          "models/hf/hub/models--microsoft--TRELLIS-image-large",
-          "models/hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m",
-          "models/hf/hub/models--ZhengPeng7--BiRefNet"
+          "models/hf/hub/models--microsoft--TRELLIS.2-4B/snapshots/*/ckpts/*.safetensors",
+          "models/hf/hub/models--microsoft--TRELLIS-image-large/snapshots/*/ckpts/*.safetensors",
+          "models/hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/*/model.safetensors",
+          "models/hf/hub/models--ZhengPeng7--BiRefNet/snapshots/*/model.safetensors"
         ]
       },
       "assets": [

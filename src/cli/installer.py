@@ -121,19 +121,25 @@ def clear_removed(data_dir: Path, tool: str, part: str) -> None:
         pass
 
 
+def required_present(target: Path, item: str) -> bool:
+    if any(char in item for char in "*?["):
+        return any(target.glob(item))
+    return (target / item).exists()
+
+
 def part_status(part: dict[str, Any], target: Path) -> str:
     if not target.exists():
         return "missing"
     required = [str(item) for item in part.get("required") or []]
     if not required:
         return "installed"
-    missing = [item for item in required if not (target / item).exists()]
+    missing = [item for item in required if not required_present(target, item)]
     return "installed" if not missing else "partial"
 
 
 def missing_paths(part: dict[str, Any], target: Path) -> list[str]:
     required = [str(item) for item in part.get("required") or []]
-    return [item for item in required if not (target / item).exists()]
+    return [item for item in required if not required_present(target, item)]
 
 
 def mode_from_env() -> str:
@@ -559,6 +565,7 @@ def install_part(
         part=part,
     )
     target.mkdir(parents=True, exist_ok=True)
+    (data_dir / "cache" / "tmp").mkdir(parents=True, exist_ok=True)
     env = recipe_env(
         tool, cfg, part, part_cfg, data_dir, runtimes_dir, assets, common,
         token, gpu_arch, max_jobs,

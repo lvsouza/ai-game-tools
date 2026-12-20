@@ -307,11 +307,11 @@ run_trellis() {
   AIGAMETOOLS_DATA_DIR="$data" run_timed trellis 2400 \
     "$APPIMAGE" model3d create "$input" -o "$dir/model.glb" --pipeline 512 \
     --steps 8 --texture-size 1024 --decimation 50000 --profile low-vram \
-    --seed 42 --json || { log "TRELLIS failed; retrying with reduced parameters"; \
+    --one-sided-remesh --seed 42 --json || { log "TRELLIS failed; retrying with reduced parameters"; \
       AIGAMETOOLS_DATA_DIR="$data" run_timed trellis-small 2400 \
         "$APPIMAGE" model3d create "$input" -o "$dir/model.glb" --pipeline 512 \
         --steps 4 --texture-size 1024 --decimation 20000 --profile low-vram \
-        --seed 42 --json || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"; }
+        --one-sided-remesh --seed 42 --json || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"; }
   check_glb "$dir/model.glb"
   AIGAMETOOLS_DATA_DIR="$data" timeout 180 "$APPIMAGE" model3d inspect "$dir/model.glb" \
     > "$LOGS/trellis-inspect.log" 2>&1 || true

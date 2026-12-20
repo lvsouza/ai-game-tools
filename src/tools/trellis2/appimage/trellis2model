@@ -402,7 +402,7 @@ GENERATE OPTIONS
   --normal-map/--no-normal-map       --remove-hidden/--no-remove-hidden
   --one-sided-remesh                 --remesh-project F
   --simplifier auto|cumesh|meshopt   --alpha-mask
-  --rembg birefnet|rmbg2             --rembg-dtype fp16|fp32
+  --rembg birefnet                  --rembg-dtype fp16|fp32
   --profile low-vram|all-gpu         --no-stream
   --attn auto|flash_attn|sdpa        --decode-tiles auto|off|force
   --max-chart-faces N  --bvh gpu|cpu  --texture-fill gpu|telea

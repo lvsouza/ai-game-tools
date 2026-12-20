@@ -44,7 +44,7 @@ export LC_ALL=C
 
 PROMPT="$(cat)"
 GRAMMAR='root ::= [a-z][a-z0-9_]{0,39}'
-SYSTEM='You name game assets. Reply with only one lowercase English snake_case identifier of 1 to 4 words using ASCII letters, digits and underscores. No quotes, punctuation, explanation or file extension.'
+SYSTEM='You name game assets. Reply with only one lowercase English snake_case identifier of 1 to 4 words using ASCII letters, digits and underscores. No quotes, punctuation, explanation or file extension. /no_think'
 THREADS="${ASSETNAMER_THREADS:-8}"
 
 exec "$LLAMA" \

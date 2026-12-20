@@ -30,6 +30,16 @@ TRELLIS.2 is heavy. On 8 GB:
 
 If a large object still fails during export, try `--bvh cpu` and a lower face budget.
 
+## Export fails with `[CuMesh] CUDA error: invalid argument`
+
+On some meshes the double-sided remesh produces topology that CuMesh cannot
+initialize. Use `--one-sided-remesh` (works for solid objects and leaves no
+inner shell):
+
+```sh
+trellis2model generate image.png -o out.glb --pipeline 512 --one-sided-remesh
+```
+
 ## The model looks too smooth / lost detail
 
 - Increase `--decimation` (more faces) and/or `--texture-size`.

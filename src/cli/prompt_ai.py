@@ -230,6 +230,9 @@ def run_local(
             503,
         )
     binary, model = runtime
+    system_text = system.rstrip()
+    if "/no_think" not in system_text:
+        system_text = f"{system_text} /no_think"
     env = os.environ.copy()
     env.setdefault("LC_ALL", "C")
     bin_dir = os.path.dirname(binary)
@@ -246,7 +249,7 @@ def run_local(
         "-cnv",
         "-st",
         "-p", text,
-        "-sys", system,
+        "-sys", system_text,
         "--temp", f"{temperature:g}",
         "--top-p", "0.9",
         "--top-k", "40",

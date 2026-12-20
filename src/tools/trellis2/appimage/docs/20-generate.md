@@ -27,7 +27,7 @@ mode for agents. `--dry-run` prints the underlying Python command without runnin
 | `--remesh-project` | `0.0` | 0.0–1.0 | Moves the remeshed surface back toward the extracted surface (fraction). If the result looks slightly inflated/offset, try 0.5–1.0. |
 | `--simplifier` | `auto` | `auto`, `cumesh`, `meshopt` | Final simplification. `auto` = meshoptimizer (CPU) ≤50k faces, CuMesh above. `meshopt` is CPU and tends to close gaps better at low budgets; `cumesh` is GPU. |
 | `--alpha-mask` | off | `--alpha-mask` / `--no-alpha-mask` | Convert transparent texels to a glTF alpha mask (cutoff 0.1) instead of black planes. Best for foliage, hair, cloth, cut-outs. May also cut genuinely transparent glass. |
-| `--rembg` | `birefnet` | `birefnet`, `rmbg2` | Background removal model. `birefnet` (MIT) is bundled and offline. `rmbg2` is non-commercial and not bundled in the AppImage. |
+| `--rembg` | `birefnet` | `birefnet` | Background removal model. `birefnet` (MIT) is bundled and offline. |
 | `--rembg-dtype` | `fp16` | `fp16`, `fp32` | BiRefNet precision. `fp32` is slower but more accurate on difficult masks (thin hair, low contrast). |
 
 ## Performance / memory

@@ -98,11 +98,15 @@ trellis2model schema generate      # sub-schema for a command
 `--pipeline 512|1024|1024_cascade` · `--seed` · `--steps` · `--texture-size 1024|2048|4096` ·
 `--decimation` (faces) · `--normal-map/--no-normal-map` · `--remove-hidden` ·
 `--one-sided-remesh` · `--remesh-project F` · `--simplifier auto|cumesh|meshopt` ·
-`--alpha-mask` · `--rembg birefnet|rmbg2` · `--rembg-dtype` · `--profile low-vram|all-gpu` ·
+`--alpha-mask` · `--rembg birefnet` · `--rembg-dtype` · `--profile low-vram|all-gpu` ·
 `--no-stream` · `--attn auto|sdpa` · `--decode-tiles` · `--json` · `--dry-run`.
 
 On the RX 7600 (8 GB), use `512` (default). `1024_cascade` is available but may
 exceed VRAM; weight streaming (`low-vram`) is the default.
+
+Known issue: on some meshes the export crashes with
+`[CuMesh] CUDA error: invalid argument` from the double-sided remesh. Use
+`--one-sided-remesh` (verified on the RX 7600).
 
 ### First run / measured times (RX 7600, 8 GB)
 | Stage | Time |

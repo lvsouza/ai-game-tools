@@ -325,21 +325,25 @@ def generate_name(
 ) -> str | None:
     env = os.environ.copy()
     env.setdefault("LC_ALL", "C")
-    try:
-        proc = subprocess.run(
-            [binary, "--model", model],
-            input=prompt,
-            text=True,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
-            env=env,
-        )
-    except Exception:
-        return None
-    if proc.returncode != 0:
-        return None
-    return normalize_name(proc.stdout)
+    for _ in range(2):
+        try:
+            proc = subprocess.run(
+                [binary, "--model", model],
+                input=prompt,
+                text=True,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+                env=env,
+            )
+        except Exception:
+            return None
+        if proc.returncode != 0:
+            return None
+        name = normalize_name(proc.stdout)
+        if name:
+            return name
+    return None
 
 
 def generate_names(
