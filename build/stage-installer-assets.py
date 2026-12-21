@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = ROOT / "src" / "cli" / "dependencies.json"
+MANIFEST = ROOT / "src" / "installer" / "dependencies.json"
 
 
 def copy_asset(source: Path, dest: Path) -> None:

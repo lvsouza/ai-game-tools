@@ -1,5 +1,12 @@
 # SkinTokens / TokenRig — AppImage/CLI (`skintokensrig`)
 
+> **Note:** this tool is installed and executed by the aigametools
+> container (`aigametools deps install <tool>`). The standalone AppImage build
+> (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
+> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
+> docs and patches used by the container recipes.
+
+
 Auto-rig of a **3D mesh → skeleton + skin weights** with SkinTokens/TokenRig on AMD
 ROCm (`gfx1102`), packaged as a **single self-contained AppImage**: Python, ROCm,
 PyTorch, bpy and the weights are embedded and work **offline**. It also starts the web UI with
@@ -116,13 +123,13 @@ ENV_PREFIX=/caminho/prefix SRC_DIR=/caminho/src SOURCE_MODELS=/caminho/data ./bu
 Output: `SkinTokensRig-x86_64.AppImage` (~5.5 GB compressed, ~27 GB installed).
 
 Details:
-- `appimage/Dockerfile.build`: relocatable standalone Python 3.11 + `torch 2.7.0+rocm6.3`
+- `runtime/Dockerfile.build`: relocatable standalone Python 3.11 + `torch 2.7.0+rocm6.3`
   + `bpy 4.2.0` + pinned dependencies.
-- `appimage/patches/skintokens-rocm.patch`: swaps `flash_attention_2` for `sdpa`, adds
+- `runtime/patches/skintokens-rocm.patch`: swaps `flash_attention_2` for `sdpa`, adds
   the `flash_attn_interface.py` shim, device via `RIG_DEVICE`, automatic fallback to CPU
   and `serve` with host/port.
-- `appimage/build-env.sh`: validates imports and runs a GLB export smoke test in bpy.
-- `appimage/fetch-models.sh`: copies the weights from `data/` (or downloads them via `download.py`).
+- `runtime/build-env.sh`: validates imports and runs a GLB export smoke test in bpy.
+- `runtime/fetch-models.sh`: copies the weights from `data/` (or downloads them via `download.py`).
 - `build-appimage.sh`: assembles the AppDir with hardlinks and runs `appimagetool`.
 
 ## Quick test

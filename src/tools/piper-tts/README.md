@@ -38,6 +38,13 @@ CONFIG_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/
 
 ## AppImage (CLI with embedded voices)
 
+> **Note:** this tool is installed and executed by the aigametools
+> container (`aigametools deps install <tool>`). The standalone AppImage build
+> (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
+> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
+> docs and patches used by the container recipes.
+
+
 Generates a portable AppImage with the default `pt_BR-cadu-medium` voice
 embedded, plus a catalog with all the official voices for on-demand download.
 

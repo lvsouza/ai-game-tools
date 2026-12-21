@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=ACE-Step Music
-Comment=Generate music locally with ACE-Step 1.5 (CPU-only)
-Exec=acestepmusic
-Icon=acestepmusic
-Terminal=true
-Categories=AudioVideo;Audio;

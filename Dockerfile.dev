@@ -7,8 +7,9 @@
 #   - frontend service: Vite dev server (HMR) proxying /api -> backend:7861
 #
 # Layout mirrors production:
-#   /opt/aigametools/cli       bind-mounted from src/cli
+#   /opt/aigametools/lib       bind-mounted from src/lib
 #   /opt/aigametools/ui        bind-mounted from src/ui
+#   /opt/aigametools/installer bind-mounted from src/installer
 #   /data/state                named volume (jobs, cache, logs)
 #   /data/workspace            bind-mounted from ./.dev-workspace
 FROM ubuntu:24.04
@@ -17,6 +18,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     AIGAMETOOLS_HOME=/opt/aigametools \
+    AIGAMETOOLS_LIB_DIR=/opt/aigametools/lib \
     AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
     AIGAMETOOLS_DATA_DIR=/data/state \
     AIGAMETOOLS_WORKSPACE=/data/workspace \

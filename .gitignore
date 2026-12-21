@@ -35,4 +35,7 @@ src/tools/*/models/
 
 # copiado pelo build a partir de build/constraints-common.txt
 src/tools/*/constraints-common.txt
-src/tools/*/appimage/constraints-common.txt
+src/tools/*/runtime/constraints-common.txt
+
+# Rust
+src/cli/target/

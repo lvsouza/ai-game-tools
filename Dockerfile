@@ -10,9 +10,10 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     AIGAMETOOLS_HOME=/opt/aigametools \
+    AIGAMETOOLS_LIB_DIR=/opt/aigametools/lib \
     AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
     AIGAMETOOLS_RUNTIMES_DIR=/data/state/runtimes \
-    AIGAMETOOLS_INSTALL_ASSETS=/opt/aigametools/cli/installers \
+    AIGAMETOOLS_INSTALL_ASSETS=/opt/aigametools/installer/installers \
     AIGAMETOOLS_DATA_DIR=/data/state \
     AIGAMETOOLS_WORKSPACE=/data/workspace \
     AIGAMETOOLS_MODE=container \
@@ -35,16 +36,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /opt/aigametools
 
-COPY cli/ /opt/aigametools/cli/
+COPY lib/ /opt/aigametools/lib/
 COPY ui/ /opt/aigametools/ui/
-COPY installers/ /opt/aigametools/cli/installers/
+COPY installer/ /opt/aigametools/installer/
+COPY installers/ /opt/aigametools/installer/installers/
 
-RUN chmod +x /opt/aigametools/cli/aigametools /opt/aigametools/cli/installer.py \
-    && chmod +x /opt/aigametools/cli/recipes/*.sh \
+RUN chmod +x /opt/aigametools/installer/installer.py \
+    && chmod +x /opt/aigametools/installer/recipes/*.sh \
     && mkdir -p /opt/aigametools/tools /data/state/runtimes /data/workspace
 
 VOLUME ["/data"]
 EXPOSE 7860
 
-ENTRYPOINT ["/opt/aigametools/cli/aigametools"]
-CMD ["ui", "--host", "0.0.0.0", "--port", "7860"]
+CMD ["python3", "/opt/aigametools/ui/server.py", "--host", "0.0.0.0", "--port", "7860"]

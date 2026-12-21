@@ -31,6 +31,16 @@ jobs:
           cache: npm
           cache-dependency-path: src/ui/web/package-lock.json
 
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-musl
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/cli
+
       - name: Frontend
         working-directory: src/ui/web
         run: |
@@ -40,20 +50,21 @@ jobs:
       - name: Backend tests
         run: python3 src/ui/test_server.py
 
-      - name: AppImage (shell)
-        # --skip-web reuses the dist compiled above; the UI is packaged into the AppImage.
-        run: ./build-appimage.sh --skip-web
+      - name: CLI tests
+        working-directory: src/cli
+        run: cargo test
+
+      - name: AppImage (CLI shell)
+        run: ./build-appimage.sh
 
       - name: AppImage smoke test
         run: |
           ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
-          ./squashfs-root/AppRun info --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="appimage" and d["embedded"] is False and d["installable"] is True, d; print("appimage shell OK")'
-          test -f squashfs-root/usr/share/aigametools/ui/dist/index.html
-          test -f squashfs-root/usr/share/aigametools/ui/server.py
-          test -f squashfs-root/usr/share/aigametools/cli/installer.py
-          test -f squashfs-root/usr/share/aigametools/cli/recipes/_common.sh
-          test -f squashfs-root/usr/share/aigametools/cli/installers/common/constraints-common.txt
-          echo "appimage payload OK"
+          test -x squashfs-root/usr/bin/aigametools
+          test ! -e squashfs-root/usr/share/aigametools/ui
+          ./squashfs-root/AppRun version
+          ./squashfs-root/AppRun help >/dev/null
+          echo "appimage CLI shell OK"
 
       - name: AppImage artifact
         uses: actions/upload-artifact@v4
@@ -65,6 +76,20 @@ jobs:
 
       - name: Slim container
         run: ./build-container.sh --tag "${IMAGE,,}:${GITHUB_SHA::12}"
+
+      - name: Container + CLI integration
+        env:
+          AIGAMETOOLS_DIR: ${{ runner.temp }}/aigametools-home/.aigametools
+          AIGAMETOOLS_BIN_DIR: ${{ runner.temp }}/aigametools-home/bin
+        run: |
+          set -euo pipefail
+          ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
+          export APPIMAGE="$PWD/squashfs-root/AppRun"
+          ./squashfs-root/AppRun setup --image "${IMAGE,,}:${GITHUB_SHA::12}" --port 17899
+          ./squashfs-root/AppRun info --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="container", d'
+          ./squashfs-root/AppRun deps status
+          ./squashfs-root/AppRun jobs list
+          ./squashfs-root/AppRun unsetup
 
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

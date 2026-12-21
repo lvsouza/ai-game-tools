@@ -1,5 +1,12 @@
 # TRELLIS.2 — AppImage/CLI (`trellis2model`) + Docker
 
+> **Note:** this tool is installed and executed by the aigametools
+> container (`aigametools deps install <tool>`). The standalone AppImage build
+> (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
+> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
+> docs and patches used by the container recipes.
+
+
 **Image → textured 3D GLB (PBR)** generation with TRELLIS.2 on AMD ROCm (gfx1102),
 in two formats:
 
@@ -124,19 +131,19 @@ Known issue: on some meshes the export crashes with
 
 ### Building the AppImage
 ```bash
-./build-appimage.sh                 # builds the environment in Docker (appimage/Dockerfile.build)
+./build-appimage.sh                 # builds the environment in Docker (runtime/Dockerfile.build)
 # or reuse an already-built prefix:
 ENV_PREFIX=/caminho/prefix SRC_DIR=/caminho/src MODELS_HF=/caminho/hf ./build-appimage.sh --no-docker
 ```
 Output: `Trellis2Model-x86_64.AppImage` (~16 GB compressed, ~25 GB uncompressed).
 
 Details:
-- `appimage/Dockerfile.build`: relocatable standalone Python + `torch 2.14+rocm10.2` +
+- `runtime/Dockerfile.build`: relocatable standalone Python + `torch 2.14+rocm10.2` +
   `gfx1102` HIP extensions (CuMesh, FlexGEMM, o‑voxel, cubvh), removes `_rocm_sdk_devel`
   (7 GB, build-time only).
-- `appimage/fetch-models.sh`: assembles the HF cache with the 4 required repos and validates
+- `runtime/fetch-models.sh`: assembles the HF cache with the 4 required repos and validates
   `present()` for all checkpoints.
-- `appimage/build-env.sh`: clones pinned sources, applies patches, builds and validates.
+- `runtime/build-env.sh`: clones pinned sources, applies patches, builds and validates.
 
 ### Troubleshooting
 - **`GPU not accessible`**: check `ls -l /dev/kfd /dev/dri/renderD128`; if the devices

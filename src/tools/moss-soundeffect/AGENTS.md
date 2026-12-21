@@ -16,7 +16,7 @@ primary interface and `--serve` for a local Gradio UI.
 - Canonical docs: `docs/` (English, bundled into the AppImage).
 - Machine contract: `docs/schema.json` (also `mosssfx schema`).
 - Prompt library: `docs/prompts.jsonl`.
-- AppImage build: `build-appimage.sh` + `appimage/`.
+- Runtime assets: `runtime/` (launcher, schema, docs, patches).
 - Docker alternative: `Dockerfile`, `compose.yaml`, `entrypoint.sh`.
 
 ## Key commands
@@ -50,8 +50,8 @@ mosssfx --serve --port 17862
 - Keep the model runtime choices: bf16 DiT, CPU VAE float32, AOTriton,
   `TORCHDYNAMO_DISABLE=1`.
 - When changing docs, update `docs/90-topics.json` and the launcher topic
-  mapping in `appimage/mosssfx`.
-- Rebuild the AppImage after changing `docs/`, `appimage/mosssfx`, `appimage/AppRun`,
+  mapping in `runtime/mosssfx`.
+- Rebuild the AppImage after changing `docs/`, `runtime/mosssfx`, `runtime/AppRun`,
   `backend.py`, `app.py`, or `generate.py`.
 
 ## Environment
@@ -64,4 +64,4 @@ mosssfx --serve --port 17862
 
 ## Do not commit
 
-- `data/`, `outputs/`, `.build-appimage/`, `*.AppImage`, `.env`.
+- `data/`, `outputs/`, `.build-runtime/`, `*.AppImage`, `.env`.

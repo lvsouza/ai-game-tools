@@ -46,7 +46,6 @@ class UITestCase(unittest.TestCase):
         cls.manager = server.JobManager(
             data_dir=cls.data_dir,
             ui_dir=UI_DIR,
-            cli_path="/nonexistent/aigametools",
             mock=True,
             workspace_dir=cls.workspace_dir,
         )
@@ -120,6 +119,28 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(data["categories"]["audio"]["label"], "Áudio")
         self.assertIn("json", headers.get("Content-Type", ""))
 
+    def test_cli_meta(self) -> None:
+        status, data = self.request_json("GET", "/api/cli/meta")
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["api_version"], 1)
+        self.assertEqual(data["outputs"], self.manager.outputs_dir)
+        self.assertEqual(data["uploads"], self.manager.uploads_dir)
+
+    def test_job_stream_ndjson(self) -> None:
+        job = self.submit("audio.speak", {"text": "stream", "language": "pt"})
+        status, body, headers = self.request("GET", f"/api/jobs/{job}/stream")
+        self.assertEqual(status, 200, body)
+        self.assertIn("ndjson", headers.get("Content-Type", ""))
+        events = [json.loads(line) for line in body.decode("utf-8").splitlines() if line.strip()]
+        types = [event["type"] for event in events]
+        self.assertEqual(types[0], "snapshot", types)
+        self.assertEqual(types[-1], "done", types)
+        self.assertTrue(any(kind == "log" for kind in types), types)
+        done = events[-1]
+        self.assertEqual(done["status"], "done", done)
+        self.assertTrue(done["artifacts"], done)
+
     def test_dependencies_status(self) -> None:
         status, data = self.request_json("GET", "/api/dependencies")
         self.assertEqual(status, 200, data)
@@ -142,12 +163,12 @@ class UITestCase(unittest.TestCase):
     def test_installer_staged_assets_are_strict_and_target_env(self) -> None:
         import importlib.util
 
-        installer_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "installer.py"))
+        installer_path = os.path.abspath(os.path.join(UI_DIR, "..", "installer", "installer.py"))
         spec = importlib.util.spec_from_file_location("installer_unit_test", installer_path)
         self.assertIsNotNone(spec)
         module = importlib.util.module_from_spec(cast(Any, spec))
         cast(Any, spec).loader.exec_module(module)
-        manifest_path = os.path.join(UI_DIR, "..", "cli", "dependencies.json")
+        manifest_path = os.path.join(UI_DIR, "..", "installer", "dependencies.json")
         with open(manifest_path, encoding="utf-8") as handle:
             manifest = json.load(handle)
         tool_cfg = manifest["tools"]["localai"]
@@ -188,7 +209,7 @@ class UITestCase(unittest.TestCase):
     def test_stage_installer_assets_covers_manifest(self) -> None:
         root = os.path.abspath(os.path.join(UI_DIR, "..", ".."))
         script = os.path.join(root, "build", "stage-installer-assets.py")
-        manifest_path = os.path.join(root, "src", "cli", "dependencies.json")
+        manifest_path = os.path.join(root, "src", "installer", "dependencies.json")
         with open(manifest_path, encoding="utf-8") as handle:
             manifest = json.load(handle)
         dest = tempfile.mkdtemp(prefix="stage-installers-test-", dir=BASE_TMP)
@@ -212,7 +233,7 @@ class UITestCase(unittest.TestCase):
         import importlib.util
 
         root = os.path.abspath(os.path.join(UI_DIR, "..", ".."))
-        installer_path = os.path.join(root, "src", "cli", "installer.py")
+        installer_path = os.path.join(root, "src", "installer", "installer.py")
         seed_path = os.path.join(root, "build", "dev-seed.py")
         spec = importlib.util.spec_from_file_location("installer_seed_test", installer_path)
         self.assertIsNotNone(spec)
@@ -633,7 +654,7 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(image_field.get("remove_bg"))
 
         shape_tool = self.manager.tools["model3d.shape"]
-        commands, _ = self.manager._build_commands(
+        commands, _, _exec_tools = self.manager._build_commands(
             shape_tool,
             {
                 "image": "/tmp/input.png",
@@ -648,9 +669,9 @@ class UITestCase(unittest.TestCase):
             "/tmp/job",
         )
         self.assertIn("--no-background", commands[0])
-        self.assertEqual(commands[1][1:3], ["model3d", "texture"])
+        self.assertEqual(commands[1][1:2], ["texture"])
 
-        commands, _ = self.manager._build_commands(
+        commands, _, _exec_tools = self.manager._build_commands(
             shape_tool,
             {
                 "image": "/tmp/input.png",
@@ -667,7 +688,7 @@ class UITestCase(unittest.TestCase):
         self.assertIn("--preprocessed", commands[0])
 
         texture_tool = self.manager.tools["model3d.texture"]
-        commands, _ = self.manager._build_commands(
+        commands, _, _exec_tools = self.manager._build_commands(
             texture_tool,
             {
                 "texture_mode": "mesh",
@@ -679,11 +700,11 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
-        self.assertEqual(commands[0][1:3], ["model3d", "texture-mesh"])
+        self.assertEqual(commands[0][1:2], ["texture-mesh"])
 
     def test_shape_integrated_builds_generate_command(self) -> None:
         tool = self.manager.tools["model3d.shape"]
-        commands, output = self.manager._build_commands(
+        commands, output, _exec_tools = self.manager._build_commands(
             tool,
             {
                 "image": "/tmp/input.png",
@@ -697,7 +718,7 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
-        self.assertEqual(commands[0][1:3], ["model3d", "generate"])
+        self.assertEqual(commands[0][1:2], ["generate"])
         self.assertIn(output, commands[0])
 
     def test_static_assets_are_served(self) -> None:
@@ -949,7 +970,6 @@ class UITestCase(unittest.TestCase):
         other_manager = server.JobManager(
             data_dir=self.data_dir,
             ui_dir=UI_DIR,
-            cli_path="/nonexistent/aigametools",
             mock=True,
             workspace_dir=other_workspace,
         )
@@ -1199,7 +1219,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
     def test_naming_module_normalization_and_asset_classification(self) -> None:
         import importlib.util
 
-        naming_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "naming.py"))
+        naming_path = os.path.abspath(os.path.join(UI_DIR, "..", "lib", "naming.py"))
         spec = importlib.util.spec_from_file_location("naming_unit_module", naming_path)
         self.assertIsNotNone(spec)
         module = importlib.util.module_from_spec(cast(Any, spec))
@@ -1255,12 +1275,16 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
     def test_prompt_improve_prefers_native_acestep_and_falls_back(self) -> None:
         script, model, calls, base = self.make_fake_prompt_ai()
         native, native_calls, native_base = self.make_fake_native_cli()
-        previous_cli = self.manager.cli_path
         try:
             env = self.prompt_env(script, model, calls)
             env["FAKE_NATIVE_CALLS"] = native_calls
-            self.manager.cli_path = native
-            with mock.patch.dict(os.environ, env, clear=False):
+            with mock.patch.object(
+                self.manager.runtime, "installed", return_value=True
+            ), mock.patch.object(
+                self.manager.runtime, "binary", return_value=native
+            ), mock.patch.object(
+                self.manager.runtime, "env_for", side_effect=lambda _tool: os.environ.copy()
+            ), mock.patch.dict(os.environ, env, clear=False):
                 status, data = self.request_json(
                     "POST",
                     "/api/prompts/improve",
@@ -1291,7 +1315,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             self.assertEqual(data["provider"], "localai")
             self.assertEqual(data["text"], "improved_prompt")
         finally:
-            self.manager.cli_path = previous_cli
             shutil.rmtree(base, ignore_errors=True)
             shutil.rmtree(native_base, ignore_errors=True)
 
@@ -1358,7 +1381,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             "duration": 10,
             "reference_audio": path,
         }
-        commands, _output = self.manager._build_commands(
+        commands, _output, _exec_tools = self.manager._build_commands(
             self.manager.tools["audio.music"], values, "", "/tmp/job"
         )
         self.assertIn("--reference-audio", commands[0])
@@ -1385,89 +1408,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(body, audio_bytes[:4])
         self.assertEqual(headers.get("Content-Range"), f"bytes 0-3/{len(audio_bytes)}")
 
-    def test_legacy_cli_job_backfills_values_and_inputs(self) -> None:
-        ref_path = os.path.join(self.workspace_dir, "legacy-ref.wav")
-        with open(ref_path, "wb") as handle:
-            handle.write(b"RIFF-legacy-ref")
-        job_dir = tempfile.mkdtemp(prefix="legacy-cli-ref-", dir=self.data_dir)
-        meta = {
-            "id": "test-legacy-cli-ref",
-            "tool": "audio.music",
-            "label": "Music",
-            "origin": "cli",
-            "status": "done",
-            "title": "generate",
-            "workspace": self.workspace_dir,
-            "job_dir": job_dir,
-            "command": [
-                "/nonexistent/aigametools",
-                "generate",
-                "--prompt",
-                "rock legado",
-                "--reference-audio",
-                "legacy-ref.wav",
-                "-o",
-                "out.wav",
-            ],
-            "values": {},
-            "artifacts": [],
-            "log": [],
-            "log_version": 0,
-        }
-        normalized = self.manager._normalize_meta(meta, os.path.join(job_dir, "meta.json"))
-        self.assertIsNotNone(normalized)
-        normalized = cast(dict[str, Any], normalized)
-        self.assertEqual(normalized["values"]["prompt"], "rock legado")
-        self.assertEqual(normalized["values"]["reference_audio"], "legacy-ref.wav")
-        self.assertEqual(normalized["title"], "rock legado")
-
-        job_id = "test-legacy-cli-ref"
-        with self.manager.lock:
-            self.manager.jobs[job_id] = normalized
-        try:
-            resolved = self.manager.input_file(job_id, "reference_audio")
-            self.assertIsNotNone(resolved, resolved)
-            path, mime = cast(tuple[str, str], resolved)
-            self.assertEqual(path, os.path.abspath(ref_path))
-            self.assertEqual(mime, "audio/x-wav")
-        finally:
-            with self.manager.lock:
-                self.manager.jobs.pop(job_id, None)
-            shutil.rmtree(job_dir, ignore_errors=True)
-            os.unlink(ref_path)
-
-    def test_cli_record_job_parses_positional_and_title(self) -> None:
-        import importlib.util
-
-        record_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "record_job.py"))
-        spec = importlib.util.spec_from_file_location("record_job_test_module", record_path)
-        self.assertIsNotNone(spec)
-        module = importlib.util.module_from_spec(cast(Any, spec))
-        cast(Any, spec).loader.exec_module(module)
-
-        tools = self.manager.tools
-        self.assertEqual(
-            module.values_from_args(
-                tools["model3d.create"], ["generate", "/tmp/foto.png", "-o", "out.glb"]
-            ),
-            {"image": "/tmp/foto.png"},
-        )
-        self.assertEqual(
-            module.values_from_args(
-                tools["animation.retarget"],
-                ["animation", "create", "/tmp/model.glb", "--source", "/tmp/anim.glb"],
-            ),
-            {"target": "/tmp/model.glb", "source": "/tmp/anim.glb"},
-        )
-        self.assertEqual(
-            module.derive_job_title(tools["audio.effect"], ["generate", "dog barking", "-o", "d.wav"], "fallback"),
-            "dog barking",
-        )
-        self.assertEqual(
-            module.derive_job_title(tools["model3d.create"], ["generate", "/tmp/foto.png", "-o", "m.glb"], "fallback"),
-            "foto",
-        )
-
     def test_ai_naming_imported_client_artifact(self) -> None:
         script, model, count, base = self.make_fake_namer()
         try:
@@ -1492,52 +1432,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 self.assertEqual(len([line for line in handle if line.strip()]), 2)
         finally:
             shutil.rmtree(base, ignore_errors=True)
-
-    def test_cli_record_job_local_ai_naming(self) -> None:
-        import importlib.util
-
-        record_path = os.path.abspath(os.path.join(UI_DIR, "..", "cli", "record_job.py"))
-        spec = importlib.util.spec_from_file_location("record_job_naming_test", record_path)
-        self.assertIsNotNone(spec)
-        module = importlib.util.module_from_spec(cast(Any, spec))
-        cast(Any, spec).loader.exec_module(module)
-
-        script, model, count, base = self.make_fake_namer()
-        ws = tempfile.mkdtemp(prefix="cli-name-ws-", dir=self.workspace_dir)
-        data_dir = tempfile.mkdtemp(prefix="cli-name-data-", dir=self.data_dir)
-        output = os.path.join(ws, "cat.png")
-        with open(output, "wb") as handle:
-            handle.write(b"png")
-        env = {
-            **self.naming_env(script, model, count),
-            "AIGAMETOOLS_DATA_DIR": data_dir,
-            "AIGAMETOOLS_WORKSPACE": ws,
-        }
-        try:
-            with mock.patch.dict(os.environ, env, clear=False):
-                recorder = module.JobRecorder(
-                    "image.create", "/bin/true", "Criar imagem",
-                    ["generate", "a cute cat", "-o", output],
-                )
-                meta = recorder.base_meta("done")
-                meta["status"] = "done"
-                meta["output"] = output
-                meta["values"] = {"prompt": "a cute cat"}
-                paths = recorder.publish(meta)
-            self.assertEqual(len(paths), 1)
-            self.assertEqual(meta["title"], "lunar_cow_herd")
-            self.assertEqual(meta["title_source"], "ai")
-            artifact = meta["artifacts"][0]
-            self.assertEqual(artifact["name"], "brown_cow.png")
-            self.assertEqual(artifact["title"], "brown_cow")
-            self.assertEqual(artifact["title_source"], "ai")
-            self.assertTrue(os.path.isfile(os.path.join(recorder.outputs_dir, "brown_cow.png")))
-            with open(count, encoding="utf-8") as handle:
-                self.assertEqual(len([line for line in handle if line.strip()]), 2)
-        finally:
-            shutil.rmtree(base, ignore_errors=True)
-            shutil.rmtree(ws, ignore_errors=True)
-            shutil.rmtree(data_dir, ignore_errors=True)
 
     def test_missing_reference_file_rejected(self) -> None:
         status, data = self.request_json(
@@ -1607,7 +1501,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         other_manager = server.JobManager(
             data_dir=self.data_dir,
             ui_dir=UI_DIR,
-            cli_path="/nonexistent/aigametools",
             mock=True,
             workspace_dir=other_workspace,
         )
@@ -1628,44 +1521,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             other_httpd.server_close()
             shutil.rmtree(other_workspace, ignore_errors=True)
 
-    def test_cli_job_cwd_and_output_resolution(self) -> None:
-        job_dir = os.path.join(self.workspace_dir, "job-cli")
-        cli_job = {
-            "origin": "cli",
-            "job_dir": job_dir,
-            "workspace": self.workspace_dir,
-            "output": ".aigametools/outputs/out.png",
-        }
-        self.assertEqual(self.manager._job_cwd(cli_job), self.workspace_dir)
-        self.assertEqual(
-            self.manager._resolve_job_output(cli_job),
-            os.path.join(self.workspace_dir, ".aigametools/outputs/out.png"),
-        )
-
-        ui_job = {
-            "origin": "ui",
-            "job_dir": job_dir,
-            "workspace": self.workspace_dir,
-            "output": os.path.join(job_dir, "output.png"),
-        }
-        self.assertEqual(self.manager._job_cwd(ui_job), job_dir)
-        self.assertEqual(
-            self.manager._resolve_job_output(ui_job),
-            os.path.abspath(ui_job["output"]),
-        )
-
-        missing = {
-            "origin": "cli",
-            "job_dir": job_dir,
-            "workspace": "/nonexistent-meshtools-test",
-            "output": "relative.png",
-        }
-        self.assertEqual(self.manager._job_cwd(missing), job_dir)
-        self.assertEqual(
-            self.manager._resolve_job_output(missing),
-            os.path.abspath("/nonexistent-meshtools-test/relative.png"),
-        )
-
     def test_run_process_cwd_override(self) -> None:
         job: dict[str, Any] = {
             "job_dir": self.data_dir,
@@ -1679,56 +1534,6 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(rc, 0, err)
         texts = [entry.get("text", "") for entry in job["log"]]
         self.assertTrue(any(self.workspace_dir in text for text in texts), texts)
-
-    def test_cli_auxiliary_artifacts_copy_with_utc_mtime(self) -> None:
-        ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
-        job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
-        output = os.path.join(ws, "cleaned.glb")
-        report = os.path.join(ws, "cleaned.report.json")
-        with open(output, "wb") as handle:
-            handle.write(b"glb")
-        with open(report, "w", encoding="utf-8") as handle:
-            handle.write("{}")
-        job = {
-            "tool": "mesh.cleanup",
-            "origin": "cli",
-            "workspace": ws,
-            "job_dir": job_dir,
-            "output": "cleaned.glb",
-            "started": server.now_iso(),
-            "log": [],
-        }
-        self.manager._collect_cli_output(job)
-        self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.glb")))
-        self.assertTrue(os.path.isfile(os.path.join(job_dir, "cleaned.report.json")))
-
-    def test_cli_batch_outputs_publish_without_base_file(self) -> None:
-        ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
-        job_dir = tempfile.mkdtemp(prefix="cli-job-", dir=self.data_dir)
-        for name in ("lanca_0.png", "lanca_1.png"):
-            with open(os.path.join(ws, name), "wb") as handle:
-                handle.write(b"png")
-        job = {
-            "id": "test-cli-batch",
-            "tool": "image.create",
-            "origin": "cli",
-            "workspace": ws,
-            "job_dir": job_dir,
-            "output": "lanca.png",
-            "started": server.now_iso(),
-            "artifacts": [],
-            "log": [],
-        }
-        self.manager._collect_cli_output(job)
-        self.assertTrue(os.path.isfile(os.path.join(job_dir, "lanca_0.png")))
-        self.assertTrue(os.path.isfile(os.path.join(job_dir, "lanca_1.png")))
-
-        tool_cfg = self.manager.tools["image.create"]
-        artifacts, errors = self.manager._publish_artifacts(job, tool_cfg)
-        self.assertEqual(errors, [])
-        images = [artifact for artifact in artifacts if artifact["type"] == "image"]
-        self.assertEqual(len(images), 2, artifacts)
-        self.assertEqual(sum(1 for artifact in images if artifact["primary"]), 1)
 
     def test_cli_primary_with_arbitrary_name_is_published(self) -> None:
         ws = tempfile.mkdtemp(prefix="cli-ws-", dir=self.workspace_dir)
@@ -1887,6 +1692,8 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_all_tools_build_commands(self) -> None:
         for tool_id, tool in self.manager.tools.items():
+            if (tool.get("ui") or {}).get("client"):
+                continue
             values: dict[str, Any] = {}
             for field in tool.get("fields", []):
                 if field.get("type") == "checkbox":
@@ -1895,10 +1702,14 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                     values[field["name"]] = field["default"]
                 if field.get("required"):
                     values[field["name"]] = "/tmp/input.bin" if field.get("type") == "file" else "x"
-            commands, output = self.manager._build_commands(tool, values, "--extra 1", "/tmp/job")
+            commands, output, _exec_tools = self.manager._build_commands(tool, values, "--extra 1", "/tmp/job")
             self.assertTrue(commands, tool_id)
             first = commands[0]
-            self.assertEqual(first[1 : 1 + len(tool["command"])], tool["command"], tool_id)
+            exec_spec = tool.get("exec") or {}
+            exec_args = [str(item) for item in (exec_spec.get("args") or [])]
+            self.assertEqual(first[1 : 1 + len(exec_args)], exec_args, tool_id)
+            if exec_spec.get("tool"):
+                self.assertIn(exec_spec["tool"], first[0], tool_id)
             if (tool.get("output") or {}).get("none"):
                 self.assertNotIn(output, commands[-1], tool_id)
             else:

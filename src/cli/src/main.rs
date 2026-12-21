@@ -1,0 +1,162 @@
+//! aigametools - command line client for the aigametools container.
+
+mod api;
+mod args;
+mod commands;
+mod config;
+mod deps;
+mod help;
+mod info;
+mod jobs;
+mod platform;
+mod run;
+mod setup;
+
+use anyhow::{bail, Result};
+
+use api::Api;
+use config::Config;
+
+#[derive(Clone, Debug, Default)]
+pub struct RunOptions {
+    pub json: bool,
+    pub detach: bool,
+    pub no_download: bool,
+    pub force: bool,
+    pub advanced: Option<String>,
+    pub output: Option<String>,
+}
+
+fn take_globals(argv: &mut Vec<String>) -> RunOptions {
+    let mut opts = RunOptions::default();
+    let mut rest = Vec::new();
+    let mut index = 0;
+    while index < argv.len() {
+        match argv[index].as_str() {
+            "--json" => opts.json = true,
+            "--detach" => opts.detach = true,
+            "--no-download" => opts.no_download = true,
+            "--force" => opts.force = true,
+            "--advanced" if index + 1 < argv.len() => {
+                index += 1;
+                opts.advanced = Some(argv[index].clone());
+            }
+            token if token.starts_with("--advanced=") => {
+                opts.advanced = Some(token["--advanced=".len()..].to_string());
+            }
+            other => rest.push(other.to_string()),
+        }
+        index += 1;
+    }
+    *argv = rest;
+    opts
+}
+
+fn flag_value(args: &[String], name: &str) -> Option<String> {
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] == name && index + 1 < args.len() {
+            return Some(args[index + 1].clone());
+        }
+        if let Some(value) = args[index].strip_prefix(&format!("{name}=")) {
+            return Some(value.to_string());
+        }
+        index += 1;
+    }
+    None
+}
+
+fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
+    let Some(command) = argv.first().map(String::as_str) else {
+        help::main_help();
+        return Ok(0);
+    };
+    let rest = &argv[1..];
+    match command {
+        "help" | "-h" | "--help" => {
+            match rest.first().map(String::as_str) {
+                Some("deps") => help::deps_help(),
+                Some("jobs") => help::jobs_help(),
+                Some(group) if commands::GROUPS.contains(&group) => {
+                    let config = args::load()?;
+                    help::group_help(group, &config);
+                }
+                _ => help::main_help(),
+            }
+            Ok(0)
+        }
+        "version" | "-V" | "--version" => {
+            println!("{}", env!("CARGO_PKG_VERSION"));
+            Ok(0)
+        }
+        "setup" | "install" => {
+            setup::setup(&setup::SetupOptions {
+                image: flag_value(rest, "--image"),
+                port: flag_value(rest, "--port").and_then(|value| value.parse().ok()),
+            })?;
+            Ok(0)
+        }
+        "update" | "upgrade" => {
+            setup::update()?;
+            Ok(0)
+        }
+        "unsetup" | "uninstall" => {
+            setup::unsetup(rest.iter().any(|arg| arg == "--purge"))?;
+            Ok(0)
+        }
+        "ui" | "web" => {
+            setup::ui(rest.iter().any(|arg| arg == "--open"))?;
+            Ok(0)
+        }
+        "deps" | "dependencies" => {
+            let config = Config::load();
+            deps::run(&Api::new(&config.api_url), rest, opts)
+        }
+        "jobs" => {
+            let config = Config::load();
+            jobs::run(&Api::new(&config.api_url), rest, opts)
+        }
+        "schema" => {
+            let config = Config::load();
+            info::schema(&Api::new(&config.api_url), rest.first().map(String::as_str))
+        }
+        "info" => {
+            let config = Config::load();
+            info::info(&Api::new(&config.api_url), opts)
+        }
+        "devices" => {
+            let config = Config::load();
+            info::devices(&Api::new(&config.api_url), opts)
+        }
+        "tools" | "list" => {
+            let config = Config::load();
+            info::tools(&Api::new(&config.api_url), opts)
+        }
+        group if commands::GROUPS.contains(&group) => {
+            let config = Config::load();
+            run::generate(&Api::new(&config.api_url), group, rest, opts)
+        }
+        other => bail!("unknown command: {other} (use `aigametools help`)"),
+    }
+}
+
+fn restore_sigpipe() {
+    #[cfg(unix)]
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
+fn main() {
+    restore_sigpipe();
+    let mut argv: Vec<String> = std::env::args().skip(1).collect();
+    let opts = take_globals(&mut argv);
+    let code = match dispatch(&argv, &opts) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("error: {error:#}");
+            1
+        }
+    };
+    std::process::exit(code);
+}

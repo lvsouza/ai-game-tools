@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=SkinTokens Rig
-Comment=Auto-rig 3D meshes into skeleton + skin weights (TokenRig, AMD ROCm)
-Exec=skintokensrig
-Icon=skintokensrig
-Terminal=true
-Categories=Graphics;3DGraphics;

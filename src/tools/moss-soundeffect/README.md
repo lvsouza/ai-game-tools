@@ -1,5 +1,12 @@
 # MOSS-SoundEffect v2.0 — AppImage/CLI + Docker (AMD ROCm gfx1102)
 
+> **Note:** this tool is installed and executed by the aigametools
+> container (`aigametools deps install <tool>`). The standalone AppImage build
+> (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
+> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
+> docs and patches used by the container recipes.
+
+
 Text-to-sound-effect running locally, optimized for the **Radeon RX 7600 (8 GB)**,
 in two formats:
 
@@ -72,12 +79,12 @@ The canonical documentation (in English) lives in `docs/` and is bundled into th
 
 ### Building the AppImage
 ```bash
-./build-appimage.sh                 # builds the runtime in Docker (appimage/Dockerfile.build)
+./build-appimage.sh                 # builds the runtime in Docker (runtime/Dockerfile.build)
 # or reuse an already-built prefix:
 ENV_PREFIX=/caminho/prefix SRC_DIR=/caminho/src MODELS_OUT=/caminho/models \
   ./build-appimage.sh --no-docker
 ```
-Output: `MossSFX-x86_64.AppImage` (~12 GB; installation ~19 GB). Structure: `appimage/` (Dockerfile.build, build-env.sh,
+Output: `MossSFX-x86_64.AppImage` (~12 GB; installation ~19 GB). Structure: `runtime/` (Dockerfile.build, build-env.sh,
 fetch-models.sh, AppRun, launcher, desktop) and `docs/` (manual, schema, prompts).
 
 AppImage requirements: Linux x86_64, `/dev/kfd` + `/dev/dri`, ~32 GB of disk
@@ -183,10 +190,10 @@ Needs ~9 GB of free RAM.
 | File | Purpose |
 |---|---|
 | `build-appimage.sh` | Build of `MossSFX-x86_64.AppImage` (Docker → prefix → weights → AppDir) |
-| `appimage/Dockerfile.build` | Relocatable runtime (Python 3.12 + PyTorch ROCm gfx1102 + deps) |
-| `appimage/mosssfx` | Launcher/CLI (`--install`, `generate`, `--serve`, `models`, `info`) |
-| `appimage/fetch-models.sh` | Assembles the embedded weights (flat, offline) |
-| `appimage/AppRun` | AppImage entrypoint (bootstrap/install) |
+| `runtime/Dockerfile.build` | Relocatable runtime (Python 3.12 + PyTorch ROCm gfx1102 + deps) |
+| `runtime/mosssfx` | Launcher/CLI (`--install`, `generate`, `--serve`, `models`, `info`) |
+| `runtime/fetch-models.sh` | Assembles the embedded weights (flat, offline) |
+| `runtime/AppRun` | AppImage entrypoint (bootstrap/install) |
 | `docs/` | Manual (English), JSON schema and prompt library |
 | `AGENTS.md` | Short guide for agents working in the repository |
 | `Dockerfile` | Python 3.12 + PyTorch ROCm gfx1102 + MOSS-SoundEffect |

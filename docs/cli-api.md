@@ -1,0 +1,159 @@
+# CLI API
+
+HTTP contract between the `aigametools` CLI (Rust, in the AppImage) and the
+container server (`src/ui/server.py`). The web UI uses the same API.
+
+- Base URL: `http://127.0.0.1:7860` (port from `~/.aigametools/.env`,
+  overridable with `AIGAMETOOLS_API_URL`).
+- No authentication: the service is bound to loopback only.
+- JSON bodies and responses, except uploads/downloads and the job stream.
+- Errors are `{"ok": false, "error": "message"}` with a 4xx/5xx status.
+
+## Version
+
+### `GET /api/cli/meta`
+
+```json
+{
+  "api_version": 1,
+  "mode": "container",
+  "tools_version": "1.0.0",
+  "workspace": "/data/workspace",
+  "outputs": "/data/workspace/.aigametools/outputs",
+  "uploads": "/data/workspace/.aigametools/uploads",
+  "data_dir": "/data/state"
+}
+```
+
+The client refuses to run when `api_version` is newer than it understands and
+asks the user to run `aigametools update`.
+
+## Health and contract
+
+### `GET /api/health`
+
+Container information: version, mode, workspace, uploads/outputs, data and
+runtimes directories, disk usage, GPU device (`gpu`, `vendor`, `arch`, `kfd`,
+`dri`, `nvidia`) and a dependency summary.
+
+### `GET /api/tools`
+
+The whole `tools.json` contract (`version`, `categories`, `types`, `tools`).
+Each tool declares `fields` (name, type, `arg`, positional, required), `output`,
+`artifacts` and `exec` (engine used by the server).
+
+## Files
+
+### `POST /api/upload`
+
+Raw body with `X-Filename: <percent-encoded name>`.
+
+```json
+{"path": "/data/workspace/.aigametools/uploads/<sha>-name.ext", "name": "name.ext", "size": 123}
+```
+
+Content is deduplicated by hash. The returned `path` is what a `file` field of a
+job expects.
+
+### `GET /api/jobs/{id}/files/{name}`
+
+Downloads a published artifact. `?download=1` adds an attachment header.
+
+### `GET /api/jobs/{id}/inputs/{field}`
+
+Returns the input file used by a job (for `file` fields).
+
+## Jobs
+
+### `POST /api/jobs`
+
+```json
+{"tool": "image.create", "values": {"prompt": "a fox"}, "advanced": "--hires"}
+```
+
+`values` follows the tool fields in `tools.json`. `advanced` is a string of
+extra engine flags appended to the last command. Returns the job snapshot
+(status `queued`).
+
+### `GET /api/jobs`
+
+`?limit=N&offset=N&terminal=1` - paginated summaries, newest first
+(`{"jobs": [...], "total": N}`).
+
+### `GET /api/jobs/{id}?since=N`
+
+Job snapshot: `id`, `tool`, `title`, `status`, `queue_position`, `error`,
+`artifacts`, `log` (entries with `n >= since`), `log_version`, `output`.
+
+Statuses: `queued`, `running`, `done`, `error`, `canceled`, `interrupted`.
+
+### `GET /api/jobs/{id}/stream?since=N`
+
+Newline-delimited JSON stream that ends when the job reaches a terminal state:
+
+```
+{"type":"snapshot","id":"...","tool":"image.create","title":"...","status":"queued","queue_position":1}
+{"type":"log","n":0,"stream":"stdout","text":"loading model"}
+{"type":"done","id":"...","status":"done","returncode":0,"error":null,"artifacts":[...]}
+```
+
+The client prints `log` lines, and on `done` downloads the artifacts.
+
+### `POST /api/jobs/{id}/cancel`
+
+Requests cancellation (running jobs are terminated; queued jobs are canceled).
+
+### `DELETE /api/jobs/{id}?delete_files=1`
+
+Removes the job record. With `delete_files=1` (default) it also deletes the job
+directory and artifacts inside the container workspace/outputs - never files the
+user downloaded outside the container.
+
+## Dependencies
+
+### `GET /api/dependencies?since=N`
+
+Status of every runtime/model package (`tools[]` with `status`, `parts`,
+`installed_size`, `total_size`), the `active` install/remove operation (with new
+`logs` since `N`), the `queue` and recent `history`.
+
+### `POST /api/dependencies/{tool}/install`
+
+```json
+{"parts": "runtime,models", "token": "optional HF token"}
+```
+
+Starts (or queues) an installation and returns the dependency status payload.
+
+### `POST /api/dependencies/{tool}/remove`
+
+`{"parts": "all", "purge": false}`
+
+### `POST /api/dependencies/{tool}/{cancel|pause|resume}`
+
+Controls the operation of that tool.
+
+## End-to-end example
+
+```bash
+PORT=7860
+BASE=http://127.0.0.1:$PORT
+
+# 1. upload an input image
+PATH_IN=$(curl -sS -X POST --data-binary @photo.png \
+  -H 'X-Filename: photo.png' "$BASE/api/upload" | python3 -c 'import json,sys;print(json.load(sys.stdin)["path"])')
+
+# 2. create the job
+JOB=$(curl -sS -X POST "$BASE/api/jobs" -H 'Content-Type: application/json' \
+  -d "{\"tool\":\"model3d.create\",\"values\":{\"image\":\"$PATH_IN\"}}" \
+  | python3 -c 'import json,sys;print(json.load(sys.stdin)["id"])')
+
+# 3. follow it
+curl -sS -N "$BASE/api/jobs/$JOB/stream"
+
+# 4. download the artifacts listed in the final "done" event
+curl -sS -O -J "$BASE/api/jobs/$JOB/files/<artifact-name>"
+```
+
+The Rust CLI does exactly this, mapping command flags to `values` with
+`tools.json` and writing the downloaded artifacts to `-o`.

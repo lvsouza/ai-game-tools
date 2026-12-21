@@ -62,7 +62,7 @@ derived from the prompt/input, with fallback to the label).
   internal scroll inside the form (e.g. accordion body).
 - **Generate button fixed at the footer** (`.config-foot`), rendered by
   `ConfigPanel` — tools **do not** render their own button.
-- Fields come from `src/ui/tools.json` (`fields`), grouped by
+- Fields come from `src/lib/tools.json` (`fields`), grouped by
   `group: "primary" | "advanced"`. Advanced ones go in the `AdvancedSettings`
   accordion — **no counters/statistics** and **no "extra arguments (CLI)"
   field**: the UI is 100% form-oriented, the CLI 100% CLI-oriented. Every useful
@@ -87,9 +87,9 @@ derived from the prompt/input, with fallback to the label).
   Attaching an asset that already exists reuses the original file through
   `POST /api/assets/attach` (`{job_id, artifact}` or `{job_id, field}`)
   instead of copying it into `uploads/` again.
-- The CLI help is **generated from tools.json** (script
-  `.build-aigametools/gen-helps.py`): every field change must regenerate
-  `aigametools help <group>` to keep the form↔CLI correspondence 1:1.
+- The CLI help is **generated from tools.json** by the Rust client
+  (`src/cli/src/help.rs`): every field change is reflected automatically in
+  `aigametools help <group>`, keeping the form↔CLI correspondence 1:1.
 
 ## Integration between tools (chains)
 
@@ -332,7 +332,7 @@ Mandatory rules:
 
 E.g. a new video tool, or a client-side capability like Animation:
 
-1. **`src/ui/tools.json`**: register the tool (id, command, fields with
+1. **`src/lib/tools.json`**: register the tool (id, command, fields with
    `group`, `required`, `accept`, `ui.icon`, `ui.tagline`). Don't version
    weights; input fields with the correct `accept`.
 2. **`tools/<Tool>Tool.tsx`**: component with only the **configuration content**

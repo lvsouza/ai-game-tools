@@ -10,7 +10,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const backend = process.env.VITE_BACKEND_URL ?? "http://127.0.0.1:7860";
 
 // Build output goes to src/ui/dist so the Python server serves the compiled
-// SPA; the AppImage packages ui/ as server.py + tools.json + dist only.
+// SPA from the container image.
 export default defineConfig({
   plugins: [react()],
   build: {

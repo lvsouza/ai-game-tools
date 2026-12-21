@@ -1,5 +1,12 @@
 # Flux Image (FLUX.2 Klein 4B)
 
+> **Note:** this tool is installed and executed by the aigametools
+> container (`aigametools deps install <tool>`). The standalone AppImage build
+> (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
+> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
+> docs and patches used by the container recipes.
+
+
 Offline image generation and editing with [FLUX.2 \[klein\] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B),
 packaged as a portable **AppImage** with a `fluximage` CLI.
 
@@ -52,7 +59,7 @@ If FUSE is unavailable (only relevant while executing the AppImage):
 ## Build (Docker is allowed here)
 
 Docker is used only to compile `sd-cli` (Vulkan). The resulting AppImage is
-self-contained. On a machine that already has `.build-appimage/sd-cli` (or a
+self-contained. On a machine that already has `.build-runtime/sd-cli` (or a
 prebuilt binary via `SDCLI_BIN`), Docker is skipped.
 
 Requirements: `bash`, `tar`, `curl` or `wget`, `sha256sum`; plus Docker (first

@@ -8,7 +8,6 @@ tools (and therefore no two models) run at the same time.
 from __future__ import annotations
 
 import argparse
-import calendar
 import contextlib
 import fcntl
 import fnmatch
@@ -34,6 +33,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+_LIB_DIR = os.environ.get("AIGAMETOOLS_LIB_DIR") or os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
+)
+if _LIB_DIR not in sys.path:
+    sys.path.insert(0, _LIB_DIR)
+
+from adapters import argv_prefix as adapter_argv_prefix  # noqa: E402
+from runtime import ToolRuntime  # noqa: E402
+
+API_VERSION = 1
 MAX_UPLOAD = 512 * 1024 * 1024
 MAX_LOG_LINES = 6000
 MAX_JSON_BODY = 1 * 1024 * 1024
@@ -271,69 +280,6 @@ def flatten_rel(rel: str) -> str:
     return SAFE_NAME_RE.sub("-", flat).strip("-") or "file"
 
 
-CLI_ACTION_TOKENS = {
-    "generate", "gen", "create", "cleanup", "clean", "lod", "levels",
-    "retarget", "anim", "animation", "rig", "speak", "music", "effect",
-    "shape", "texture", "background", "edit", "cover", "repaint",
-}
-
-
-def _coerce_cli_value(field: dict[str, Any], raw: str) -> Any:
-    kind = field.get("type")
-    if kind in ("number", "integer"):
-        try:
-            return int(raw) if kind == "integer" else float(raw)
-        except ValueError:
-            return raw
-    return raw
-
-
-def values_from_cli_command(tool_cfg: dict[str, Any], command: list[str]) -> dict[str, Any]:
-    """Rebuild `values` for legacy CLI jobs from the saved command."""
-    fields = list(tool_cfg.get("fields") or [])
-    by_flag = {str(field.get("arg")): field for field in fields if field.get("arg")}
-    output_cfg = tool_cfg.get("output") or {}
-    output_flags = {str(output_cfg.get("arg") or "-o"), "--output", "--output-file"}
-    tokens = [str(item) for item in command]
-    if tokens:
-        tokens = tokens[1:]
-    while tokens and not tokens[0].startswith("-") and tokens[0] in CLI_ACTION_TOKENS:
-        tokens = tokens[1:]
-    values: dict[str, Any] = {}
-    positional: list[str] = []
-    index = 0
-    while index < len(tokens):
-        token = tokens[index]
-        if token == "--":
-            positional.extend(tokens[index + 1 :])
-            break
-        if token.startswith("-"):
-            flag, sep, inline = token.partition("=")
-            field = by_flag.get(flag)
-            if field is not None:
-                name = str(field.get("name"))
-                if field.get("type") == "checkbox":
-                    values[name] = True
-                elif sep:
-                    values[name] = _coerce_cli_value(field, inline)
-                elif index + 1 < len(tokens):
-                    index += 1
-                    values[name] = _coerce_cli_value(field, tokens[index])
-            elif flag in output_flags:
-                if not sep and index + 1 < len(tokens):
-                    index += 1
-            elif not sep and index + 1 < len(tokens) and not tokens[index + 1].startswith("-"):
-                index += 1
-            index += 1
-            continue
-        positional.append(token)
-        index += 1
-    positional_fields = [field for field in fields if field.get("positional")]
-    for field, raw in zip(positional_fields, positional):
-        values[str(field.get("name"))] = _coerce_cli_value(field, raw)
-    return values
-
-
 def prepare_workspace(path: str | None) -> tuple[str, str, str]:
     workspace = os.path.abspath(os.path.expanduser(path or os.getcwd()))
     if not os.path.isdir(workspace):
@@ -359,8 +305,13 @@ def prepare_workspace(path: str | None) -> tuple[str, str, str]:
     return workspace, uploads, outputs
 
 
-def load_tools(ui_dir: str) -> dict[str, Any]:
-    path = os.path.join(ui_dir, "tools.json")
+def lib_dir_for(ui_dir: str) -> str:
+    """Directory holding the shared contract (tools.json), beside ui/ in the tree."""
+    return _LIB_DIR
+
+
+def load_tools(lib_dir: str) -> dict[str, Any]:
+    path = os.path.join(lib_dir, "tools.json")
     with open(path, encoding="utf-8") as handle:
         return json.load(handle)
 
@@ -370,21 +321,25 @@ class JobManager:
         self,
         data_dir: str,
         ui_dir: str,
-        cli_path: str | None = None,
         mock: bool = False,
         workspace_dir: str | None = None,
     ) -> None:
         self.data_dir = os.path.abspath(data_dir)
         self.ui_dir = os.path.abspath(ui_dir)
-        self.cli_path = cli_path or os.path.abspath(os.path.join(self.ui_dir, "..", "cli", "aigametools"))
+        self.lib_dir = lib_dir_for(self.ui_dir)
+        self.runtime = ToolRuntime(
+            data_dir=self.data_dir,
+            tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+            runtimes_dir=os.environ.get("AIGAMETOOLS_RUNTIMES_DIR"),
+            home_dir=os.environ.get("AIGAMETOOLS_HOME"),
+            bundle=os.environ.get("AIGAMETOOLS_BUNDLE"),
+            python=os.environ.get("AIGAMETOOLS_UI_PYTHON"),
+        )
         self.mock = mock
         self.mode = os.environ.get("AIGAMETOOLS_MODE", "")
         self.embedded = os.environ.get("AIGAMETOOLS_EMBEDDED", "").strip() == "1"
-        self.fetch_on_job = (
-            os.environ.get("AIGAMETOOLS_FETCH_ON_JOB", "1" if self.mode == "container" else "0") == "1"
-        )
         self.mock_tool = os.path.join(self.ui_dir, "mock_tool.py")
-        self.config = load_tools(self.ui_dir)
+        self.config = load_tools(self.lib_dir)
         self.tools: dict[str, dict[str, Any]] = self.config.get("tools", {})
         self.workspace_dir, self.uploads_dir, self.outputs_dir = prepare_workspace(
             workspace_dir or os.environ.get("AIGAMETOOLS_WORKSPACE")
@@ -401,13 +356,13 @@ class JobManager:
         self.ui_state = self._load_ui_state()
 
         self.lock = threading.RLock()
+        self.condition = threading.Condition(self.lock)
         self.upload_lock = threading.Lock()
         self.jobs: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
         self.work: queue.Queue[str | None] = queue.Queue()
         self.current_id: str | None = None
         self.current_proc: subprocess.Popen[str] | None = None
-        self._adopted: set[str] = set()
         self._load_history()
         self._load_history_new()
         self._write_heartbeat()
@@ -583,10 +538,10 @@ class JobManager:
             # process died with the server; there is no way to resume
             meta["status"] = "interrupted"
             meta["updated"] = now_iso()
-        elif meta.get("status") == "queued" and meta.get("origin") != "cli":
+        elif meta.get("status") == "queued":
+            # nothing survives in this process to run an old queued job
             meta["status"] = "interrupted"
             meta["updated"] = now_iso()
-        # queued CLI jobs stay adoptable (command/env are in the meta)
         meta.setdefault("log", [])
         meta.setdefault("log_version", 0)
         meta.setdefault("log_start", 0)
@@ -600,19 +555,7 @@ class JobManager:
         job_dir = os.path.abspath(job_dir)
         meta["job_dir"] = job_dir
         tool_id = str(meta.get("tool") or "")
-        if meta.get("origin") == "cli" and not meta.get("values"):
-            command = meta.get("command") or []
-            tool_cfg = self.tools.get(tool_id, {})
-            if tool_cfg and isinstance(command, list) and command:
-                parsed = values_from_cli_command(tool_cfg, [str(item) for item in command])
-                if parsed:
-                    meta["values"] = parsed
-        if meta.get("origin") == "cli" and (
-            not meta.get("title")
-            or str(meta.get("title") or "").strip().lower() in CLI_ACTION_TOKENS
-        ):
-            meta["title"] = self._derive_job_title(tool_id, meta.get("values") or {})
-        elif not meta.get("title"):
+        if not meta.get("title"):
             meta["title"] = self._derive_job_title(
                 tool_id, meta.get("values") or {}
             )
@@ -654,10 +597,6 @@ class JobManager:
                 continue
             self.jobs[meta["id"]] = meta
             self.order.append(meta["id"])
-            if meta.get("origin") == "cli" and meta.get("status") == "queued":
-                if meta["id"] not in self._adopted:
-                    self._adopted.add(meta["id"])
-                    self.work.put(meta["id"])
 
     def _load_history(self) -> None:
         metas: list[tuple[float, dict[str, Any]]] = []
@@ -1163,14 +1102,15 @@ class JobManager:
         values: dict[str, Any],
         advanced: str,
         job_dir: str,
-    ) -> tuple[list[list[str]], str]:
+    ) -> tuple[list[list[str]], str, list[str]]:
         fields: list[dict[str, Any]] = list(tool_cfg.get("fields") or [])
         by_name = {field["name"]: field for field in fields}
         steps = tool_cfg.get("pipeline")
         if not steps:
-            steps = [{"command": tool_cfg.get("command", [])}]
+            steps = [{"command": tool_cfg.get("command", []), "exec": tool_cfg.get("exec")}]
 
         commands: list[list[str]] = []
+        exec_tools: list[str] = []
         for step in steps:
             when = step.get("when")
             if when:
@@ -1195,7 +1135,12 @@ class JobManager:
                 if names is not None
                 else fields
             )
-            cmd = [self.cli_path] + [str(part) for part in (step.get("command") or [])]
+            exec_spec = step.get("exec") or {}
+            exec_tool = str(exec_spec.get("tool") or "")
+            if not exec_tool:
+                raise ValueError("tool step has no exec mapping")
+            cmd = adapter_argv_prefix(self.runtime, exec_tool, exec_spec)
+            exec_tools.append(exec_tool)
             job_arg = step.get("job_arg", tool_cfg.get("job_arg"))
             if job_arg:
                 cmd.extend([str(job_arg), job_dir])
@@ -1253,7 +1198,7 @@ class JobManager:
             else:
                 commands[-1].append(output_cfg.get("arg") or "-o")
                 commands[-1].append(output_path)
-        return commands, output_path
+        return commands, output_path, exec_tools
 
     def _build_command(
         self,
@@ -1263,7 +1208,7 @@ class JobManager:
         job_dir: str,
     ) -> tuple[list[str], str]:
         """Compatibility: returns the first command of a tool."""
-        commands, output = self._build_commands(tool_cfg, values, advanced, job_dir)
+        commands, output, _exec_tools = self._build_commands(tool_cfg, values, advanced, job_dir)
         return (commands[0] if commands else []), output
 
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -1282,7 +1227,9 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         job_dir = os.path.join(self.jobs_dir, job_id)
         os.makedirs(job_dir, exist_ok=True)
-        commands, output_path = self._build_commands(tool_cfg, values, advanced, job_dir)
+        commands, output_path, exec_tools = self._build_commands(
+            tool_cfg, values, advanced, job_dir
+        )
 
         stage = str(tool_cfg.get("stage") or "")
         source_id = str(values.get("source_job") or values.get("reference_job") or "")
@@ -1312,6 +1259,7 @@ class JobManager:
             "advanced": advanced,
             "command": commands[0] if commands else [],
             "commands": commands,
+            "exec_tools": exec_tools,
             "output": output_path,
             "job_dir": job_dir,
             "workspace": self.workspace_dir,
@@ -1327,6 +1275,7 @@ class JobManager:
             self.jobs[job_id] = job
             self.order.append(job_id)
             self._save_meta(job)
+            self.condition.notify_all()
         self.work.put(job_id)
         return self.snapshot(job_id) or {}
 
@@ -1341,6 +1290,7 @@ class JobManager:
                 job["updated"] = now_iso()
                 job["finished"] = job["updated"]
                 self._save_meta(job)
+                self.condition.notify_all()
                 return self.snapshot(job_id)
             if job.get("status") == "running":
                 job["cancel_requested"] = True
@@ -1415,7 +1365,6 @@ class JobManager:
                         pass
             self.jobs.pop(job_id, None)
             self.order = [item for item in self.order if item != job_id]
-            self._adopted.discard(job_id)
             favorites = self.ui_state.setdefault("favorites", {})
             if job_id in favorites:
                 favorites.pop(job_id, None)
@@ -1449,6 +1398,7 @@ class JobManager:
             n = job.get("log_version", 0)
             job.setdefault("log", []).append({"n": n, "stream": stream, "text": text})
             job["log_version"] = n + 1
+            self.condition.notify_all()
             if len(job["log"]) > MAX_LOG_LINES:
                 drop = len(job["log"]) - MAX_LOG_LINES
                 del job["log"][:drop]
@@ -1470,20 +1420,14 @@ class JobManager:
                 pass
 
     def _job_cwd(self, job: dict[str, Any]) -> str:
-        if job.get("origin") == "cli":
-            workspace = str(job.get("workspace") or "")
-            if workspace and os.path.isdir(workspace):
-                return workspace
         return str(job["job_dir"])
 
     def _resolve_job_output(self, job: dict[str, Any]) -> str:
         output = str(job.get("output") or "")
         if not output:
             return ""
-        if not os.path.isabs(output) and job.get("origin") == "cli":
-            workspace = str(job.get("workspace") or "")
-            if workspace:
-                return os.path.abspath(os.path.join(workspace, output))
+        if not os.path.isabs(output):
+            output = os.path.join(str(job.get("job_dir") or ""), output)
         return os.path.abspath(output)
 
     def _run_process(
@@ -1583,10 +1527,10 @@ class JobManager:
         return candidate
 
     def _naming_module(self) -> Any | None:
-        return load_naming_module(os.path.dirname(self.cli_path), self.ui_dir)
+        return load_naming_module(self.lib_dir, self.ui_dir)
 
     def _prompt_ai_module(self) -> Any | None:
-        return load_prompt_ai_module(os.path.dirname(self.cli_path), self.ui_dir)
+        return load_prompt_ai_module(self.lib_dir, self.ui_dir)
 
     def prompt_translate(self, payload: dict[str, Any]) -> dict[str, Any]:
         module = self._prompt_ai_module()
@@ -1622,6 +1566,11 @@ class JobManager:
         if field_cfg is None or field_cfg.get("type") != "textarea":
             raise module.PromptAIError(tr("Field does not accept prompt improvement"), 400)
         deps = getattr(self, "dependencies", None)
+        native_command: list[str] | None = None
+        native_env: dict[str, str] | None = None
+        if self.runtime.installed("acestepmusic"):
+            native_command = [self.runtime.binary("acestepmusic"), "format-input"]
+            native_env = self.runtime.env_for("acestepmusic")
         with self.prompt_lock:
             text, provider = module.improve_prompt(
                 payload.get("text"),
@@ -1630,7 +1579,8 @@ class JobManager:
                 data_dir=self.data_dir,
                 runtimes_dir=getattr(deps, "runtimes_dir", None),
                 tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
-                cli_path=self.cli_path,
+                native_command=native_command,
+                native_env=native_env,
                 tool_label=str(tool.get("label") or tool_id),
             )
         return {"ok": True, "text": text, "provider": provider}
@@ -1850,12 +1800,14 @@ class JobManager:
         )
         if not model or not os.path.isfile(str(model.get("path") or "")):
             return
-        if not os.path.exists(self.cli_path):
+        if not self.runtime.installed("trellis2model"):
+            return
+        binary = self.runtime.binary("trellis2model")
+        if not os.path.exists(binary):
             return
         thumb = os.path.join(job["job_dir"], "thumbnail.png")
         cmd = [
-            self.cli_path,
-            "model3d",
+            binary,
             "preview",
             str(model["path"]),
             "-o",
@@ -1868,6 +1820,7 @@ class JobManager:
             proc = subprocess.run(
                 cmd,
                 cwd=job["job_dir"],
+                env=self.runtime.env_for("trellis2model"),
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=180,
@@ -1893,7 +1846,7 @@ class JobManager:
         return None
 
     def _queue_lock(self) -> "contextlib.AbstractContextManager[None]":
-        """Exclusive execution lock (shared by the CLI and the server)."""
+        """Exclusive execution lock for the serialized generation queue."""
         path = os.path.join(self.data_dir, "queue.lock")
         handle = open(path, "w")
 
@@ -1909,49 +1862,6 @@ class JobManager:
                 handle.close()
 
         return _ctx()
-
-    def _collect_cli_output(self, job: dict[str, Any]) -> None:
-        """Job originated in the CLI (adopted): the user's `-o` lies outside the
-        job_dir — copy the result (and neighboring auxiliaries matching the
-        tools.json globs) into job_dir before publishing."""
-        output = self._resolve_job_output(job)
-        job_dir = os.path.abspath(job["job_dir"])
-        out_dir = os.path.dirname(output) if output else ""
-        if not out_dir or not os.path.isdir(out_dir):
-            return
-        if os.path.abspath(out_dir) == job_dir:
-            return
-        output_abs = os.path.abspath(output) if output else ""
-        if output_abs and os.path.isfile(output_abs):
-            try:
-                shutil.copy2(output_abs, os.path.join(job_dir, os.path.basename(output_abs)))
-            except OSError as exc:
-                print(f"aigametools: failed to copy CLI output: {exc}", file=sys.stderr, flush=True)
-        tool_cfg = self.tools.get(str(job.get("tool") or ""), {})
-        patterns = [str(spec.get("glob") or "") for spec in (tool_cfg.get("artifacts") or []) if spec.get("glob")]
-        if not patterns:
-            return
-        # auxiliaries only if created during the job (avoids publishing old files
-        # that happen to sit in the user's -o directory)
-        started = job.get("started")
-        start_epoch = 0.0
-        if started:
-            try:
-                start_epoch = calendar.timegm(time.strptime(started, "%Y-%m-%dT%H:%M:%SZ"))
-            except ValueError:
-                start_epoch = 0.0
-        for name in os.listdir(out_dir):
-            path = os.path.join(out_dir, name)
-            if not os.path.isfile(path) or os.path.abspath(path) == output_abs:
-                continue
-            if not any(fnmatch.fnmatch(name, pattern) for pattern in patterns):
-                continue
-            if start_epoch and os.path.getmtime(path) < start_epoch - 5:
-                continue
-            try:
-                shutil.copy2(path, os.path.join(job_dir, name))
-            except OSError:
-                pass
 
     def input_file(self, job_id: str, field_name: str) -> tuple[str, str] | None:
         with self.lock:
@@ -1974,13 +1884,10 @@ class JobManager:
             if not isinstance(raw, str) or not raw.strip():
                 return None
             path = str(raw)
-            origin = str(job.get("origin") or "ui")
-            workspace = job.get("workspace")
             if not os.path.isabs(path):
-                base = str(workspace) if origin == "cli" and workspace else str(job.get("job_dir") or "")
-                path = os.path.join(base, path)
+                path = os.path.join(str(job.get("job_dir") or ""), path)
             path = os.path.abspath(path)
-            if not self._is_input_path(path) and origin != "cli":
+            if not self._is_input_path(path):
                 return None
             if not os.path.isfile(path):
                 return None
@@ -2143,36 +2050,25 @@ class JobManager:
             self._save_meta(job)
             tool_cfg = self.tools.get(job["tool"], {})
 
-        env = os.environ.copy()
-        env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
-        env.setdefault("PYTHONUNBUFFERED", "1")
-        env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
-        env["AIGAMETOOLS_CLI"] = self.cli_path
-        env["AIGAMETOOLS_JOB_ID"] = job_id
-        # UI jobs are already recorded by the server: never let the CLI record them again
-        env["AIGAMETOOLS_RECORD_JOBS"] = "0"
-
         if self.mock:
+            env = os.environ.copy()
             commands = [[sys.executable, self.mock_tool, job["tool"], job["job_dir"]]]
             env["MOCK_SPEC"] = json.dumps(
                 {"tool": job["tool"], "values": job.get("values", {}), "advanced": job.get("advanced", "")},
                 ensure_ascii=False,
             )
         else:
+            env = self.runtime.env_for_tools(list(job.get("exec_tools") or []))
             commands = [
                 [str(part) for part in command]
                 for command in (job.get("commands") or [job.get("command", [])])
             ]
-            if job.get("origin") == "cli":
-                # replay the setup_env exports recorded by the CLI
-                for key, value in (job.get("cli_env") or {}).items():
-                    env[key] = str(value)
+        env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+        env.setdefault("PYTHONUNBUFFERED", "1")
+        env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
+        env["AIGAMETOOLS_JOB_ID"] = job_id
 
         job_cwd = self._job_cwd(job)
-        if job.get("origin") == "cli":
-            resolved_output = self._resolve_job_output(job)
-            if resolved_output:
-                job["output"] = resolved_output
 
         stdout_path = os.path.join(job["job_dir"], "stdout.log")
         stderr_path = os.path.join(job["job_dir"], "stderr.log")
@@ -2191,15 +2087,6 @@ class JobManager:
             err = self.dependencies.missing_runtime_error(job["tool"])
             rc = rc or 1
             self._append_log(job, "stderr", err)
-
-        # Container mode: download missing weights before running the tool.
-        if not self.mock and self.fetch_on_job and err is None:
-            fetch_tool = self._fetch_tool_for(job["tool"])
-            if fetch_tool and os.path.exists(self.cli_path):
-                self._append_log(job, "stdout", f"checking weights for {fetch_tool}...")
-                rc, err = self._run_process(job, [self.cli_path, "fetch", fetch_tool], env, label="fetch")
-                if job.get("cancel_requested"):
-                    err = None
 
         if not job.get("cancel_requested") and err is None and rc == 0:
             # mutual exclusion with local CLI runs (flock on the same
@@ -2228,7 +2115,6 @@ class JobManager:
             pass
 
         try:
-            self._collect_cli_output(job)
             planned = self._plan_artifacts(job, tool_cfg)
             asset_names: dict[str, str] = {}
             if rc == 0 and err is None and not job.get("cancel_requested"):
@@ -2264,6 +2150,7 @@ class JobManager:
             job["artifacts"] = artifacts
             self.current_id = None
             self._save_meta(job)
+            self.condition.notify_all()
 
     def stop(self) -> None:
         deps = getattr(self, "dependencies", None)
@@ -2290,7 +2177,7 @@ def load_prompt_ai_module(cli_dir: str, ui_dir: str = "") -> Any | None:
     """Import cli/prompt_ai.py without requiring it on sys.path."""
     candidates = [os.path.join(cli_dir, "prompt_ai.py")]
     if ui_dir:
-        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "cli")), "prompt_ai.py"))
+        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "lib")), "prompt_ai.py"))
         candidates.append(os.path.join(ui_dir, "prompt_ai.py"))
     for path in candidates:
         if not os.path.isfile(path):
@@ -2314,7 +2201,7 @@ def load_naming_module(cli_dir: str, ui_dir: str = "") -> Any | None:
     """Import cli/naming.py without requiring it on sys.path."""
     candidates = [os.path.join(cli_dir, "naming.py")]
     if ui_dir:
-        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "cli")), "naming.py"))
+        candidates.append(os.path.join(os.path.abspath(os.path.join(ui_dir, "..", "lib")), "naming.py"))
         candidates.append(os.path.join(ui_dir, "naming.py"))
     for path in candidates:
         if not os.path.isfile(path):
@@ -2363,31 +2250,37 @@ class DependencyManager:
         self.mode = manager.mode or "container"
         self.embedded = bool(getattr(manager, "embedded", False))
         self.data_dir = manager.data_dir
-        base_cli_dir = os.path.dirname(manager.cli_path)
-        cli_candidates = [
-            base_cli_dir,
-            os.path.abspath(os.path.join(manager.ui_dir, "..", "cli")),
+        installer_candidates = [
+            os.environ.get("AIGAMETOOLS_INSTALLER_DIR") or "",
+            os.path.abspath(os.path.join(manager.lib_dir, "..", "installer")),
+            os.path.abspath(os.path.join(manager.ui_dir, "..", "installer")),
         ]
-        self.cli_dir = next(
-            (path for path in cli_candidates if os.path.isfile(os.path.join(path, "installer.py"))),
-            base_cli_dir,
+        self.installer_dir = next(
+            (
+                path
+                for path in installer_candidates
+                if path and os.path.isfile(os.path.join(path, "installer.py"))
+            ),
+            installer_candidates[1],
         )
+        # Backwards-compatible alias used by other helpers.
+        self.cli_dir = self.installer_dir
         self.runtimes_dir = os.environ.get("AIGAMETOOLS_RUNTIMES_DIR") or os.path.join(
             self.data_dir, "runtimes"
         )
         self.assets_dir = os.environ.get("AIGAMETOOLS_INSTALL_ASSETS") or os.path.join(
-            self.cli_dir, "installers"
+            self.installer_dir, "installers"
         )
         manifest_candidates = [
-            os.path.join(self.cli_dir, "dependencies.json"),
+            os.path.join(self.installer_dir, "dependencies.json"),
             os.path.join(manager.ui_dir, "dependencies.json"),
         ]
         self.manifest_path = next(
             (path for path in manifest_candidates if os.path.isfile(path)),
             manifest_candidates[0],
         )
-        self.installer_path = os.path.join(self.cli_dir, "installer.py")
-        self.recipes_dir = os.path.join(self.cli_dir, "recipes")
+        self.installer_path = os.path.join(self.installer_dir, "installer.py")
+        self.recipes_dir = os.path.join(self.installer_dir, "recipes")
         self.log_dir = os.path.join(self.data_dir, "setup", "logs")
         self.cancel_file = os.path.join(self.data_dir, "setup", "cancel")
         self.state_path = os.path.join(self.data_dir, "setup", "state.json")
@@ -2652,11 +2545,6 @@ class DependencyManager:
         for key in ("runtime", "models"):
             part = cfg.get(key)
             if not isinstance(part, dict):
-                continue
-            # With AIGAMETOOLS_FETCH_ON_JOB=1 the legacy fetch still downloads weights
-            # automatically; the slim container default is to require the explicit
-            # choice on the settings screen.
-            if key == "models" and self.manager.fetch_on_job:
                 continue
             target = module.resolve_part_target(
                 Path(self.data_dir), Path(self.runtimes_dir), part
@@ -3380,6 +3268,93 @@ class UIHandler(BaseHTTPRequestHandler):
             raise ValueError(tr("JSON must be an object"))
         return payload
 
+
+    def _cli_meta(self) -> dict[str, Any]:
+        manager = self.manager
+        return {
+            "api_version": API_VERSION,
+            "mode": manager.mode or "container",
+            "tools_version": manager.config.get("version"),
+            "workspace": manager.workspace_dir,
+            "outputs": manager.outputs_dir,
+            "uploads": manager.uploads_dir,
+            "data_dir": manager.data_dir,
+        }
+
+    def _stream_job(self, job_id: str, since: int) -> None:
+        """Stream job updates as NDJSON until a terminal state."""
+        manager = self.manager
+        with manager.condition:
+            if manager.snapshot(job_id) is None:
+                self._send_error_json(tr("Job not found"), 404)
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        cursor = max(0, since)
+        last_status: Any = None
+        last_queue: Any = None
+        try:
+            while True:
+                with manager.condition:
+                    snap = manager.snapshot(job_id, since=cursor)
+                    if snap is None:
+                        break
+                    status = snap.get("status")
+                    queue_position = snap.get("queue_position")
+                    terminal = status in TERMINAL_STATES
+                    events: list[dict[str, Any]] = []
+                    if status != last_status or queue_position != last_queue:
+                        events.append(
+                            {
+                                "type": "snapshot",
+                                "id": job_id,
+                                "tool": snap.get("tool"),
+                                "title": snap.get("title"),
+                                "status": status,
+                                "queue_position": queue_position,
+                            }
+                        )
+                        last_status = status
+                        last_queue = queue_position
+                    for entry in snap.get("log") or []:
+                        events.append(
+                            {
+                                "type": "log",
+                                "n": entry.get("n"),
+                                "stream": entry.get("stream"),
+                                "text": entry.get("text"),
+                            }
+                        )
+                        cursor = max(cursor, int(entry.get("n") or 0) + 1)
+                    if terminal:
+                        events.append(
+                            {
+                                "type": "done",
+                                "id": job_id,
+                                "status": status,
+                                "returncode": snap.get("returncode"),
+                                "error": snap.get("error"),
+                                "title": snap.get("title"),
+                                "artifacts": snap.get("artifacts") or [],
+                            }
+                        )
+                    if not events and not terminal:
+                        manager.condition.wait(timeout=2.0)
+                        continue
+                for event in events:
+                    self.wfile.write(
+                        (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+                    )
+                    self.wfile.flush()
+                if terminal:
+                    break
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
     def do_GET(self) -> None:  # noqa: N802
         set_request_lang(parse_accept_language(self.headers.get("Accept-Language")))
         parsed = urllib.parse.urlparse(self.path)
@@ -3387,10 +3362,10 @@ class UIHandler(BaseHTTPRequestHandler):
         query = urllib.parse.parse_qs(parsed.query)
         try:
             if path == "/tools.json":
-                self._send_file(os.path.join(self.ui_dir, "tools.json"), "application/json; charset=utf-8")
+                self._send_file(os.path.join(self.manager.lib_dir, "tools.json"), "application/json; charset=utf-8")
                 return
             if path == "/tools.pt-BR.json":
-                overlay = os.path.join(self.ui_dir, "tools.pt-BR.json")
+                overlay = os.path.join(self.manager.lib_dir, "tools.pt-BR.json")
                 if os.path.isfile(overlay):
                     self._send_file(overlay, "application/json; charset=utf-8")
                     return
@@ -3426,6 +3401,9 @@ class UIHandler(BaseHTTPRequestHandler):
                             "device": gpu_device_info(),
                         }
                     )
+                    return
+                if path == "/api/cli/meta":
+                    self._send_json(self._cli_meta())
                     return
                 if path == "/api/dependencies":
                     since_raw = query.get("since", [None])[0]
@@ -3499,6 +3477,11 @@ class UIHandler(BaseHTTPRequestHandler):
                         self._send_error_json(tr("Job not found"), 404)
                     else:
                         self._send_json(snapshot)
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/stream", path)
+                if match:
+                    since = int(query.get("since", ["0"])[0] or "0")
+                    self._stream_job(match.group(1), since)
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)/thumbnail", path)
                 if match:
@@ -3749,7 +3732,6 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--ui-dir", default=os.path.dirname(os.path.abspath(__file__)))
     parser.add_argument("--web-dir", default=None, help="compiled frontend directory (default: ui-dir/dist)")
-    parser.add_argument("--cli", default=os.environ.get("AIGAMETOOLS_CLI"))
     args = parser.parse_args(argv)
 
     ui_dir = os.path.abspath(args.ui_dir)
@@ -3763,7 +3745,6 @@ def main(argv: list[str] | None = None) -> int:
         manager = JobManager(
             data_dir=data_dir,
             ui_dir=ui_dir,
-            cli_path=args.cli,
             mock=mock,
             workspace_dir=args.workspace,
         )

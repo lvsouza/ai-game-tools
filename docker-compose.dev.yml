@@ -25,6 +25,7 @@ services:
     environment:
       # same envs as the production Dockerfile
       AIGAMETOOLS_HOME: /opt/aigametools
+      AIGAMETOOLS_LIB_DIR: /opt/aigametools/lib
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
       AIGAMETOOLS_RUNTIMES_DIR: /data/state/runtimes
       AIGAMETOOLS_DATA_DIR: /data/state
@@ -33,7 +34,7 @@ services:
       AIGAMETOOLS_EMBEDDED: "0"
       AIGAMETOOLS_UI_PYTHON: /usr/bin/python3
       AIGAMETOOLS_FETCH_ON_JOB: "0"
-      AIGAMETOOLS_INSTALL_ASSETS: /opt/aigametools/cli/installers
+      AIGAMETOOLS_INSTALL_ASSETS: /opt/aigametools/installer/installers
       # REAL generation: runtimes and weights are downloaded by the UI
       # (Settings → Tools) into the /data/state volume.
       AIGAMETOOLS_UI_MOCK: "0"
@@ -50,8 +51,9 @@ services:
     shm_size: 2g
     volumes:
       - ./src/ui:/opt/aigametools/ui
-      - ./src/cli:/opt/aigametools/cli
-      - ./.build-aigametools/installers:/opt/aigametools/cli/installers:ro
+      - ./src/lib:/opt/aigametools/lib
+      - ./src/installer:/opt/aigametools/installer
+      - ./.build-aigametools/installers:/opt/aigametools/installer/installers:ro
       - ./.dev-workspace:/data/workspace
       - aigametools-dev-state:/data/state
     ports:
