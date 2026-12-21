@@ -405,7 +405,7 @@
   background: var(--bg-elev);
 }
 .rail-footer .rail-extension {
-  margin: 0 7px;
+  margin: 0 auto;
 }
 .rail-empty {
   margin: 0;
@@ -1720,7 +1720,7 @@ img {
 .prompt-actions {
   position: absolute;
   right: 10px;
-  bottom: 6px;
+  bottom: 12px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -4462,7 +4462,7 @@ img {
 }
 .prompt-actions {
   right: 7px;
-  bottom: 4px;
+  bottom: 12px;
 }
 .prompt-action-btn {
   width: 22px;
@@ -5981,8 +5981,6 @@ img {
 .rail-extension {
   margin-top: 10px;
   color: var(--accent-2);
-  border: 1px dashed var(--border-strong);
-  background: var(--accent-soft);
 }
 .rail-extension:hover .rail-icon {
   background: var(--accent-soft);
