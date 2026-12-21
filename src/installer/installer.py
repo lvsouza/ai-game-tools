@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import hashlib
 import json
 import os
 import shutil
@@ -281,21 +282,47 @@ def dependents(manifest: dict[str, Any], tool: str) -> list[str]:
     return result
 
 
+_HELD_LOCKS: dict[str, int] = {}
+_HELD_LOCKS_GUARD = threading.Lock()
+
+
 @contextlib.contextmanager
-def install_lock(data_dir: Path) -> Iterator[None]:
-    data_dir.mkdir(parents=True, exist_ok=True)
-    path = data_dir / "setup.lock"
-    with open(path, "w", encoding="utf-8") as handle:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as exc:
-            raise RuntimeError("a dependency installation is already in progress") from exc
-        try:
+def file_lock(path: Path) -> Iterator[None]:
+    """Exclusive flock, reentrant inside the same process."""
+    key = str(path)
+    with _HELD_LOCKS_GUARD:
+        depth = _HELD_LOCKS.get(key, 0)
+        _HELD_LOCKS[key] = depth + 1
+    handle = None
+    try:
+        if depth == 0:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handle = open(path, "w", encoding="utf-8")
+            fcntl.flock(handle, fcntl.LOCK_EX)
             handle.write(f"{os.getpid()}\n")
             handle.flush()
-            yield
-        finally:
+        yield
+    finally:
+        with _HELD_LOCKS_GUARD:
+            remaining = _HELD_LOCKS.get(key, 1) - 1
+            if remaining > 0:
+                _HELD_LOCKS[key] = remaining
+            else:
+                _HELD_LOCKS.pop(key, None)
+        if handle is not None:
             fcntl.flock(handle, fcntl.LOCK_UN)
+            handle.close()
+
+
+def target_lock(data_dir: Path, target: Path):
+    """Serializes installs/removals that write to the same target directory."""
+    digest = hashlib.sha1(str(target).encode("utf-8")).hexdigest()[:16]
+    return file_lock(Path(data_dir) / "setup" / "locks" / f"target-{digest}.lock")
+
+
+def cache_lock(data_dir: Path):
+    """Serializes shared installer caches (assets, hostdeps, uv...)."""
+    return file_lock(Path(data_dir) / "setup" / "cache.lock")
 
 
 def copy_asset(source: Path, dest: Path) -> None:
@@ -550,6 +577,30 @@ def install_part(
     target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
     if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
         raise RuntimeError(f"destination outside the data dir: {target}")
+    with target_lock(data_dir, target):
+        return _install_part_locked(
+            tool, cfg, part, part_cfg, recipe, target, data_dir, runtimes_dir,
+            assets, common, token, gpu_arch, max_jobs, writer, cancel_file,
+        )
+
+
+def _install_part_locked(
+    tool: str,
+    cfg: dict[str, Any],
+    part: str,
+    part_cfg: dict[str, Any],
+    recipe: Path,
+    target: Path,
+    data_dir: Path,
+    runtimes_dir: Path,
+    assets: Path,
+    common: Path,
+    token: str | None,
+    gpu_arch: str,
+    max_jobs: str,
+    writer: EventWriter,
+    cancel_file: Path | None,
+) -> dict[str, Any]:
     current = part_status(part_cfg, target)
     if current == "installed":
         clear_removed(data_dir, tool, part)
@@ -623,7 +674,8 @@ def install(
             raise RuntimeError(
                 f"{name} requires a token ({tool_cfg.get('token_hint') or 'external token'})"
             )
-        assets, common = prepare_assets(name, tool_cfg, data_dir, assets_dir, source_root)
+        with cache_lock(data_dir):
+            assets, common = prepare_assets(name, tool_cfg, data_dir, assets_dir, source_root)
         results: list[dict[str, Any]] = []
         for part in wanted:
             part_cfg = tool_cfg.get(part)
@@ -642,14 +694,13 @@ def install(
             )
         return results
 
-    with install_lock(data_dir):
-        results: list[dict[str, Any]] = []
-        for dependency in required_tools(manifest, tool):
-            dep_cfg = tool_config(manifest, dependency)
-            dep_parts = requested_parts(dep_cfg, "all")
-            if dep_parts:
-                results.extend(install_one(dependency, dep_parts, skip_installed=True))
-        results.extend(install_one(tool, parts, skip_installed=False))
+    results: list[dict[str, Any]] = []
+    for dependency in required_tools(manifest, tool):
+        dep_cfg = tool_config(manifest, dependency)
+        dep_parts = requested_parts(dep_cfg, "all")
+        if dep_parts:
+            results.extend(install_one(dependency, dep_parts, skip_installed=True))
+    results.extend(install_one(tool, parts, skip_installed=False))
     return {"tool": tool, "parts": results, "status": "installed"}
 
 
@@ -667,14 +718,14 @@ def remove(
     for other in dependents(manifest, tool):
         writer.log(f"warning: {other} requires {tool}; it may stop working after this removal")
     removed = []
-    with install_lock(data_dir):
-        for part in parts:
-            part_cfg = cfg.get(part)
-            if not isinstance(part_cfg, dict):
-                continue
-            target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
-            if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
-                raise RuntimeError(f"refusing to remove outside the data dir: {target}")
+    for part in parts:
+        part_cfg = cfg.get(part)
+        if not isinstance(part_cfg, dict):
+            continue
+        target = resolve_part_target(data_dir, runtimes_dir, part_cfg)
+        if not is_within_lexical(data_dir, target) and not is_within_lexical(runtimes_dir, target):
+            raise RuntimeError(f"refusing to remove outside the data dir: {target}")
+        with target_lock(data_dir, target):
             if target.is_symlink():
                 writer.emit("step", name=f"removing {tool}/{part}: {target}")
                 target.unlink()
@@ -686,7 +737,8 @@ def remove(
                     target.unlink()
             mark_removed(data_dir, tool, part)
             removed.append({"part": part, "target": str(target)})
-        if purge:
+    if purge:
+        with cache_lock(data_dir):
             for extra in (data_dir / "cache" / "installers" / tool, data_dir / "cache" / tool):
                 if extra.is_symlink():
                     extra.unlink()

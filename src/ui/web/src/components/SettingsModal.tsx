@@ -14,17 +14,22 @@ import {
   IconX,
 } from "./icons";
 import type {
-  DependenciesStatus,
   DependencyOperation,
+  DependencyPart,
   DependencyPartStatus,
   DependencyTool,
   HealthInfo,
+  ToolConfig,
+  ToolsConfig,
 } from "../types";
 
 const PART_LABEL: Record<string, string> = {
   runtime: "Runtime",
   models: "Models / data",
 };
+
+const PART_ORDER = ["runtime", "models"] as const;
+type PartKey = (typeof PART_ORDER)[number];
 
 function modeLabel(
   mode: string | undefined,
@@ -67,6 +72,70 @@ function statusIcon(status: DependencyPartStatus | string) {
   return <IconInfo size={14} />;
 }
 
+function isInstalled(part: DependencyPart | undefined): boolean {
+  return Boolean(part && (part.status === "installed" || part.status === "embedded"));
+}
+
+interface RequirementSource {
+  id: string;
+  label: string;
+  description?: string;
+  icon?: string;
+  dependencies: DependencyTool[];
+  utility?: boolean;
+}
+
+/** Invert ui_tools: every UI tool with its direct + transitive dependencies. */
+function buildRequirementSources(
+  config: ToolsConfig | null,
+  dependencies: DependencyTool[],
+  t: (key: string) => string
+): RequirementSource[] {
+  if (!config) return [];
+  const byId = new Map(dependencies.map((dep) => [dep.id, dep]));
+  const expand = (direct: DependencyTool[]): DependencyTool[] => {
+    const result: DependencyTool[] = [];
+    const seen = new Set<string>();
+    const visit = (dep: DependencyTool) => {
+      for (const required of dep.requires || []) {
+        const child = byId.get(required);
+        if (child) visit(child);
+      }
+      if (seen.has(dep.id)) return;
+      seen.add(dep.id);
+      result.push(dep);
+    };
+    direct.forEach(visit);
+    return result;
+  };
+  const sources: RequirementSource[] = [];
+  for (const tool of Object.values(config.tools || {}) as ToolConfig[]) {
+    const direct = dependencies.filter((dep) => (dep.ui_tools || []).includes(tool.id));
+    if (!direct.length) continue;
+    sources.push({
+      id: tool.id,
+      label: tool.label,
+      description: tool.description,
+      icon: tool.ui?.icon,
+      dependencies: expand(direct),
+    });
+  }
+  const localai = byId.get("localai");
+  if (localai) {
+    sources.push({
+      id: "prompts",
+      label: t("Prompt improvement and translation"),
+      description: t(
+        "Local AI runtime and the shared Qwen3-4B used to translate/improve prompts and to name jobs and assets."
+      ),
+      icon: "texture",
+      dependencies: expand([localai]),
+      utility: true,
+    });
+  }
+  return sources;
+}
+
 export function SettingsModal() {
   const {
     config,
@@ -77,10 +146,9 @@ export function SettingsModal() {
     refreshDependencies,
     installDependency,
     removeDependency,
-    cancelDependency,
     cancelOperation,
-    pauseDependency,
-    resumeDependency,
+    pauseOperation,
+    resumeOperation,
     settingsOpen: open,
     settingsTab: tab,
     setSettingsTab: setTab,
@@ -94,18 +162,6 @@ export function SettingsModal() {
   const [healthError, setHealthError] = useState<string | null>(null);
   const [namingAuto, setNamingAuto] = useState(true);
   const [namingBusy, setNamingBusy] = useState(false);
-  const deps = {
-    status: depsStatus,
-    loading: dependenciesLoading,
-    error: dependenciesError,
-    refresh: refreshDependencies,
-    install: installDependency,
-    remove: removeDependency,
-    cancel: cancelDependency,
-    cancelOperation,
-    pause: pauseDependency,
-    resume: resumeDependency,
-  };
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -146,45 +202,45 @@ export function SettingsModal() {
     };
   }, [open]);
 
-  const uiToolLabels = useMemo(() => {
-    const labels: Record<string, string> = {};
-    for (const [id, tool] of Object.entries(config?.tools || {})) {
-      labels[id] = tool.label;
+  const dependencyTools = useMemo(
+    () => depsStatus?.tools || [],
+    [depsStatus]
+  );
+  const requirementSources = useMemo(
+    () => buildRequirementSources(config, dependencyTools, t),
+    [config, dependencyTools, t]
+  );
+  const sharedUsage = useMemo(() => {
+    const usage = new Map<string, number>();
+    for (const source of requirementSources) {
+      for (const dep of source.dependencies) {
+        usage.set(dep.id, (usage.get(dep.id) || 0) + 1);
+      }
     }
-    return labels;
-  }, [config]);
+    return usage;
+  }, [requirementSources]);
 
   if (!open) return null;
 
-  const isAppImage = deps.status?.mode === "appimage" || health?.mode === "appimage";
-  const embedded = Boolean(deps.status?.embedded ?? health?.embedded ?? isAppImage);
-  const installable = Boolean(deps.status?.installable ?? health?.installable ?? !embedded);
-  const summary = deps.status
+  const isAppImage = depsStatus?.mode === "appimage" || health?.mode === "appimage";
+  const embedded = Boolean(depsStatus?.embedded ?? health?.embedded ?? isAppImage);
+  const installable = Boolean(depsStatus?.installable ?? health?.installable ?? !embedded);
+  const summary = depsStatus
     ? {
-        total: deps.status.tools.length,
-        installed: deps.status.tools.filter(
+        total: depsStatus.tools.length,
+        installed: depsStatus.tools.filter(
           (tool) => tool.status === "installed" || tool.status === "embedded"
         ).length,
-        missing: deps.status.tools.filter(
+        missing: depsStatus.tools.filter(
           (tool) => tool.status === "missing" || tool.status === "partial"
         ).length,
-        active: deps.status.active ? 1 : 0,
+        active:
+          (depsStatus.operations || []).length +
+          (depsStatus.queue || []).length,
       }
     : health?.dependencies;
   const disk = health?.disk;
   const device = health?.device;
-
-  const run = async (
-    action: Promise<DependenciesStatus>,
-    success: string
-  ): Promise<void> => {
-    try {
-      await action;
-      toast(success, "ok");
-    } catch (error) {
-      toast(error instanceof Error ? error.message : String(error), "error");
-    }
-  };
 
   const toggleNaming = async (next: boolean): Promise<void> => {
     if (namingBusy) return;
@@ -206,8 +262,8 @@ export function SettingsModal() {
     }
   };
 
-  const localai = deps.status?.tools.find((item) => item.id === "localai");
-  const qwen3 = deps.status?.tools.find((item) => item.id === "qwen3");
+  const localai = depsStatus?.tools.find((item) => item.id === "localai");
+  const qwen3 = depsStatus?.tools.find((item) => item.id === "qwen3");
   const ready = (dep: typeof localai) =>
     Boolean(dep && (dep.status === "installed" || dep.status === "embedded"));
   const namingInstalled = ready(localai) && ready(qwen3);
@@ -285,7 +341,7 @@ export function SettingsModal() {
                   </div>
                   <div>
                     <dt>{t("Mode")}</dt>
-                    <dd>{modeLabel(deps.status?.mode || health?.mode, embedded, t)}</dd>
+                    <dd>{modeLabel(depsStatus?.mode || health?.mode, embedded, t)}</dd>
                   </div>
                   <div>
                     <dt>{t("Server")}</dt>
@@ -325,11 +381,11 @@ export function SettingsModal() {
                   </div>
                   <div>
                     <dt>{t("State")}</dt>
-                    <dd className="mono">{health?.data_dir || deps.status?.data_dir || "—"}</dd>
+                    <dd className="mono">{health?.data_dir || depsStatus?.data_dir || "—"}</dd>
                   </div>
                   <div>
                     <dt>Runtimes</dt>
-                    <dd className="mono">{health?.runtimes_dir || deps.status?.runtimes_dir || "—"}</dd>
+                    <dd className="mono">{health?.runtimes_dir || depsStatus?.runtimes_dir || "—"}</dd>
                   </div>
                 </dl>
               </div>
@@ -456,7 +512,7 @@ export function SettingsModal() {
               <div className="settings-note">
                 <b>{t("Single queue.")}</b>{" "}
                 {t(
-                  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Credits, models and licenses are in"
+                  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in"
                 )}{" "}
                 <code>NOTICE.md</code>.
               </div>
@@ -475,8 +531,8 @@ export function SettingsModal() {
                 <button
                   type="button"
                   className="btn subtle small"
-                  onClick={() => void deps.refresh()}
-                  disabled={deps.loading}
+                  onClick={() => void refreshDependencies()}
+                  disabled={dependenciesLoading}
                 >
                   <IconRefresh size={14} /> {t("Refresh")}
                 </button>
@@ -490,56 +546,40 @@ export function SettingsModal() {
                 </div>
               )}
 
-              {deps.error && (
+              {dependenciesError && (
                 <div className="error-banner">
-                  <IconAlert size={15} /> {deps.error}
+                  <IconAlert size={15} /> {dependenciesError}
                 </div>
               )}
 
-              {!deps.status && deps.loading && (
+              {!depsStatus && dependenciesLoading && (
                 <div className="settings-loading">
                   <span className="spinner" /> {t("Loading dependencies…")}
                 </div>
               )}
 
-              {deps.status && (
-                <DownloadManager
-                  active={deps.status.active}
-                  queue={deps.status.queue || []}
-                  labels={Object.fromEntries(
-                    (deps.status.tools || []).map((item) => [item.id, item.label])
-                  )}
-                  onPause={(id) => run(deps.pause(id), t("Download paused."))}
-                  onResume={(id) => run(deps.resume(id), t("Download resumed."))}
-                  onCancel={(id) => run(deps.cancel(id), t("Cancellation requested."))}
-                  onCancelQueued={(opId) =>
-                    run(deps.cancelOperation(opId), t("Operation removed from the queue."))
-                  }
-                />
+              {depsStatus && (
+                <div className="dep-tool-grid">
+                  {requirementSources.map((source) => (
+                    <ToolRequirementCard
+                      key={source.id}
+                      source={source}
+                      operations={depsStatus.operations || []}
+                      queue={depsStatus.queue || []}
+                      history={depsStatus.history || []}
+                      sharedUsage={sharedUsage}
+                      installable={installable}
+                      onInstall={installDependency}
+                      onRemove={removeDependency}
+                      onCancelOperation={cancelOperation}
+                      onPauseOperation={pauseOperation}
+                      onResumeOperation={resumeOperation}
+                    />
+                  ))}
+                </div>
               )}
 
-              {deps.status?.tools.map((tool) => (
-                <DependencyCard
-                  key={tool.id}
-                  tool={tool}
-                  active={deps.status?.active || null}
-                  queued={(deps.status?.queue || []).find((op) => op.tool === tool.id) || null}
-                  lastOp={(deps.status?.history || []).find((op) => op.tool === tool.id) || null}
-                  installable={installable}
-                  uiToolLabels={uiToolLabels}
-                  onInstall={(id, parts, token) =>
-                    run(deps.install(id, { parts, token }), t("Download started."))
-                  }
-                  onRemove={(id, parts) =>
-                    run(deps.remove(id, parts), t("Removal started."))
-                  }
-                  onCancel={(id) => run(deps.cancel(id), t("Cancellation requested."))}
-                  onPause={(id) => run(deps.pause(id), t("Download paused."))}
-                  onResume={(id) => run(deps.resume(id), t("Download resumed."))}
-                />
-              ))}
-
-              {deps.status && deps.status.tools.length === 0 && (
+              {depsStatus && requirementSources.length === 0 && (
                 <p className="muted">{t("No dependency registered in this environment.")}</p>
               )}
             </section>
@@ -550,296 +590,370 @@ export function SettingsModal() {
   );
 }
 
-interface DownloadManagerProps {
-  active: DependencyOperation | null;
+interface ToolRequirementCardProps {
+  source: RequirementSource;
+  operations: DependencyOperation[];
   queue: DependencyOperation[];
-  labels: Record<string, string>;
-  onPause: (id: string) => void;
-  onResume: (id: string) => void;
-  onCancel: (id: string) => void;
-  onCancelQueued: (opId: string) => void;
-}
-
-function DownloadManager({
-  active,
-  queue,
-  labels,
-  onPause,
-  onResume,
-  onCancel,
-  onCancelQueued,
-}: DownloadManagerProps) {
-  const { t } = useWorkspace();
-  if (!active && queue.length === 0) return null;
-  const label = (id: string) => labels[id] || id;
-  const paused = active?.status === "paused";
-  return (
-    <div className="dep-manager" aria-label={t("Download manager")}>
-      {active && (
-        <div className="dep-manager-active" aria-live="polite">
-          <div className="dep-manager-top">
-            <span className="dep-manager-title">
-              <IconLoader size={14} />{" "}
-              {active.kind === "remove"
-                ? t("Removing")
-                : paused
-                  ? t("Paused")
-                  : t("Downloading")}{" "}
-              {label(active.tool)}
-            </span>
-            <span className="dep-manager-pct">{Math.round(active.progress || 0)}%</span>
-          </div>
-          <div className="dep-progress-bar">
-            <span style={{ width: `${Math.max(4, active.progress || 0)}%` }} />
-          </div>
-          <div className="dep-manager-meta">
-            <span>{active.step || t("preparing")}</span>
-            {active.speed ? <span>{formatSpeed(active.speed)}</span> : null}
-            {active.eta ? <span>~{formatDuration(active.eta)}</span> : null}
-          </div>
-          <div className="dep-progress-actions">
-            {paused ? (
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => onResume(active.tool)}
-              >
-                <IconRefresh size={13} /> {t("Resume")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => onPause(active.tool)}
-              >
-                <IconLoader size={13} /> {t("Pause")}
-              </button>
-            )}
-            <button type="button" className="btn ghost small" onClick={() => onCancel(active.tool)}>
-              <IconX size={13} /> {t("Cancel")}
-            </button>
-          </div>
-        </div>
-      )}
-      {queue.length > 0 && (
-        <ul className="dep-manager-queue">
-          {queue.map((op, index) => (
-            <li key={op.id}>
-              <span className="dep-manager-pos">{index + 1}</span>
-              <span className="dep-manager-name">{label(op.tool)}</span>
-              <span className="dep-manager-kind">
-                {op.kind === "remove" ? t("removal") : t("download")}
-              </span>
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => onCancelQueued(op.id)}
-              >
-                <IconX size={13} /> {t("Remove")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-interface DependencyCardProps {
-  tool: DependencyTool;
-  active: DependencyOperation | null;
-  queued: DependencyOperation | null;
-  lastOp: DependencyOperation | null;
+  history: DependencyOperation[];
+  sharedUsage: Map<string, number>;
   installable: boolean;
-  uiToolLabels: Record<string, string>;
-  onInstall: (id: string, parts: string, token?: string) => Promise<void>;
-  onRemove: (id: string, parts: string, purge?: boolean) => Promise<void>;
-  onCancel: (id: string) => Promise<void>;
-  onPause: (id: string) => Promise<void>;
-  onResume: (id: string) => Promise<void>;
+  onInstall: (
+    id: string,
+    opts?: { parts?: string | string[]; token?: string }
+  ) => Promise<unknown>;
+  onRemove: (id: string, parts?: string | string[]) => Promise<unknown>;
+  onCancelOperation: (opId: string) => Promise<unknown>;
+  onPauseOperation: (opId: string) => Promise<unknown>;
+  onResumeOperation: (opId: string) => Promise<unknown>;
 }
 
-function DependencyCard({
-  tool,
-  active,
-  queued,
-  lastOp,
+function ToolRequirementCard({
+  source,
+  operations,
+  queue,
+  history,
+  sharedUsage,
   installable,
-  uiToolLabels,
   onInstall,
   onRemove,
-  onCancel,
-  onPause,
-  onResume,
-}: DependencyCardProps) {
+  onCancelOperation,
+  onPauseOperation,
+  onResumeOperation,
+}: ToolRequirementCardProps) {
   const { t } = useWorkspace();
-  const [tokenParts, setTokenParts] = useState<string | null>(null);
-  const [token, setToken] = useState("");
-  const [busy, setBusy] = useState(false);
-  const Icon = iconFor(tool.id, tool.icon);
-  const runtime = tool.parts.runtime;
-  const models = tool.parts.models;
-  const busyOther = Boolean(
-    active &&
-      active.tool !== tool.id &&
-      ["queued", "running", "paused"].includes(active.status)
+  const Icon = iconFor(source.id, source.icon);
+  const rows = source.dependencies.flatMap((dep) =>
+    PART_ORDER.filter((key) => {
+      const part = dep.parts[key];
+      return Boolean(part?.required);
+    }).map((key) => ({ dep, partKey: key }))
   );
-  const isActive = Boolean(
-    active && active.tool === tool.id && ["queued", "running", "paused"].includes(active.status)
+  const totalSize = rows.reduce(
+    (total, row) => total + (row.dep.parts[row.partKey]?.size || 0),
+    0
   );
-  const isPaused = Boolean(isActive && active?.status === "paused");
-  const isQueued = Boolean(!isActive && queued);
-  const activeFailed = Boolean(
-    !isActive && lastOp && lastOp.tool === tool.id && lastOp.status === "error"
-  );
-  const needsRuntime = Boolean(
-    runtime?.required && !["installed", "embedded"].includes(runtime.status)
-  );
-  const needsModels = Boolean(
-    models?.required && !["installed", "embedded"].includes(models.status)
-  );
-  const tokenForModels = Boolean(
-    tool.requires_token && tool.token_parts.includes("models")
-  );
-
-  const requestInstall = (parts: string) => {
-    if (busy || busyOther || isActive || isQueued) return;
-    if (tokenForModels && parts.split(",").includes("models")) {
-      setTokenParts(parts);
-      return;
-    }
-    setBusy(true);
-    void onInstall(tool.id, parts).finally(() => setBusy(false));
-  };
-
-  const confirmTokenInstall = () => {
-    if (!tokenParts) return;
-    setBusy(true);
-    void onInstall(tool.id, tokenParts, token || undefined)
-      .then(() => {
-        setTokenParts(null);
-        setToken("");
-      })
-      .finally(() => setBusy(false));
-  };
-
-  const installedParts = [
-    runtime?.required && ["installed", "embedded"].includes(runtime.status) ? "runtime" : null,
-    models?.required && ["installed", "embedded"].includes(models.status) ? "models" : null,
-  ].filter(Boolean) as string[];
-
-  const removeParts = () => {
-    if (busy || busyOther || isActive || isQueued) return;
-    const parts = installedParts.join(",");
-    if (!parts) return;
-    if (!window.confirm(t("Remove {tool} ({parts})? The downloaded files will be deleted.", { tool: tool.label, parts }))) {
-      return;
-    }
-    setBusy(true);
-    void onRemove(tool.id, parts, true).finally(() => setBusy(false));
-  };
+  const installedSize = rows.reduce((total, row) => {
+    const part = row.dep.parts[row.partKey];
+    return total + (isInstalled(part) ? part?.size || 0 : 0);
+  }, 0);
+  const allInstalled =
+    rows.length > 0 &&
+    rows.every((row) => isInstalled(row.dep.parts[row.partKey]));
 
   return (
-    <article className={`dependency-card dep-status-${tool.status}`}>
+    <article className="dependency-card dep-tool-card">
       <div className="dep-top">
         <span className="dep-icon">
           <Icon size={18} />
         </span>
         <div className="dep-heading">
           <div className="dep-title-row">
-            <h4>{tool.label}</h4>
-            <span className={`dep-status ${
-              isActive || isQueued ? "warn" :
-              tool.status === "installed" || tool.status === "embedded" ? "ok" :
-              tool.status === "partial" ? "warn" : "missing"
-            }`}>
-              {isActive ? (
-                isPaused ? t("Paused") : t("Downloading")
-              ) : isQueued ? (
-                t("In queue")
-              ) : (
-                <>
-                  {statusIcon(tool.status)} {t(statusLabel(tool.status))}
-                </>
-              )}
-            </span>
+            <h4>{source.label}</h4>
+            {rows.length > 0 && (
+              <span
+                className={`dep-status ${allInstalled ? "ok" : "warn"}`}
+                title={t("Installed size: {installed} of {total}", {
+                  installed: formatSize(installedSize),
+                  total: formatSize(totalSize),
+                })}
+              >
+                {allInstalled ? (
+                  <>
+                    <IconCheck size={14} /> {t("Installed")}
+                  </>
+                ) : (
+                  <>
+                    <IconDownload size={14} />{" "}
+                    {formatSize(Math.max(0, totalSize - installedSize))}
+                  </>
+                )}
+              </span>
+            )}
           </div>
-          <p className="dep-desc">{tool.description}</p>
-          {tool.requires && tool.requires.length > 0 && (
-            <p className="dep-requires">
-              {t("Requires: {tools}", { tools: tool.requires.join(", ") })}
-            </p>
-          )}
-          {tool.ui_tools.length > 0 && (
-            <div className="dep-chips">
-              {tool.ui_tools.map((id) => (
-                <span key={id} className="dep-chip">
-                  {uiToolLabels[id] || id}
-                </span>
+          {source.description && <p className="dep-desc">{source.description}</p>}
+        </div>
+      </div>
+
+      <div className="dep-downloads">
+        {source.dependencies.map((dep) => {
+          const depRows = rows.filter((row) => row.dep.id === dep.id);
+          if (!depRows.length) return null;
+          return (
+            <div className="dep-download-group" key={dep.id}>
+              <div className="dep-download-head">
+                <span className="dep-download-title">{dep.label}</span>
+                {sharedUsage.get(dep.id)! > 1 && (
+                  <span className="dep-shared" title={t("Used by more than one tool")}>
+                    {t("Shared")}
+                  </span>
+                )}
+                {dep.model?.repo && (
+                  <a
+                    href={dep.model.repo}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="dep-download-source"
+                  >
+                    {dep.model.repo.replace(/^https?:\/\//, "")}
+                  </a>
+                )}
+              </div>
+              {depRows.map(({ partKey }) => (
+                <RequirementRow
+                  key={`${dep.id}:${partKey}`}
+                  dep={dep}
+                  partKey={partKey}
+                  part={dep.parts[partKey]}
+                  match={findOperation(operations, queue, dep.id, partKey)}
+                  lastOperation={findLastOperation(history, dep.id, partKey)}
+                  shared={sharedUsage.get(dep.id)! > 1}
+                  installable={installable}
+                  onInstall={onInstall}
+                  onRemove={onRemove}
+                  onCancelOperation={onCancelOperation}
+                  onPauseOperation={onPauseOperation}
+                  onResumeOperation={onResumeOperation}
+                />
               ))}
             </div>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
+interface OperationMatch {
+  op: DependencyOperation;
+  active: boolean;
+}
+
+function opCovers(op: DependencyOperation, partKey: PartKey): boolean {
+  return (op.parts || []).map(String).includes(partKey);
+}
+
+function findOperation(
+  operations: DependencyOperation[],
+  queue: DependencyOperation[],
+  depId: string,
+  partKey: PartKey
+): OperationMatch | null {
+  const active = operations.find((op) => op.tool === depId && opCovers(op, partKey));
+  if (active) return { op: active, active: true };
+  const queued = queue.find((op) => op.tool === depId && opCovers(op, partKey));
+  return queued ? { op: queued, active: false } : null;
+}
+
+function findLastOperation(
+  history: DependencyOperation[],
+  depId: string,
+  partKey: PartKey
+): DependencyOperation | null {
+  return history.find((op) => op.tool === depId && opCovers(op, partKey)) || null;
+}
+
+interface RequirementRowProps {
+  dep: DependencyTool;
+  partKey: PartKey;
+  part?: DependencyPart;
+  match: OperationMatch | null;
+  lastOperation: DependencyOperation | null;
+  shared: boolean;
+  installable: boolean;
+  onInstall: (
+    id: string,
+    opts?: { parts?: string | string[]; token?: string }
+  ) => Promise<unknown>;
+  onRemove: (id: string, parts?: string | string[]) => Promise<unknown>;
+  onCancelOperation: (opId: string) => Promise<unknown>;
+  onPauseOperation: (opId: string) => Promise<unknown>;
+  onResumeOperation: (opId: string) => Promise<unknown>;
+}
+
+function RequirementRow({
+  dep,
+  partKey,
+  part,
+  match,
+  lastOperation,
+  shared,
+  installable,
+  onInstall,
+  onRemove,
+  onCancelOperation,
+  onPauseOperation,
+  onResumeOperation,
+}: RequirementRowProps) {
+  const { t, toast } = useWorkspace();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tokenOpen, setTokenOpen] = useState(false);
+  const [token, setToken] = useState("");
+  if (!part) return null;
+
+  const installed = isInstalled(part);
+  const embedded = part.status === "embedded";
+  const operation = match?.op || null;
+  const active = match?.active ? operation : null;
+  const queued = match && !match.active ? operation : null;
+  const paused = active?.status === "paused";
+  const removing = active?.kind === "remove";
+  const partLabel = part.label || t(PART_LABEL[partKey]);
+  const needsToken = Boolean(
+    dep.requires_token && dep.token_parts.includes(partKey) && !installed
+  );
+  const failed =
+    !operation && lastOperation && lastOperation.status === "error"
+      ? lastOperation
+      : null;
+
+  const message = (exc: unknown) =>
+    exc instanceof Error ? exc.message : String(exc);
+
+  const requestInstall = async (withToken?: string) => {
+    if (busy) return;
+    if (needsToken && !withToken && !tokenOpen) {
+      setTokenOpen(true);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onInstall(dep.id, { parts: partKey, token: withToken });
+      setTokenOpen(false);
+      setToken("");
+    } catch (exc) {
+      const text = message(exc);
+      setError(text);
+      toast(text, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestRemove = async () => {
+    if (busy) return;
+    const suffix = shared
+      ? ` ${t("It may be shared with other tools.")}`
+      : "";
+    if (
+      !window.confirm(
+        t("Remove {tool} ({part})? The downloaded files will be deleted.", {
+          tool: dep.label,
+          part: partLabel,
+        }) + suffix
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onRemove(dep.id, partKey);
+    } catch (exc) {
+      const text = message(exc);
+      setError(text);
+      toast(text, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runOperation = async (action: () => Promise<unknown>) => {
+    if (!operation) return;
+    setError(null);
+    try {
+      await action();
+    } catch (exc) {
+      const text = message(exc);
+      setError(text);
+      toast(text, "error");
+    }
+  };
+
+  return (
+    <div className={`dep-req dep-req-${part.status}`}>
+      <div className="dep-req-main">
+        <span className={`dep-dot ${part.status}`} />
+        <div className="dep-req-text">
+          <span className="dep-req-name">
+            {statusIcon(part.status)} {partLabel}
+          </span>
+          <span className="dep-req-meta">
+            {formatSize(part.size || 0)} · {t(statusLabel(part.status))}
+            {part.status === "partial" && part.missing?.length ? (
+              <span className="dep-part-missing" title={part.missing.join("\n")}>
+                {" "}
+                · {t("{count} missing", { count: part.missing.length })}
+              </span>
+            ) : null}
+          </span>
+        </div>
+        <div className="dep-req-actions">
+          {installed ? (
+            <>
+              <span className="dep-installed-chip">
+                <IconCheck size={12} /> {embedded ? t("Bundled") : t("Installed")}
+              </span>
+              {installable && !embedded && (
+                <button
+                  type="button"
+                  className="icon-btn danger"
+                  title={t("Remove")}
+                  aria-label={t("Remove {tool}", { tool: partLabel })}
+                  disabled={busy || Boolean(operation)}
+                  onClick={() => void requestRemove()}
+                >
+                  <IconTrash size={14} />
+                </button>
+              )}
+            </>
+          ) : operation ? (
+            <>
+              {active && !removing && (
+                <button
+                  type="button"
+                  className="btn ghost small"
+                  onClick={() =>
+                    void runOperation(() =>
+                      paused
+                        ? onResumeOperation(active.id)
+                        : onPauseOperation(active.id)
+                    )
+                  }
+                >
+                  {paused ? <IconRefresh size={13} /> : <IconLoader size={13} />}{" "}
+                  {paused ? t("Resume") : t("Pause")}
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={() => void runOperation(() => onCancelOperation(operation.id))}
+              >
+                <IconX size={13} /> {t("Cancel")}
+              </button>
+            </>
+          ) : installable ? (
+            <button
+              type="button"
+              className="btn primary small"
+              disabled={busy}
+              onClick={() => void requestInstall()}
+            >
+              <IconDownload size={14} />{" "}
+              {part.status === "partial" ? t("Reinstall") : t("Download")}
+            </button>
+          ) : (
+            <span className="dep-req-meta">{t(statusLabel(part.status))}</span>
           )}
         </div>
       </div>
 
-      <div className="dep-meta">
-        {tool.model?.name && (
-          <div>
-            <span>{t("Model")}</span>
-            <b>{tool.model.name}</b>
-          </div>
-        )}
-        {tool.model?.license && (
-          <div>
-            <span>{t("License")}</span>
-            <b>{tool.model.license}</b>
-          </div>
-        )}
-        {tool.model?.repo && (
-          <div>
-            <span>{t("Source")}</span>
-            <a href={tool.model.repo} target="_blank" rel="noreferrer">
-              {tool.model.repo.replace(/^https?:\/\//, "")}
-            </a>
-          </div>
-        )}
-      </div>
-
-      <div className="dep-parts">
-        {(["runtime", "models"] as const).map((key) => {
-          const part = tool.parts[key];
-          if (!part?.required) return null;
-          return (
-            <div className="dep-part" key={key}>
-              <span className={`dep-dot ${part.status}`} />
-              <span className="dep-part-label">{part.label || t(PART_LABEL[key])}</span>
-              <span className="dep-part-size">{formatSize(part.size || 0)}</span>
-              <span className="dep-part-state">{t(statusLabel(part.status))}</span>
-              {part.status === "partial" && part.missing?.length ? (
-                <span className="dep-part-missing" title={part.missing.join("\n")}>
-                  {t("{count} missing", { count: part.missing.length })}
-                </span>
-              ) : null}
-            </div>
-          );
-        })}
-        {tool.total_size > 0 && (
-          <div className="dep-total">
-            {t("Package total:")} <b>{formatSize(tool.total_size)}</b>
-          </div>
-        )}
-      </div>
-
-      {isActive && active && (
+      {active && !removing && (
         <div className="dep-progress" aria-live="polite">
           <div className="dep-progress-head">
-            <span>
-              {active.kind === "remove"
-                ? t("Removing…")
-                : isPaused
-                  ? t("Paused…")
-                  : t("Downloading…")}
-            </span>
+            <span>{paused ? t("Paused…") : t("Downloading…")}</span>
             <span>{Math.round(active.progress || 0)}%</span>
           </div>
           <div className="dep-progress-bar">
@@ -855,28 +969,6 @@ function DependencyCard({
             {active.eta ? <span>~{formatDuration(active.eta)}</span> : null}
           </div>
           <div className="dep-progress-step">{active.step || t("preparing")}</div>
-          <div className="dep-progress-actions">
-            {isPaused ? (
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => void onResume(tool.id)}
-              >
-                <IconRefresh size={13} /> {t("Resume")}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn ghost small"
-                onClick={() => void onPause(tool.id)}
-              >
-                <IconLoader size={13} /> {t("Pause")}
-              </button>
-            )}
-            <button type="button" className="btn ghost small" onClick={() => void onCancel(tool.id)}>
-              <IconX size={13} /> {t("Cancel")}
-            </button>
-          </div>
           {active.logs && active.logs.length > 0 && (
             <details className="dep-logs">
               <summary>{t("Installation log")}</summary>
@@ -886,38 +978,55 @@ function DependencyCard({
         </div>
       )}
 
-      {isQueued && (
+      {active && removing && (
         <div className="dep-queued">
           <span className="dep-wait">
-            <IconLoader size={14} /> {t("Queued to start…")}
+            <IconLoader size={14} /> {t("Removing…")}
           </span>
-          <button type="button" className="btn ghost small" onClick={() => void onCancel(tool.id)}>
-            <IconX size={13} /> {t("Remove from queue")}
-          </button>
         </div>
       )}
 
-      {activeFailed && (
+      {queued && (
+        <div className="dep-queued">
+          <span className="dep-wait">
+            <IconLoader size={14} />{" "}
+            {queued.status === "paused" ? t("Paused") : t("In queue")}
+          </span>
+          {queued.status === "paused" && (
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => void runOperation(() => onResumeOperation(queued.id))}
+            >
+              <IconRefresh size={13} /> {t("Resume")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(error || failed) && (
         <div className="error-banner dep-error">
-          <IconAlert size={15} /> {lastOp?.error || t("Installation failed.")}
-          <button
-            type="button"
-            className="btn ghost small"
-            onClick={() => requestInstall((lastOp?.parts || []).join(",") || "all")}
-          >
-            <IconRefresh size={13} /> {t("Try again")}
-          </button>
+          <IconAlert size={15} /> {error || failed?.error || t("Installation failed.")}
+          {failed && !error && (
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => void requestInstall()}
+            >
+              <IconRefresh size={13} /> {t("Try again")}
+            </button>
+          )}
         </div>
       )}
 
-      {installable && tokenParts && (
+      {tokenOpen && needsToken && (
         <div className="dep-token">
           <div className="dep-token-title">
             <IconInfo size={14} /> {t("External token required")}
           </div>
-          <p>{tool.token_hint || t("Enter a token to download this model's weights.")}</p>
-          {tool.token_url && (
-            <a href={tool.token_url} target="_blank" rel="noreferrer">
+          <p>{dep.token_hint || t("Enter a token to download this model's weights.")}</p>
+          {dep.token_url && (
+            <a href={dep.token_url} target="_blank" rel="noreferrer">
               {t("Open model page / accept license")}
             </a>
           )}
@@ -930,72 +1039,27 @@ function DependencyCard({
             onChange={(event) => setToken(event.target.value)}
           />
           <div className="dep-token-actions">
-            <button type="button" className="btn ghost small" onClick={() => setTokenParts(null)}>
+            <button
+              type="button"
+              className="btn ghost small"
+              onClick={() => {
+                setTokenOpen(false);
+                setToken("");
+              }}
+            >
               {t("Cancel")}
             </button>
             <button
               type="button"
               className="btn primary small"
               disabled={busy || !token}
-              onClick={confirmTokenInstall}
+              onClick={() => void requestInstall(token)}
             >
               <IconDownload size={14} /> {t("Start download")}
             </button>
           </div>
         </div>
       )}
-
-      {installable && !tokenParts && (
-        <div className="dep-actions">
-          {needsRuntime && needsModels && (
-            <button
-              type="button"
-              className="btn primary small"
-              disabled={busy || busyOther || isActive || isQueued}
-              onClick={() => requestInstall("runtime,models")}
-            >
-              <IconDownload size={14} /> {t("Download all")}
-            </button>
-          )}
-          {needsRuntime && (
-            <button
-              type="button"
-              className={`btn ${needsModels ? "subtle" : "primary"} small`}
-              disabled={busy || busyOther || isActive || isQueued}
-              onClick={() => requestInstall("runtime")}
-            >
-              <IconDownload size={14} />{" "}
-              {runtime?.status === "partial" ? t("Reinstall runtime") : t("Download runtime")}
-            </button>
-          )}
-          {needsModels && (
-            <button
-              type="button"
-              className={`btn ${needsRuntime ? "subtle" : "primary"} small`}
-              disabled={busy || busyOther || isActive || isQueued}
-              onClick={() => requestInstall("models")}
-            >
-              <IconDownload size={14} />{" "}
-              {models?.status === "partial" ? t("Reinstall models") : t("Download models")}
-            </button>
-          )}
-          {installedParts.length > 0 && tool.status !== "not-required" && (
-            <button
-              type="button"
-              className="btn ghost small danger"
-              disabled={busy || busyOther || isActive || isQueued}
-              onClick={removeParts}
-            >
-              <IconTrash size={14} /> {t("Remove")}
-            </button>
-          )}
-          {(busy || busyOther) && !isActive && !isQueued && (
-            <span className="dep-wait">
-              <IconLoader size={14} /> {t("Wait for the current operation…")}
-            </span>
-          )}
-        </div>
-      )}
-    </article>
+    </div>
   );
 }

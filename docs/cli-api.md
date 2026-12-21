@@ -114,8 +114,15 @@ user downloaded outside the container.
 ### `GET /api/dependencies?since=N`
 
 Status of every runtime/model package (`tools[]` with `status`, `parts`,
-`installed_size`, `total_size`), the `active` install/remove operation (with new
-`logs` since `N`), the `queue` and recent `history`.
+`installed_size`, `total_size`), the running operations, the `queue` and recent
+`history`.
+
+- `operations[]` lists every active install/remove operation (they run in
+  parallel; each has its own `id`, `tool`, `parts`, `status`, `progress`,
+  `logs` since `N` and `log_seq`).
+- `active` is kept for compatibility and holds the first item of `operations`
+  (or `null`).
+- `queue[]` holds operations waiting for a required dependency or a paused one.
 
 ### `POST /api/dependencies/{tool}/install`
 
@@ -123,15 +130,25 @@ Status of every runtime/model package (`tools[]` with `status`, `parts`,
 {"parts": "runtime,models", "token": "optional HF token"}
 ```
 
-Starts (or queues) an installation and returns the dependency status payload.
+Starts an installation (or returns the current state when those parts are
+already queued/running). Required tools are queued first and the dependent waits
+for them.
 
 ### `POST /api/dependencies/{tool}/remove`
 
 `{"parts": "all", "purge": false}`
 
+Returns `400` with the reason when a dependent is still installed (or
+downloading): a shared package (e.g. Qwen3-4B) can only be removed after its
+dependents (FLUX, TRELLIS, Local AI runtime...) are removed.
+
 ### `POST /api/dependencies/{tool}/{cancel|pause|resume}`
 
-Controls the operation of that tool.
+Controls every active/queued operation of that tool.
+
+### `POST /api/dependencies/operations/{opId}/{cancel|pause|resume}`
+
+Controls one operation by id (used by the UI for parallel downloads).
 
 ## End-to-end example
 

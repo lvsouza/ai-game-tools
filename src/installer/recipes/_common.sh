@@ -18,6 +18,25 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
 is_root() { [ "$(id -u)" = "0" ]; }
 
+# Serializes shared-cache setup (hostdeps, uv, apt) between parallel downloads.
+CACHE_LOCK_DEPTH=0
+with_cache_lock() {
+  if [ "$CACHE_LOCK_DEPTH" -gt 0 ] || ! have flock; then
+    "$@"
+    return $?
+  fi
+  mkdir -p "$CACHE"
+  exec {CACHE_LOCK_FD}>"$CACHE/.cache.lock"
+  flock "$CACHE_LOCK_FD"
+  CACHE_LOCK_DEPTH=1
+  local rc=0
+  "$@" || rc=$?
+  CACHE_LOCK_DEPTH=0
+  flock -u "$CACHE_LOCK_FD"
+  exec {CACHE_LOCK_FD}>&-
+  return $rc
+}
+
 if is_root && [ -w /var/lib ]; then
   APT_MARKER="/var/lib/aigametools-apt-updated"
 else
@@ -99,6 +118,10 @@ micromamba_bin() {
 }
 
 hostdep_conda() {
+  with_cache_lock _hostdep_conda "$@"
+}
+
+_hostdep_conda() {
   local wanted=("$@") pkg missing=()
   local list="$HOSTDEPS_DIR/conda-packages.txt"
   for pkg in "${wanted[@]}"; do
@@ -198,6 +221,10 @@ apt_get_install() {
 }
 
 apt_install() {
+  with_cache_lock _apt_install "$@"
+}
+
+_apt_install() {
   local packages=("$@")
   local missing=()
   local pkg
@@ -287,6 +314,10 @@ UV_URL="${UV_URL:-https://github.com/astral-sh/uv/releases/download/${UV_VERSION
 UV_SHA256="${UV_SHA256:-5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9}"
 
 uv_bin() {
+  with_cache_lock _uv_bin "$@"
+}
+
+_uv_bin() {
   local bin="$CACHE/tools/uv/uv"
   if [ ! -x "$bin" ]; then
     local archive="$CACHE/tools/uv-$UV_VERSION.tar.gz"

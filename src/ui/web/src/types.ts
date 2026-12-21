@@ -214,6 +214,8 @@ export interface DependencyOperation {
   cancel_requested?: boolean;
   paused?: boolean;
   log_path?: string;
+  depends_on?: string[];
+  pid?: number;
 }
 
 export interface DependenciesStatus {
@@ -224,7 +226,10 @@ export interface DependenciesStatus {
   data_dir: string;
   runtimes_dir: string;
   tools: DependencyTool[];
+  /** First active operation (compatibility). */
   active: DependencyOperation | null;
+  /** All active operations: downloads run in parallel. */
+  operations?: DependencyOperation[];
   queue?: DependencyOperation[];
   history?: DependencyOperation[];
   canceled?: boolean;

@@ -104,6 +104,18 @@ export const api = {
       {}
     ),
 
+  pauseOperation: (opId: string) =>
+    post<DependenciesStatus>(
+      `/api/dependencies/operations/${encodeURIComponent(opId)}/pause`,
+      {}
+    ),
+
+  resumeOperation: (opId: string) =>
+    post<DependenciesStatus>(
+      `/api/dependencies/operations/${encodeURIComponent(opId)}/resume`,
+      {}
+    ),
+
   pauseDependency: (id: string) =>
     post<DependenciesStatus>(`/api/dependencies/${encodeURIComponent(id)}/pause`, {}),
 

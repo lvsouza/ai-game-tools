@@ -267,12 +267,14 @@ Mandatory rules:
 ## Queue and history (CLI ↔ UI)
 
 - **Single popover** opened by an **icon-only button** in the Topbar (clock +
-  badge with the total active jobs). No separate drawer and no text on the button —
-  standard: **popover > drawer** for transient overlays.
+  badge with the total active jobs and downloads). No separate drawer and no
+  text on the button — standard: **popover > drawer** for transient overlays.
 - Groups inside the popover:
-  1. **"Queue"** — visible only when there are running/waiting jobs
+  1. **"Downloads"** — dependency operations (parallel, shown first) with
+     progress, Pause/Resume and Cancel; it does not block generations.
+  2. **"Queue"** — visible only when there are running/waiting jobs
      (rows with cancel).
-  2. **"History"** — terminal jobs, **paginated on the server**:
+  3. **"History"** — terminal jobs, **paginated on the server**:
      `GET /api/jobs?limit=10&offset=N&terminal=1` → `{jobs, total}`; the
      "See more" button loads the next page and disappears at `offset >= total`.
 - Without params, `GET /api/jobs` keeps returning the full list (compat).
@@ -446,34 +448,38 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   workspace, uploads, outputs, data dir, runtimes dir, disk, GPU (vendor/architecture),
   architecture and the `naming.auto` toggle (automatically name jobs/assets with
   the local Qwen3-4B model; default on).
-- **Tools** reads `/api/dependencies` and shows one card per package from
-  `src/cli/dependencies.json`: model/license/origin, `runtime` and
-  `models` parts, size, status, progress and log.
-- Download manager at the top of the tab: active operation with progress
-  bar, bytes, speed, ETA, stage and **Pause/Resume/Cancel** buttons;
-  operation queue with position and removal.
-- Actions per card: download runtime/models/everything, reinstall, remove (confirmation,
-  with cache cleanup) and cancel. Downloads are queued and run one at a
-  time; the card shows "Queued", "Downloading" or "Paused".
-- External token (TRELLIS.2/DINOv3) is requested **on the card** when starting the download,
-  in a `password` field; it is not persisted.
+- **Tools** reads `/api/dependencies` and shows **one card per UI tool** (`tools.json`),
+  plus a "Prompt improvement and translation" card for `localai`/`qwen3`:
+  every requirement of the tool is listed as a download row (runtime and
+  weights separately), including **shared** dependencies (e.g. Qwen3 appears in
+  the FLUX, TRELLIS and prompt cards), with size, status, progress and log.
+- **Downloads are parallel** and continue with the modal closed; they also appear
+  in the topbar queue popover (see "Queue and history"), which owns
+  Pause/Resume/Cancel. A card row shows the same controls for its operation.
+- Actions per requirement row: download/reinstall, pause/resume/cancel, and,
+  when installed, a green **Installed** chip with a trash button (embedded
+  packages show "Bundled" and cannot be removed).
+- Removing a shared package is blocked while a dependent is installed or
+  downloading: the server returns the reason and the card shows it inline
+  (e.g. remove FLUX and TRELLIS before Qwen3).
+- External token (TRELLIS.2/DINOv3) is requested **on the row** when starting the
+  download, in a `password` field; it is not persisted.
 - Actions only disappear when the package is really embedded (`embedded`), as
   in the old offline AppImage; the AppImage shell and the container are
   `installable`.
-- Status is lightweight polling (`/api/dependencies`, with `since` for logs) and the backend
-  serializes installations in a persistent queue (`setup/state.json`); jobs don't
+- Status is lightweight polling (`/api/dependencies`, with `since` for logs) and
+  the backend keeps a persistent operation list (`setup/state.json`); jobs don't
   install runtimes silently (`AIGAMETOOLS_FETCH_ON_JOB=0`).
 - New recipes: add an entry to the manifest, a script in
   `src/cli/recipes/`, small assets to the manifest and test status/installation
   without committing weights.
-- The **`localai`** package (Local AI runtime) follows the same generic card, with
-  `ui_tools: []`: in the container it allows downloading/removing the runtime
-  (`llama.cpp` CPU); in the AppImage it appears as "Included". The **`qwen3`**
-  card owns the shared text model (`Qwen3-4B-Q8_0.gguf`) used by FLUX and by
-  prompt/naming; installing `localai` or `fluximage` also installs it first.
-  Without the runtime/model or with `naming.auto=false`, the server/CLI keeps the
-  current names (prompt title and files `<tool>-<jobid>.<ext>`) without trying to
-  download anything.
+- The **`localai`** package (Local AI runtime) appears in the prompt card: in the
+  container it allows downloading/removing the runtime (`llama.cpp` CPU); in the
+  AppImage it appears as "Included". The **`qwen3`** shared text model
+  (`Qwen3-4B-Q8_0.gguf`) is used by FLUX, TRELLIS and prompt/naming and is listed
+  in every card that requires it. Without the runtime/model or with
+  `naming.auto=false`, the server/CLI keeps the current names (prompt title and
+  files `<tool>-<jobid>.<ext>`) without trying to download anything.
 
 ## Default prompt editor and Local AI
 

@@ -28,6 +28,13 @@ UI_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_TMP = os.path.abspath(os.path.join(UI_DIR, "..", "..", ".build-aigametools", "test-data"))
 
 
+def _op_id(deps: Any, tool: str) -> str:
+    for op in deps.operations.values():
+        if op.get("tool") == tool:
+            return str(op["id"])
+    raise AssertionError(f"no operation for {tool}")
+
+
 class UITestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -456,14 +463,30 @@ class UITestCase(unittest.TestCase):
 
             deps.start_install("faketool", "runtime", None)
             self.assertTrue(
-                wait_for(lambda: deps.active and deps.active.get("status") == "running")
+                wait_for(
+                    lambda: any(
+                        op.get("status") == "running"
+                        for op in deps.operations.values()
+                    )
+                )
             )
             deps.pause("faketool")
-            self.assertEqual((deps.active or {}).get("status"), "paused")
+            self.assertTrue(
+                deps.operations
+                and all(
+                    op.get("status") == "paused"
+                    for op in deps.operations.values()
+                )
+            )
             deps.resume("faketool")
-            self.assertEqual((deps.active or {}).get("status"), "running")
+            self.assertTrue(
+                all(
+                    op.get("status") == "running"
+                    for op in deps.operations.values()
+                )
+            )
             deps.cancel("faketool")
-            self.assertTrue(wait_for(lambda: deps.active is None))
+            self.assertTrue(wait_for(lambda: not deps.operations))
             self.assertEqual(deps.history[0]["status"], "canceled")
             self.assertFalse((runtimes / "faketool" / ".installed.json").exists())
         finally:
@@ -480,6 +503,178 @@ class UITestCase(unittest.TestCase):
             deps.log_dir = old["log_dir"]
             deps.cancel_file = old["cancel_file"]
             deps.state_path = old["state_path"]
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_dependencies_parallel_downloads(self) -> None:
+        deps = self.manager.dependencies
+        old = {
+            "manifest_path": deps.manifest_path,
+            "manifest": deps._manifest,
+            "recipes_dir": deps.recipes_dir,
+            "assets_dir": deps.assets_dir,
+            "data_dir": deps.data_dir,
+            "runtimes_dir": deps.runtimes_dir,
+            "log_dir": deps.log_dir,
+            "cancel_file": deps.cancel_file,
+            "state_path": deps.state_path,
+        }
+        base = tempfile.mkdtemp(prefix="deps-parallel-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "data"
+            runtimes = data / "runtimes"
+            recipes = Path(base) / "recipes"
+            assets = Path(base) / "installers"
+            recipes.mkdir(parents=True)
+            (assets / "common").mkdir(parents=True)
+            manifest_tools: dict[str, Any] = {}
+            for name in ("toola", "toolb"):
+                (recipes / f"fake-{name}.sh").write_text(
+                    "#!/usr/bin/env bash\nset -euo pipefail\n"
+                    'mkdir -p "$TARGET/usr/bin"\n'
+                    f'printf x > "$TARGET/usr/bin/{name}"\n'
+                    "sleep 30\n",
+                    encoding="utf-8",
+                )
+                manifest_tools[name] = {
+                    "label": name,
+                    "runtime": {
+                        "label": f"{name} runtime",
+                        "size": 10,
+                        "recipe": f"fake-{name}.sh",
+                        "target": f"runtimes/{name}",
+                        "required": [f"usr/bin/{name}"],
+                    },
+                    "models": None,
+                    "assets": [],
+                }
+            manifest = {"tools": manifest_tools}
+            manifest_path = Path(base) / "dependencies.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            deps.manifest_path = str(manifest_path)
+            deps._manifest = manifest
+            deps.recipes_dir = str(recipes)
+            deps.assets_dir = str(assets)
+            deps.data_dir = str(data)
+            deps.runtimes_dir = str(runtimes)
+            deps.log_dir = os.path.join(base, "logs")
+            deps.cancel_file = os.path.join(base, "setup", "cancel")
+            deps.state_path = os.path.join(base, "setup", "state.json")
+            os.makedirs(deps.log_dir, exist_ok=True)
+
+            def wait_for(predicate, timeout: float = 20.0) -> bool:
+                deadline = time.time() + timeout
+                while time.time() < deadline:
+                    if predicate():
+                        return True
+                    time.sleep(0.05)
+                return False
+
+            deps.start_install("toola", "runtime", None)
+            deps.start_install("toolb", "runtime", None)
+            self.assertTrue(
+                wait_for(
+                    lambda: len(deps.operations) == 2
+                    and len(deps.procs) == 2
+                    and all(
+                        op.get("status") == "running"
+                        for op in deps.operations.values()
+                    )
+                )
+            )
+            self.assertTrue(all(proc.poll() is None for proc in deps.procs.values()))
+
+            deps.pause("toola")
+            self.assertEqual(deps.operations[_op_id(deps, "toola")]["status"], "paused")
+            self.assertEqual(deps.operations[_op_id(deps, "toolb")]["status"], "running")
+
+            deps.resume("toola")
+            self.assertEqual(deps.operations[_op_id(deps, "toola")]["status"], "running")
+
+            deps.cancel("toola")
+            deps.cancel("toolb")
+            self.assertTrue(wait_for(lambda: not deps.operations))
+            statuses = {op["tool"]: op["status"] for op in deps.history[:2]}
+            self.assertEqual(statuses, {"toola": "canceled", "toolb": "canceled"})
+        finally:
+            try:
+                deps.stop()
+            except Exception:
+                pass
+            deps.manifest_path = old["manifest_path"]
+            deps._manifest = old["manifest"]
+            deps.recipes_dir = old["recipes_dir"]
+            deps.assets_dir = old["assets_dir"]
+            deps.data_dir = old["data_dir"]
+            deps.runtimes_dir = old["runtimes_dir"]
+            deps.log_dir = old["log_dir"]
+            deps.cancel_file = old["cancel_file"]
+            deps.state_path = old["state_path"]
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_dependencies_remove_blocked_by_dependent(self) -> None:
+        deps = self.manager.dependencies
+        old = {
+            "manifest_path": deps.manifest_path,
+            "manifest": deps._manifest,
+            "runtimes_dir": deps.runtimes_dir,
+        }
+        base = tempfile.mkdtemp(prefix="deps-remove-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "data"
+            runtimes = data / "runtimes"
+            manifest = {
+                "tools": {
+                    "childtool": {
+                        "label": "Child",
+                        "runtime": {
+                            "label": "Child runtime",
+                            "size": 1,
+                            "recipe": "fake-child.sh",
+                            "target": "runtimes/childtool",
+                            "required": ["usr/bin/childtool"],
+                        },
+                        "models": None,
+                        "assets": [],
+                    },
+                    "parenttool": {
+                        "label": "Parent",
+                        "requires": ["childtool"],
+                        "runtime": {
+                            "label": "Parent runtime",
+                            "size": 1,
+                            "recipe": "fake-parent.sh",
+                            "target": "runtimes/parenttool",
+                            "required": ["usr/bin/parenttool"],
+                        },
+                        "models": None,
+                        "assets": [],
+                    },
+                }
+            }
+            manifest_path = Path(base) / "dependencies.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            deps.manifest_path = str(manifest_path)
+            deps._manifest = manifest
+            deps.runtimes_dir = str(runtimes)
+            target = runtimes / "childtool" / "usr" / "bin"
+            target.mkdir(parents=True)
+            (target / "childtool").write_text("x", encoding="utf-8")
+            parent_target = runtimes / "parenttool" / "usr" / "bin"
+            parent_target.mkdir(parents=True)
+            (parent_target / "parenttool").write_text("x", encoding="utf-8")
+
+            blockers = deps.removal_blockers("childtool")
+            self.assertEqual([item["id"] for item in blockers], ["parenttool"])
+            with self.assertRaises(ValueError) as ctx:
+                deps.start_remove("childtool", "runtime")
+            self.assertIn("Parent", str(ctx.exception))
+
+            shutil.rmtree(runtimes / "parenttool")
+            self.assertEqual(deps.removal_blockers("childtool"), [])
+        finally:
+            deps.manifest_path = old["manifest_path"]
+            deps._manifest = old["manifest"]
+            deps.runtimes_dir = old["runtimes_dir"]
             shutil.rmtree(base, ignore_errors=True)
 
     def test_dependencies_required_tools_install_first(self) -> None:

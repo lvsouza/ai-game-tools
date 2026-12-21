@@ -13,8 +13,14 @@ import {
   IconDownload,
   IconAssets,
   IconRefresh,
+  IconLoader,
 } from "./icons";
-import { isTerminal, type JobSummary } from "../types";
+import {
+  isTerminal,
+  type DependencyOperation,
+  type DependencyTool,
+  type JobSummary,
+} from "../types";
 import { TypeSwitch } from "./TypeSwitch";
 
 /** Top bar: brand, workspace, queue+history (single popover), assets, settings. */
@@ -31,6 +37,7 @@ export function Topbar() {
     toggleAssets,
     settingsOpen,
     openSettings,
+    dependencies,
     t,
   } = useWorkspace();
   const [health, setHealth] = useState<{
@@ -51,7 +58,9 @@ export function Topbar() {
     () => jobs.filter((job) => !isTerminal(job.status) && job.status !== "running"),
     [jobs]
   );
-  const activeCount = running.length + queued.length;
+  const downloadCount =
+    (dependencies?.operations?.length || 0) + (dependencies?.queue?.length || 0);
+  const activeCount = running.length + queued.length + downloadCount;
 
   // Real workspace for the top bar label.
   useEffect(() => {
@@ -164,9 +173,24 @@ const HISTORY_PAGE = 10;
  * server-paginated "History" group (10 per page + "See more").
  */
 export function HistoryPopover() {
-  const { jobs, selectJob, refreshJobs, toast, setHistoryOpen, t } = useWorkspace();
+  const {
+    jobs,
+    selectJob,
+    refreshJobs,
+    toast,
+    setHistoryOpen,
+    dependencies,
+    pauseOperation,
+    resumeOperation,
+    cancelOperation,
+    t,
+  } = useWorkspace();
   const running = jobs.filter((job) => job.status === "running");
   const queued = jobs.filter((job) => !isTerminal(job.status) && job.status !== "running");
+  const downloads: DependencyOperation[] = [
+    ...(dependencies?.operations || []),
+    ...(dependencies?.queue || []),
+  ];
 
   const [history, setHistory] = useState<JobSummary[]>([]);
   const [total, setTotal] = useState(0);
@@ -234,8 +258,26 @@ export function HistoryPopover() {
         </div>
       </div>
       <div className="queue-body">
-        {running.length === 0 && queued.length === 0 && history.length === 0 && !loading && (
-          <div className="queue-empty">{t("No jobs yet.")}</div>
+        {running.length === 0 &&
+          queued.length === 0 &&
+          downloads.length === 0 &&
+          history.length === 0 &&
+          !loading && <div className="queue-empty">{t("No jobs yet.")}</div>}
+
+        {downloads.length > 0 && (
+          <>
+            <div className="queue-section">{t("Downloads")}</div>
+            {downloads.map((op) => (
+              <DownloadRow
+                key={op.id}
+                op={op}
+                dependencies={dependencies?.tools || []}
+                onPause={() => void pauseOperation(op.id).catch((error) => toast(String(error), "error"))}
+                onResume={() => void resumeOperation(op.id).catch((error) => toast(String(error), "error"))}
+                onCancel={() => void cancelOperation(op.id).catch((error) => toast(String(error), "error"))}
+              />
+            ))}
+          </>
         )}
 
         {running.length + queued.length > 0 && (
@@ -342,6 +384,69 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
           <IconDownload size={14} />
         </a>
       )}
+    </div>
+  );
+}
+
+interface DownloadRowProps {
+  op: DependencyOperation;
+  dependencies: DependencyTool[];
+  onPause: () => void;
+  onResume: () => void;
+  onCancel: () => void;
+}
+
+function DownloadRow({ op, dependencies, onPause, onResume, onCancel }: DownloadRowProps) {
+  const { t } = useWorkspace();
+  const dep = dependencies.find((item) => item.id === op.tool);
+  const label = dep?.label || op.tool;
+  const parts = (op.parts || [])
+    .map((part) => {
+      const cfg = dep?.parts[part as "runtime" | "models"];
+      return cfg?.label || part;
+    })
+    .join(" + ");
+  const paused = op.status === "paused";
+  const queued = op.status === "queued";
+  const removing = op.kind === "remove";
+  const progress = Math.max(0, Math.min(100, op.progress || 0));
+  return (
+    <div className="queue-item download-item">
+      <span className="qi-icon">
+        <IconDownload size={16} />
+      </span>
+      <div className="qi-main">
+        <div className="qi-title">{label}</div>
+        <div className="qi-sub">
+          {parts} ·{" "}
+          {removing
+            ? t("removal")
+            : queued
+              ? t("In queue")
+              : paused
+                ? t("Paused")
+                : t("Downloading")}
+          {op.error ? ` · ${op.error}` : ""}
+        </div>
+        {!queued && !removing && (
+          <div className="dep-progress-bar download-progress">
+            <span style={{ width: `${Math.max(4, progress)}%` }} />
+          </div>
+        )}
+      </div>
+      {(!queued || paused) && !removing && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={paused ? t("Resume") : t("Pause")}
+          onClick={paused ? onResume : onPause}
+        >
+          {paused ? <IconRefresh size={14} /> : <IconLoader size={14} />}
+        </button>
+      )}
+      <button type="button" className="icon-btn" title={t("Cancel")} onClick={onCancel}>
+        <IconX size={14} />
+      </button>
     </div>
   );
 }

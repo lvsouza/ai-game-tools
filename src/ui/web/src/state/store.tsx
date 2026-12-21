@@ -107,6 +107,8 @@ interface WorkspaceContextValue {
   cancelOperation: (opId: string) => Promise<DependenciesStatus>;
   pauseDependency: (id: string) => Promise<DependenciesStatus>;
   resumeDependency: (id: string) => Promise<DependenciesStatus>;
+  pauseOperation: (opId: string) => Promise<DependenciesStatus>;
+  resumeOperation: (opId: string) => Promise<DependenciesStatus>;
   /** null until the first status arrives (does not filter tools). */
   toolReadiness: Record<string, boolean> | null;
   isToolReady: (toolId: string) => boolean;
@@ -372,7 +374,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const depsBusyRef = useRef(false);
   useEffect(() => {
     depsBusyRef.current = Boolean(
-      dependencies?.active || (dependencies?.queue && dependencies.queue.length > 0)
+      (dependencies?.operations && dependencies.operations.length > 0) ||
+        (dependencies?.queue && dependencies.queue.length > 0)
     );
   }, [dependencies]);
 
@@ -449,6 +452,20 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const resumeDependency = useCallback(async (id: string) => {
     const data = await api.resumeDependency(id);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const pauseOperation = useCallback(async (opId: string) => {
+    const data = await api.pauseOperation(opId);
+    setDependencies(data);
+    setDependenciesError(null);
+    return data;
+  }, []);
+
+  const resumeOperation = useCallback(async (opId: string) => {
+    const data = await api.resumeOperation(opId);
     setDependencies(data);
     setDependenciesError(null);
     return data;
@@ -1079,6 +1096,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelOperation,
       pauseDependency,
       resumeDependency,
+      pauseOperation,
+      resumeOperation,
       toolReadiness,
       isToolReady,
       localaiReady,
@@ -1142,6 +1161,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       cancelOperation,
       pauseDependency,
       resumeDependency,
+      pauseOperation,
+      resumeOperation,
       toolReadiness,
       isToolReady,
       localaiReady,

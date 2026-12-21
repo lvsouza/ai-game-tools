@@ -15,6 +15,9 @@ export interface DependencyActions {
   cancel: (id: string) => Promise<DependenciesStatus>;
   pause: (id: string) => Promise<DependenciesStatus>;
   resume: (id: string) => Promise<DependenciesStatus>;
+  cancelOperation: (opId: string) => Promise<DependenciesStatus>;
+  pauseOperation: (opId: string) => Promise<DependenciesStatus>;
+  resumeOperation: (opId: string) => Promise<DependenciesStatus>;
 }
 
 export function useDependencies(enabled: boolean): DependencyActions {
@@ -98,5 +101,39 @@ export function useDependencies(enabled: boolean): DependencyActions {
     return data;
   }, []);
 
-  return { status, loading, error, refresh, install, remove, cancel, pause, resume };
+  const cancelOperation = useCallback(async (opId: string) => {
+    const data = await api.cancelOperation(opId);
+    setStatus(data);
+    setError(null);
+    return data;
+  }, []);
+
+  const pauseOperation = useCallback(async (opId: string) => {
+    const data = await api.pauseOperation(opId);
+    setStatus(data);
+    setError(null);
+    return data;
+  }, []);
+
+  const resumeOperation = useCallback(async (opId: string) => {
+    const data = await api.resumeOperation(opId);
+    setStatus(data);
+    setError(null);
+    return data;
+  }, []);
+
+  return {
+    status,
+    loading,
+    error,
+    refresh,
+    install,
+    remove,
+    cancel,
+    pause,
+    resume,
+    cancelOperation,
+    pauseOperation,
+    resumeOperation,
+  };
 }

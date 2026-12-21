@@ -6047,3 +6047,116 @@ img {
     font-size: 10px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Tool dependencies: one card per UI tool, requirement rows with parallel
+   downloads (queue popover shows the running operations).
+   --------------------------------------------------------------------------- */
+.dep-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 12px;
+}
+.dep-tool-card {
+  align-content: start;
+  min-width: 0;
+}
+.dep-downloads {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.dep-download-group {
+  display: grid;
+  gap: 6px;
+}
+.dep-download-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dep-download-title {
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.dep-shared {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dep-download-source {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dep-download-source:hover { color: var(--accent-2); text-decoration: underline; }
+
+.dep-req {
+  display: grid;
+  gap: 6px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+}
+.dep-req-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dep-req-text {
+  display: grid;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.dep-req-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dep-req-meta {
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.dep-req-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+}
+.dep-installed-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.icon-btn.danger:hover { color: var(--err); background: var(--err-soft); }
+
+.download-item .qi-main { gap: 3px; }
+.download-progress { margin-top: 3px; }

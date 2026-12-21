@@ -77,6 +77,24 @@ fn status(api: &Api, opts: &RunOptions) -> Result<i32> {
     if let Some(active) = data.get("active").filter(|value| !value.is_null()) {
         print_op(active);
     }
+    if let Some(operations) = data.get("operations").and_then(Value::as_array) {
+        for op in operations {
+            let id = op.get("id").and_then(Value::as_str);
+            let shown = data
+                .get("active")
+                .and_then(|active| active.get("id"))
+                .and_then(Value::as_str);
+            if id.is_some() && id == shown {
+                continue;
+            }
+            print_op(op);
+        }
+    }
+    if let Some(queue) = data.get("queue").and_then(Value::as_array) {
+        for op in queue {
+            print_op(op);
+        }
+    }
     Ok(0)
 }
 
@@ -136,19 +154,28 @@ fn remove(api: &Api, args: &[String], opts: &RunOptions) -> Result<i32> {
 fn control(api: &Api, action: &str, args: &[String]) -> Result<i32> {
     let tool = tool_arg(args)?;
     let data = api.post_json(&format!("/api/dependencies/{tool}/{action}"), &json!({}))?;
-    print_op(&data);
+    let matches: Vec<&Value> = op_candidates(&data)
+        .into_iter()
+        .filter(|item| item.get("tool").and_then(Value::as_str) == Some(tool))
+        .collect();
+    if matches.is_empty() {
+        print_op(&data);
+    } else {
+        for op in matches {
+            print_op(op);
+        }
+    }
     Ok(0)
 }
 
-fn find_op_id(response: &Value, tool: &str) -> Option<String> {
-    if let Some(id) = response.get("id").and_then(Value::as_str) {
-        return Some(id.to_string());
-    }
+fn op_candidates(data: &Value) -> Vec<&Value> {
     let mut candidates: Vec<&Value> = Vec::new();
-    if let Some(active) = response.get("active").filter(|value| !value.is_null()) {
+    if let Some(operations) = data.get("operations").and_then(Value::as_array) {
+        candidates.extend(operations.iter());
+    } else if let Some(active) = data.get("active").filter(|value| !value.is_null()) {
         candidates.push(active);
     }
-    for item in response
+    for item in data
         .get("queue")
         .and_then(Value::as_array)
         .into_iter()
@@ -157,6 +184,13 @@ fn find_op_id(response: &Value, tool: &str) -> Option<String> {
         candidates.push(item);
     }
     candidates
+}
+
+fn find_op_id(response: &Value, tool: &str) -> Option<String> {
+    if let Some(id) = response.get("id").and_then(Value::as_str) {
+        return Some(id.to_string());
+    }
+    op_candidates(response)
         .into_iter()
         .rev()
         .find(|item| item.get("tool").and_then(Value::as_str) == Some(tool))
@@ -173,30 +207,13 @@ fn follow_op(api: &Api, response: &Value, tool: &str, opts: &RunOptions) -> Resu
     let mut final_status = String::from("running");
     while Instant::now() < deadline {
         let data = api.get_json(&format!("/api/dependencies?since={since}"))?;
-        if let Some(log_seq) = data
-            .get("active")
-            .and_then(|active| active.get("log_seq"))
-            .and_then(Value::as_i64)
-        {
-            since = since.max(log_seq);
-        }
-        let active = data.get("active").filter(|value| !value.is_null());
-        let mut candidates: Vec<&Value> = Vec::new();
-        if let Some(active) = active {
-            candidates.push(active);
-        }
-        for item in data
-            .get("queue")
-            .and_then(Value::as_array)
-            .into_iter()
-            .flatten()
-        {
-            candidates.push(item);
-        }
-        let current = candidates
+        let current = op_candidates(&data)
             .into_iter()
             .find(|item| item.get("id").and_then(Value::as_str) == Some(op_id.as_str()));
         if let Some(current) = current {
+            if let Some(log_seq) = current.get("log_seq").and_then(Value::as_i64) {
+                since = since.max(log_seq);
+            }
             for line in current
                 .get("logs")
                 .and_then(Value::as_array)
@@ -244,7 +261,7 @@ fn follow_op(api: &Api, response: &Value, tool: &str, opts: &RunOptions) -> Resu
                 }
                 break;
             }
-            if active.is_none() {
+            if op_candidates(&data).is_empty() {
                 final_status = "done".to_string();
                 break;
             }

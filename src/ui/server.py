@@ -96,6 +96,8 @@ _LANG = threading.local()
 
 PT_BR_MESSAGES: dict[str, str] = {
     "Cannot remove a running job; cancel it first": "não é possível remover um job em execução; cancele antes",
+    "Cannot remove {tool}: required by {dependents}": "não é possível remover {tool}: necessário para {dependents}",
+    "Required dependency failed: {tool}": "a dependência obrigatória falhou: {tool}",
     "Client-side tool does not use a CLI job: {tool}": "ferramenta client-side não usa job de CLI: {tool}",
     "Could not prepare {base}: {exc}": "não foi possível preparar {base}: {exc}",
     "Dependency installer not found": "instalador de dependências não encontrado",
@@ -2344,22 +2346,30 @@ class DependencyManager:
         self.installer_path = os.path.join(self.installer_dir, "installer.py")
         self.recipes_dir = os.path.join(self.installer_dir, "recipes")
         self.log_dir = os.path.join(self.data_dir, "setup", "logs")
+        # One cancel file per operation so parallel downloads never share one.
         self.cancel_file = os.path.join(self.data_dir, "setup", "cancel")
         self.state_path = os.path.join(self.data_dir, "setup", "state.json")
         os.makedirs(self.log_dir, exist_ok=True)
         self.lock = threading.RLock()
-        self.worker_lock = threading.Lock()
-        self.active: dict[str, Any] | None = None
+        self.operations: dict[str, dict[str, Any]] = {}
         self.queue: list[dict[str, Any]] = []
         self.history: list[dict[str, Any]] = []
         self.tokens: dict[str, str] = {}
-        self.worker: threading.Thread | None = None
-        self.monitor_stop: threading.Event | None = None
-        self.proc: subprocess.Popen[str] | None = None
+        self.threads: dict[str, threading.Thread] = {}
+        self.procs: dict[str, subprocess.Popen[str]] = {}
+        self.monitor_stops: dict[str, threading.Event] = {}
         self._manifest: dict[str, Any] | None = None
         self._load_state()
 
     # ------------------------------------------------------------ manifest/status
+    @property
+    def cancel_dir(self) -> str:
+        return self.cancel_file
+
+    @cancel_dir.setter
+    def cancel_dir(self, value: str) -> None:
+        self.cancel_file = value
+
     def module(self) -> Any | None:
         return load_installer_module(self.cli_dir)
 
@@ -2371,25 +2381,34 @@ class DependencyManager:
             "id", "kind", "tool", "parts", "status", "progress", "bytes_done",
             "bytes_total", "speed", "eta", "step", "error", "created", "started",
             "finished", "cancel_requested", "paused", "purge", "log_path",
+            "depends_on", "pid",
         )
         return {key: op.get(key) for key in keys if key in op}
 
     def _persist(self) -> None:
         with self.lock:
             payload = {
-                "active": self._op_snapshot(self.active),
+                "operations": [
+                    self._op_snapshot(op) for op in self.operations.values()
+                ],
                 "queue": [self._op_snapshot(op) for op in self.queue],
                 "history": [self._op_snapshot(op) for op in self.history[:20]],
-                "pid": self.proc.pid if self.proc is not None and self.proc.poll() is None else None,
+                "pids": {
+                    op_id: proc.pid
+                    for op_id, proc in self.procs.items()
+                    if proc.poll() is None
+                },
             }
-        tmp = self.state_path + ".tmp"
-        try:
-            os.makedirs(os.path.dirname(self.state_path), exist_ok=True)
-            with open(tmp, "w", encoding="utf-8") as handle:
-                json.dump(payload, handle, indent=1, ensure_ascii=False)
-            os.replace(tmp, self.state_path)
-        except OSError:
-            pass
+            tmp = (
+                f"{self.state_path}.{os.getpid()}.{threading.get_ident()}.tmp"
+            )
+            try:
+                os.makedirs(os.path.dirname(self.state_path), exist_ok=True)
+                with open(tmp, "w", encoding="utf-8") as handle:
+                    json.dump(payload, handle, indent=1, ensure_ascii=False)
+                os.replace(tmp, self.state_path)
+            except OSError:
+                pass
 
     def _load_state(self) -> None:
         try:
@@ -2403,22 +2422,41 @@ class DependencyManager:
         if isinstance(history, list):
             self.history = [op for op in history if isinstance(op, dict)][:20]
         leftovers: list[dict[str, Any]] = []
+        operations = data.get("operations")
+        if isinstance(operations, list):
+            leftovers.extend(op for op in operations if isinstance(op, dict))
+        # Old format: a single active operation.
         active = data.get("active")
         if isinstance(active, dict):
             leftovers.append(active)
         queue = data.get("queue")
         if isinstance(queue, list):
             leftovers.extend(op for op in queue if isinstance(op, dict))
+        seen: set[str] = set()
+        pids: list[int] = []
         for op in leftovers:
             op = dict(op)
+            op_id = str(op.get("id") or "")
+            if op_id:
+                if op_id in seen:
+                    continue
+                seen.add(op_id)
+            pid = op.get("pid")
+            if isinstance(pid, int) and pid > 0:
+                pids.append(pid)
             op["status"] = "interrupted"
             op["finished"] = op.get("finished") or now_iso()
             op["error"] = op.get("error") or "interrupted when the server restarted"
             op.pop("logs", None)
             self.history.insert(0, op)
         del self.history[20:]
-        pid = data.get("pid")
-        if isinstance(pid, int) and pid > 0:
+        stored_pids = data.get("pids")
+        if isinstance(stored_pids, dict):
+            pids.extend(pid for pid in stored_pids.values() if isinstance(pid, int) and pid > 0)
+        legacy_pid = data.get("pid")
+        if isinstance(legacy_pid, int) and legacy_pid > 0:
+            pids.append(legacy_pid)
+        for pid in dict.fromkeys(pids):
             self._kill_orphan(pid)
         if leftovers:
             self._persist()
@@ -2431,13 +2469,14 @@ class DependencyManager:
             return
         if "installer.py" not in cmdline:
             return
-        try:
-            os.killpg(pid, signal.SIGTERM)
-        except (ProcessLookupError, PermissionError):
+        for sig in (signal.SIGCONT, signal.SIGTERM):
             try:
-                os.kill(pid, signal.SIGTERM)
-            except OSError:
-                pass
+                os.killpg(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                try:
+                    os.kill(pid, sig)
+                except OSError:
+                    pass
 
     @staticmethod
     def _path_size(path: str) -> int:
@@ -2533,15 +2572,21 @@ class DependencyManager:
                 embedded=False,
             )
         with self.lock:
-            active = self._public_op(self.active, since)
+            operations = [
+                self._public_op(op, since) for op in self.operations.values()
+            ]
             queued = [self._public_op(op, None) for op in self.queue]
             history = [self._public_op(op, None) for op in self.history[:8]]
             payload["embedded"] = self.embedded
             payload["installable"] = not self.embedded
-            payload["active"] = active
+            # `active` keeps the old single-operation clients working; new
+            # clients read `operations` (all parallel downloads).
+            payload["active"] = operations[0] if operations else None
+            payload["operations"] = operations
             payload["queue"] = queued
             payload["history"] = history
-            payload["canceled"] = bool(active and active.get("status") == "canceled")
+            first = operations[0] if operations else None
+            payload["canceled"] = bool(first and first.get("status") == "canceled")
         return payload
 
     def _public_op(self, op: dict[str, Any] | None, since: int | None) -> dict[str, Any] | None:
@@ -2577,7 +2622,11 @@ class DependencyManager:
         tools = payload.get("tools", [])
         installed = sum(1 for item in tools if item.get("status") in ("installed", "embedded"))
         missing = sum(1 for item in tools if item.get("status") in ("missing", "partial"))
-        active = 1 if payload.get("active") and payload["active"].get("status") in self.ACTIVE_STATES else 0
+        active = sum(
+            1
+            for op in payload.get("operations") or []
+            if op and op.get("status") in self.ACTIVE_STATES
+        )
         queued = len(payload.get("queue") or [])
         return {
             "total": len(tools),
@@ -2685,27 +2734,28 @@ class DependencyManager:
         )
         return op
 
-    def _find_queued(self, target: str) -> dict[str, Any] | None:
-        for op in self.queue:
-            if target in (op.get("tool"), op.get("id")):
-                return op
-        return None
+    def _part_installed(self, tool_id: str, part: str) -> bool:
+        return self._part_state(tool_id, part) == "installed"
+
+    def _part_state(self, tool_id: str, part: str) -> str:
+        cfg = self.tool_metadata(tool_id) or {}
+        part_cfg = cfg.get(part)
+        module = self.module()
+        if not isinstance(part_cfg, dict) or module is None:
+            return "missing"
+        target = module.resolve_part_target(
+            Path(self.data_dir), Path(self.runtimes_dir), part_cfg
+        )
+        return module.part_status(part_cfg, target)
 
     def _runtime_tool_installed(self, tool_id: str) -> bool:
         cfg = self.tool_metadata(tool_id) or {}
-        module = self.module()
-        if module is None:
-            return False
         checked = False
         for key in ("runtime", "models"):
-            part = cfg.get(key)
-            if not isinstance(part, dict):
+            if not isinstance(cfg.get(key), dict):
                 continue
             checked = True
-            target = module.resolve_part_target(
-                Path(self.data_dir), Path(self.runtimes_dir), part
-            )
-            if module.part_status(part, target) != "installed":
+            if not self._part_installed(tool_id, key):
                 return False
         return checked
 
@@ -2726,14 +2776,95 @@ class DependencyManager:
                 result.append(name)
         return result
 
-    def _kick_worker(self) -> None:
-        with self.worker_lock:
-            if self.worker is not None and self.worker.is_alive():
-                return
-            self.worker = threading.Thread(
-                target=self._worker_loop, name="aigametools-deps-queue", daemon=True
-            )
-            self.worker.start()
+    def dependents_of(self, tool_id: str) -> list[str]:
+        result: list[str] = []
+        for name, cfg in (self.manifest().get("tools") or {}).items():
+            if not isinstance(cfg, dict):
+                continue
+            if tool_id in [str(item) for item in cfg.get("requires") or []]:
+                result.append(name)
+        return result
+
+    def removal_blockers(self, tool_id: str) -> list[dict[str, Any]]:
+        """Installed/pending dependents that prevent removing `tool_id`."""
+        blockers: list[dict[str, Any]] = []
+        for name in self.dependents_of(tool_id):
+            other = self.tool_metadata(name) or {}
+            installed_parts = [
+                key
+                for key in ("runtime", "models")
+                if isinstance(other.get(key), dict)
+                and self._part_state(name, key) in ("installed", "partial")
+            ]
+            pending = bool(self._pending_parts(name))
+            if installed_parts or pending:
+                blockers.append(
+                    {
+                        "id": name,
+                        "label": other.get("label") or name,
+                        "parts": installed_parts,
+                        "pending": pending,
+                    }
+                )
+        return blockers
+
+    def _pending_ops(self) -> list[dict[str, Any]]:
+        return [*self.operations.values(), *self.queue]
+
+    def _pending_parts(self, tool_id: str) -> set[str]:
+        parts: set[str] = set()
+        for item in self._pending_ops():
+            if (
+                item.get("tool") == tool_id
+                and item.get("kind") == "install"
+                and item.get("status") in self.ACTIVE_STATES
+            ):
+                parts.update(str(part) for part in item.get("parts") or [])
+        return parts
+
+    def _dependency_state(self, tool_id: str) -> str:
+        """installed | pending | missing | failed for a required tool."""
+        if self._runtime_tool_installed(tool_id):
+            return "installed"
+        for item in self._pending_ops():
+            if (
+                item.get("tool") == tool_id
+                and item.get("kind") == "install"
+                and item.get("status") in self.ACTIVE_STATES
+            ):
+                return "pending"
+        for item in self.history:
+            if item.get("tool") == tool_id and item.get("kind") == "install":
+                return "failed" if item.get("status") in ("error", "canceled") else "missing"
+        return "missing"
+
+    def _ensure_required_ops(self, tool_id: str) -> int:
+        """Queue missing required runtimes (caller holds the lock)."""
+        module = self.module()
+        if module is None:
+            return 0
+        added = 0
+        for required in self._required_tools(tool_id):
+            if self._runtime_tool_installed(required):
+                continue
+            cfg = self.tool_metadata(required)
+            if not cfg:
+                continue
+            pending = self._pending_parts(required)
+            missing = [
+                part for part in module.requested_parts(cfg, "all") if part not in pending
+            ]
+            if not missing:
+                continue
+            try:
+                required_parts, _ = self._validate(required, missing, None)
+            except ValueError:
+                continue
+            required_op = self._new_op("install", required, required_parts)
+            required_op["depends_on"] = self._required_tools(required)
+            self.queue.append(required_op)
+            added += 1
+        return added
 
     def start_install(
         self, tool_id: str, parts: Any, token: str | None
@@ -2741,46 +2872,22 @@ class DependencyManager:
         if self.embedded:
             raise ValueError(tr("This AppImage already includes all dependencies"))
         requested, _ = self._validate(tool_id, parts, token)
-        op = self._new_op("install", tool_id, requested)
         with self.lock:
-            pending = [self.active, *self.queue]
-            if any(
-                item
-                and item.get("tool") == tool_id
-                and item.get("kind") == "install"
-                and item.get("status") in self.ACTIVE_STATES
-                for item in pending
-            ):
-                raise ValueError(tr("{tool} is already queued", tool=tool_id))
+            pending = self._pending_parts(tool_id)
+            if pending:
+                requested = [part for part in requested if part not in pending]
+                if not requested:
+                    # Already downloading/queued: idempotent.
+                    return self.status()
+            op = self._new_op("install", tool_id, requested)
+            op["depends_on"] = self._required_tools(tool_id)
             # Required runtimes (e.g. Qwen for FLUX/TRELLIS) install first.
-            for required in self._required_tools(tool_id):
-                if self._runtime_tool_installed(required):
-                    continue
-                if any(
-                    item
-                    and item.get("tool") == required
-                    and item.get("kind") == "install"
-                    and item.get("status") in self.ACTIVE_STATES
-                    for item in pending
-                ):
-                    continue
-                try:
-                    required_parts, _ = self._validate(required, "all", None)
-                except ValueError:
-                    continue
-                required_op = self._new_op("install", required, required_parts)
-                self.queue.append(required_op)
-                pending.append(required_op)
-            os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
-            try:
-                os.unlink(self.cancel_file)
-            except FileNotFoundError:
-                pass
+            self._ensure_required_ops(tool_id)
             if token:
                 self.tokens[op["id"]] = token
             self.queue.append(op)
             self._persist()
-        self._kick_worker()
+        self._schedule()
         return self.status()
 
     def start_remove(self, tool_id: str, parts: Any, purge: bool = False) -> dict[str, Any]:
@@ -2795,19 +2902,26 @@ class DependencyManager:
         else:
             parts_arg = str(parts or "all")
         requested = module.requested_parts(cfg, parts_arg)
-        op = self._new_op("remove", tool_id, requested, purge=purge)
         with self.lock:
-            pending = [self.active, *self.queue]
+            blockers = self.removal_blockers(tool_id)
+            if blockers:
+                names = ", ".join(item["label"] for item in blockers)
+                raise ValueError(
+                    tr(
+                        "Cannot remove {tool}: required by {dependents}",
+                        tool=cfg.get("label") or tool_id,
+                        dependents=names,
+                    )
+                )
             if any(
-                item
-                and item.get("tool") == tool_id
-                and item.get("status") in self.ACTIVE_STATES
-                for item in pending
+                item.get("tool") == tool_id and item.get("status") in self.ACTIVE_STATES
+                for item in self._pending_ops()
             ):
                 raise ValueError(tr("{tool} is already queued", tool=tool_id))
+            op = self._new_op("remove", tool_id, requested, purge=purge)
             self.queue.append(op)
             self._persist()
-        self._kick_worker()
+        self._schedule()
         return self.status()
 
     def _append_log(self, op: dict[str, Any], text: str) -> None:
@@ -2843,8 +2957,6 @@ class DependencyManager:
         name = event.get("event")
         log_text: str | None = None
         with self.lock:
-            if self.active is not op:
-                return
             if name == "step":
                 op["step"] = str(event.get("name") or "")
                 if not op.get("paused"):
@@ -2892,45 +3004,94 @@ class DependencyManager:
             except OSError:
                 pass
 
-    def _worker_loop(self) -> None:
+    def _schedule(self) -> None:
+        """Start every runnable queued operation (downloads run in parallel)."""
         while True:
             with self.lock:
-                if not self.queue:
-                    self.worker = None
-                    return
-                op = self.queue.pop(0)
-                if op.get("status") not in ("queued", "paused"):
-                    continue
-                self.active = op
-                op["status"] = "running"
-                op["started"] = now_iso()
-                token = self.tokens.pop(op["id"], None)
-                self._persist()
-            try:
-                self._run_op(op, token)
-            except Exception as exc:
-                with self.lock:
-                    if op.get("status") not in ("done", "canceled", "error"):
+                changed = False
+                for op in list(self.queue):
+                    if op.get("status") != "queued":
+                        continue
+                    states = {
+                        dep: self._dependency_state(dep)
+                        for dep in op.get("depends_on") or []
+                    }
+                    failed = next(
+                        (dep for dep, state in states.items() if state == "failed"), None
+                    )
+                    if failed is not None:
+                        self.queue.remove(op)
                         op["status"] = "error"
-                        op["error"] = str(exc)
-            finally:
-                with self.lock:
-                    if op.get("status") in ("running", "paused"):
-                        op["status"] = "canceled" if op.get("cancel_requested") else "error"
-                        if op["status"] == "error":
-                            op["error"] = op.get("error") or "operation interrupted"
-                    op["finished"] = now_iso()
-                    op["paused"] = False
-                    if self.active is op:
-                        self.active = None
-                    self.history.insert(0, op)
-                    del self.history[20:]
+                        op["error"] = tr("Required dependency failed: {tool}", tool=failed)
+                        op["finished"] = now_iso()
+                        self.history.insert(0, op)
+                        del self.history[20:]
+                        self.tokens.pop(op["id"], None)
+                        changed = True
+                        continue
+                    if any(state in ("pending", "missing") for state in states.values()):
+                        if self._ensure_required_ops(op.get("tool") or ""):
+                            changed = True
+                        continue
+                    self.queue.remove(op)
+                    op["status"] = "running"
+                    op["started"] = op.get("started") or now_iso()
+                    self.operations[op["id"]] = op
+                    thread = threading.Thread(
+                        target=self._run_operation,
+                        args=(op,),
+                        name=f"aigametools-deps-{op['id'][:6]}",
+                        daemon=True,
+                    )
+                    self.threads[op["id"]] = thread
+                    thread.start()
+                    changed = True
+                if changed:
                     self._persist()
+            if not changed:
+                return
+
+    def _run_operation(self, op: dict[str, Any]) -> None:
+        token = self.tokens.pop(op["id"], None)
+        try:
+            self._run_op(op, token)
+        except Exception as exc:
+            with self.lock:
+                if op.get("status") not in ("done", "canceled", "error"):
+                    op["status"] = "error"
+                    op["error"] = str(exc)
+        finally:
+            with self.lock:
+                if op.get("status") in ("running", "paused"):
+                    op["status"] = "canceled" if op.get("cancel_requested") else "error"
+                    if op["status"] == "error":
+                        op["error"] = op.get("error") or "operation interrupted"
+                op["finished"] = now_iso()
+                op["paused"] = False
+                self.operations.pop(op["id"], None)
+                self.threads.pop(op["id"], None)
+                self.procs.pop(op["id"], None)
+                self.monitor_stops.pop(op["id"], None)
+                self.history.insert(0, op)
+                del self.history[20:]
+                self._persist()
+            self._schedule()
+
+    def _cancel_file(self, op: dict[str, Any]) -> str:
+        return os.path.join(self.cancel_dir, f"{op['id']}.cancel")
 
     def _run_op(self, op: dict[str, Any], token: str | None) -> None:
         args = [op["kind"], op["tool"], "--parts", ",".join(op["parts"])]
         if op["kind"] == "remove" and op.get("purge"):
             args.append("--purge")
+        cancel_file = self._cancel_file(op)
+        os.makedirs(self.cancel_dir, exist_ok=True)
+        try:
+            os.unlink(cancel_file)
+        except FileNotFoundError:
+            pass
+        if op.get("cancel_requested"):
+            return
         cmd = [
             sys.executable,
             self.installer_path,
@@ -2945,7 +3106,7 @@ class DependencyManager:
             "--recipes-dir",
             self.recipes_dir,
             "--cancel-file",
-            self.cancel_file,
+            cancel_file,
             "--events",
             *args,
         ]
@@ -2971,19 +3132,20 @@ class DependencyManager:
             start_new_session=True,
         )
         with self.lock:
-            self.proc = proc
+            self.procs[op["id"]] = proc
             op["pid"] = proc.pid
             paused = bool(op.get("paused"))
             self._persist()
         if paused:
             self._signal_group(proc, signal.SIGSTOP)
-        self.monitor_stop = threading.Event()
+        monitor_stop = threading.Event()
+        self.monitor_stops[op["id"]] = monitor_stop
         monitor = None
         if op["kind"] == "install":
             monitor = threading.Thread(
                 target=self._monitor,
                 args=(op, proc),
-                name="aigametools-deps-progress",
+                name=f"aigametools-deps-progress-{op['id'][:6]}",
                 daemon=True,
             )
             monitor.start()
@@ -2992,8 +3154,7 @@ class DependencyManager:
             self._handle_line(op, line.rstrip("\n"))
         proc.stdout.close()
         rc = proc.wait()
-        if self.monitor_stop is not None:
-            self.monitor_stop.set()
+        monitor_stop.set()
         if monitor is not None:
             monitor.join(timeout=3)
         with self.lock:
@@ -3005,9 +3166,10 @@ class DependencyManager:
             elif rc == 0 and op.get("status") != "error":
                 op["status"] = "done"
                 op["progress"] = 100.0
-            self.proc = None
+            self.procs.pop(op["id"], None)
+            self.monitor_stops.pop(op["id"], None)
         try:
-            os.unlink(self.cancel_file)
+            os.unlink(cancel_file)
         except FileNotFoundError:
             pass
 
@@ -3042,11 +3204,12 @@ class DependencyManager:
         last_done = 0
         last_time = time.time()
         speed = 0.0
-        while self.monitor_stop is not None and not self.monitor_stop.wait(1.0):
+        stop = self.monitor_stops.get(op["id"])
+        while stop is not None and not stop.wait(1.0):
             if proc.poll() is not None:
                 break
             with self.lock:
-                if self.active is not op:
+                if op["id"] not in self.operations:
                     break
                 if op.get("paused"):
                     last_time = time.time()
@@ -3070,81 +3233,112 @@ class DependencyManager:
                     )
                     op["eta"] = int((total - done) / speed) if speed > 0 and total > done else None
 
+    def _matching_ops(
+        self, target: str | None, statuses: tuple[str, ...]
+    ) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = []
+        for op in self._pending_ops():
+            if op.get("status") not in statuses:
+                continue
+            if target and target not in (op.get("tool"), op.get("id")):
+                continue
+            result.append(op)
+        return result
+
     def pause(self, target: str | None = None) -> dict[str, Any]:
+        procs: list[subprocess.Popen[str]] = []
         with self.lock:
-            op = self.active
-            if op is None or (target and target not in (op.get("tool"), op.get("id"))):
+            ops = self._matching_ops(target, ("queued", "running"))
+            if not ops:
+                if self._matching_ops(target, ("paused",)):
+                    raise ValueError(tr("Operation cannot be paused right now"))
                 raise ValueError(tr("No operation in progress"))
-            if op.get("status") not in ("queued", "running"):
-                raise ValueError(tr("Operation cannot be paused right now"))
-            op["paused"] = True
-            op["status"] = "paused"
-            op["step"] = "paused by the user"
-            proc = self.proc
+            for op in ops:
+                op["paused"] = True
+                op["status"] = "paused"
+                op["step"] = "paused by the user"
+                proc = self.procs.get(op["id"])
+                if proc is not None:
+                    procs.append(proc)
             self._persist()
-        if proc is not None and proc.poll() is None:
-            self._signal_group(proc, signal.SIGSTOP)
+        for proc in procs:
+            if proc.poll() is None:
+                self._signal_group(proc, signal.SIGSTOP)
         return self.status()
 
     def resume(self, target: str | None = None) -> dict[str, Any]:
+        procs: list[subprocess.Popen[str]] = []
         with self.lock:
-            op = self.active
-            if op is None or (target and target not in (op.get("tool"), op.get("id"))):
-                raise ValueError(tr("No operation in progress"))
-            if op.get("status") != "paused":
+            ops = self._matching_ops(target, ("paused",))
+            if not ops:
                 raise ValueError(tr("Operation is not paused"))
-            op["paused"] = False
-            op["status"] = "running"
-            op["step"] = "resuming"
-            proc = self.proc
+            for op in ops:
+                op["paused"] = False
+                running = op["id"] in self.operations
+                op["status"] = "running" if running else "queued"
+                op["step"] = "resuming" if running else "preparing"
+                proc = self.procs.get(op["id"])
+                if proc is not None:
+                    procs.append(proc)
             self._persist()
-        if proc is not None and proc.poll() is None:
-            self._signal_group(proc, signal.SIGCONT)
+        for proc in procs:
+            if proc.poll() is None:
+                self._signal_group(proc, signal.SIGCONT)
+        self._schedule()
         return self.status()
 
     def cancel(self, target: str | None = None) -> dict[str, Any]:
+        procs: list[subprocess.Popen[str]] = []
+        cancel_files: list[str] = []
         with self.lock:
-            op = self.active
-            if target and (op is None or target not in (op.get("tool"), op.get("id"))):
-                queued = self._find_queued(target)
-                if queued is None:
-                    raise ValueError(tr("Operation not found"))
-                self.queue.remove(queued)
-                queued["status"] = "canceled"
-                queued["finished"] = now_iso()
-                self.history.insert(0, queued)
-                del self.history[20:]
-                self.tokens.pop(queued["id"], None)
-                self._persist()
-                return self.status()
-            if op is None:
-                raise ValueError(tr("No operation in progress"))
-            op["cancel_requested"] = True
-            op["step"] = "canceling"
-            proc = self.proc
+            ops = self._matching_ops(target, ("queued", "running", "paused"))
+            if not ops:
+                raise ValueError(
+                    tr("Operation not found") if target else tr("No operation in progress")
+                )
+            for op in ops:
+                queued = next(
+                    (item for item in self.queue if item.get("id") == op.get("id")), None
+                )
+                if queued is not None:
+                    self.queue.remove(queued)
+                    queued["status"] = "canceled"
+                    queued["finished"] = now_iso()
+                    self.history.insert(0, queued)
+                    del self.history[20:]
+                    self.tokens.pop(queued["id"], None)
+                    continue
+                op["cancel_requested"] = True
+                op["step"] = "canceling"
+                proc = self.procs.get(op["id"])
+                if proc is not None:
+                    procs.append(proc)
+                cancel_files.append(self._cancel_file(op))
             self._persist()
-        os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
-        try:
-            Path(self.cancel_file).touch()
-        except OSError:
-            pass
-        if proc is not None and proc.poll() is None:
-            self._signal_group(proc, signal.SIGCONT)
-            self._signal_group(proc, signal.SIGTERM)
-
+        for path in cancel_files:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            try:
+                Path(path).touch()
+            except OSError:
+                pass
+        for proc in procs:
+            if proc.poll() is None:
+                self._signal_group(proc, signal.SIGCONT)
+                self._signal_group(proc, signal.SIGTERM)
+        if procs:
             def force() -> None:
                 time.sleep(15)
-                with self.lock:
-                    current = self.proc
-                if current is not None and current.poll() is None:
-                    self._signal_group(current, signal.SIGKILL)
+                for proc in procs:
+                    if proc.poll() is None:
+                        self._signal_group(proc, signal.SIGKILL)
 
-            threading.Thread(target=force, name="aigametools-deps-kill", daemon=True).start()
+            threading.Thread(
+                target=force, name="aigametools-deps-kill", daemon=True
+            ).start()
         return self.status()
 
     def stop(self) -> None:
         with self.lock:
-            active = self.active
             queued = list(self.queue)
             self.queue.clear()
             for op in queued:
@@ -3153,18 +3347,20 @@ class DependencyManager:
                 self.history.insert(0, op)
                 self.tokens.pop(op["id"], None)
             del self.history[20:]
-        if active is not None and active.get("status") in self.ACTIVE_STATES:
+            active_ids = list(self.operations.keys())
+        for op_id in active_ids:
             try:
-                self.cancel(active.get("tool"))
+                self.cancel(op_id)
             except Exception:
                 pass
-        worker = self.worker
-        if worker is not None and worker.is_alive():
-            worker.join(timeout=5)
+        for thread in list(self.threads.values()):
+            if thread.is_alive() and thread is not threading.current_thread():
+                thread.join(timeout=5)
         with self.lock:
-            current = self.proc
-        if current is not None and current.poll() is None:
-            self._signal_group(current, signal.SIGKILL)
+            procs = list(self.procs.values())
+        for proc in procs:
+            if proc.poll() is None:
+                self._signal_group(proc, signal.SIGKILL)
 
 
 class UIHandler(BaseHTTPRequestHandler):
@@ -3759,10 +3955,17 @@ class UIHandler(BaseHTTPRequestHandler):
                     202,
                 )
                 return
-            match = re.fullmatch(r"/api/dependencies/operations/([^/]+)/cancel", path)
+            match = re.fullmatch(r"/api/dependencies/operations/([^/]+)/(cancel|pause|resume)", path)
             if match:
                 op_id = urllib.parse.unquote(match.group(1))
-                self._send_json(self.manager.dependencies.cancel(op_id), 202)
+                deps = self.manager.dependencies
+                action = match.group(2)
+                if action == "pause":
+                    self._send_json(deps.pause(op_id), 202)
+                elif action == "resume":
+                    self._send_json(deps.resume(op_id), 202)
+                else:
+                    self._send_json(deps.cancel(op_id), 202)
                 return
             match = re.fullmatch(r"/api/dependencies/([^/]+)/(pause|resume)", path)
             if match:

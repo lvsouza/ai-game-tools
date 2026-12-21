@@ -21,8 +21,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Alignment is non-destructive: it is meant for visualizing and mapping bones; the exported GLB keeps the original target model.":
     "O alinhamento é não destrutivo: serve para visualizar e mapear os ossos; o GLB exportado mantém o modelo alvo original.",
   "All": "Todos",
-  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Credits, models and licenses are in":
-    "Todos os jobs (UI e CLI) são serializados — nunca há duas ferramentas usando a GPU ao mesmo tempo. Créditos, modelos e licenças estão em",
+  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in":
+    "Todos os jobs (UI e CLI) são serializados — nunca há duas ferramentas usando a GPU ao mesmo tempo. Downloads rodam em paralelo em segundo plano. Créditos, modelos e licenças estão em",
   "Also delete the files related to the job": "Excluir também os arquivos relacionados ao job",
   "Animate this model": "Animar este modelo",
   "analyzing audio…": "analisando áudio…",
@@ -495,4 +495,17 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "Escolha um shape concluído ou envie uma malha e uma referência para gerar novas texturas. Depois é possível rigar o resultado.",
   "— don't use —": "— não usar —",
   "— recommended: {rigs}.": "— recomendado: {rigs}.",
+  // Downloads and tool cards
+  "Downloads": "Downloads",
+  "Shared": "Compartilhado",
+  "Used by more than one tool": "Usado por mais de uma ferramenta",
+  "It may be shared with other tools.": "Pode ser compartilhado com outras ferramentas.",
+  "Remove {tool} ({part})? The downloaded files will be deleted.":
+    "Remover {tool} ({part})? Os arquivos baixados serão excluídos.",
+  "Remove {tool}": "Remover {tool}",
+  "Prompt improvement and translation": "Melhoria e tradução de prompts",
+  "Local AI runtime and the shared Qwen3-4B used to translate/improve prompts and to name jobs and assets.":
+    "Runtime de IA local e o Qwen3-4B compartilhado usados para traduzir/melhorar prompts e nomear jobs e assets.",
+  "Installed size: {installed} of {total}": "Tamanho instalado: {installed} de {total}",
+  "Reinstall": "Reinstalar",
 };
