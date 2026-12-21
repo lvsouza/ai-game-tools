@@ -343,7 +343,9 @@ class ToolRuntime:
         if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
             env["TORCH_BLAS_PREFER_HIPBLASLT"] = "0"
             env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] = "1"
-            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+            # Do not enable expandable_segments here: hipMemcpy2D (CuMesh)
+            # fails with "invalid argument" on blocks from expandable segments.
+            env.pop("PYTORCH_HIP_ALLOC_CONF", None)
         env.setdefault("ATTN_BACKEND", "sdpa")
         env["SPARSE_CONV_BACKEND"] = "flex_gemm"
         env["MALLOC_ARENA_MAX"] = "2"

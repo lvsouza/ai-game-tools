@@ -482,6 +482,101 @@ class UITestCase(unittest.TestCase):
             deps.state_path = old["state_path"]
             shutil.rmtree(base, ignore_errors=True)
 
+    def test_dependencies_required_tools_install_first(self) -> None:
+        deps = self.manager.dependencies
+        old = {
+            "manifest_path": deps.manifest_path,
+            "manifest": deps._manifest,
+            "recipes_dir": deps.recipes_dir,
+            "assets_dir": deps.assets_dir,
+            "data_dir": deps.data_dir,
+            "runtimes_dir": deps.runtimes_dir,
+            "log_dir": deps.log_dir,
+            "cancel_file": deps.cancel_file,
+            "state_path": deps.state_path,
+        }
+        base = tempfile.mkdtemp(prefix="deps-requires-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "data"
+            runtimes = data / "runtimes"
+            recipes = Path(base) / "recipes"
+            assets = Path(base) / "installers"
+            recipes.mkdir(parents=True)
+            (assets / "common").mkdir(parents=True)
+            for name in ("childtool", "parenttool"):
+                (recipes / f"fake-{name}.sh").write_text(
+                    "#!/usr/bin/env bash\nset -euo pipefail\n"
+                    f'mkdir -p "$TARGET/usr/bin"\n'
+                    f'printf x > "$TARGET/usr/bin/{name}"\n'
+                    f'printf {name} >> "$DATA/order.txt"\n',
+                    encoding="utf-8",
+                )
+            manifest = {
+                "tools": {
+                    "childtool": {
+                        "label": "Child",
+                        "runtime": {
+                            "label": "Child runtime",
+                            "size": 1,
+                            "recipe": "fake-childtool.sh",
+                            "target": "runtimes/childtool",
+                            "required": ["usr/bin/childtool"],
+                        },
+                        "models": None,
+                        "assets": [],
+                    },
+                    "parenttool": {
+                        "label": "Parent",
+                        "requires": ["childtool"],
+                        "runtime": {
+                            "label": "Parent runtime",
+                            "size": 1,
+                            "recipe": "fake-parenttool.sh",
+                            "target": "runtimes/parenttool",
+                            "required": ["usr/bin/parenttool"],
+                        },
+                        "models": None,
+                        "assets": [],
+                    },
+                }
+            }
+            manifest_path = Path(base) / "dependencies.json"
+            manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+            deps.manifest_path = str(manifest_path)
+            deps._manifest = manifest
+            deps.recipes_dir = str(recipes)
+            deps.assets_dir = str(assets)
+            deps.data_dir = str(data)
+            deps.runtimes_dir = str(runtimes)
+            deps.log_dir = os.path.join(base, "logs")
+            deps.cancel_file = os.path.join(base, "setup", "cancel")
+            deps.state_path = os.path.join(base, "setup", "state.json")
+            os.makedirs(deps.log_dir, exist_ok=True)
+
+            deps.start_install("parenttool", "runtime", None)
+            deadline = time.time() + 30
+            while time.time() < deadline:
+                if (runtimes / "parenttool" / "usr" / "bin" / "parenttool").exists():
+                    break
+                time.sleep(0.05)
+            order = (data / "order.txt").read_text(encoding="utf-8")
+            self.assertEqual(order, "childtoolparenttool")
+        finally:
+            try:
+                deps.stop()
+            except Exception:
+                pass
+            deps.manifest_path = old["manifest_path"]
+            deps._manifest = old["manifest"]
+            deps.recipes_dir = old["recipes_dir"]
+            deps.assets_dir = old["assets_dir"]
+            deps.data_dir = old["data_dir"]
+            deps.runtimes_dir = old["runtimes_dir"]
+            deps.log_dir = old["log_dir"]
+            deps.cancel_file = old["cancel_file"]
+            deps.state_path = old["state_path"]
+            shutil.rmtree(base, ignore_errors=True)
+
     def test_gpu_device_info_vendors(self) -> None:
         amd = server.gpu_device_info(kfd=True, dri=True, nvidia=False, arch="gfx1102")
         self.assertEqual(amd["vendor"], "amd")

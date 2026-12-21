@@ -654,14 +654,23 @@ def make_asset(
                 group_per_vertex = vertex_group_reweight.shape[-1]
             if not do_not_normalize:
                 vertex_group_reweight = vertex_group_reweight / vertex_group_reweight[..., :group_per_vertex].sum(axis=1)[...,None]
-            # clean vertex groups first in case skin exists
+            # clean vertex groups first in case skin exists (only real vertices:
+            # out-of-range indices crash bpy)
+            vertex_count = len(ob.data.vertices)
             for name in joint_names:
-                ob.vertex_groups[name].remove(range(990))
-            for v, w in enumerate(skin):
+                group = ob.vertex_groups.get(name)
+                if group is not None and vertex_count:
+                    group.remove(range(vertex_count))
+            for v, _w in enumerate(skin):
+                if v >= vertex_count:
+                    break
                 for ii in range(group_per_vertex):
                     j = argsorted[v, ii]
                     n = joint_names[j]
-                    ob.vertex_groups[n].add([v], vertex_group_reweight[v, ii], 'REPLACE')
+                    group = ob.vertex_groups.get(n)
+                    if group is None:
+                        continue
+                    group.add([v], vertex_group_reweight[v, ii], 'REPLACE')
     
     def to_matrix(x: ndarray):
         return Matrix((x[0, :], x[1, :], x[2, :], x[3, :]))

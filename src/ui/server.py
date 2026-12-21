@@ -2691,6 +2691,41 @@ class DependencyManager:
                 return op
         return None
 
+    def _runtime_tool_installed(self, tool_id: str) -> bool:
+        cfg = self.tool_metadata(tool_id) or {}
+        module = self.module()
+        if module is None:
+            return False
+        checked = False
+        for key in ("runtime", "models"):
+            part = cfg.get(key)
+            if not isinstance(part, dict):
+                continue
+            checked = True
+            target = module.resolve_part_target(
+                Path(self.data_dir), Path(self.runtimes_dir), part
+            )
+            if module.part_status(part, target) != "installed":
+                return False
+        return checked
+
+    def _required_tools(self, tool_id: str, seen: set[str] | None = None) -> list[str]:
+        """Runtime tools required by `tool_id`, dependencies first."""
+        seen = set() if seen is None else seen
+        if tool_id in seen:
+            return []
+        seen.add(tool_id)
+        cfg = self.tool_metadata(tool_id) or {}
+        result: list[str] = []
+        for required in cfg.get("requires") or []:
+            name = str(required)
+            for item in self._required_tools(name, seen):
+                if item not in result:
+                    result.append(item)
+            if name not in result:
+                result.append(name)
+        return result
+
     def _kick_worker(self) -> None:
         with self.worker_lock:
             if self.worker is not None and self.worker.is_alive():
@@ -2717,6 +2752,25 @@ class DependencyManager:
                 for item in pending
             ):
                 raise ValueError(tr("{tool} is already queued", tool=tool_id))
+            # Required runtimes (e.g. Qwen for FLUX/TRELLIS) install first.
+            for required in self._required_tools(tool_id):
+                if self._runtime_tool_installed(required):
+                    continue
+                if any(
+                    item
+                    and item.get("tool") == required
+                    and item.get("kind") == "install"
+                    and item.get("status") in self.ACTIVE_STATES
+                    for item in pending
+                ):
+                    continue
+                try:
+                    required_parts, _ = self._validate(required, "all", None)
+                except ValueError:
+                    continue
+                required_op = self._new_op("install", required, required_parts)
+                self.queue.append(required_op)
+                pending.append(required_op)
             os.makedirs(os.path.dirname(self.cancel_file), exist_ok=True)
             try:
                 os.unlink(self.cancel_file)

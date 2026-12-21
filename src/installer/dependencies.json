@@ -207,6 +207,9 @@
         "model3d.texture",
         "model3d.background"
       ],
+      "requires": [
+        "qwen3"
+      ],
       "model": {
         "name": "TRELLIS.2-4B + DINOv3 + BiRefNet",
         "repo": "https://huggingface.co/microsoft/TRELLIS.2-4B",

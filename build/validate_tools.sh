@@ -214,7 +214,7 @@ main() {
     mkdir -p "$dir"
     "$APPIMAGE" deps install pipertts --parts runtime,models >"$RESULTS/logs/piper.log" 2>&1
     local start; start="$(date +%s)"
-    if timeout 300 "$APPIMAGE" audio speak --text "Teste de validação do aigametools." \
+    if timeout 300 "$APPIMAGE" audio speak --force --text "Teste de validação do aigametools." \
         --language pt -o "$dir/speech.wav" >>"$RESULTS/logs/piper.log" 2>&1 \
        && check_file "$dir/speech.wav"; then
       record piper pass "audio speak" "$(( $(date +%s) - start ))"
@@ -230,9 +230,9 @@ main() {
     make_mesh "$dir/sphere.obj"
     "$APPIMAGE" deps install meshtools --parts runtime >"$RESULTS/logs/mesh.log" 2>&1
     local start; start="$(date +%s)"
-    if timeout 900 "$APPIMAGE" mesh cleanup "$dir/sphere.obj" -o "$dir/sphere_clean.glb" \
+    if timeout 900 "$APPIMAGE" mesh cleanup --force "$dir/sphere.obj" -o "$dir/sphere_clean.glb" \
         --target-faces 5000 >>"$RESULTS/logs/mesh.log" 2>&1 \
-       && timeout 900 "$APPIMAGE" mesh lod "$dir/sphere_clean.glb" -o "$dir/sphere_lod0.glb" \
+       && timeout 900 "$APPIMAGE" mesh lod --force "$dir/sphere_clean.glb" -o "$dir/sphere_lod0.glb" \
         --levels 2 --no-bake-normals >>"$RESULTS/logs/mesh.log" 2>&1 \
        && check_file "$dir/sphere_clean.glb" && check_file "$dir/sphere_lod0.glb"; then
       record mesh pass "mesh cleanup + lod" "$(( $(date +%s) - start ))"
@@ -250,7 +250,7 @@ main() {
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" image create --prompt "a small red cube on a white background" \
+    if timeout 1800 "$APPIMAGE" image create --force --prompt "a small red cube on a white background" \
         --preset fast --profile distilled --width 512 --height 512 --steps 4 --seed 42 \
         -o "$dir/image.png" >>"$RESULTS/logs/flux.log" 2>&1 \
        && check_file "$dir/image.png"; then
@@ -269,7 +269,7 @@ main() {
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" audio effect "A camera shutter click." --seconds 2 \
+    if timeout 1800 "$APPIMAGE" audio effect --force "A camera shutter click." --seconds 2 \
         --steps 10 --seed 42 -o "$dir/effect.wav" >>"$RESULTS/logs/moss.log" 2>&1 \
        && check_file "$dir/effect.wav"; then
       record moss pass "audio effect" "$(( $(date +%s) - start ))"
@@ -287,9 +287,9 @@ main() {
       return 1
     fi
     local start; start="$(date +%s)"
-    if ! timeout 2400 "$APPIMAGE" audio music --prompt "short calm piano melody" --duration 10 \
+    if ! timeout 2400 "$APPIMAGE" audio music --force --prompt "short calm piano melody" --duration 10 \
         --steps 8 --seed 42 --format wav -o "$dir/music.wav" >>"$RESULTS/logs/ace.log" 2>&1; then
-      timeout 2400 "$APPIMAGE" audio music --prompt "short calm piano melody" --duration 10 \
+      timeout 2400 "$APPIMAGE" audio music --force --prompt "short calm piano melody" --duration 10 \
         --steps 8 --seed 42 --no-lm --format wav -o "$dir/music.wav" >>"$RESULTS/logs/ace.log" 2>&1 || {
           record ace fail "audio music" "$(( $(date +%s) - start ))" "see logs/ace.log"
           return 1
@@ -312,7 +312,7 @@ main() {
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" rig create "$dir/sphere.obj" -o "$dir/rigged.glb" \
+    if timeout 1800 "$APPIMAGE" rig create --force "$dir/sphere.obj" -o "$dir/rigged.glb" \
         --num-beams 1 >>"$RESULTS/logs/skin.log" 2>&1 \
        && check_file "$dir/rigged.glb"; then
       record skin pass "rig create" "$(( $(date +%s) - start ))"
@@ -338,7 +338,7 @@ main() {
     fi
     make_png "$dir/input.png"
     local start; start="$(date +%s)"
-    if timeout 3000 "$APPIMAGE" model3d create "$dir/input.png" -o "$dir/model.glb" \
+    if timeout 3000 "$APPIMAGE" model3d create --force "$dir/input.png" -o "$dir/model.glb" \
         --pipeline 512 --steps 8 --texture-size 1024 --decimation 50000 \
         --profile low-vram --one-sided-remesh --seed 42 >>"$RESULTS/logs/trellis.log" 2>&1 \
        && check_file "$dir/model.glb"; then
