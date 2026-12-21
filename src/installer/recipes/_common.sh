@@ -483,12 +483,6 @@ copy_asset() {
   cp -a "$ASSETS/$rel" "$dest"
 }
 
-install_wrapper() {
-  local dest="$1"
-  mkdir -p "$(dirname "$dest")"
-  cp -a "$ASSETS/$TOOL_ID/$TOOL_ID" "$dest" 2>/dev/null || cp -a "$ASSETS/$TOOL_ID" "$dest"
-  chmod 755 "$dest"
-}
 
 write_marker() {
   local py="$1"

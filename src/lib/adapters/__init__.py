@@ -1,15 +1,15 @@
 """Tool execution adapters.
 
-Each adapter turns a `tools.json` step (`exec` spec) into the argv prefix of the
-tool engine. Tools without a native adapter are invoked through their runtime
+Each adapter turns the `tools.json` contract into the argv/env of the tool
+engine. Tools without a native adapter are invoked through their runtime
 launcher while they are being migrated.
 """
 
 from __future__ import annotations
 
-from runtime import ToolRuntime
+from .base import AdapterContext, ToolAdapter, ToolCommand
 
-_NATIVE: dict[str, type] = {}
+_NATIVE: dict[str, type[ToolAdapter]] = {}
 
 
 def register(tool: str):
@@ -21,22 +21,9 @@ def register(tool: str):
     return decorator
 
 
-class LegacyAdapter:
-    """Calls the tool launcher installed by the runtime recipe."""
-
-    tool = ""
-
-    def argv_prefix(self, runtime: ToolRuntime, spec: dict) -> list[str]:
-        return [runtime.binary(self.tool)] + [str(arg) for arg in (spec.get("args") or [])]
-
-
-def argv_prefix(runtime: ToolRuntime, tool: str, spec: dict) -> list[str]:
-    native = _NATIVE.get(tool)
-    if native is not None:
-        return native().argv_prefix(runtime, spec)
-    legacy = LegacyAdapter()
-    legacy.tool = tool
-    return legacy.argv_prefix(runtime, spec)
+def native_adapter_for(tool: str) -> ToolAdapter | None:
+    cls = _NATIVE.get(tool)
+    return cls() if cls is not None else None
 
 
 def native_tools() -> set[str]:
@@ -44,4 +31,4 @@ def native_tools() -> set[str]:
 
 
 # Import native adapters so they register themselves.
-from . import meshtools  # noqa: E402,F401
+from . import acestepmusic, fluximage, meshtools, mosssfx, pipertts, skintokensrig, trellis2model  # noqa: E402,F401

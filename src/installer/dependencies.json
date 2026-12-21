@@ -22,7 +22,6 @@
         "recipe": "pipertts-runtime.sh",
         "target": "runtimes/pipertts",
         "required": [
-          "usr/bin/pipertts",
           "usr/python/bin/python3",
           "usr/pylib/piper_tts"
         ]
@@ -36,12 +35,7 @@
           "voices/pt_BR-cadu-medium.onnx"
         ]
       },
-      "assets": [
-        {
-          "from": "src/tools/piper-tts/runtime/pipertts",
-          "to": "pipertts/pipertts"
-        }
-      ]
+      "assets": []
     },
     "acestepmusic": {
       "label": "ACE-Step 1.5",
@@ -63,7 +57,6 @@
         "recipe": "acestepmusic-runtime.sh",
         "target": "runtimes/acestepmusic",
         "required": [
-          "usr/bin/acestepmusic",
           "usr/share/acestepmusic/python",
           "usr/share/acestepmusic/src/cli_generate.py"
         ]
@@ -82,10 +75,6 @@
         ]
       },
       "assets": [
-        {
-          "from": "src/tools/ace-step-1.5/runtime/acestepmusic",
-          "to": "acestepmusic/acestepmusic"
-        },
         {
           "from": "src/tools/ace-step-1.5/runtime/cli_generate.py",
           "to": "acestepmusic/cli_generate.py"
@@ -109,10 +98,6 @@
         {
           "from": "src/tools/ace-step-1.5/runtime/schema.json",
           "to": "acestepmusic/schema.json"
-        },
-        {
-          "from": "src/tools/ace-step-1.5/runtime/docs",
-          "to": "acestepmusic/docs"
         }
       ]
     },
@@ -136,7 +121,6 @@
         "recipe": "mosssfx-runtime.sh",
         "target": "runtimes/mosssfx",
         "required": [
-          "usr/bin/mosssfx",
           "usr/share/mosssfx/python/bin/python3",
           "usr/share/mosssfx/src/generate.py"
         ]
@@ -154,10 +138,6 @@
       },
       "assets": [
         {
-          "from": "src/tools/moss-soundeffect/runtime/mosssfx",
-          "to": "mosssfx/mosssfx"
-        },
-        {
           "from": "src/tools/moss-soundeffect/backend.py",
           "to": "mosssfx/backend.py"
         },
@@ -168,10 +148,6 @@
         {
           "from": "src/tools/moss-soundeffect/docs/schema.json",
           "to": "mosssfx/schema.json"
-        },
-        {
-          "from": "src/tools/moss-soundeffect/docs",
-          "to": "mosssfx/docs"
         }
       ]
     },
@@ -199,7 +175,6 @@
         "recipe": "fluximage-runtime.sh",
         "target": "runtimes/fluximage",
         "required": [
-          "usr/bin/fluximage",
           "usr/bin/sd-cli"
         ]
       },
@@ -215,10 +190,6 @@
         ]
       },
       "assets": [
-        {
-          "from": "src/tools/flux2-klein-4b/runtime/fluximage",
-          "to": "fluximage/fluximage"
-        },
         {
           "from": "src/tools/flux2-klein-4b/runtime/schema.json",
           "to": "fluximage/schema.json"
@@ -253,7 +224,6 @@
         "recipe": "trellis2model-runtime.sh",
         "target": "runtimes/trellis2model",
         "required": [
-          "usr/bin/trellis2model",
           "usr/share/trellis2model/python/bin/python3.12",
           "usr/share/trellis2model/src/generate.py"
         ]
@@ -272,10 +242,6 @@
       },
       "assets": [
         {
-          "from": "src/tools/trellis2/runtime/trellis2model",
-          "to": "trellis2model/trellis2model"
-        },
-        {
           "from": "src/tools/trellis2/runtime/patch-runs-dir.py",
           "to": "trellis2model/patch-runs-dir.py"
         },
@@ -290,10 +256,6 @@
         {
           "from": "src/tools/trellis2/runtime/schema.json",
           "to": "trellis2model/schema.json"
-        },
-        {
-          "from": "src/tools/trellis2/runtime/docs",
-          "to": "trellis2model/docs"
         }
       ]
     },
@@ -317,7 +279,6 @@
         "recipe": "skintokensrig-runtime.sh",
         "target": "runtimes/skintokensrig",
         "required": [
-          "usr/bin/skintokensrig",
           "usr/share/skintokensrig/python/bin/python3.11",
           "usr/share/skintokensrig/src/demo.py"
         ]
@@ -335,10 +296,6 @@
       },
       "assets": [
         {
-          "from": "src/tools/skin-tokens/runtime/skintokensrig",
-          "to": "skintokensrig/skintokensrig"
-        },
-        {
           "from": "src/tools/skin-tokens/runtime/patches/skintokens-rocm.patch",
           "to": "skintokensrig/skintokens-rocm.patch"
         },
@@ -353,10 +310,6 @@
         {
           "from": "src/tools/skin-tokens/runtime/schema.json",
           "to": "skintokensrig/schema.json"
-        },
-        {
-          "from": "src/tools/skin-tokens/runtime/docs",
-          "to": "skintokensrig/docs"
         }
       ]
     },
@@ -383,7 +336,6 @@
         "recipe": "meshtools-runtime.sh",
         "target": "runtimes/meshtools",
         "required": [
-          "usr/bin/meshtools",
           "usr/share/meshtools/blender/blender",
           "usr/share/meshtools/scripts/cleanup.py",
           "usr/share/meshtools/scripts/rig_manual.py"
@@ -392,20 +344,12 @@
       "models": null,
       "assets": [
         {
-          "from": "src/tools/mesh-tools/runtime/meshtools",
-          "to": "meshtools/meshtools"
-        },
-        {
           "from": "src/tools/mesh-tools/runtime/scripts",
           "to": "meshtools/scripts"
         },
         {
           "from": "src/tools/mesh-tools/runtime/schema.json",
           "to": "meshtools/schema.json"
-        },
-        {
-          "from": "src/tools/mesh-tools/runtime/docs",
-          "to": "meshtools/docs"
         },
         {
           "from": "src/ui/web/public/rig-presets",

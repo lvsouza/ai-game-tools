@@ -41,8 +41,8 @@ CONFIG_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/
 > **Note:** this tool is installed and executed by the aigametools
 > container (`aigametools deps install <tool>`). The standalone AppImage build
 > (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
-> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
-> docs and patches used by the container recipes.
+> `fetch-models.sh`) was removed; `runtime/` keeps only the schema, docs and
+> patches used by the container recipes.
 
 
 Generates a portable AppImage with the default `pt_BR-cadu-medium` voice

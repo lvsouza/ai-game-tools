@@ -3,8 +3,8 @@
 > **Note:** this tool is installed and executed by the aigametools
 > container (`aigametools deps install <tool>`). The standalone AppImage build
 > (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
-> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
-> docs and patches used by the container recipes.
+> `fetch-models.sh`) was removed; `runtime/` keeps only the schema, docs and
+> patches used by the container recipes.
 
 
 Offline image generation and editing with [FLUX.2 \[klein\] 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B),

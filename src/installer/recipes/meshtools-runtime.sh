@@ -23,11 +23,9 @@ rm -rf "$TARGET/usr/share/meshtools/blender"
 mkdir -p "$TARGET/usr/share/meshtools/blender" "$TARGET/usr/bin"
 tar -xJf "$ARCHIVE" --strip-components=1 -C "$TARGET/usr/share/meshtools/blender"
 [ -x "$TARGET/usr/share/meshtools/blender/blender" ] || die "Blender binary missing"
-install_wrapper "$TARGET/usr/bin/meshtools"
-mkdir -p "$TARGET/usr/share/meshtools/scripts" "$TARGET/usr/share/meshtools/docs"
+mkdir -p "$TARGET/usr/share/meshtools/scripts"
 cp -a "$ASSETS/meshtools/scripts/." "$TARGET/usr/share/meshtools/scripts/"
 cp -a "$ASSETS/meshtools/schema.json" "$TARGET/usr/share/meshtools/schema.json"
-cp -a "$ASSETS/meshtools/docs/." "$TARGET/usr/share/meshtools/docs/"
 if [ -d "$ASSETS/meshtools/rig-presets" ]; then
   cp -a "$ASSETS/meshtools/rig-presets" "$TARGET/usr/share/meshtools/rig-presets"
 fi

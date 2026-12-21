@@ -47,9 +47,7 @@ step "MOSS: Python dependencies"
 "$PY/bin/python3" -m pip install --no-cache-dir -c "$CONSTRAINTS" "$SRC/moss_soundeffect_v2"
 "$PY/bin/python3" -m pip uninstall -y -q gradio gradio_client >/dev/null 2>&1 || true
 
-mkdir -p "$TARGET/usr/bin" "$SRC" "$TARGET/usr/share/mosssfx/docs"
+mkdir -p "$SRC"
 cp -a "$ASSETS/mosssfx/backend.py" "$ASSETS/mosssfx/generate.py" "$SRC/"
-install_wrapper "$TARGET/usr/bin/mosssfx"
 cp -a "$ASSETS/mosssfx/schema.json" "$TARGET/usr/share/mosssfx/schema.json"
-cp -a "$ASSETS/mosssfx/docs/." "$TARGET/usr/share/mosssfx/docs/"
 progress 100 "runtime installed"

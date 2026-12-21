@@ -11,7 +11,6 @@ FLUX_BACKEND="${FLUX_BACKEND:-vulkan}"
 BUILD_OUT="$BUILD/build-$FLUX_BACKEND"
 
 mkdir -p "$TARGET/usr/bin" "$TARGET/usr/share/fluximage"
-install_wrapper "$TARGET/usr/bin/fluximage"
 cp -a "$ASSETS/fluximage/schema.json" "$TARGET/usr/share/fluximage/schema.json"
 
 if [ -n "${SDCLI_BIN:-}" ] && [ -x "$SDCLI_BIN" ]; then

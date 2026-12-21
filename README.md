@@ -139,7 +139,7 @@ Host                                      Container (aigametools)
 ├── src/installer/       # installer.py, dependencies.json and shell recipes
 ├── src/ui/              # Python backend (server.py) + compiled dist
 ├── src/ui/web/          # React/Vite SPA (compiles to src/ui/dist)
-└── src/tools/<tool>/    # engines, patches, schemas and runtime launchers
+└── src/tools/<tool>/    # engines, patches, schemas and docs
 ```
 
 Weights, build stages, `node_modules`, Rust `target/` and artifacts are ignored

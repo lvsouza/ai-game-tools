@@ -654,7 +654,7 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(image_field.get("remove_bg"))
 
         shape_tool = self.manager.tools["model3d.shape"]
-        commands, _, _exec_tools = self.manager._build_commands(
+        built = self.manager._build_commands(
             shape_tool,
             {
                 "image": "/tmp/input.png",
@@ -668,10 +668,11 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
+        commands, output, _exec_tools = built
         self.assertIn("--no-background", commands[0])
         self.assertEqual(commands[1][1:2], ["texture"])
 
-        commands, _, _exec_tools = self.manager._build_commands(
+        built = self.manager._build_commands(
             shape_tool,
             {
                 "image": "/tmp/input.png",
@@ -685,10 +686,11 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
+        commands, output, _exec_tools = built
         self.assertIn("--preprocessed", commands[0])
 
         texture_tool = self.manager.tools["model3d.texture"]
-        commands, _, _exec_tools = self.manager._build_commands(
+        built = self.manager._build_commands(
             texture_tool,
             {
                 "texture_mode": "mesh",
@@ -700,11 +702,12 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
+        commands, output, _exec_tools = built
         self.assertEqual(commands[0][1:2], ["texture-mesh"])
 
     def test_shape_integrated_builds_generate_command(self) -> None:
         tool = self.manager.tools["model3d.shape"]
-        commands, output, _exec_tools = self.manager._build_commands(
+        built = self.manager._build_commands(
             tool,
             {
                 "image": "/tmp/input.png",
@@ -718,6 +721,7 @@ class UITestCase(unittest.TestCase):
             "",
             "/tmp/job",
         )
+        commands, output, _exec_tools = built
         self.assertEqual(commands[0][1:2], ["generate"])
         self.assertIn(output, commands[0])
 
@@ -1381,9 +1385,10 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             "duration": 10,
             "reference_audio": path,
         }
-        commands, _output, _exec_tools = self.manager._build_commands(
+        built = self.manager._build_commands(
             self.manager.tools["audio.music"], values, "", "/tmp/job"
         )
+        commands, output, _exec_tools = built
         self.assertIn("--reference-audio", commands[0])
         self.assertIn(path, commands[0])
 
@@ -1702,7 +1707,8 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                     values[field["name"]] = field["default"]
                 if field.get("required"):
                     values[field["name"]] = "/tmp/input.bin" if field.get("type") == "file" else "x"
-            commands, output, _exec_tools = self.manager._build_commands(tool, values, "--extra 1", "/tmp/job")
+            built = self.manager._build_commands(tool, values, "--extra 1", "/tmp/job")
+            commands, output, _exec_tools = built
             self.assertTrue(commands, tool_id)
             first = commands[0]
             exec_spec = tool.get("exec") or {}

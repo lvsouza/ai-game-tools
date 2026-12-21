@@ -7,7 +7,6 @@ engines directly; nothing here runs the old AppImage CLI.
 
 from __future__ import annotations
 
-import glob
 import os
 import shutil
 import subprocess
@@ -123,37 +122,8 @@ class ToolRuntime:
         return os.path.join(self.data_dir, "tools", tool)
 
     def prefix(self, tool: str) -> str:
-        """Tool prefix, with the writable overlay the wrappers expect.
-
-        Installed runtimes live under a read-only-ish prefix; the wrappers
-        resolve companion binaries and payloads from their own root. The
-        overlay (``<data>/tools/<tool>/app``) gives them a writable root with
-        every binary and the share tree linked in.
-        """
-        root = self.root(tool)
-        if not self.installed(tool) or tool == "pipertts":
-            return root
-        data = self.data_dir_for(tool)
-        app = os.path.join(data, "app")
-        os.makedirs(os.path.join(app, "usr", "bin"), exist_ok=True)
-        os.makedirs(os.path.join(app, "usr", "share"), exist_ok=True)
-        os.makedirs(os.path.join(data, "models"), exist_ok=True)
-        for tool_bin in glob.glob(os.path.join(root, "usr", "bin", "*")):
-            target = os.path.join(app, "usr", "bin", os.path.basename(tool_bin))
-            if os.path.lexists(target):
-                continue
-            try:
-                os.symlink(tool_bin, target)
-            except OSError:
-                pass
-        share = os.path.join(root, "usr", "share", tool)
-        share_target = os.path.join(app, "usr", "share", tool)
-        if _is_dir(share) and not os.path.lexists(share_target):
-            try:
-                os.symlink(share, share_target)
-            except OSError:
-                pass
-        return app
+        """Installed tool prefix (runtimes dir, or the bundled tools dir)."""
+        return self.root(tool)
 
     def binary(self, tool: str) -> str:
         return os.path.join(self.prefix(tool), "usr", "bin", tool)
@@ -170,7 +140,7 @@ class ToolRuntime:
         return os.path.join(self.prefix(tool), "usr", "share", tool)
 
     # -------------------------------------------------------------- environment
-    def _shared_qwen_models(self) -> str:
+    def shared_qwen_models(self) -> str:
         candidates = (
             os.path.join(self.data_dir, "tools", "qwen3", "models"),
             os.path.join(self.tools_dir, "qwen3", "usr", "share", "qwen3", "models"),
@@ -219,7 +189,7 @@ class ToolRuntime:
         env[f"{key}_DATA_DIR"] = data
 
         if tool == "fluximage":
-            shared = self._shared_qwen_models()
+            shared = self.shared_qwen_models()
             if shared:
                 env["FLUXIMAGE_SHARED_MODELS"] = shared
 

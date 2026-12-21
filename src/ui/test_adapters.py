@@ -1,0 +1,178 @@
+#!/usr/bin/env python3
+"""Unit tests for the native tool adapters (no GPU, no weights)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+UI_DIR = os.path.dirname(os.path.abspath(__file__))
+LIB_DIR = os.path.abspath(os.path.join(UI_DIR, "..", "lib"))
+if LIB_DIR not in sys.path:
+    sys.path.insert(0, LIB_DIR)
+
+from adapters import native_adapter_for  # noqa: E402
+from adapters.base import AdapterContext  # noqa: E402
+from runtime import ToolRuntime  # noqa: E402
+
+with open(os.path.join(LIB_DIR, "tools.json"), encoding="utf-8") as _handle:
+    TOOLS = json.load(_handle)["tools"]
+
+
+def touch_executable(path: str, body: str = "#!/bin/sh\nexit 0\n") -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(body)
+    os.chmod(path, 0o755)
+
+
+def touch(path: str) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as handle:
+        handle.write(b"")
+
+
+class AdapterTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.base = tempfile.mkdtemp(prefix="aigametools-adapters-")
+        self.state = os.path.join(self.base, "state")
+        self.runtimes = os.path.join(self.state, "runtimes")
+        self.home = os.path.join(self.base, "home")
+        os.makedirs(self.home, exist_ok=True)
+        self.runtime = ToolRuntime(
+            data_dir=self.state,
+            tools_dir=os.path.join(self.home, "tools"),
+            runtimes_dir=self.runtimes,
+            home_dir=self.home,
+            bundle=self.home,
+            python=sys.executable,
+        )
+
+    def tearDown(self) -> None:
+        shutil.rmtree(self.base, ignore_errors=True)
+
+    def context(self, tool_id: str, values: dict, output: str | None = None) -> AdapterContext:
+        tool_cfg = TOOLS[tool_id]
+        job_dir = os.path.join(self.base, "job")
+        os.makedirs(job_dir, exist_ok=True)
+        ext = (tool_cfg.get("output") or {}).get("ext") or "bin"
+        return AdapterContext(
+            runtime=self.runtime,
+            tool_cfg=tool_cfg,
+            values=values,
+            advanced="",
+            job_dir=job_dir,
+            output=output or os.path.join(job_dir, f"output.{ext}"),
+        )
+
+    def run_adapter(self, runtime_tool: str, tool_id: str, values: dict, spec_args=None):
+        adapter = native_adapter_for(runtime_tool)
+        self.assertIsNotNone(adapter)
+        self.last_context = self.context(tool_id, values)
+        return adapter.commands_for_step(
+            self.last_context,
+            {"tool": runtime_tool, "args": spec_args or ["generate"]},
+            {},
+            [],
+        )
+
+    def test_every_runtime_tool_has_an_adapter(self) -> None:
+        for tool in (
+            "pipertts", "mosssfx", "acestepmusic", "skintokensrig",
+            "trellis2model", "fluximage", "meshtools",
+        ):
+            self.assertIsNotNone(native_adapter_for(tool), tool)
+
+    def test_pipertts_uses_voice_and_stdin(self) -> None:
+        prefix = os.path.join(self.runtimes, "pipertts")
+        touch_executable(os.path.join(prefix, "usr", "python", "bin", "python3"))
+        os.makedirs(os.path.join(prefix, "usr", "pylib", "piper_tts"), exist_ok=True)
+        voice = os.path.join(self.state, "tools", "pipertts", "voices", "pt_BR-cadu-medium.onnx")
+        touch(voice)
+        commands = self.run_adapter("pipertts", "audio.speak", {"text": "hello", "language": "pt_BR"})
+        self.assertEqual(len(commands), 1)
+        argv = commands[0].argv
+        self.assertEqual(argv[1:4], ["-m", "piper_tts", "-m"])
+        self.assertEqual(argv[4], voice)
+        self.assertEqual(argv[-2:], ["-f", self.last_context.output])
+        self.assertEqual(commands[0].stdin, "hello")
+
+    def test_mosssfx_runs_generate_script(self) -> None:
+        payload = os.path.join(self.runtimes, "mosssfx", "usr", "share", "mosssfx")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        touch(os.path.join(payload, "src", "generate.py"))
+        commands = self.run_adapter("mosssfx", "audio.effect", {"prompt": "rain"})
+        self.assertTrue(commands[0].argv[1].endswith("src/generate.py"))
+        self.assertEqual(commands[0].argv[-2], "-o")
+
+    def test_acestepmusic_runs_cli_generate(self) -> None:
+        payload = os.path.join(self.runtimes, "acestepmusic", "usr", "share", "acestepmusic")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        touch(os.path.join(payload, "src", "cli_generate.py"))
+        commands = self.run_adapter("acestepmusic", "audio.music", {"prompt": "rock"})
+        self.assertTrue(commands[0].argv[1].endswith("src/cli_generate.py"))
+        self.assertEqual(commands[0].argv[-2], "-o")
+
+    def test_skintokens_rig(self) -> None:
+        payload = os.path.join(self.runtimes, "skintokensrig", "usr", "share", "skintokensrig")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.11"))
+        touch(os.path.join(payload, "src", "demo.py"))
+        commands = self.run_adapter("skintokensrig", "rig.create", {"input": "/tmp/in.glb"})
+        argv = commands[0].argv
+        self.assertTrue(argv[1].endswith("src/demo.py"))
+        self.assertEqual(argv[2:4], ["--input", "/tmp/in.glb"])
+        self.assertEqual(argv[4], "--output")
+        self.assertTrue(commands[0].env["SKINTOKENS_BPY_PORT"].isdigit())
+        self.assertEqual(commands[0].cwd, os.path.join(self.runtime.payload("skintokensrig"), "src"))
+
+    def test_trellis_generate(self) -> None:
+        payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        touch(os.path.join(payload, "src", "generate.py"))
+        commands = self.run_adapter("trellis2model", "model3d.create", {"image": "/tmp/in.png"})
+        argv = commands[0].argv
+        self.assertTrue(argv[1].endswith("src/generate.py"))
+        self.assertEqual(argv[2], "/tmp/in.png")
+        self.assertTrue(argv[3].endswith("output.glb"))
+
+    def test_fluximage_builds_sdcli_args(self) -> None:
+        prefix = os.path.join(self.runtimes, "fluximage")
+        touch_executable(os.path.join(prefix, "usr", "bin", "sd-cli"))
+        models = os.path.join(self.state, "tools", "fluximage", "models")
+        for name in (
+            "flux-2-klein-4b-Q8_0.gguf",
+            "flux2-vae.safetensors",
+        ):
+            touch(os.path.join(models, name))
+        shared = os.path.join(self.state, "tools", "qwen3", "models")
+        touch(os.path.join(shared, "Qwen3-4B-Q8_0.gguf"))
+        commands = self.run_adapter(
+            "fluximage", "image.create", {"prompt": "a fox", "preset": "fast"}
+        )
+        argv = commands[0].argv
+        self.assertTrue(argv[0].endswith("usr/bin/sd-cli"))
+        self.assertIn("--diffusion-model", argv)
+        self.assertIn("--llm", argv)
+        self.assertEqual(argv[argv.index("--width") + 1], "768")
+        self.assertEqual(argv[argv.index("--height") + 1], "768")
+        self.assertEqual(argv[argv.index("-p") + 1], "a fox")
+        self.assertEqual(argv[-2], "-o")
+
+    def test_meshtools_runs_blender_script(self) -> None:
+        payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(payload, "blender", "blender"))
+        touch(os.path.join(payload, "scripts", "cleanup.py"))
+        commands = self.run_adapter("meshtools", "mesh.cleanup", {"mesh": "/tmp/in.glb"}, spec_args=["cleanup"])
+        argv = commands[0].argv
+        self.assertTrue(argv[0].endswith("blender/blender"))
+        self.assertIn("--background", argv)
+        self.assertIn("cleanup.py", " ".join(argv))
+        self.assertIn("--job", argv)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

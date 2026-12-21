@@ -44,11 +44,8 @@ step "SkinTokens: Python dependencies"
 "$PY/bin/python3.11" "$ASSETS/skintokensrig/patch-bpy-lifecycle.py" "$SRC"
 "$PY/bin/python3.11" -m pip uninstall -y -q gradio gradio_client >/dev/null 2>&1 || true
 
-step "SkinTokens: wrappers and weight paths"
-install_wrapper "$TARGET/usr/bin/skintokensrig"
+step "SkinTokens: schema and weight paths"
 cp -a "$ASSETS/skintokensrig/schema.json" "$PAYLOAD/schema.json"
-mkdir -p "$PAYLOAD/docs"
-cp -a "$ASSETS/skintokensrig/docs/." "$PAYLOAD/docs/"
 mkdir -p "$DATA/tools/skintokensrig/src/experiments" \
          "$DATA/tools/skintokensrig/src/models"
 ln -sfn "$DATA/tools/skintokensrig/src/experiments" "$SRC/experiments"

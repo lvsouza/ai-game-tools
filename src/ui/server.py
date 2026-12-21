@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+from dataclasses import dataclass
 import fcntl
 import fnmatch
 import glob
@@ -39,7 +40,8 @@ _LIB_DIR = os.environ.get("AIGAMETOOLS_LIB_DIR") or os.path.abspath(
 if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
-from adapters import argv_prefix as adapter_argv_prefix  # noqa: E402
+from adapters import AdapterContext, ToolCommand, native_adapter_for  # noqa: E402
+from adapters.base import field_args  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
 
 API_VERSION = 1
@@ -54,6 +56,19 @@ WEB_STATIC_EXTS = {
     ".woff", ".woff2", ".ttf", ".otf", ".wasm",
     ".glb", ".gltf", ".bin",
 }
+
+@dataclass
+class BuiltCommands:
+    commands: list[ToolCommand]
+    output: str
+    exec_tools: list[str]
+
+    def __iter__(self):
+        # Compatibility with the old (commands, output, exec_tools) tuple.
+        yield [command.argv for command in self.commands]
+        yield self.output
+        yield self.exec_tools
+
 
 FRONTEND_MISSING_HTML = """<!doctype html>
 <html lang="__LANG__"><head><meta charset="utf-8"><title>AIGameTools</title>
@@ -1102,15 +1117,25 @@ class JobManager:
         values: dict[str, Any],
         advanced: str,
         job_dir: str,
-    ) -> tuple[list[list[str]], str, list[str]]:
+    ) -> "BuiltCommands":
         fields: list[dict[str, Any]] = list(tool_cfg.get("fields") or [])
         by_name = {field["name"]: field for field in fields}
         steps = tool_cfg.get("pipeline")
         if not steps:
             steps = [{"command": tool_cfg.get("command", []), "exec": tool_cfg.get("exec")}]
 
-        commands: list[list[str]] = []
+        output_path = os.path.join(job_dir, f"output.{self._ext_for(tool_cfg, values)}")
+        ctx = AdapterContext(
+            runtime=self.runtime,
+            tool_cfg=tool_cfg,
+            values=values,
+            advanced=advanced,
+            job_dir=job_dir,
+            output=output_path,
+        )
+        commands: list[ToolCommand] = []
         exec_tools: list[str] = []
+        output_handled = False
         for step in steps:
             when = step.get("when")
             if when:
@@ -1139,8 +1164,24 @@ class JobManager:
             exec_tool = str(exec_spec.get("tool") or "")
             if not exec_tool:
                 raise ValueError("tool step has no exec mapping")
-            cmd = adapter_argv_prefix(self.runtime, exec_tool, exec_spec)
             exec_tools.append(exec_tool)
+
+            adapter = None if self.mock else native_adapter_for(exec_tool)
+            if adapter is not None:
+                step_args = field_args(
+                    tool_cfg, values, {field["name"] for field in selected}
+                )
+                commands.extend(
+                    adapter.commands_for_step(ctx, exec_spec, step, step_args)
+                )
+                output_handled = output_handled or bool(
+                    getattr(adapter, "handles_output", False)
+                )
+                continue
+
+            cmd = [self.runtime.binary(exec_tool)] + [
+                str(part) for part in (exec_spec.get("args") or [])
+            ]
             job_arg = step.get("job_arg", tool_cfg.get("job_arg"))
             if job_arg:
                 cmd.extend([str(job_arg), job_dir])
@@ -1184,21 +1225,18 @@ class JobManager:
                 else:
                     cmd.append(str(step_output.get("arg") or "-o"))
                     cmd.append(step_path)
-            commands.append(cmd)
+            commands.append(ToolCommand(cmd))
 
         if advanced and advanced.strip() and commands:
-            commands[-1].extend(shlex.split(advanced))
+            commands[-1].argv.extend(shlex.split(advanced))
 
-        ext = self._ext_for(tool_cfg, values)
-        output_path = os.path.join(job_dir, f"output.{ext}")
         output_cfg = tool_cfg.get("output") or {}
-        if not output_cfg.get("none") and commands:
+        if not output_handled and not output_cfg.get("none") and commands:
             if output_cfg.get("positional"):
-                commands[-1].append(output_path)
+                commands[-1].argv.append(output_path)
             else:
-                commands[-1].append(output_cfg.get("arg") or "-o")
-                commands[-1].append(output_path)
-        return commands, output_path, exec_tools
+                commands[-1].argv.extend([str(output_cfg.get("arg") or "-o"), output_path])
+        return BuiltCommands(commands, output_path, exec_tools)
 
     def _build_command(
         self,
@@ -1208,8 +1246,8 @@ class JobManager:
         job_dir: str,
     ) -> tuple[list[str], str]:
         """Compatibility: returns the first command of a tool."""
-        commands, output, _exec_tools = self._build_commands(tool_cfg, values, advanced, job_dir)
-        return (commands[0] if commands else []), output
+        built = self._build_commands(tool_cfg, values, advanced, job_dir)
+        return (built.commands[0].argv if built.commands else []), built.output
 
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
@@ -1227,9 +1265,10 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         job_dir = os.path.join(self.jobs_dir, job_id)
         os.makedirs(job_dir, exist_ok=True)
-        commands, output_path, exec_tools = self._build_commands(
-            tool_cfg, values, advanced, job_dir
-        )
+        built = self._build_commands(tool_cfg, values, advanced, job_dir)
+        commands = [command.argv for command in built.commands]
+        output_path = built.output
+        exec_tools = built.exec_tools
 
         stage = str(tool_cfg.get("stage") or "")
         source_id = str(values.get("source_job") or values.get("reference_job") or "")
@@ -1259,6 +1298,9 @@ class JobManager:
             "advanced": advanced,
             "command": commands[0] if commands else [],
             "commands": commands,
+            "commands_env": [command.env for command in built.commands],
+            "commands_stdin": [command.stdin for command in built.commands],
+            "commands_cwd": [command.cwd for command in built.commands],
             "exec_tools": exec_tools,
             "output": output_path,
             "job_dir": job_dir,
@@ -1432,7 +1474,7 @@ class JobManager:
 
     def _run_process(
         self, job: dict[str, Any], cmd: list[str], env: dict[str, str], label: str = "",
-        cwd: str | None = None,
+        cwd: str | None = None, stdin_data: str | None = None,
     ) -> tuple[int, str | None]:
         proc: subprocess.Popen[str] | None = None
         rc = 1
@@ -1442,13 +1484,19 @@ class JobManager:
                 cmd,
                 cwd=cwd or job["job_dir"],
                 env=env,
-                stdin=subprocess.DEVNULL,
+                stdin=subprocess.PIPE if stdin_data is not None else subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
                 bufsize=1,
                 start_new_session=True,
             )
+            if stdin_data is not None and proc.stdin is not None:
+                try:
+                    proc.stdin.write(stdin_data)
+                    proc.stdin.close()
+                except (BrokenPipeError, OSError):
+                    pass
             with self.lock:
                 self.current_proc = proc
                 job["pid"] = proc.pid
@@ -2089,15 +2137,29 @@ class JobManager:
             self._append_log(job, "stderr", err)
 
         if not job.get("cancel_requested") and err is None and rc == 0:
-            # mutual exclusion with local CLI runs (flock on the same
-            # file): there are never two simultaneous generations in the same data dir
+            # one generation at a time in the same data dir
             with self._queue_lock():
-                for command in commands:
+                command_envs = job.get("commands_env") or []
+                command_stdins = job.get("commands_stdin") or []
+                command_cwds = job.get("commands_cwd") or []
+                for index, command in enumerate(commands):
                     if job.get("cancel_requested"):
                         break
                     if not command:
                         continue
-                    rc, err = self._run_process(job, command, env, cwd=job_cwd)
+                    cmd_env = env
+                    if index < len(command_envs) and command_envs[index]:
+                        cmd_env = env.copy()
+                        cmd_env.update(
+                            {str(key): str(value) for key, value in command_envs[index].items()}
+                        )
+                    cmd_cwd = job_cwd
+                    if index < len(command_cwds) and command_cwds[index]:
+                        cmd_cwd = str(command_cwds[index])
+                    stdin_data = command_stdins[index] if index < len(command_stdins) else None
+                    rc, err = self._run_process(
+                        job, command, cmd_env, cwd=cmd_cwd, stdin_data=stdin_data
+                    )
                     if err or rc != 0:
                         break
 

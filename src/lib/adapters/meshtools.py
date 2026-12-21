@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 
-from . import LegacyAdapter, register
-from runtime import ToolRuntime
+from . import register
+from .base import AdapterContext, ToolAdapter, ToolCommand
 
 SCRIPT_BY_COMMAND = {
     "cleanup": "cleanup.py",
@@ -24,48 +24,47 @@ SCRIPT_BY_COMMAND = {
 
 
 @register("meshtools")
-class MeshtoolsAdapter(LegacyAdapter):
-    """Runs Blender headless with the installed scripts.
-
-    Falls back to the launcher when the Blender payload is not present (for
-    example during development with a partial install).
-    """
-
+class MeshtoolsAdapter(ToolAdapter):
     tool = "meshtools"
+    handles_output = True
 
-    def _blender(self, runtime: ToolRuntime) -> str:
-        payload = runtime.payload("meshtools")
-        candidates = (
+    def _blender(self, ctx: AdapterContext) -> str:
+        payload = ctx.runtime.payload("meshtools")
+        for candidate in (
             os.path.join(payload, "blender", "blender"),
             os.path.join(payload, "blender", "blender-bin"),
             os.path.join(payload, "..", "blender", "blender"),
-        )
-        for candidate in candidates:
+        ):
             if os.access(candidate, os.X_OK):
                 return os.path.abspath(candidate)
         return ""
 
-    def argv_prefix(self, runtime: ToolRuntime, spec: dict) -> list[str]:
-        args = [str(arg) for arg in (spec.get("args") or [])]
-        blender = self._blender(runtime)
-        if not blender or not args:
-            return super().argv_prefix(runtime, spec)
-        command = args[0]
-        script = SCRIPT_BY_COMMAND.get(command)
-        if script is None:
-            return super().argv_prefix(runtime, spec)
-        scripts = os.path.join(runtime.payload("meshtools"), "scripts")
-        path = os.path.join(scripts, script)
-        if not os.path.isfile(path):
-            return super().argv_prefix(runtime, spec)
-        return [
+    def commands_for_step(self, ctx, spec, step, args):
+        exec_args = [str(arg) for arg in (spec.get("args") or [])]
+        script = SCRIPT_BY_COMMAND.get(exec_args[0]) if exec_args else None
+        blender = self._blender(ctx)
+        scripts = os.path.join(ctx.runtime.payload("meshtools"), "scripts")
+        if not blender or not script or not os.path.isfile(os.path.join(scripts, script)):
+            raise RuntimeError("meshtools runtime is not installed (run `aigametools deps install meshtools`)")
+        argv = [
             blender,
             "--background",
             "--factory-startup",
             "--python-exit-code",
             "1",
             "--python",
-            path,
+            os.path.join(scripts, script),
             "--",
-            *args[1:],
+            *exec_args[1:],
         ]
+        job_arg = step.get("job_arg") or ctx.tool_cfg.get("job_arg")
+        if job_arg:
+            argv.extend([str(job_arg), ctx.job_dir])
+        argv.extend(args)
+        output_cfg = ctx.tool_cfg.get("output") or {}
+        if not output_cfg.get("none"):
+            if output_cfg.get("positional"):
+                argv.append(ctx.output)
+            else:
+                argv.extend([str(output_cfg.get("arg") or "-o"), ctx.output])
+        return [ToolCommand(argv)]

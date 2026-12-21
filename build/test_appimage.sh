@@ -3,8 +3,8 @@
 # test_appimage.sh - end-to-end tests of the CLI shell + container.
 #
 # The AppImage is a thin CLI: these tests start the container with a local image
-# and exercise the real commands through the API. GPU tools are optional and
-# need a GPU plus their runtimes/weights installed.
+# and exercise the real commands through the API. Each tool section installs
+# its runtime/weights first (the downloads are large; use --only to pick).
 #
 set -euo pipefail
 
@@ -35,15 +35,16 @@ Usage: build/test_appimage.sh [options]
 Options:
   --appimage PATH   AppImage to test (default: AIGameTools-x86_64.AppImage)
   --image IMG       container image (default: aigametools:test)
-  --only LIST       shell,piper,mesh,gpu (comma-separated)
+  --only LIST       piper,flux,ace,moss,skin,trellis,mesh (comma-separated)
   --skip-gpu        do not run GPU tools
   --shell-only      only setup + info/devices/deps/jobs
-  --deps-only       only install the runtimes used by the CPU tests
+  --deps-only       only install the runtimes used by the selected tools
   --keep            keep the container and test directories
   -h, --help        this help
 
 Requires Docker with the compose plugin. The container must not be running
-elsewhere (the compose project/container is named aigametools).
+elsewhere (the compose project/container is named aigametools). TRELLIS.2 needs
+HF_TOKEN (gated DINOv3 weights).
 EOF
 }
 
@@ -74,6 +75,17 @@ selected() {
   return 1
 }
 
+gpu_present() {
+  [ -r /dev/kfd ] && [ -d /dev/dri ] && return 0
+  command -v nvidia-smi >/dev/null 2>&1 && return 0
+  return 1
+}
+
+has_gpu() {
+  [ "$SKIP_GPU" = "1" ] && return 1
+  gpu_present
+}
+
 if docker ps --format '{{.Names}}' | grep -qx aigametools; then
   die "a container named 'aigametools' is already running; stop it (aigametools unsetup) or use another environment"
 fi
@@ -87,13 +99,44 @@ cleanup() {
 }
 trap cleanup EXIT
 
-rm -rf "$HOME_DIR" "$OUT" "$LOGS"
+if [ "$KEEP" != "1" ]; then
+  rm -rf "$HOME_DIR"
+fi
+rm -rf "$OUT" "$LOGS"
 mkdir -p "$HOME_DIR" "$OUT" "$LOGS"
+: > "$TESTS/summary.txt"
+
+summary_line() { printf '%s\n' "$*" | tee -a "$TESTS/summary.txt"; }
+
+run_timed() {
+  local name="$1" timeout_s="$2"
+  shift 2
+  local log_file="$LOGS/$name.log"
+  local start end status=0
+  start="$(date +%s)"
+  {
+    printf 'CMD:'
+    printf ' %q' "$@"
+    printf '\n\n'
+    timeout "${timeout_s}s" "$@"
+  } >"$log_file" 2>&1 || status=$?
+  end="$(date +%s)"
+  printf '%s\t%s\t%s\n' "$name" "$status" "$((end - start))" > "$TESTS/.last"
+  return "$status"
+}
 
 check_wav() {
   local file="$1"
   [ -s "$file" ] || die "audio missing/empty: $file"
-  file "$file" | grep -qi 'WAVE audio' || die "unexpected format: $file"
+  file "$file" | grep -qi 'WAVE audio' || file "$file" | grep -qi 'FLAC' || die "unexpected format: $file"
+}
+
+check_image() {
+  local file="$1"
+  [ -s "$file" ] || die "image missing/empty: $file"
+  if command -v identify >/dev/null 2>&1; then
+    identify "$file" >/dev/null 2>&1 || die "invalid image: $file"
+  fi
 }
 
 check_glb() {
@@ -130,6 +173,144 @@ with open(path, "w", encoding="utf-8") as handle:
 PY
 }
 
+make_test_png() {
+  "$PYTHON" - "$1" <<'PY'
+import struct, sys, zlib
+w = h = 512
+rows = []
+for y in range(h):
+    row = bytearray([0])
+    for x in range(w):
+        dx, dy = x - w / 2, y - h / 2
+        inside = dx * dx + dy * dy < (w * 0.3) ** 2
+        row += bytes((210, 110, 50)) if inside else bytes((245, 245, 245))
+    rows.append(bytes(row))
+raw = b"".join(rows)
+def chunk(tag, data):
+    return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+png = b"\x89PNG\r\n\x1a\n"
+png += chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+png += chunk(b"IDAT", zlib.compress(raw, 9))
+png += chunk(b"IEND", b"")
+open(sys.argv[1], "wb").write(png)
+PY
+}
+
+install_dep() {
+  local tool="$1"
+  shift
+  log "deps install $tool $*"
+  "$APPIMAGE" deps install "$tool" "$@"
+}
+
+run_piper() {
+  selected piper || return 0
+  log "Piper (CPU)"
+  install_dep pipertts --parts runtime,models
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  run_timed piper 300 "$APPIMAGE" audio speak \
+    --text "Teste de build do aigametools." --language pt --length-scale 1.0 \
+    -o "$OUT/piper.wav" || die "piper failed (see $LOGS/piper.log)"
+  check_wav "$OUT/piper.wav"
+  summary_line "piper OK $(stat -c %s "$OUT/piper.wav") bytes"
+}
+
+run_flux() {
+  selected flux || return 0
+  has_gpu || return 0
+  log "FLUX (Vulkan/GPU)"
+  install_dep fluximage qwen3
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  run_timed flux 1800 "$APPIMAGE" image create \
+    --prompt "a small red cube on a white background" --preset fast \
+    --profile distilled --width 512 --height 512 --steps 4 --seed 42 \
+    -o "$OUT/flux.png" || die "flux failed (see $LOGS/flux.log)"
+  check_image "$OUT/flux.png"
+  summary_line "flux OK $(stat -c %s "$OUT/flux.png") bytes"
+}
+
+run_ace() {
+  selected ace || return 0
+  log "ACE-Step (CPU)"
+  install_dep acestepmusic
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  run_timed ace 2400 "$APPIMAGE" audio music \
+    --prompt "short calm piano melody" --duration 10 --steps 8 --seed 42 \
+    --format wav -o "$OUT/ace.wav" \
+    || run_timed ace-nolm 2400 "$APPIMAGE" audio music \
+         --prompt "short calm piano melody" --duration 10 --steps 8 --seed 42 \
+         --no-lm --format wav -o "$OUT/ace.wav" \
+    || die "ace failed (see $LOGS/ace.log and $LOGS/ace-nolm.log)"
+  check_wav "$OUT/ace.wav"
+  summary_line "ace OK $(stat -c %s "$OUT/ace.wav") bytes"
+}
+
+run_moss() {
+  selected moss || return 0
+  has_gpu || return 0
+  log "MOSS SoundEffect (GPU)"
+  install_dep mosssfx
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  run_timed moss 1800 "$APPIMAGE" audio effect "A camera shutter click." \
+    --seconds 2 --steps 10 --seed 42 -o "$OUT/moss.wav" \
+    || die "moss failed (see $LOGS/moss.log)"
+  check_wav "$OUT/moss.wav"
+  summary_line "moss OK $(stat -c %s "$OUT/moss.wav") bytes"
+}
+
+run_skin() {
+  selected skin || return 0
+  has_gpu || return 0
+  log "SkinTokens (GPU)"
+  install_dep skintokensrig
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  make_test_mesh "$OUT/sphere_rig.obj"
+  run_timed skin 1800 "$APPIMAGE" rig create "$OUT/sphere_rig.obj" \
+    -o "$OUT/model_rigged.glb" --num-beams 1 \
+    || die "skin failed (see $LOGS/skin.log)"
+  check_glb "$OUT/model_rigged.glb"
+  summary_line "skin OK $(stat -c %s "$OUT/model_rigged.glb") bytes"
+}
+
+run_trellis() {
+  selected trellis || return 0
+  has_gpu || return 0
+  log "TRELLIS.2 (GPU)"
+  if [ -n "${HF_TOKEN:-}" ]; then
+    install_dep trellis2model --token "$HF_TOKEN"
+  else
+    install_dep trellis2model
+  fi
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  make_test_png "$OUT/trellis_input.png"
+  run_timed trellis 3000 "$APPIMAGE" model3d create "$OUT/trellis_input.png" \
+    -o "$OUT/model.glb" --pipeline 512 --steps 8 --texture-size 1024 \
+    --decimation 50000 --profile low-vram --one-sided-remesh --seed 42 \
+    || run_timed trellis-small 3000 "$APPIMAGE" model3d create "$OUT/trellis_input.png" \
+         -o "$OUT/model.glb" --pipeline 512 --steps 4 --texture-size 1024 \
+         --decimation 20000 --profile low-vram --one-sided-remesh --seed 42 \
+    || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"
+  check_glb "$OUT/model.glb"
+  summary_line "trellis OK $(stat -c %s "$OUT/model.glb") bytes"
+}
+
+run_mesh() {
+  selected mesh || return 0
+  log "meshtools (Blender, CPU)"
+  install_dep meshtools --parts runtime
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  make_test_mesh "$OUT/sphere.obj"
+  run_timed mesh-cleanup 900 "$APPIMAGE" mesh cleanup "$OUT/sphere.obj" \
+    -o "$OUT/sphere_clean.glb" --target-faces 5000 \
+    || die "mesh cleanup failed (see $LOGS/mesh-cleanup.log)"
+  check_glb "$OUT/sphere_clean.glb"
+  run_timed mesh-lod 900 "$APPIMAGE" mesh lod "$OUT/sphere_clean.glb" \
+    -o "$OUT/sphere_lod0.glb" --levels 2 --no-bake-normals \
+    || die "mesh lod failed (see $LOGS/mesh-lod.log)"
+  check_glb "$OUT/sphere_lod0.glb"
+  summary_line "mesh OK $(stat -c %s "$OUT/sphere_clean.glb") bytes"
+}
+
 main() {
   log "appimage: $APPIMAGE"
   log "image:    $IMAGE"
@@ -152,48 +333,19 @@ PY
   "$APPIMAGE" jobs list > "$LOGS/jobs.txt"
   "$APPIMAGE" ui > "$LOGS/ui.txt"
 
-  if [ "$SHELL_ONLY" = "1" ]; then
-    log "shell tests OK"
-    return
-  fi
-
-  if selected piper; then
-    log "piper (CPU)"
-    "$APPIMAGE" deps install pipertts --parts runtime,models
-    [ "$DEPS_ONLY" = "1" ] || "$APPIMAGE" audio speak \
-      --text "Teste de build do aigametools." --language pt \
-      --length-scale 1.0 -o "$OUT/piper.wav"
-    [ "$DEPS_ONLY" = "1" ] || check_wav "$OUT/piper.wav"
-  fi
-
-  if selected mesh; then
-    log "meshtools (Blender, CPU)"
-    "$APPIMAGE" deps install meshtools --parts runtime
-    if [ "$DEPS_ONLY" = "0" ]; then
-      make_test_mesh "$OUT/sphere.obj"
-      "$APPIMAGE" mesh cleanup "$OUT/sphere.obj" -o "$OUT/sphere_clean.glb" --target-faces 5000
-      check_glb "$OUT/sphere_clean.glb"
-    fi
-  fi
-
-  if [ "$DEPS_ONLY" = "1" ]; then
-    log "dependencies installed"
-    return
-  fi
-
-  if [ "$SKIP_GPU" = "0" ] && selected gpu; then
-    log "GPU tools (requires runtimes/weights installed in the container)"
-    "$APPIMAGE" image create --prompt "a small red cube" --preset fast \
-      --width 512 --height 512 --steps 4 -o "$OUT/flux.png" || \
-      printf 'warning: FLUX failed (runtime not installed?)\n' >&2
+  if [ "$SHELL_ONLY" != "1" ]; then
+    run_piper
+    run_mesh
+    run_flux
+    run_moss
+    run_ace
+    run_skin
+    run_trellis
   fi
 
   log "summary"
-  {
-    printf 'shell OK\n'
-    [ -f "$OUT/piper.wav" ] && printf 'piper OK %s bytes\n' "$(stat -c %s "$OUT/piper.wav")"
-    [ -f "$OUT/sphere_clean.glb" ] && printf 'mesh OK %s bytes\n' "$(stat -c %s "$OUT/sphere_clean.glb")"
-  } | tee "$TESTS/summary.txt"
+  cat "$TESTS/summary.txt"
+  printf 'logs: %s\n' "$LOGS"
 }
 
 main

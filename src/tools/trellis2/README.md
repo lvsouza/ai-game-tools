@@ -3,8 +3,8 @@
 > **Note:** this tool is installed and executed by the aigametools
 > container (`aigametools deps install <tool>`). The standalone AppImage build
 > (`build-appimage.sh`, `AppRun`, desktop files, `Dockerfile.build`,
-> `fetch-models.sh`) was removed; `runtime/` keeps only the launcher, schema,
-> docs and patches used by the container recipes.
+> `fetch-models.sh`) was removed; `runtime/` keeps only the schema, docs and
+> patches used by the container recipes.
 
 
 **Image → textured 3D GLB (PBR)** generation with TRELLIS.2 on AMD ROCm (gfx1102),

@@ -48,7 +48,9 @@ jobs:
           npm run build
 
       - name: Backend tests
-        run: python3 src/ui/test_server.py
+        run: |
+          python3 src/ui/test_server.py
+          python3 src/ui/test_adapters.py
 
       - name: CLI tests
         working-directory: src/cli

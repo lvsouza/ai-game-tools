@@ -60,8 +60,5 @@ exec "$("$HERE/python3" -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpe
 SH
 chmod 755 "$PY/bin/ffmpeg"
 
-install_wrapper "$TARGET/usr/bin/acestepmusic"
 cp -a "$ASSETS/acestepmusic/schema.json" "$TARGET/usr/share/acestepmusic/schema.json"
-mkdir -p "$TARGET/usr/share/acestepmusic/docs"
-cp -a "$ASSETS/acestepmusic/docs/." "$TARGET/usr/share/acestepmusic/docs/"
 progress 100 "runtime installed"
