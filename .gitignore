@@ -39,3 +39,6 @@ src/tools/*/runtime/constraints-common.txt
 
 # Rust
 src/cli/target/
+
+# Tool validation results
+validation-results/

@@ -27,6 +27,16 @@ def _is_dir(path: str) -> bool:
     return bool(path) and os.path.isdir(path)
 
 
+def _prepend(env: dict[str, str], key: str, value: str, sep: str = os.pathsep) -> None:
+    if not value:
+        return
+    current = env.get(key, "")
+    parts = current.split(sep) if current else []
+    if value in parts:
+        return
+    env[key] = value + sep + current if current else value
+
+
 def default_data_dir() -> str:
     return os.environ.get("AIGAMETOOLS_DATA_DIR") or os.path.join(
         os.path.expanduser("~"), ".local", "share", "aigametools"
@@ -162,6 +172,10 @@ class ToolRuntime:
         if vendor == "nvidia":
             env.setdefault("TORCH_CUDA_ARCH_LIST", arch)
             env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+        elif vendor == "amd" and arch:
+            env["PYTORCH_ROCM_ARCH"] = arch
+            env["AMDGPU_TARGETS"] = arch
+            env["HCC_AMDGPU_TARGET"] = arch
 
     def env_for(self, tool: str) -> dict[str, str]:
         env = os.environ.copy()
@@ -169,6 +183,7 @@ class ToolRuntime:
         env.setdefault("PYTHONUNBUFFERED", "1")
         data = self.data_dir_for(tool)
         root = self.prefix(tool)
+        payload = os.path.join(root, "usr", "share", tool)
         installed = self.installed(tool)
 
         env["AIGAMETOOLS_ROOT"] = self.bundle
@@ -179,33 +194,30 @@ class ToolRuntime:
         env["AIGAMETOOLS_EMBEDDED"] = "0"
         env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
         if self.python:
-            py_dir = os.path.dirname(os.path.abspath(self.python))
-            path = env.get("PATH", "")
-            if py_dir and py_dir not in path.split(os.pathsep):
-                env["PATH"] = py_dir + os.pathsep + path if path else py_dir
+            _prepend(env, "PATH", os.path.dirname(os.path.abspath(self.python)))
 
         key = tool.upper()
         env[f"{key}_ROOT"] = root
         env[f"{key}_DATA_DIR"] = data
 
-        if tool == "fluximage":
+        self._gpu_env(env)
+
+        if tool == "pipertts":
+            _prepend(env, "PYTHONPATH", os.path.join(root, "usr", "pylib"))
+        elif tool == "mosssfx":
+            self._activate_mosssfx(env, root, payload, data)
+        elif tool == "acestepmusic":
+            self._activate_acestepmusic(env, root, payload, data)
+        elif tool == "skintokensrig":
+            self._activate_skintokens(env, root, payload, data)
+        elif tool == "trellis2model":
+            self._activate_trellis2(env, root, payload, data)
+        elif tool == "meshtools":
+            self._blender_dirs(env, data)
+        elif tool == "fluximage":
             shared = self.shared_qwen_models()
             if shared:
                 env["FLUXIMAGE_SHARED_MODELS"] = shared
-
-        if tool == "meshtools":
-            blender_dirs = {
-                "BLENDER_USER_CONFIG": os.path.join(data, "blender", "config"),
-                "BLENDER_USER_SCRIPTS": os.path.join(data, "blender", "scripts"),
-                "BLENDER_USER_DATAFILES": os.path.join(data, "blender", "datafiles"),
-                "PYTHONPYCACHEPREFIX": os.path.join(data, "pycache"),
-            }
-            for name, path in blender_dirs.items():
-                os.makedirs(path, exist_ok=True)
-                env[name] = path
-            tmp = env.get("TMPDIR") or os.path.join(data, "tmp")
-            os.makedirs(tmp, exist_ok=True)
-            env["TMPDIR"] = tmp
 
         if installed:
             os.makedirs(os.path.join(data, "models"), exist_ok=True)
@@ -223,8 +235,140 @@ class ToolRuntime:
                 env["PIPERTTS_VOICES_DIR"] = os.path.join(data, "voices")
 
         os.makedirs(data, exist_ok=True)
-        self._gpu_env(env)
         return env
+
+    def _activate_mosssfx(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        src = os.path.join(payload, "src")
+        _prepend(env, "PYTHONPATH", src)
+        env["MODEL_ID"] = os.path.join(data, "models", "MOSS-SoundEffect-v2.0")
+        env["OUTPUT_DIR"] = os.path.join(data, "outputs")
+        env["HF_HOME"] = os.path.join(data, "hf-cache")
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["HF_HUB_DISABLE_TELEMETRY"] = "1"
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env["TORCHDYNAMO_DISABLE"] = "1"
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] = "1"
+            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+        env.setdefault("CPU_VAE", "1")
+        env.setdefault("NORMALIZE", "1")
+        env.setdefault("NORMALIZE_DBFS", "-1.0")
+        env.setdefault("MAX_INFERENCE_SECONDS", "30")
+        env.setdefault("MALLOC_ARENA_MAX", "2")
+        env.setdefault("GRADIO_ANALYTICS_ENABLED", "False")
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        for path in (
+            env["TRITON_CACHE_DIR"],
+            env["OUTPUT_DIR"],
+            env["HF_HOME"],
+            os.path.join(data, "cache"),
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _activate_acestepmusic(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        src = os.path.join(payload, "src")
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(
+            [src, os.path.join(src, "shims")] + ([existing] if existing else [])
+        )
+        env["ACESTEPMUSIC_SRC"] = src
+        env["ACESTEP_CHECKPOINTS_DIR"] = os.path.join(data, "models")
+        env["HF_HOME"] = os.path.join(data, "cache", "hf")
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env.setdefault("ACESTEP_CONSTRAINED_DECODING", "false")
+        env["ACESTEP_LM_BACKEND"] = "pt"
+        env["ACESTEP_DEVICE"] = "cpu"
+        env.setdefault("ACESTEP_SKIP_MODEL_CODE_SYNC", "1")
+        env["ACESTEP_LM_DEVICE"] = "cpu"
+        env["TOKENIZERS_PARALLELISM"] = "false"
+        env["MALLOC_ARENA_MAX"] = "2"
+        env["MALLOC_TRIM_THRESHOLD_"] = "131072"
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(data, "cache", "torchinductor")
+        env["TMPDIR"] = os.path.join(data, "cache", "tmp")
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        for path in (
+            env["HF_HOME"],
+            env["TRITON_CACHE_DIR"],
+            env["TORCHINDUCTOR_CACHE_DIR"],
+            env["TMPDIR"],
+            os.path.join(data, "outputs"),
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _activate_skintokens(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        src = os.path.join(payload, "src")
+        _prepend(env, "PYTHONPATH", src)
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["HF_HOME"] = os.path.join(data, "cache", "hf")
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(data, "cache", "torchinductor")
+        env["USE_FLASH3"] = "0"
+        env["XFORMERS_IGNORE_FLASH_VERSION_CHECK"] = "1"
+        env.setdefault("RIG_DEVICE", "auto")
+        env.setdefault("RIG_AUTO_CPU_FALLBACK", "1")
+        env["GRADIO_ANALYTICS_ENABLED"] = "False"
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        _prepend(env, "LD_LIBRARY_PATH", os.path.join(payload, "python", "lib"))
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            if not env.get("HSA_OVERRIDE_GFX_VERSION"):
+                env.pop("HSA_OVERRIDE_GFX_VERSION", None)
+            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+        for path in (
+            os.path.join(data, "outputs"),
+            env["HF_HOME"],
+            env["TRITON_CACHE_DIR"],
+            env["TORCHINDUCTOR_CACHE_DIR"],
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _activate_trellis2(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        src = os.path.join(payload, "src")
+        existing = env.get("PYTHONPATH", "")
+        env["PYTHONPATH"] = os.pathsep.join(
+            [src, os.path.join(src, "third_party", "TRELLIS.2"), os.path.join(src, "shims")]
+            + ([existing] if existing else [])
+        )
+        env["HF_HOME"] = os.path.join(data, "hf-home")
+        env["HF_HUB_CACHE"] = os.path.join(data, "models", "hf", "hub")
+        env["HF_MODULES_CACHE"] = os.path.join(data, "hf-home", "modules")
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env.setdefault("TRELLIS2MODEL_RUNS_DIR", os.path.join(data, "runs"))
+        env["FORCE_CUDA"] = "1"
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            env["TORCH_BLAS_PREFER_HIPBLASLT"] = "0"
+            env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] = "1"
+            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+        env.setdefault("ATTN_BACKEND", "sdpa")
+        env["SPARSE_CONV_BACKEND"] = "flex_gemm"
+        env["MALLOC_ARENA_MAX"] = "2"
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        for path in (
+            env["TRITON_CACHE_DIR"],
+            env["TRELLIS2MODEL_RUNS_DIR"],
+            env["HF_MODULES_CACHE"],
+            os.path.join(data, "outputs"),
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _blender_dirs(self, env: dict[str, str], data: str) -> None:
+        blender_dirs = {
+            "BLENDER_USER_CONFIG": os.path.join(data, "blender", "config"),
+            "BLENDER_USER_SCRIPTS": os.path.join(data, "blender", "scripts"),
+            "BLENDER_USER_DATAFILES": os.path.join(data, "blender", "datafiles"),
+            "PYTHONPYCACHEPREFIX": os.path.join(data, "pycache"),
+        }
+        for name, path in blender_dirs.items():
+            os.makedirs(path, exist_ok=True)
+            env[name] = path
+        tmp = env.get("TMPDIR") or os.path.join(data, "tmp")
+        os.makedirs(tmp, exist_ok=True)
+        env["TMPDIR"] = tmp
 
     def env_for_tools(self, tools: list[str]) -> dict[str, str]:
         env = os.environ.copy()

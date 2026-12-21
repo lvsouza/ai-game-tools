@@ -44,7 +44,7 @@ download_url() {
 HOSTDEPS_DIR="$CACHE/hostdeps"
 MICROMAMBA_VERSION="${MICROMAMBA_VERSION:-2.10.0-0}"
 MICROMAMBA_URL="${MICROMAMBA_URL:-https://github.com/mamba-org/micromamba-releases/releases/download/${MICROMAMBA_VERSION}/micromamba-linux-64}"
-MICROMAMBA_SHA256="${MICROMAMBA_SHA256:-701f39c06f8e6a670a0e186c8479b9e5c0502a2f0cda6cef65d83bdd2875e8bd}"
+MICROMAMBA_SHA256="${MICROMAMBA_SHA256:-443d1d661dae658b6759b11202ab3f914678e4a0fff571d27c0d574182d1b520}"
 
 hostdep_prefix() { printf '%s\n' "$HOSTDEPS_DIR/prefix"; }
 
