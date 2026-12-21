@@ -263,10 +263,18 @@ Mandatory rules:
 - The loading screen doesn't block cancellation in the queue/topbar or navigation.
 - A new tool must choose a `LoadingPresetId` (or `file` fallback) and,
   if needed, define which real inputs feed the loading.
+- While a generation runs, always show the elapsed time (`ElapsedTime`,
+  clock + `m:ss`) wherever the job appears: loading stage, queue rows,
+  status badge, asset cards and details. It never shows a fictitious
+  percentage — only real elapsed time.
+- Icons come from **`lucide-react`** (direct imports in each component).
+  There is no local SVG icon catalog; pick the icon that best represents
+  the action (e.g. `Bell` for the queue/history popover, `Eraser` to clear
+  a form, `CircleX` to cancel a job).
 
 ## Queue and history (CLI ↔ UI)
 
-- **Single popover** opened by an **icon-only button** in the Topbar (clock +
+- **Single popover** opened by an **icon-only button** in the Topbar (bell +
   badge with the total active jobs and downloads). No separate drawer and no
   text on the button — standard: **popover > drawer** for transient overlays.
 - Groups inside the popover:
@@ -292,7 +300,7 @@ Mandatory rules:
 
 ## Assets panel
 
-- Collapse/expand **only through the header** (`IconAssets`, persisted state).
+- Collapse/expand **only through the header** (`Library`, persisted state).
   With the panel collapsed there is no side re-open strip; the header toggle
   expands it again. The same applies to the creation panel (hamburger toggle).
 - Only the **asset grid** (no tabs). Details are in the popover

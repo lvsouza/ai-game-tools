@@ -1,5 +1,5 @@
 import { useWorkspace } from "../state/store";
-import { IconCheck, IconAlert, IconInfo, IconX } from "./icons";
+import { Check, CircleAlert, Info, X } from "lucide-react";
 
 /** Bottom-right notifications for completions and errors. */
 export function Toasts() {
@@ -10,15 +10,15 @@ export function Toasts() {
       {toasts.map((toast) => (
         <div key={toast.id} className={`toast ${toast.kind}`}>
           {toast.kind === "ok" ? (
-            <IconCheck size={15} />
+            <Check size={15} />
           ) : toast.kind === "error" ? (
-            <IconAlert size={15} />
+            <CircleAlert size={15} />
           ) : (
-            <IconInfo size={15} />
+            <Info size={15} />
           )}
           <span style={{ flex: 1 }}>{toast.message}</span>
           <button type="button" className="icon-btn" onClick={() => dismissToast(toast.id)}>
-            <IconX size={13} />
+            <X size={13} />
           </button>
         </div>
       ))}

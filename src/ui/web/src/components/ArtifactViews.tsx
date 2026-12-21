@@ -5,8 +5,8 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { IconDownload, IconReference, IconCube, IconWand, IconMusic, IconAnimation, IconCutout } from "./icons";
-import type { ComponentType } from "react";
+import { Bone, Box, CopyPlus, Download, Music, PersonStanding, Scissors, WandSparkles } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot, UploadResult } from "../types";
 
@@ -120,7 +120,7 @@ export function useArtifactAsReference() {
 export interface ArtifactAction {
   id: string;
   label: string;
-  icon: ComponentType<{ size?: number }>;
+  icon: LucideIcon;
   run: () => void;
 }
 
@@ -141,7 +141,7 @@ export function useArtifactActions(
   return useMemo(() => {
     if (!artifact) return [];
     const actions: ArtifactAction[] = [];
-    const chain = (targetToolId: string, fieldName: string, label: string, icon: ComponentType<{ size?: number }>, id: string) => {
+    const chain = (targetToolId: string, fieldName: string, label: string, icon: LucideIcon, id: string) => {
       if (!isToolReady(targetToolId)) return;
       actions.push({
         id,
@@ -158,11 +158,11 @@ export function useArtifactActions(
         toolId === "image.edit"
           ? t("Keep editing from this one")
           : t("Edit this image"),
-        IconWand,
+        WandSparkles,
         "edit"
       );
-      chain("model3d.background", "image", t("Remove background"), IconCutout, "removeBg");
-      chain("model3d.shape", "image", t("Image to 3D Shape"), IconCube, "to3d");
+      chain("model3d.background", "image", t("Remove background"), Scissors, "removeBg");
+      chain("model3d.shape", "image", t("Image to 3D Shape"), Box, "to3d");
     } else if (artifact.type === "model") {
       const storedSource = sourceJob?.values?.source_job;
       const parentId = storedSource ? String(storedSource) : null;
@@ -176,7 +176,7 @@ export function useArtifactActions(
         actions.push({
           id: "texture",
           label: isShape ? t("Texture shape") : t("Regenerate texture"),
-          icon: IconWand,
+          icon: WandSparkles,
           run: () => {
             setToolId("model3d.texture");
             setValue("model3d.texture", "texture_mode", "shape");
@@ -202,8 +202,8 @@ export function useArtifactActions(
       ];
       if (sourceToolId && meshSources.includes(sourceToolId)) {
         // Post-processing in the viewport footer, next to Rig/Animate.
-        chain("mesh.cleanup", "mesh", t("Make watertight"), IconCube, "toCleanup");
-        chain("mesh.lod", "mesh", t("Generate LODs"), IconWand, "toLod");
+        chain("mesh.cleanup", "mesh", t("Make watertight"), Box, "toCleanup");
+        chain("mesh.lod", "mesh", t("Generate LODs"), WandSparkles, "toLod");
       }
       if (
         sourceToolId === "model3d.create" ||
@@ -215,10 +215,10 @@ export function useArtifactActions(
         sourceToolId === "animation.create"
       ) {
         // Raw TRELLIS GLB: can be rigged. Rig GLB is already the deliverable.
-        chain("rig.create", "input", t("Rig this mesh"), IconReference, "toRig");
+        chain("rig.create", "input", t("Rig this mesh"), Bone, "toRig");
       }
       if (sourceToolId === "rig.create" || sourceToolId === "rig.manual") {
-        chain("animation.create", "target", t("Animate this model"), IconAnimation, "toAnimation");
+        chain("animation.create", "target", t("Animate this model"), PersonStanding, "toAnimation");
       }
       if (sourceToolId === "animation.create") {
         chain(
@@ -227,12 +227,12 @@ export function useArtifactActions(
           toolId === "animation.create"
             ? t("Continue with this model")
             : t("Add more animations"),
-          IconAnimation,
+          PersonStanding,
           "moreAnimations"
         );
       }
     } else if (artifact.type === "audio" && (sourceToolId === "audio.speak" || sourceToolId === "audio.effect")) {
-      chain("audio.music", "reference_audio", t("Use as music reference"), IconMusic, "toMusic");
+      chain("audio.music", "reference_audio", t("Use as music reference"), Music, "toMusic");
     }
     return actions;
   }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t]);
@@ -322,7 +322,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
             title={action.label}
             onClick={() => action.run(artifact)}
           >
-            <IconReference size={15} />
+            <CopyPlus size={15} />
           </button>
         ))}
         <a
@@ -331,7 +331,7 @@ function SingleImage({ artifact, referenceActions }: SingleImageProps) {
           download
           title={t("Download ({size})", { size: formatSize(artifact.size) })}
         >
-          <IconDownload size={15} />
+          <Download size={15} />
         </a>
       </div>
     </div>
@@ -350,7 +350,7 @@ export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
             <div key={artifact.url} className="audio-list">
               <LazyModel3DViewer url={artifact.url} name={assetName(artifact)} />
               <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-                <IconDownload size={14} /> {t("Download")} {assetName(artifact)} ({formatSize(artifact.size)})
+                <Download size={14} /> {t("Download")} {assetName(artifact)} ({formatSize(artifact.size)})
               </a>
             </div>
           );
@@ -362,7 +362,7 @@ export function FallbackArtifacts({ artifacts }: { artifacts: Artifact[] }) {
             href={`${artifact.url}?download=1`}
             style={{ alignSelf: "flex-start" }}
           >
-            <IconDownload size={14} /> {assetName(artifact)} ({formatSize(artifact.size)})
+            <Download size={14} /> {assetName(artifact)} ({formatSize(artifact.size)})
           </a>
         );
       })}

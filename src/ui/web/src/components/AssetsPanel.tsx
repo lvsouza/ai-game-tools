@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
 import { ArtifactThumb } from "./AssetThumb";
+import { ElapsedTime } from "./ElapsedTime";
 import {
   artifactsForAssetFilter,
   assetCardTitle,
@@ -11,7 +12,7 @@ import {
   visibleArtifacts,
   type AssetFilter,
 } from "../tools/shared";
-import { IconFile, IconStar, IconStop, IconTrash, IconX } from "./icons";
+import { CircleStop, File, Star, Trash2, X } from "lucide-react";
 import type { Artifact, JobSummary } from "../types";
 
 const FILTERS: { value: AssetFilter; label: string }[] = [
@@ -191,7 +192,7 @@ function AssetsGrid() {
           aria-pressed={favoritesOnly}
           onClick={() => setFavoritesOnly((value) => !value)}
         >
-          <IconStar size={12} fill={favoritesOnly ? "currentColor" : "none"} /> {t("Favorites")}
+          <Star size={12} fill={favoritesOnly ? "currentColor" : "none"} /> {t("Favorites")}
         </button>
       </div>
       <div className="assets-grid" ref={gridRef}>
@@ -203,7 +204,7 @@ function AssetsGrid() {
         )}
         {!loading && !error && entries.length === 0 && (
           <div className="assets-empty">
-            <IconFile size={22} />
+            <File size={22} />
             <p>
               {favoritesOnly
                 ? t("No favorite jobs yet.")
@@ -213,7 +214,7 @@ function AssetsGrid() {
         )}
         {error && entries.length === 0 && (
           <div className="assets-empty">
-            <IconFile size={22} />
+            <File size={22} />
             <p>{t("Failed to load assets: {error}", { error })}</p>
             <button
               type="button"
@@ -336,7 +337,7 @@ function AssetCard({
         ) : artifact ? (
           <ArtifactThumb artifact={artifact} thumbnailUrl={job.thumbnail_url} />
         ) : (
-          <IconFile size={20} />
+          <File size={20} />
         )}
         {assetCount > 1 && (
           <span className="asset-count" title={t("{count} assets in this job", { count: assetCount })}>
@@ -357,7 +358,7 @@ function AssetCard({
               onCancel();
             }}
           >
-            <IconStop size={13} />
+            <CircleStop size={13} />
           </button>
         ) : (
           <>
@@ -377,7 +378,7 @@ function AssetCard({
                 onFavorite();
               }}
             >
-              <IconStar size={13} fill={favorite ? "currentColor" : "none"} />
+              <Star size={13} fill={favorite ? "currentColor" : "none"} />
             </button>
             <button
               type="button"
@@ -390,14 +391,23 @@ function AssetCard({
                 onDelete();
               }}
             >
-              <IconTrash size={13} />
+              <Trash2 size={13} />
             </button>
           </>
         )}
       </div>
       <span className="asset-name">{displayName}</span>
       <span className="asset-sub">
-        {busy ? statusLabel(job) : artifact ? artifact.name : tool?.label || job.tool}
+        {busy ? (
+          <>
+            {statusLabel(job)}
+            {job.status === "running" && job.started && <ElapsedTime started={job.started} />}
+          </>
+        ) : artifact ? (
+          artifact.name
+        ) : (
+          tool?.label || job.tool
+        )}
       </span>
       {!busy && job.status !== "done" && job.status !== "queued" && job.status !== "running" && (
         <span className={`asset-state state-${job.status}`}>
@@ -471,7 +481,7 @@ function DeleteJobModal({ entry, onClose, onConfirm }: DeleteJobModalProps) {
             title={t("Close (Esc)")}
             aria-label={t("Close")}
           >
-            <IconX size={17} />
+            <X size={17} />
           </button>
         </header>
         <div className="confirm-body">

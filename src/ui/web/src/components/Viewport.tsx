@@ -6,14 +6,7 @@ import { iconFor } from "./ToolRail";
 import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
-import {
-  IconChevronLeft,
-  IconDownload,
-  IconEye,
-  IconInfo,
-  IconMenu,
-  IconSparkles,
-} from "./icons";
+import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { assetName, jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
@@ -59,7 +52,7 @@ export function Viewport() {
           className="viewport-back-studio"
           onClick={() => selectJob(null)}
         >
-          <IconChevronLeft size={14} />
+          <ChevronLeft size={14} />
           {t("Back to {tool}", { tool: tool?.label || t("the studio") })}
         </button>
       )}
@@ -72,7 +65,7 @@ export function Viewport() {
           <h2>{tool?.label || t("Studio")}</h2>
           <p>{t(emptyHint(toolId))}</p>
           <span className="ve-hint-icon">
-            <IconSparkles size={18} />
+            <Sparkles size={18} />
           </span>
         </div>
       )}
@@ -111,6 +104,7 @@ export function Viewport() {
             message={job.status === "queued" ? t("Waiting in queue") : t("Generating…")}
             status={job.status === "queued" ? "queued" : "running"}
             inputs={loadingInputs}
+            started={job.started}
           />
           <p className="canvas-loading-note">
             {t("job {id} — you can use other tools meanwhile", { id: job.id })}
@@ -343,7 +337,7 @@ function FloatingActions({
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
           >
-            <IconMenu size={16} />
+            <Menu size={16} />
           </button>
           {menuOpen && (
             <div className="va-menu" role="menu">
@@ -372,12 +366,12 @@ function FloatingActions({
       )}
       {primary && primary.type === "image" && (
         <button type="button" className="icon-btn" title={t("View enlarged")} onClick={() => openLightbox(primary.url, assetName(primary))}>
-          <IconEye size={15} />
+          <Eye size={15} />
         </button>
       )}
       {primary && (
         <a className="icon-btn" href={`${primary.url}?download=1`} download title={t("Download {name}", { name: primary.name })}>
-          <IconDownload size={15} />
+          <Download size={15} />
         </a>
       )}
       <div className="va-details-wrap" ref={detailsRef}>
@@ -390,7 +384,7 @@ function FloatingActions({
           aria-expanded={detailsOpen}
           onClick={() => setDetailsOpen((open) => !open)}
         >
-          <IconInfo size={15} />
+          <Info size={15} />
         </button>
         {detailsOpen && (
           <JobDetailsPopover job={job} artifact={primary} onClose={() => setDetailsOpen(false)} />

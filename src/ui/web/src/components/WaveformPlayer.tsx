@@ -2,7 +2,7 @@ import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
 import { useWorkspace } from "../state/store";
 import { Waveform } from "./Waveform";
-import { IconPlay, IconPause, IconVolume, IconVolumeX, IconDownload, IconFile } from "./icons";
+import { Download, File, Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
@@ -36,7 +36,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
     <div className="waveform-player">
       <audio ref={audioRef} {...audioProps} preload="auto" hidden />
       <div className="wp-title">
-        <IconFile size={16} />
+        <File size={16} />
         <span>{assetName(artifact)}</span>
         <span className="wp-size">{formatSize(artifact.size)}</span>
       </div>
@@ -54,13 +54,13 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
       )}
       <div className="wp-controls">
         <button type="button" className="wp-play" onClick={toggle} title={playing ? t("Pause") : t("Play audio")}>
-          {playing ? <IconPause size={18} /> : <IconPlay size={18} style={{ marginLeft: 2 }} />}
+          {playing ? <Pause size={18} /> : <Play size={18} style={{ marginLeft: 2 }} />}
         </button>
         <span className="wp-time">{formatDuration(position)}</span>
         <span className="wp-time muted">{formatDuration(duration)}</span>
         <span style={{ flex: 1 }} />
         <button type="button" className="icon-btn" onClick={toggleMute} title={muted ? t("Unmute") : t("Mute")}>
-          {muted ? <IconVolumeX size={15} /> : <IconVolume size={15} />}
+          {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
         </button>
         <input
           type="range"
@@ -72,7 +72,7 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
           className="wp-volume"
         />
         <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download audio")}>
-          <IconDownload size={15} />
+          <Download size={15} />
         </a>
       </div>
     </div>

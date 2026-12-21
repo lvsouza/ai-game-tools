@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { manualRigEngine } from "../rig/rigEngine";
 import { useManualRigState } from "../rig/useManualRig";
 import { useWorkspace } from "../state/store";
-import { IconDownload, IconLoader } from "./icons";
+import { Download, LoaderCircle } from "lucide-react";
 
 /** Manual rig footer: bind/skin and export to Assets. */
 export function ManualRigActionBar() {
@@ -79,7 +79,7 @@ export function ManualRigActionBar() {
         >
           {busy || state.skinning ? (
             <>
-              <IconLoader size={17} className="spinner" /> {t("Computing…")}
+              <LoaderCircle size={17} className="spinner" /> {t("Computing…")}
             </>
           ) : (
             <>{t("Compute weights (Bind)")}</>
@@ -101,11 +101,11 @@ export function ManualRigActionBar() {
         >
           {busy ? (
             <>
-              <IconLoader size={17} className="spinner" /> {t("Exporting…")}
+              <LoaderCircle size={17} className="spinner" /> {t("Exporting…")}
             </>
           ) : (
             <>
-              <IconDownload size={17} /> {t("Export GLB")}
+              <Download size={17} /> {t("Export GLB")}
             </>
           )}
         </button>

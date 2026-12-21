@@ -4,15 +4,18 @@ import { LOCALES } from "../i18n";
 import { useWorkspace } from "../state/store";
 import { iconFor } from "./ToolRail";
 import {
-  IconAlert,
-  IconCheck,
-  IconDownload,
-  IconInfo,
-  IconLoader,
-  IconRefresh,
-  IconTrash,
-  IconX,
-} from "./icons";
+  Check,
+  CircleAlert,
+  CircleX,
+  Download,
+  Info,
+  LoaderCircle,
+  Pause,
+  Play,
+  RefreshCw,
+  Trash2,
+  X,
+} from "lucide-react";
 import type {
   DependencyOperation,
   DependencyPart,
@@ -66,10 +69,10 @@ function statusLabel(status: DependencyPartStatus | string): string {
 }
 
 function statusIcon(status: DependencyPartStatus | string) {
-  if (status === "installed" || status === "embedded") return <IconCheck size={14} />;
-  if (status === "partial") return <IconAlert size={14} />;
-  if (status === "missing") return <IconDownload size={14} />;
-  return <IconInfo size={14} />;
+  if (status === "installed" || status === "embedded") return <Check size={14} />;
+  if (status === "partial") return <CircleAlert size={14} />;
+  if (status === "missing") return <Download size={14} />;
+  return <Info size={14} />;
 }
 
 function isInstalled(part: DependencyPart | undefined): boolean {
@@ -299,7 +302,7 @@ export function SettingsModal() {
             title={t("Close (Esc)")}
             aria-label={t("Close settings")}
           >
-            <IconX size={17} />
+            <X size={17} />
           </button>
         </header>
 
@@ -332,7 +335,7 @@ export function SettingsModal() {
             <section className="settings-section" aria-label={t("General details")}>
               <div className="settings-card">
                 <h3>
-                  <IconInfo size={15} /> {t("Application")}
+                  <Info size={15} /> {t("Application")}
                 </h3>
                 <dl className="settings-kv">
                   <div>
@@ -534,7 +537,7 @@ export function SettingsModal() {
                   onClick={() => void refreshDependencies()}
                   disabled={dependenciesLoading}
                 >
-                  <IconRefresh size={14} /> {t("Refresh")}
+                  <RefreshCw size={14} /> {t("Refresh")}
                 </button>
               </div>
 
@@ -548,7 +551,7 @@ export function SettingsModal() {
 
               {dependenciesError && (
                 <div className="error-banner">
-                  <IconAlert size={15} /> {dependenciesError}
+                  <CircleAlert size={15} /> {dependenciesError}
                 </div>
               )}
 
@@ -659,11 +662,11 @@ function ToolRequirementCard({
               >
                 {allInstalled ? (
                   <>
-                    <IconCheck size={14} /> {t("Installed")}
+                    <Check size={14} /> {t("Installed")}
                   </>
                 ) : (
                   <>
-                    <IconDownload size={14} />{" "}
+                    <Download size={14} />{" "}
                     {formatSize(Math.max(0, totalSize - installedSize))}
                   </>
                 )}
@@ -893,7 +896,7 @@ function RequirementRow({
           {installed ? (
             <>
               <span className="dep-installed-chip">
-                <IconCheck size={12} /> {embedded ? t("Bundled") : t("Installed")}
+                <Check size={12} /> {embedded ? t("Bundled") : t("Installed")}
               </span>
               {installable && !embedded && (
                 <button
@@ -904,7 +907,7 @@ function RequirementRow({
                   disabled={busy || Boolean(operation)}
                   onClick={() => void requestRemove()}
                 >
-                  <IconTrash size={14} />
+                  <Trash2 size={14} />
                 </button>
               )}
             </>
@@ -922,7 +925,7 @@ function RequirementRow({
                     )
                   }
                 >
-                  {paused ? <IconRefresh size={13} /> : <IconLoader size={13} />}{" "}
+                  {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
                   {paused ? t("Resume") : t("Pause")}
                 </button>
               )}
@@ -931,7 +934,7 @@ function RequirementRow({
                 className="btn ghost small"
                 onClick={() => void runOperation(() => onCancelOperation(operation.id))}
               >
-                <IconX size={13} /> {t("Cancel")}
+                <CircleX size={13} /> {t("Cancel")}
               </button>
             </>
           ) : installable ? (
@@ -941,7 +944,7 @@ function RequirementRow({
               disabled={busy}
               onClick={() => void requestInstall()}
             >
-              <IconDownload size={14} />{" "}
+              <Download size={14} />{" "}
               {part.status === "partial" ? t("Reinstall") : t("Download")}
             </button>
           ) : (
@@ -981,7 +984,7 @@ function RequirementRow({
       {active && removing && (
         <div className="dep-queued">
           <span className="dep-wait">
-            <IconLoader size={14} /> {t("Removing…")}
+            <LoaderCircle size={14} /> {t("Removing…")}
           </span>
         </div>
       )}
@@ -989,7 +992,7 @@ function RequirementRow({
       {queued && (
         <div className="dep-queued">
           <span className="dep-wait">
-            <IconLoader size={14} />{" "}
+            <LoaderCircle size={14} />{" "}
             {queued.status === "paused" ? t("Paused") : t("In queue")}
           </span>
           {queued.status === "paused" && (
@@ -998,7 +1001,7 @@ function RequirementRow({
               className="btn ghost small"
               onClick={() => void runOperation(() => onResumeOperation(queued.id))}
             >
-              <IconRefresh size={13} /> {t("Resume")}
+              <Play size={13} /> {t("Resume")}
             </button>
           )}
         </div>
@@ -1006,14 +1009,14 @@ function RequirementRow({
 
       {(error || failed) && (
         <div className="error-banner dep-error">
-          <IconAlert size={15} /> {error || failed?.error || t("Installation failed.")}
+          <CircleAlert size={15} /> {error || failed?.error || t("Installation failed.")}
           {failed && !error && (
             <button
               type="button"
               className="btn ghost small"
               onClick={() => void requestInstall()}
             >
-              <IconRefresh size={13} /> {t("Try again")}
+              <RefreshCw size={13} /> {t("Try again")}
             </button>
           )}
         </div>
@@ -1022,7 +1025,7 @@ function RequirementRow({
       {tokenOpen && needsToken && (
         <div className="dep-token">
           <div className="dep-token-title">
-            <IconInfo size={14} /> {t("External token required")}
+            <Info size={14} /> {t("External token required")}
           </div>
           <p>{dep.token_hint || t("Enter a token to download this model's weights.")}</p>
           {dep.token_url && (
@@ -1055,7 +1058,7 @@ function RequirementRow({
               disabled={busy || !token}
               onClick={() => void requestInstall(token)}
             >
-              <IconDownload size={14} /> {t("Start download")}
+              <Download size={14} /> {t("Start download")}
             </button>
           </div>
         </div>

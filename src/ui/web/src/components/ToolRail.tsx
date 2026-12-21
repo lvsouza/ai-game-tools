@@ -1,48 +1,49 @@
 import { useMemo } from "react";
-import type { CSSProperties, ComponentType } from "react";
+import type { CSSProperties } from "react";
 import { useWorkspace } from "../state/store";
 import {
-  IconMic,
-  IconMusic,
-  IconWave,
-  IconImage,
-  IconWand,
-  IconCube,
-  IconCutout,
-  IconFast3D,
-  IconShape,
-  IconTexture,
-  IconMesh,
-  IconLod,
-  IconRigAuto,
-  IconRigManual,
-  IconAnimation,
-  IconRetarget,
-  IconFile,
-  IconPuzzle,
-} from "./icons";
+  ArrowLeftRight,
+  AudioWaveform,
+  Bone,
+  Box,
+  File,
+  Image,
+  Layers,
+  Mic,
+  Music,
+  Palette,
+  PersonStanding,
+  Puzzle,
+  Scissors,
+  Shapes,
+  Sparkles,
+  WandSparkles,
+  Waypoints,
+  Zap,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
-const ICONS: Record<string, ComponentType<{ size?: number }>> = {
-  speak: IconMic,
-  music: IconMusic,
-  sfx: IconWave,
-  image: IconImage,
-  imageEdit: IconWand,
-  cutout: IconCutout,
-  fast3d: IconFast3D,
-  shape: IconShape,
-  texture: IconTexture,
-  model3d: IconCube,
-  mesh: IconMesh,
-  lod: IconLod,
-  rigAuto: IconRigAuto,
-  rigManual: IconRigManual,
-  animation: IconAnimation,
-  retarget: IconRetarget,
+const ICONS: Record<string, LucideIcon> = {
+  speak: Mic,
+  music: Music,
+  sfx: AudioWaveform,
+  image: Image,
+  imageEdit: WandSparkles,
+  cutout: Scissors,
+  fast3d: Zap,
+  shape: Shapes,
+  texture: Palette,
+  model3d: Box,
+  mesh: Waypoints,
+  lod: Layers,
+  rigAuto: Sparkles,
+  rigManual: Bone,
+  animation: PersonStanding,
+  retarget: ArrowLeftRight,
 };
 
-export function iconFor(_toolId: string, iconName?: string): ComponentType<{ size?: number }> {
-  return (iconName && ICONS[iconName]) || IconFile;
+export function iconFor(_toolId: string, iconName?: string): LucideIcon {
+  return (iconName && ICONS[iconName]) || File;
 }
 
 /** Vertical rail listing every ready tool of the selected workspace type. */
@@ -131,7 +132,7 @@ export function ToolRail() {
             aria-label={t("Add or manage tools")}
           >
             <span className="rail-icon">
-              <IconPuzzle size={17} />
+              <Puzzle size={17} />
             </span>
             <span className="rail-label">{t("Extensions")}</span>
           </button>

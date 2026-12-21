@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import type { ToolField } from "../types";
 import { useWorkspace } from "../state/store";
 import { FormField } from "./FormControls";
-import { IconLoader, IconWand } from "./icons";
+import { LoaderCircle, WandSparkles } from "lucide-react";
 
 interface PromptTextareaProps {
   toolId: string;
@@ -126,7 +126,7 @@ export function PromptTextarea({
             onClick={() => void runAction("translate")}
           >
             {busy === "translate" ? (
-              <IconLoader size={12} className="spinner" />
+              <LoaderCircle size={12} className="spinner" />
             ) : (
               <span className="prompt-action-glyph">T</span>
             )}
@@ -140,9 +140,9 @@ export function PromptTextarea({
             onClick={() => void runAction("improve")}
           >
             {busy === "improve" ? (
-              <IconLoader size={12} className="spinner" />
+              <LoaderCircle size={12} className="spinner" />
             ) : (
-              <IconWand size={12} />
+              <WandSparkles size={12} />
             )}
           </button>
         </span>

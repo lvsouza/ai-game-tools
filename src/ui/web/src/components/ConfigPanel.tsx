@@ -4,7 +4,7 @@ import { AnimationActionBar } from "./AnimationActionBar";
 import { ManualRigActionBar } from "./ManualRigActionBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
-import { IconExternal } from "./icons";
+import { ExternalLink } from "lucide-react";
 
 /**
  * Left contextual panel (~320px): tool title + specific configuration with
@@ -41,7 +41,7 @@ export function ConfigPanel() {
                   rel="noopener noreferrer"
                   title={t("Open {label}", { label: tool.ui.source.label })}
                 >
-                  <IconExternal size={11} />
+                  <ExternalLink size={11} />
                   <span>{tool.ui.source.label}</span>
                 </a>
               )}

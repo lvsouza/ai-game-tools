@@ -3,7 +3,7 @@ import { animationEngine, slotForBone, type BoneInfo, type MappingIssue } from "
 import { useAnimationState } from "../animation/useAnimation";
 import { api, type BonePreset } from "../api/client";
 import { useWorkspace } from "../state/store";
-import { IconEye, IconRefresh, IconTrash } from "./icons";
+import { Eye, RefreshCw, Trash2 } from "lucide-react";
 import { Tabs } from "./FormControls";
 
 function orderBoneInfo(info: BoneInfo[]): BoneInfo[] {
@@ -181,7 +181,7 @@ export function BoneMappingPanel() {
           onClick={() => animationEngine.applyAutoMap()}
           title={t("Suggests matches by name/category")}
         >
-          <IconRefresh size={13} /> {t("Names")}
+          <RefreshCw size={13} /> {t("Names")}
         </button>
         <button
           type="button"
@@ -189,7 +189,7 @@ export function BoneMappingPanel() {
           onClick={() => animationEngine.applyPositionMap()}
           title={t("Suggests matches by position/hierarchy (generic rigs)")}
         >
-          <IconRefresh size={13} /> {t("Position")}
+          <RefreshCw size={13} /> {t("Position")}
         </button>
         <button
           type="button"
@@ -337,7 +337,7 @@ export function BoneMappingPanel() {
                     animationEngine.highlightTargetBone(mappedTarget || null);
                   }}
                 >
-                  <IconEye size={13} />
+                  <Eye size={13} />
                 </button>
               </div>
             );
@@ -387,7 +387,7 @@ export function BoneMappingPanel() {
                   title={t("Highlight this bone in the viewport")}
                   onClick={() => animationEngine.selectTargetBone(bone.name)}
                 >
-                  <IconEye size={13} />
+                  <Eye size={13} />
                 </button>
               </div>
             );
@@ -445,7 +445,7 @@ export function BoneMappingPanel() {
                 title={t("Delete {name}", { name: preset.name })}
                 onClick={() => void deletePreset(preset.id, preset.name)}
               >
-                <IconTrash size={13} />
+                <Trash2 size={13} />
               </button>
             ))}
           </div>

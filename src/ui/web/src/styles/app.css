@@ -5188,6 +5188,14 @@ img {
   font-size: 13px;
   font-weight: 600;
 }
+.asset-loading-time {
+  margin-top: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: 12px;
+}
 .asset-loading.queued .asset-loading-visual * {
   animation-play-state: paused !important;
 }

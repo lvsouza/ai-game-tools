@@ -7,7 +7,7 @@ import { CompareSlider } from "../CompareSlider";
 import { ImageArtifact } from "../ImageViewer";
 import { LazyModel3DViewer } from "../Model3DViewerLazy";
 import { WaveformPlayer } from "../WaveformPlayer";
-import { IconDownload, IconFile } from "../icons";
+import { Download, File } from "lucide-react";
 import { SceneToolbar, SceneToolButton, SceneToolGroup } from "../SceneToolbar";
 import { ArtifactGallery } from "./ArtifactGallery";
 import { getCompareCandidate } from "./jobContext";
@@ -102,7 +102,7 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
       <div className="viewport-stage">
         <div className="artifact-file-preview">
           <span className="afp-icon">
-            <IconFile size={34} />
+            <File size={34} />
           </span>
           <div className="afp-info">
             <strong>{assetName(selected)}</strong>
@@ -111,7 +111,7 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
             </span>
           </div>
           <a className="btn subtle small" href={`${selected.url}?download=1`} download>
-            <IconDownload size={14} /> {t("Download")}
+            <Download size={14} /> {t("Download")}
           </a>
         </div>
       </div>

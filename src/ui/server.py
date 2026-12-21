@@ -783,6 +783,7 @@ class JobManager:
             "status": job.get("status", "queued"),
             "created": job.get("created"),
             "updated": job.get("updated"),
+            "started": job.get("started"),
             "queue_position": self._queue_position(job["id"]),
             "workspace": job.get("workspace"),
             "outputs_dir": job.get("outputs_dir"),

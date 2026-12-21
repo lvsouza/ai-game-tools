@@ -1,4 +1,4 @@
-import { IconCube, IconFile, IconMusic } from "./icons";
+import { Box, File, Music } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
@@ -24,8 +24,8 @@ export function ArtifactThumb({ artifact, thumbnailUrl, iconSize = 20 }: Artifac
         />
       );
     }
-    return <IconCube size={iconSize} />;
+    return <Box size={iconSize} />;
   }
-  if (artifact.type === "audio") return <IconMusic size={iconSize} />;
-  return <IconFile size={iconSize} />;
+  if (artifact.type === "audio") return <Music size={iconSize} />;
+  return <File size={iconSize} />;
 }

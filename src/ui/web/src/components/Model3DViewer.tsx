@@ -4,19 +4,9 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { useWorkspace } from "../state/store";
-import {
-  IconBone,
-  IconCube,
-  IconPause,
-  IconPlay,
-  IconRotate,
-} from "./icons";
+import { Bone, Box, Columns2, Grid3x3, Pause, Play, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
 import {
-  IconCompare,
-  IconFrame,
-  IconGrid,
-  IconSun,
   RailButton,
   RailDivider,
   RailGlyph,
@@ -488,7 +478,7 @@ export function Model3DViewer({
       )}
       {status === "error" && (
         <div className="empty-state viewer3d-overlay">
-          <IconCube size={30} />
+          <Box size={30} />
           <span style={{ maxWidth: 320 }}>{errorText}</span>
         </div>
       )}
@@ -506,14 +496,14 @@ export function Model3DViewer({
             />
             <ViewerControlRail>
               <RailButton title={t("Frame model")} onClick={() => frameCurrent()}>
-                <IconFrame />
+                <Scan />
               </RailButton>
               <RailButton
                 title={t("Auto rotate")}
                 active={viewerPrefs.auto_rotate}
                 onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
               >
-                <IconRotate size={14} />
+                <RotateCw size={14} />
               </RailButton>
               <RailButton
                 title={
@@ -551,7 +541,7 @@ export function Model3DViewer({
                 active={viewerPrefs.shading === "wireframe"}
                 onClick={() => setViewerPref("shading", "wireframe")}
               >
-                <IconCube size={14} />
+                <Box size={14} />
               </RailButton>
               <RailDivider />
               <RailButton
@@ -559,7 +549,7 @@ export function Model3DViewer({
                 active={viewerPrefs.grid}
                 onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
               >
-                <IconGrid />
+                <Grid3x3 />
               </RailButton>
               {hasSkin && (
                 <RailButton
@@ -567,11 +557,11 @@ export function Model3DViewer({
                   active={viewerPrefs.skeleton}
                   onClick={() => setViewerPref("skeleton", !viewerPrefs.skeleton)}
                 >
-                  <IconBone size={14} />
+                  <Bone size={14} />
                 </RailButton>
               )}
               <RailButton title={t("Lighting: {mode}", { mode: lightingLabel })} onClick={cycleLighting}>
-                <IconSun />
+                <Sun />
               </RailButton>
               {clips.length > 0 && (
                 <RailButton
@@ -579,7 +569,7 @@ export function Model3DViewer({
                   active={playing}
                   onClick={togglePlayback}
                 >
-                  {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+                  {playing ? <Pause size={14} /> : <Play size={14} />}
                 </RailButton>
               )}
               {compareUrl && (
@@ -590,7 +580,7 @@ export function Model3DViewer({
                     active={compareOn}
                     onClick={() => setCompareOn((value) => !value)}
                   >
-                    <IconCompare />
+                    <Columns2 />
                   </RailButton>
                   {compareOn && (
                     <>

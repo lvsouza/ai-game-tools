@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useWorkspace } from "../state/store";
-import { IconChevronRight } from "./icons";
+import { ChevronRight, Info } from "lucide-react";
 
 interface InfoTipProps {
   text: string;
@@ -26,21 +26,7 @@ export function InfoTip({ text }: InfoTipProps) {
           if (event.key === "Escape") setOpen(false);
         }}
       >
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 16v-4" />
-          <path d="M12 8h.01" />
-        </svg>
+        <Info size={13} aria-hidden="true" />
       </button>
       {open && (
         <span className="field-tip-popover" role="tooltip">
@@ -325,7 +311,7 @@ export function DisclosureSection({
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
       >
-        <IconChevronRight size={14} className="chevron" />
+        <ChevronRight size={14} className="chevron" />
         <span>{title}</span>
         {badge}
       </button>

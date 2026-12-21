@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { IconSparkles, IconLoader, IconRefresh } from "./icons";
+import { Eraser, LoaderCircle, Sparkles } from "lucide-react";
 import { useWorkspace, useTool } from "../state/store";
 import { useSubmitJob } from "../hooks/useSubmitJob";
 
@@ -51,11 +51,11 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
       >
         {sending ? (
           <>
-            <IconLoader size={17} className="spinner" /> {t("Sending…")}
+            <LoaderCircle size={17} className="spinner" /> {t("Sending…")}
           </>
         ) : (
           <>
-            <IconSparkles size={17} /> {label}
+            <Sparkles size={17} /> {label}
           </>
         )}
       </button>
@@ -66,7 +66,7 @@ export function GenerateBar({ toolId }: GenerateBarProps) {
         disabled={sending || formRestoring}
         title={t("Clear form fields")}
       >
-        <IconRefresh size={15} /> {t("Clear")}
+        <Eraser size={15} /> {t("Clear")}
       </button>
     </div>
   );

@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ToolField } from "../types";
 import { useWorkspace } from "../state/store";
-import { IconChevronRight, IconDice } from "./icons";
+import { ChevronRight, Dices } from "lucide-react";
 import { UploadArea } from "./UploadArea";
 import {
   FormField,
@@ -44,7 +44,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       onClick={() => setRandomSeed(toolId, !randomSeed)}
       disabled={formDisabled}
     >
-      <IconDice size={12} />
+      <Dices size={12} />
     </button>
   ) : undefined;
 
@@ -182,5 +182,5 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
 }
 
 export function Chevron() {
-  return <IconChevronRight size={14} className="chevron" />;
+  return <ChevronRight size={14} className="chevron" />;
 }

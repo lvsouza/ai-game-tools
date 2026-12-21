@@ -301,6 +301,7 @@ export interface JobSummary {
   status: JobStatus;
   created: string | null;
   updated: string | null;
+  started?: string | null;
   queue_position: number;
   artifacts: Artifact[];
   error: string | null;

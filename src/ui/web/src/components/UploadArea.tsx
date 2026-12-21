@@ -3,7 +3,7 @@ import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
-import { IconUploadCloud, IconFile, IconTrash, IconRefresh } from "./icons";
+import { CloudUpload, File as FileIcon, RefreshCw, Trash2 } from "lucide-react";
 import type { ToolField, UploadResult } from "../types";
 import { FormField } from "./FormControls";
 
@@ -302,7 +302,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               />
             ) : (
               <div className="upload-thumb placeholder">
-                <IconFile size={18} />
+                <FileIcon size={18} />
               </div>
             )}
             <div className="upload-info">
@@ -329,7 +329,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
                 disabled={locked}
                 onClick={() => inputRef.current?.click()}
               >
-                <IconRefresh size={14} />
+                <RefreshCw size={14} />
               </button>
               <button
                 type="button"
@@ -344,7 +344,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
                   applyPreprocessFlags(false);
                 }}
               >
-                <IconTrash size={14} />
+                <Trash2 size={14} />
               </button>
             </div>
           </div>
@@ -393,7 +393,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           </span>
         ) : (
           <>
-            <IconUploadCloud size={compact ? 18 : 20} />
+            <CloudUpload size={compact ? 18 : 20} />
             <span className="upload-copy">
               <span className="upload-title">{t("Upload file")}</span>
               <span className="upload-sub">

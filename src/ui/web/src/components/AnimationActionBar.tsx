@@ -3,7 +3,7 @@ import { api } from "../api/client";
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
-import { IconDownload, IconLoader } from "./icons";
+import { Download, LoaderCircle } from "lucide-react";
 
 /** Fixed footer of the Animation tool: exports the GLB and saves it to history. */
 export function AnimationActionBar() {
@@ -69,11 +69,11 @@ export function AnimationActionBar() {
       >
         {busy ? (
           <>
-            <IconLoader size={17} className="spinner" /> {t("Exporting…")}
+            <LoaderCircle size={17} className="spinner" /> {t("Exporting…")}
           </>
         ) : (
           <>
-            <IconDownload size={17} /> {t("Export GLB")}
+            <Download size={17} /> {t("Export GLB")}
           </>
         )}
       </button>

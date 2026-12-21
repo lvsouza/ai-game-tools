@@ -6,12 +6,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { manualRigEngine } from "../rig/rigEngine";
 import { useManualRigState } from "../rig/useManualRig";
 import { useWorkspace } from "../state/store";
-import { IconCube, IconPause, IconRotate } from "./icons";
+import { Box, Grid3x3, Pause, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
 import {
-  IconFrame,
-  IconGrid,
-  IconSun,
   RailButton,
   RailDivider,
   RailGlyph,
@@ -37,6 +34,11 @@ export function ManualRigWorkspace() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const [webglError, setWebglError] = useState<string | null>(null);
+  const [loadingStartedAt, setLoadingStartedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    setLoadingStartedAt(state.status === "loading" ? Date.now() : null);
+  }, [state.status]);
 
   const frameScene = () => {
     const camera = cameraRef.current;
@@ -366,14 +368,14 @@ export function ManualRigWorkspace() {
         />
         <ViewerControlRail>
           <RailButton title={t("Frame scene")} onClick={frameScene}>
-            <IconFrame />
+            <Scan />
           </RailButton>
           <RailButton
             title={t("Auto rotate")}
             active={viewerPrefs.auto_rotate}
             onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
           >
-            <IconRotate size={14} />
+            <RotateCw size={14} />
           </RailButton>
           <RailDivider />
           <RailButton
@@ -395,14 +397,14 @@ export function ManualRigWorkspace() {
             active={viewerPrefs.shading === "wireframe"}
             onClick={() => setViewerPref("shading", "wireframe")}
           >
-            <IconCube size={14} />
+            <Box size={14} />
           </RailButton>
           <RailButton
             title={t("Grid")}
             active={viewerPrefs.grid}
             onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
           >
-            <IconGrid />
+            <Grid3x3 />
           </RailButton>
           <RailButton
             title={t("Lighting: {mode}", {
@@ -418,7 +420,7 @@ export function ManualRigWorkspace() {
               setViewerPref("lighting", next);
             }}
           >
-            <IconSun />
+            <Sun />
           </RailButton>
           {state.step === "joints" && state.skeletonLoaded && state.modelLoaded && (
             <>
@@ -456,6 +458,7 @@ export function ManualRigWorkspace() {
             message={state.message || t("Loading…")}
             status="running"
             inputs={{ modelUrl: modelInputUrl }}
+            started={loadingStartedAt}
           />
         </div>
       )}
@@ -470,7 +473,7 @@ export function ManualRigWorkspace() {
             title={t("Stop preview")}
             onClick={() => manualRigEngine.stopPreview()}
           >
-            <IconPause size={16} />
+            <Pause size={16} />
           </button>
           <span className="anim-active">{t("Previewing clip")}</span>
         </div>

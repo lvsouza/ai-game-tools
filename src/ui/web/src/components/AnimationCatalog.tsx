@@ -13,7 +13,7 @@ import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
 import { compatibleRigs, KIND_LABEL, RIG_KIND } from "../animation/kinds";
 import { Collapsible } from "./AdvancedSettings";
-import { IconSearch } from "./icons";
+import { Search } from "lucide-react";
 
 const TOOL_ID = "animation.create";
 
@@ -112,7 +112,7 @@ export function AnimationCatalog() {
       )}
 
       <div className="catalog-search">
-        <IconSearch size={15} />
+        <Search size={15} />
         <input
           type="search"
           placeholder={t("Search animation (name, tag, rig)…")}

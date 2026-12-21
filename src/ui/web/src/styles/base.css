@@ -256,6 +256,29 @@ textarea::placeholder {
   color: var(--text-2);
 }
 
+/* elapsed time (running generations) --------------------------------- */
+.elapsed-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.elapsed-time svg {
+  flex: none;
+  opacity: 0.8;
+}
+.status-badge .elapsed-time {
+  color: inherit;
+  opacity: 0.85;
+}
+.asset-sub .elapsed-time {
+  margin-left: 6px;
+}
+
 /* spinner ------------------------------------------------------------ */
 .spinner {
   width: 16px;

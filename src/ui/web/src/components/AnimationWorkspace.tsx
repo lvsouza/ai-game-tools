@@ -6,12 +6,9 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
-import { IconAnimation, IconBone, IconCube, IconPause, IconPlay, IconRotate } from "./icons";
+import { Bone, Box, Grid3x3, Pause, PersonStanding, Play, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
 import {
-  IconFrame,
-  IconGrid,
-  IconSun,
   RailButton,
   RailDivider,
   RailGlyph,
@@ -53,6 +50,11 @@ export function AnimationWorkspace() {
   const [gizmoMode, setGizmoMode] = useState<"translate" | "rotate" | "scale" | null>("translate");
   const [gizmoSpace, setGizmoSpace] = useState<"world" | "local">("world");
   const [gizmoSnap, setGizmoSnap] = useState(false);
+  const [loadingStartedAt, setLoadingStartedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    setLoadingStartedAt(state.status === "loading" ? Date.now() : null);
+  }, [state.status]);
 
   const frameBox = (box: THREE.Box3) => {
     const camera = cameraRef.current;
@@ -448,7 +450,7 @@ export function AnimationWorkspace() {
       {state.targetBones.length === 0 && state.status !== "loading" && (
         <div className="anim-overlay">
           <span className="ve-icon">
-            <IconAnimation size={26} />
+            <PersonStanding size={26} />
           </span>
           <h2>{t("Animation studio")}</h2>
           <p>
@@ -467,6 +469,7 @@ export function AnimationWorkspace() {
             message={state.message || t("Loading…")}
             status="running"
             inputs={{ modelUrl: state.targetUrl || undefined }}
+            started={loadingStartedAt}
           />
         </div>
       )}
@@ -490,7 +493,7 @@ export function AnimationWorkspace() {
           />
           <ViewerControlRail>
             <RailButton title={t("Frame target model")} onClick={frameTarget}>
-              <IconFrame />
+              <Scan />
             </RailButton>
             <RailButton
               title={t("Frame source skeleton")}
@@ -515,7 +518,7 @@ export function AnimationWorkspace() {
               active={viewerPrefs.auto_rotate}
               onClick={() => setViewerPref("auto_rotate", !viewerPrefs.auto_rotate)}
             >
-              <IconRotate size={14} />
+              <RotateCw size={14} />
             </RailButton>
             <RailButton
               title={t("Textured")}
@@ -536,14 +539,14 @@ export function AnimationWorkspace() {
               active={viewerPrefs.shading === "wireframe"}
               onClick={() => setViewerPref("shading", "wireframe")}
             >
-              <IconCube size={14} />
+              <Box size={14} />
             </RailButton>
             <RailButton
               title={t("Grid")}
               active={viewerPrefs.grid}
               onClick={() => setViewerPref("grid", !viewerPrefs.grid)}
             >
-              <IconGrid />
+              <Grid3x3 />
             </RailButton>
             {hasBones && (
               <RailButton
@@ -555,7 +558,7 @@ export function AnimationWorkspace() {
                 active={state.showTargetSkeleton}
                 onClick={() => animationEngine.setShowTargetSkeleton(!state.showTargetSkeleton)}
               >
-                <IconBone size={14} />
+                <Bone size={14} />
               </RailButton>
             )}
             <RailButton
@@ -572,7 +575,7 @@ export function AnimationWorkspace() {
                 setViewerPref("lighting", next);
               }}
             >
-              <IconSun />
+              <Sun />
             </RailButton>
             <RailButton
               title={playing ? t("Pause") : t("Play")}
@@ -583,7 +586,7 @@ export function AnimationWorkspace() {
                 setPlaying(animationEngine.playing);
               }}
             >
-              {playing ? <IconPause size={14} /> : <IconPlay size={14} />}
+              {playing ? <Pause size={14} /> : <Play size={14} />}
             </RailButton>
             {state.sourceBones.length > 0 && state.showSourceGhost && (
               <>
@@ -641,7 +644,7 @@ export function AnimationWorkspace() {
             }}
             disabled={!activeClip}
           >
-            {playing ? <IconPause size={16} /> : <IconPlay size={16} />}
+            {playing ? <Pause size={16} /> : <Play size={16} />}
           </button>
           <input
             type="range"

@@ -1,7 +1,7 @@
 import { assetName } from "../../tools/shared";
 import { useWorkspace } from "../../state/store";
 import type { Artifact, JobSummary } from "../../types";
-import { IconCube, IconFile, IconWave } from "../icons";
+import { AudioWaveform, Box, File } from "lucide-react";
 
 interface ArtifactGalleryProps {
   artifacts: Artifact[];
@@ -75,12 +75,12 @@ export function ArtifactGallery({
                   />
                 ) : (
                   <span className="artifact-tile-fallback">
-                    <IconCube size={22} />
+                    <Box size={22} />
                   </span>
                 )
               ) : artifact.type === "audio" ? (
                 <span className="artifact-tile-fallback audio">
-                  <IconWave size={20} />
+                  <AudioWaveform size={20} />
                   <span className="artifact-mini-wave" aria-hidden="true">
                     {Array.from({ length: 9 }, (_, bar) => (
                       <i key={bar} style={{ height: `${22 + ((bar * 17 + index * 9) % 52)}%` }} />
@@ -89,7 +89,7 @@ export function ArtifactGallery({
                 </span>
               ) : (
                 <span className="artifact-tile-fallback">
-                  <IconFile size={20} />
+                  <File size={20} />
                 </span>
               )}
               <span className="artifact-tile-role">{label}</span>

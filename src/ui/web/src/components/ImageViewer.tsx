@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { formatSize } from "../api/client";
-import { IconDownload, IconEye, IconReference, IconX } from "./icons";
+import { CopyPlus, Download, Eye, X } from "lucide-react";
 import { useWorkspace } from "../state/store";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
@@ -31,7 +31,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
           title={t("View enlarged")}
           onClick={() => openLightbox(artifact.url, assetName(artifact))}
         >
-          <IconEye size={15} />
+          <Eye size={15} />
         </button>
         {onUseAsReference && (
           <button
@@ -40,7 +40,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
             title={t("Use as reference in another tool")}
             onClick={() => onUseAsReference(artifact)}
           >
-            <IconReference size={15} />
+            <CopyPlus size={15} />
           </button>
         )}
         <a
@@ -49,7 +49,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
           download
           title={t("Download ({size})", { size: formatSize(artifact.size) })}
         >
-          <IconDownload size={15} />
+          <Download size={15} />
         </a>
       </div>
     </div>
@@ -72,10 +72,10 @@ export function Lightbox() {
     <div className="lightbox" onClick={closeLightbox}>
       <div className="lightbox-actions" onClick={(event) => event.stopPropagation()}>
         <a className="icon-btn" href={`${lightbox.url}?download=1`} download title={t("Download")}>
-          <IconDownload size={16} />
+          <Download size={16} />
         </a>
         <button type="button" className="icon-btn" title={t("Close (Esc)")} onClick={closeLightbox}>
-          <IconX size={16} />
+          <X size={16} />
         </button>
       </div>
       <img src={lightbox.url} alt={lightbox.name} draggable={false} onClick={(event) => event.stopPropagation()} />

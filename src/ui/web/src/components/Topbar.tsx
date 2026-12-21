@@ -5,16 +5,18 @@ import { statusLabel, categoryAccent, jobTitle, visibleArtifacts } from "../tool
 import { JobStatusBadge } from "./JobStatusBadge";
 import { ArtifactThumb } from "./AssetThumb";
 import {
-  IconMenu,
-  IconSettings,
-  IconHistory,
-  IconX,
-  IconFile,
-  IconDownload,
-  IconAssets,
-  IconRefresh,
-  IconLoader,
-} from "./icons";
+  Bell,
+  CircleX,
+  Download,
+  File,
+  Library,
+  Menu,
+  Pause,
+  Play,
+  RefreshCw,
+  Settings,
+  X,
+} from "lucide-react";
 import {
   isTerminal,
   type DependencyOperation,
@@ -107,7 +109,7 @@ export function Topbar() {
           aria-expanded={configOpen}
           onClick={toggleConfig}
         >
-          <IconMenu size={18} />
+          <Menu size={18} />
         </button>
 
         <div className="brand">
@@ -135,7 +137,7 @@ export function Topbar() {
           data-history-toggle
         >
           {running.length > 0 && <span className="live-dot" />}
-          <IconHistory size={16} />
+          <Bell size={16} />
           {activeCount > 0 && <span className="count">{activeCount}</span>}
         </button>
 
@@ -145,7 +147,7 @@ export function Topbar() {
           onClick={() => openSettings("general")}
           title={t("Settings")}
         >
-          <IconSettings size={16} />
+          <Settings size={16} />
         </button>
 
         <button
@@ -155,7 +157,7 @@ export function Topbar() {
           title={assetsOpen ? t("Collapse assets") : t("Show assets")}
           aria-expanded={assetsOpen}
         >
-          <IconAssets size={16} />
+          <Library size={16} />
         </button>
       </div>
 
@@ -250,10 +252,10 @@ export function HistoryPopover() {
               void refreshJobs();
             }}
           >
-            <IconRefresh size={15} />
+            <RefreshCw size={15} />
           </button>
           <button type="button" className="icon-btn" onClick={() => setHistoryOpen(false)}>
-            <IconX size={15} />
+            <X size={15} />
           </button>
         </div>
       </div>
@@ -352,7 +354,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
         {artifact ? (
           <ArtifactThumb artifact={artifact} thumbnailUrl={job.thumbnail_url} iconSize={16} />
         ) : (
-          <IconFile size={16} />
+          <File size={16} />
         )}
       </span>
       <div className="qi-main">
@@ -362,7 +364,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
           {job.error ? ` · ${job.error}` : ""}
         </div>
       </div>
-      <JobStatusBadge status={job.status} queuePosition={job.queue_position} />
+      <JobStatusBadge status={job.status} queuePosition={job.queue_position} started={job.started} />
       {cancellable && onCancel && (
         <button
           type="button"
@@ -371,7 +373,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
           aria-label={t("Cancel job {tool}", { tool: job.tool })}
           onClick={(event) => onCancel(event, job)}
         >
-          <IconX size={14} />
+          <CircleX size={14} />
         </button>
       )}
       {artifact && isTerminal(job.status) && (
@@ -381,7 +383,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
           href={`${artifact.url}?download=1`}
           onClick={(event) => event.stopPropagation()}
         >
-          <IconDownload size={14} />
+          <Download size={14} />
         </a>
       )}
     </div>
@@ -413,7 +415,7 @@ function DownloadRow({ op, dependencies, onPause, onResume, onCancel }: Download
   return (
     <div className="queue-item download-item">
       <span className="qi-icon">
-        <IconDownload size={16} />
+        <Download size={16} />
       </span>
       <div className="qi-main">
         <div className="qi-title">{label}</div>
@@ -441,11 +443,11 @@ function DownloadRow({ op, dependencies, onPause, onResume, onCancel }: Download
           title={paused ? t("Resume") : t("Pause")}
           onClick={paused ? onResume : onPause}
         >
-          {paused ? <IconRefresh size={14} /> : <IconLoader size={14} />}
+          {paused ? <Play size={14} /> : <Pause size={14} />}
         </button>
       )}
       <button type="button" className="icon-btn" title={t("Cancel")} onClick={onCancel}>
-        <IconX size={14} />
+        <CircleX size={14} />
       </button>
     </div>
   );

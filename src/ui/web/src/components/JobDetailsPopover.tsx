@@ -5,8 +5,9 @@ import { useWorkspace, useTool } from "../state/store";
 import { JobStatusBadge } from "./JobStatusBadge";
 import { useArtifactActions } from "./ArtifactViews";
 import { ArtifactThumb } from "./AssetThumb";
+import { ElapsedTime } from "./ElapsedTime";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { IconCube, IconDownload, IconFile, IconRefresh, IconX } from "./icons";
+import { Box, CircleX, Download, File, RefreshCw, X } from "lucide-react";
 import type { Artifact, FileMeta, JobSnapshot, ToolField } from "../types";
 
 interface JobDetailsPopoverProps {
@@ -151,11 +152,11 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
     <div className="va-details-popover" role="dialog" aria-label={t("Asset details")}>
       <div className="details-head">
         <div className="details-head-title">
-          <JobStatusBadge status={job.status} queuePosition={job.queue_position} />
+          <JobStatusBadge status={job.status} queuePosition={job.queue_position} started={job.started} />
           <strong>{jobTitle({ title: job.title, label: job.label, tool: job.tool })}</strong>
         </div>
         <button type="button" className="icon-btn" title={t("Close details")} onClick={onClose}>
-          <IconX size={14} />
+          <X size={14} />
         </button>
       </div>
 
@@ -185,7 +186,16 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
         {job.parent_job_id && <DetailRow label={t("Source")} value={job.parent_job_id} />}
         <DetailRow label={t("Created")} value={formatDateTime(job.created)} />
         {job.finished && <DetailRow label={t("Completed")} value={formatDateTime(job.finished)} />}
-        {duration !== null && <DetailRow label={t("Duration")} value={`${duration}s`} />}
+        {job.started && !isTerminalStatus(job.status) ? (
+          <div className="detail-row">
+            <span className="dr-label">{t("Duration")}</span>
+            <span className="dr-value">
+              <ElapsedTime started={job.started} />
+            </span>
+          </div>
+        ) : (
+          duration !== null && <DetailRow label={t("Duration")} value={`${duration}s`} />
+        )}
         {artifact && <DetailRow label={t("Format")} value={artifact.mime || artifact.type} />}
         {artifact && <DetailRow label={t("Size")} value={formatSize(artifact.size)} />}
         <DetailRow label="Job" value={job.id} />
@@ -251,10 +261,10 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
                 href={`${item.url}?download=1`}
                 title={t("Download {name}", { name: item.name })}
               >
-                <IconFile size={14} />
+                <File size={14} />
                 <span className="details-internal-name">{item.name}</span>
                 <span className="muted">{formatSize(item.size)}</span>
-                <IconDownload size={13} />
+                <Download size={13} />
               </a>
             ))}
           </div>
@@ -264,7 +274,7 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
       <div className="details-actions">
         {artifact && (
           <a className="btn subtle small" href={`${artifact.url}?download=1`}>
-            <IconDownload size={14} /> {t("Download")}
+            <Download size={14} /> {t("Download")}
           </a>
         )}
         {tool && job.values && Object.keys(job.values).length > 0 && (
@@ -274,12 +284,12 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
             onClick={() => void restoreParams()}
             disabled={restoring}
           >
-            <IconRefresh size={14} /> {restoring ? t("Restoring…") : t("Restore parameters")}
+            <RefreshCw size={14} /> {restoring ? t("Restoring…") : t("Restore parameters")}
           </button>
         )}
         {!isTerminalStatus(job.status) && (
           <button type="button" className="btn subtle small" onClick={cancelJob}>
-            <IconX size={14} /> {t("Cancel job")}
+            <CircleX size={14} /> {t("Cancel job")}
           </button>
         )}
       </div>
@@ -333,7 +343,7 @@ function InputField({
           </div>
         )}
         <div className="details-input-file">
-          {kind === "file" && <IconFile size={15} />}
+          {kind === "file" && <File size={15} />}
           <code className="details-input-path">{path}</code>
         </div>
       </div>
@@ -362,7 +372,7 @@ function InputField({
             {refArtifact ? (
               <ArtifactThumb artifact={refArtifact} thumbnailUrl={ref?.thumbnail_url} iconSize={16} />
             ) : (
-              <IconCube size={16} />
+              <Box size={16} />
             )}
           </span>
           <span className="details-input-job-info">
