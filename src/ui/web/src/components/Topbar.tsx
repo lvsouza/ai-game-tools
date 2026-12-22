@@ -130,6 +130,8 @@ export function Topbar() {
       <TypeSwitch />
 
       <div className="topbar-actions">
+        <HardwareStatus />
+
         <button
           type="button"
           className={`topbar-btn${running.length > 0 ? " running" : ""}${historyOpen ? " open" : ""}`}
@@ -160,8 +162,6 @@ export function Topbar() {
         >
           <Library size={16} />
         </button>
-
-        <HardwareStatus />
       </div>
 
       {historyOpen && <HistoryPopover />}
