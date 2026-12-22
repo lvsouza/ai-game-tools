@@ -269,7 +269,7 @@ export interface HealthInfo {
 
 export interface SystemMetrics {
   time?: string;
-  cpu?: { usage: number | null; cores?: number };
+  cpu?: { usage: number | null; cores?: number; name?: string; temperature?: number | null };
   ram?: { used: number; total: number; percent: number } | null;
   gpu?: {
     available: boolean;

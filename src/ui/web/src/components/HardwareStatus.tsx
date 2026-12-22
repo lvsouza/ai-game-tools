@@ -94,38 +94,50 @@ export function HardwareStatus() {
             )}
             {metrics && (
               <>
-                <MeterRow
-                  label="CPU"
-                  percent={metrics.cpu?.usage ?? null}
-                  detail={
-                    metrics.cpu?.cores
-                      ? t("{count} cores", { count: metrics.cpu.cores })
-                      : undefined
-                  }
-                />
-                <MeterRow
-                  label="GPU"
-                  percent={gpu?.available ? gpu.usage ?? null : null}
-                  detail={gpuDetail}
-                />
-                <MeterRow
-                  label="RAM"
-                  percent={metrics.ram?.percent ?? null}
-                  detail={
-                    metrics.ram
-                      ? `${formatSize(metrics.ram.used)} / ${formatSize(metrics.ram.total)}`
-                      : t("Unavailable")
-                  }
-                />
-                <MeterRow
-                  label="VRAM"
-                  percent={vramPercent}
-                  detail={
-                    gpu?.vram_used != null && gpu?.vram_total
-                      ? `${formatSize(gpu.vram_used)} / ${formatSize(gpu.vram_total)}`
-                      : t("Unavailable")
-                  }
-                />
+                <div className="hw-group">
+                  <MeterRow
+                    label="CPU"
+                    percent={metrics.cpu?.usage ?? null}
+                    detail={
+                      [
+                        metrics.cpu?.name,
+                        metrics.cpu?.temperature != null
+                          ? `${Math.round(metrics.cpu.temperature)} °C`
+                          : null,
+                        metrics.cpu?.cores
+                          ? t("{count} cores", { count: metrics.cpu.cores })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || undefined
+                    }
+                  />
+                  <MeterRow
+                    label="RAM"
+                    percent={metrics.ram?.percent ?? null}
+                    detail={
+                      metrics.ram
+                        ? `${formatSize(metrics.ram.used)} / ${formatSize(metrics.ram.total)}`
+                        : t("Unavailable")
+                    }
+                  />
+                </div>
+                <div className="hw-group">
+                  <MeterRow
+                    label="GPU"
+                    percent={gpu?.available ? gpu.usage ?? null : null}
+                    detail={gpuDetail}
+                  />
+                  <MeterRow
+                    label="VRAM"
+                    percent={vramPercent}
+                    detail={
+                      gpu?.vram_used != null && gpu?.vram_total
+                        ? `${formatSize(gpu.vram_used)} / ${formatSize(gpu.vram_total)}`
+                        : t("Unavailable")
+                    }
+                  />
+                </div>
               </>
             )}
           </div>

@@ -2453,8 +2453,17 @@ img {
 .hardware-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   padding: 14px 16px 16px;
+}
+.hw-group {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
 }
 .hw-row {
   display: flex;

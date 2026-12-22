@@ -145,6 +145,41 @@ class UITestCase(unittest.TestCase):
             {"used": 600 * 1024, "total": 1000 * 1024, "percent": 60.0},
         )
         self.assertIsNone(server.parse_meminfo("MemTotal: 10 kB\n"))
+        self.assertEqual(
+            server.parse_cpuinfo("processor\t: 0\nmodel name\t: Intel(R) Core(TM) i7-14700\n"),
+            "Intel(R) Core(TM) i7-14700",
+        )
+        self.assertIsNone(server.parse_cpuinfo("processor\t: 0\n"))
+
+    def test_cpu_temperature_prefers_package_sensor(self) -> None:
+        hwmons = ["/sys/class/hwmon/hwmon0", "/sys/class/hwmon/hwmon1"]
+        files = {
+            "/sys/class/hwmon/hwmon0/name": "nvme\n",
+            "/sys/class/hwmon/hwmon0/temp1_input": "50000\n",
+            "/sys/class/hwmon/hwmon0/temp1_label": "Composite\n",
+            "/sys/class/hwmon/hwmon1/name": "coretemp\n",
+            "/sys/class/hwmon/hwmon1/temp1_input": "70000\n",
+            "/sys/class/hwmon/hwmon1/temp1_label": "Core 0\n",
+            "/sys/class/hwmon/hwmon1/temp2_input": "82000\n",
+            "/sys/class/hwmon/hwmon1/temp2_label": "Package id 0\n",
+        }
+
+        def fake_glob(pattern: str) -> list[str]:
+            if pattern == "/sys/class/hwmon/hwmon*":
+                return hwmons
+            directory = os.path.dirname(pattern)
+            return [
+                path
+                for path in files
+                if os.path.dirname(path) == directory
+                and os.path.basename(path).startswith("temp")
+                and path.endswith("_input")
+            ]
+
+        with mock.patch("server.glob.glob", side_effect=fake_glob), mock.patch.object(
+            server, "read_text", side_effect=lambda path: files.get(path, "")
+        ):
+            self.assertEqual(server.cpu_temperature(), 82.0)
 
     def test_cpu_usage_percent_uses_delta(self) -> None:
         saved = dict(server._CPU_SAMPLE)

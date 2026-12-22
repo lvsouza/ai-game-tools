@@ -371,6 +371,57 @@ def cpu_usage_percent(sample_interval: float = 0.1) -> float | None:
     return round(max(0.0, min(100.0, usage)), 1)
 
 
+_CPU_HWMON_NAMES = ("k10temp", "zenpower", "coretemp", "cpu_thermal", "soc_thermal")
+
+
+def parse_cpuinfo(text: str) -> str | None:
+    """Friendly CPU name from /proc/cpuinfo (x86 and ARM variants)."""
+    keys = ("model name", "Processor", "Hardware", "cpu model")
+    for line in text.splitlines():
+        key, sep, value = line.partition(":")
+        if sep and key.strip() in keys and value.strip():
+            return value.strip()
+    return None
+
+
+def cpu_temperature() -> float | None:
+    """CPU package temperature from hwmon (millidegrees), or thermal zones."""
+    best: tuple[int, int, float] | None = None
+    for hwmon in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+        name = read_text(os.path.join(hwmon, "name")).strip().lower()
+        if name not in _CPU_HWMON_NAMES:
+            continue
+        name_rank = _CPU_HWMON_NAMES.index(name)
+        for path in glob.glob(os.path.join(hwmon, "temp*_input")):
+            raw = read_int(path)
+            if raw is None or raw <= 0:
+                continue
+            label = read_text(path[: -len("_input")] + "_label").strip().lower()
+            if "package" in label or "tctl" in label:
+                label_rank = 0
+            elif "tccd" in label or label.startswith("cpu"):
+                label_rank = 1
+            elif label:
+                label_rank = 2
+            else:
+                label_rank = 3
+            candidate = (name_rank, label_rank, raw / 1000)
+            if best is None or candidate[:2] < best[:2]:
+                best = candidate
+        if best is not None and best[0] == 0:
+            break
+    if best is not None:
+        return round(best[2], 1)
+    for zone in sorted(glob.glob("/sys/class/thermal/thermal_zone*")):
+        kind = read_text(os.path.join(zone, "type")).strip().lower()
+        if kind not in ("x86_pkg_temp", "cpu-thermal", "cpu_thermal", "k10temp"):
+            continue
+        raw = read_int(os.path.join(zone, "temp"))
+        if raw is not None and raw > 0:
+            return round(raw / 1000, 1)
+    return None
+
+
 def amd_gpu_metrics() -> dict[str, Any] | None:
     best: dict[str, Any] | None = None
     for device in glob.glob("/sys/class/drm/card*/device"):
@@ -457,7 +508,12 @@ def gpu_metrics() -> dict[str, Any]:
 def system_metrics() -> dict[str, Any]:
     return {
         "time": now_iso(),
-        "cpu": {"usage": cpu_usage_percent(), "cores": os.cpu_count() or 1},
+        "cpu": {
+            "usage": cpu_usage_percent(),
+            "cores": os.cpu_count() or 1,
+            "name": parse_cpuinfo(read_text("/proc/cpuinfo")) or os.uname().machine,
+            "temperature": cpu_temperature(),
+        },
         "ram": parse_meminfo(read_text("/proc/meminfo")),
         "gpu": gpu_metrics(),
     }
