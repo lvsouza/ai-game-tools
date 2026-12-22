@@ -102,6 +102,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "não foi possível reproduzir no navegador — use o download",
   "{count} assets in this job": "{count} assets neste job",
   "{count} characters": "{count} caracteres",
+  "{count} cores": "{count} núcleos",
   "{count} in export": "{count} no export",
   "{count} missing": "faltam {count}",
   "Created": "Criado",
@@ -201,6 +202,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Gizmo snap (0.1 / 15° / 10%)": "Snap do gizmo (0.1 / 15° / 10%)",
   "GPU architecture": "Arquitetura GPU",
   "Grid": "Grade",
+  "Hardware": "Hardware",
   "Hide target skeleton": "Ocultar esqueleto do alvo",
   "Highlight this bone in the viewport": "Destacar este osso no viewport",
   "History": "Histórico",
@@ -457,6 +459,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Try again": "Tentar novamente",
   "Type a prompt first": "Digite um prompt primeiro",
   "unavailable": "indisponível",
+  "Unavailable": "Indisponível",
   "Unmap": "Desmapear",
   "Unmute": "Ativar som",
   "Upload a rigged model and a source animation. Map the bones on the left, preview here and export a combined GLB.":

@@ -267,6 +267,21 @@ export interface HealthInfo {
   };
 }
 
+export interface SystemMetrics {
+  time?: string;
+  cpu?: { usage: number | null; cores?: number };
+  ram?: { used: number; total: number; percent: number } | null;
+  gpu?: {
+    available: boolean;
+    vendor?: string;
+    name?: string;
+    usage?: number | null;
+    vram_used?: number | null;
+    vram_total?: number | null;
+    temperature?: number | null;
+  };
+}
+
 export type ArtifactType = "audio" | "image" | "model" | "file";
 
 export interface Artifact {

@@ -24,6 +24,7 @@ import {
   type JobSummary,
 } from "../types";
 import { TypeSwitch } from "./TypeSwitch";
+import { HardwareStatus } from "./HardwareStatus";
 
 /** Top bar: brand, workspace, queue+history (single popover), assets, settings. */
 export function Topbar() {
@@ -159,6 +160,8 @@ export function Topbar() {
         >
           <Library size={16} />
         </button>
+
+        <HardwareStatus />
       </div>
 
       {historyOpen && <HistoryPopover />}

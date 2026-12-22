@@ -275,6 +275,189 @@ def gpu_device_info(
     }
 
 
+# ---------------------------------------------------------------------------
+# machine metrics (CPU/RAM/GPU) for the hardware popover
+# ---------------------------------------------------------------------------
+
+_CPU_SAMPLE_LOCK = threading.Lock()
+_CPU_SAMPLE: dict[str, int] = {"idle": 0, "total": 0}
+
+
+def read_text(path: str) -> str:
+    """Best-effort text file read (sysfs/procfs); empty string on failure."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as handle:
+            return handle.read()
+    except OSError:
+        return ""
+
+
+def read_int(path: str) -> int | None:
+    text = read_text(path).strip()
+    try:
+        return int(text)
+    except ValueError:
+        return None
+
+
+def parse_proc_stat(text: str) -> tuple[int, int] | None:
+    """(idle, total) jiffies from the aggregate ``cpu`` line of /proc/stat."""
+    for line in text.splitlines():
+        if not line.startswith("cpu "):
+            continue
+        try:
+            values = [int(part) for part in line.split()[1:]]
+        except ValueError:
+            return None
+        if len(values) < 4:
+            return None
+        idle = values[3] + (values[4] if len(values) > 4 else 0)
+        return idle, sum(values)
+    return None
+
+
+def parse_meminfo(text: str) -> dict[str, Any] | None:
+    values: dict[str, int] = {}
+    for line in text.splitlines():
+        key, _, rest = line.partition(":")
+        if key not in ("MemTotal", "MemAvailable"):
+            continue
+        try:
+            values[key] = int(rest.split()[0]) * 1024
+        except (ValueError, IndexError):
+            continue
+    total = values.get("MemTotal")
+    available = values.get("MemAvailable")
+    if not total or available is None:
+        return None
+    used = max(0, total - available)
+    return {"used": used, "total": total, "percent": round(used / total * 100, 1)}
+
+
+def _store_cpu_sample(sample: tuple[int, int]) -> tuple[int, int] | None:
+    idle, total = sample
+    with _CPU_SAMPLE_LOCK:
+        previous = (_CPU_SAMPLE["idle"], _CPU_SAMPLE["total"])
+        _CPU_SAMPLE["idle"] = idle
+        _CPU_SAMPLE["total"] = total
+    return previous if previous[1] > 0 else None
+
+
+def cpu_usage_percent(sample_interval: float = 0.1) -> float | None:
+    sample = parse_proc_stat(read_text("/proc/stat"))
+    if sample is None:
+        return None
+    previous = _store_cpu_sample(sample)
+    if previous is None and sample_interval > 0:
+        time.sleep(sample_interval)
+        sample = parse_proc_stat(read_text("/proc/stat"))
+        if sample is None:
+            return None
+        previous = _store_cpu_sample(sample)
+    if previous is None:
+        return None
+    idle, total = sample
+    prev_idle, prev_total = previous
+    delta_total = total - prev_total
+    delta_idle = idle - prev_idle
+    if delta_total <= 0:
+        return None
+    usage = (1 - delta_idle / delta_total) * 100
+    return round(max(0.0, min(100.0, usage)), 1)
+
+
+def amd_gpu_metrics() -> dict[str, Any] | None:
+    best: dict[str, Any] | None = None
+    for device in glob.glob("/sys/class/drm/card*/device"):
+        vendor = read_text(os.path.join(device, "vendor")).strip().lower()
+        if vendor and vendor not in ("0x1002", "amd", "ati"):
+            continue
+        busy = read_int(os.path.join(device, "gpu_busy_percent"))
+        used = read_int(os.path.join(device, "mem_info_vram_used"))
+        total = read_int(os.path.join(device, "mem_info_vram_total"))
+        if busy is None and used is None and total is None:
+            continue
+        temperature = None
+        hwmons = sorted(glob.glob(os.path.join(device, "hwmon", "hwmon*")))
+        for hwmon in hwmons:
+            raw = read_int(os.path.join(hwmon, "temp1_input"))
+            if raw is not None:
+                temperature = round(raw / 1000, 1)
+                break
+        name = read_text(os.path.join(device, "product_name")).strip()
+        if not name and hwmons:
+            hwmon_name = read_text(os.path.join(hwmons[0], "name")).strip()
+            if hwmon_name and hwmon_name != "amdgpu":
+                name = hwmon_name
+        name = name or "AMD GPU"
+        metrics = {
+            "vendor": "amd",
+            "name": name,
+            "usage": float(busy) if busy is not None else None,
+            "vram_used": used,
+            "vram_total": total,
+            "temperature": temperature,
+        }
+        if best is None or (total or 0) > (best.get("vram_total") or 0):
+            best = metrics
+    return best
+
+
+def nvidia_gpu_metrics() -> dict[str, Any] | None:
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None
+    query = "name,utilization.gpu,memory.used,memory.total,temperature.gpu"
+    try:
+        proc = subprocess.run(
+            [exe, f"--query-gpu={query}", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            text=True,
+            timeout=2.0,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    line = next((item for item in (proc.stdout or "").splitlines() if item.strip()), "")
+    if not line:
+        return None
+    parts = [part.strip() for part in line.split(",")]
+
+    def number(index: int) -> float | None:
+        try:
+            return float(parts[index])
+        except (ValueError, IndexError):
+            return None
+
+    used = number(2)
+    total = number(3)
+    return {
+        "vendor": "nvidia",
+        "name": parts[0] or "NVIDIA GPU",
+        "usage": number(1),
+        "vram_used": int(used * 1024 * 1024) if used is not None else None,
+        "vram_total": int(total * 1024 * 1024) if total is not None else None,
+        "temperature": number(4),
+    }
+
+
+def gpu_metrics() -> dict[str, Any]:
+    for reader in (amd_gpu_metrics, nvidia_gpu_metrics):
+        metrics = reader()
+        if metrics:
+            return {"available": True, **metrics}
+    return {"available": False, "vendor": gpu_device_info().get("vendor") or "none"}
+
+
+def system_metrics() -> dict[str, Any]:
+    return {
+        "time": now_iso(),
+        "cpu": {"usage": cpu_usage_percent(), "cores": os.cpu_count() or 1},
+        "ram": parse_meminfo(read_text("/proc/meminfo")),
+        "gpu": gpu_metrics(),
+    }
+
+
 WORKSPACE_DIR_NAME = ".aigametools"
 TITLE_MAX_LEN = 56
 UUID_PREFIX_RE = re.compile(r"^[0-9a-f]{32}-", re.IGNORECASE)
@@ -3714,6 +3897,9 @@ class UIHandler(BaseHTTPRequestHandler):
                             "device": gpu_device_info(),
                         }
                     )
+                    return
+                if path == "/api/system":
+                    self._send_json(system_metrics())
                     return
                 if path == "/api/cli/meta":
                     self._send_json(self._cli_meta())

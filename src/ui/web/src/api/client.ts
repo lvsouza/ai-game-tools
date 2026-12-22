@@ -4,6 +4,7 @@ import type {
   HealthInfo,
   JobSnapshot,
   JobSummary,
+  SystemMetrics,
   ToolsConfig,
   UiState,
   UploadResult,
@@ -74,6 +75,8 @@ export const api = {
   }) => post<UiState>("/api/ui-state", patch),
 
   getHealth: () => request<HealthInfo>("/api/health"),
+
+  getSystemMetrics: () => request<SystemMetrics>("/api/system"),
 
   listDependencies: (since?: number) =>
     request<DependenciesStatus>(

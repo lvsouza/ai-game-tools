@@ -134,6 +134,77 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(data["outputs"], self.manager.outputs_dir)
         self.assertEqual(data["uploads"], self.manager.uploads_dir)
 
+    def test_system_metrics_parsers(self) -> None:
+        self.assertEqual(
+            server.parse_proc_stat("cpu  10 0 5 85 0 0 0 0 0 0\ncpu0 1 2 3 4\n"),
+            (85, 100),
+        )
+        self.assertIsNone(server.parse_proc_stat("intr 1\n"))
+        self.assertEqual(
+            server.parse_meminfo("MemTotal:       1000 kB\nMemAvailable:    400 kB\n"),
+            {"used": 600 * 1024, "total": 1000 * 1024, "percent": 60.0},
+        )
+        self.assertIsNone(server.parse_meminfo("MemTotal: 10 kB\n"))
+
+    def test_cpu_usage_percent_uses_delta(self) -> None:
+        saved = dict(server._CPU_SAMPLE)
+        server._CPU_SAMPLE.update({"idle": 80, "total": 100})
+        try:
+            with mock.patch.object(
+                server, "read_text", return_value="cpu 20 0 10 90 0 0 0 0 0 0\n"
+            ):
+                self.assertEqual(server.cpu_usage_percent(sample_interval=0), 50.0)
+        finally:
+            server._CPU_SAMPLE.clear()
+            server._CPU_SAMPLE.update(saved)
+
+    def test_amd_gpu_metrics_from_sysfs(self) -> None:
+        device = "/sys/class/drm/card0/device"
+        hwmon = f"{device}/hwmon/hwmon0"
+        files = {
+            f"{device}/vendor": "0x1002\n",
+            f"{device}/gpu_busy_percent": "42\n",
+            f"{device}/mem_info_vram_used": "1024\n",
+            f"{device}/mem_info_vram_total": "2048\n",
+            f"{hwmon}/temp1_input": "55000\n",
+            f"{hwmon}/name": "amdgpu\n",
+        }
+
+        def fake_glob(pattern: str) -> list[str]:
+            if pattern.endswith("/device"):
+                return [device]
+            if pattern.endswith("hwmon*"):
+                return [hwmon]
+            return []
+
+        def fake_int(path: str) -> int | None:
+            text = files.get(path, "").strip()
+            return int(text) if text.isdigit() else None
+
+        with mock.patch("server.glob.glob", side_effect=fake_glob), mock.patch.object(
+            server, "read_text", side_effect=lambda path: files.get(path, "")
+        ), mock.patch.object(server, "read_int", side_effect=fake_int):
+            metrics = server.amd_gpu_metrics()
+        self.assertIsNotNone(metrics)
+        metrics = cast(dict[str, Any], metrics)
+        self.assertEqual(metrics["vendor"], "amd")
+        self.assertEqual(metrics["usage"], 42.0)
+        self.assertEqual(metrics["vram_used"], 1024)
+        self.assertEqual(metrics["vram_total"], 2048)
+        self.assertEqual(metrics["temperature"], 55.0)
+
+    def test_system_endpoint(self) -> None:
+        payload = {
+            "time": "2026-01-01T00:00:00Z",
+            "cpu": {"usage": 12.5, "cores": 8},
+            "ram": {"used": 100, "total": 200, "percent": 50.0},
+            "gpu": {"available": False, "vendor": "none"},
+        }
+        with mock.patch.object(server, "system_metrics", return_value=payload):
+            status, data = self.request_json("GET", "/api/system")
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data, payload)
+
     def test_job_stream_ndjson(self) -> None:
         job = self.submit("audio.speak", {"text": "stream", "language": "pt"})
         status, body, headers = self.request("GET", f"/api/jobs/{job}/stream")
