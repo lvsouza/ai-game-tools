@@ -40,10 +40,6 @@ interface JobAssetItem {
 
 function entryForJob(job: JobSummary, filter: AssetFilter): JobAssetItem {
   const assetCount = visibleArtifacts(job).length;
-  const busy = job.status === "running" || job.status === "queued";
-  if (busy) {
-    return { job, artifact: null, key: job.id, assetCount };
-  }
   const artifacts = artifactsForAssetFilter(job, filter);
   const artifact = artifacts.find((item) => item.primary) || artifacts[0] || null;
   return { job, artifact, key: job.id, assetCount };
@@ -332,12 +328,17 @@ function AssetCard({
       title={`${jobDisplayName}${artifact ? ` · ${assetName(artifact)}` : ""} · ${tool?.label || job.tool} · ${job.id}`}
     >
       <span className={`asset-thumb${artifact?.type === "image" ? " media" : ""}`}>
-        {busy ? (
-          <span className="spinner" />
-        ) : artifact ? (
+        {artifact ? (
           <ArtifactThumb artifact={artifact} thumbnailUrl={job.thumbnail_url} />
+        ) : busy ? (
+          <span className="spinner" />
         ) : (
           <File size={20} />
+        )}
+        {busy && artifact && (
+          <span className="asset-thumb-busy" aria-hidden="true">
+            <span className="spinner" />
+          </span>
         )}
         {assetCount > 1 && (
           <span className="asset-count" title={t("{count} assets in this job", { count: assetCount })}>

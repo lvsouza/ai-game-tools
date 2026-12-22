@@ -358,8 +358,15 @@ def generate_names(
     timeout: float = DEFAULT_TIMEOUT,
     log: Callable[[str], None] | None = None,
     should_stop: Callable[[], bool] | None = None,
+    used: set[str] | None = None,
+    skip_rels: set[str] | None = None,
 ) -> tuple[str | None, dict[str, str]]:
-    """Generate the job name and one name per media asset (one call each)."""
+    """Generate the job name and one name per media asset (one call each).
+
+    `used` shares the slug namespace with names generated earlier (e.g. while
+    the job was still running) and `skip_rels` avoids renaming assets that were
+    already published.
+    """
     if not planned or not auto_enabled(data_dir):
         return None, {}
     runtime = resolve_runtime(data_dir, runtimes_dir, tools_dir)
@@ -372,13 +379,14 @@ def generate_names(
 
     job_name: str | None = None
     asset_names: dict[str, str] = {}
-    used: set[str] = set()
+    used_slugs = used if used is not None else set()
+    skipped = skip_rels or set()
 
     if not stopped():
         job_prompt = build_job_prompt(tool_id, tool_cfg, values, planned)
         slug = generate_name(binary, model, job_prompt, timeout=timeout)
         if slug:
-            job_name = unique_slug(slug, used)
+            job_name = unique_slug(slug, used_slugs)
             if log:
                 log(f"AI naming: job = {job_name}")
         elif log:
@@ -386,6 +394,8 @@ def generate_names(
 
     media = [item for item in planned if item.get("nameable", False)]
     for index, descriptor in enumerate(media):
+        if str(descriptor.get("rel") or "") in skipped:
+            continue
         if stopped():
             break
         prompt = build_asset_prompt(
@@ -394,10 +404,65 @@ def generate_names(
         slug = generate_name(binary, model, prompt, timeout=timeout)
         rel = str(descriptor.get("rel") or "")
         if slug:
-            slug = unique_slug(slug, used)
+            slug = unique_slug(slug, used_slugs)
             asset_names[rel] = slug
             if log:
                 log(f"AI naming: asset {rel} = {slug}")
         elif log:
             log(f"AI naming: failed to generate a name for asset {rel}; keeping the current name")
     return job_name, asset_names
+
+
+def generate_asset_name(
+    tool_id: str,
+    tool_cfg: dict[str, Any],
+    values: dict[str, Any],
+    planned: list[dict[str, Any]],
+    descriptor: dict[str, Any],
+    *,
+    data_dir: str,
+    runtimes_dir: str | None = None,
+    tools_dir: str | None = None,
+    timeout: float = DEFAULT_TIMEOUT,
+    used: set[str] | None = None,
+    log: Callable[[str], None] | None = None,
+    should_stop: Callable[[], bool] | None = None,
+) -> str | None:
+    """Name a single media asset (used while the job is still generating)."""
+    if not descriptor.get("nameable", False):
+        return None
+    if should_stop and should_stop():
+        return None
+    if not auto_enabled(data_dir):
+        return None
+    runtime = resolve_runtime(data_dir, runtimes_dir, tools_dir)
+    if not runtime:
+        return None
+    binary, model = runtime
+    media = [item for item in planned if item.get("nameable", False)]
+    index = next(
+        (
+            position
+            for position, item in enumerate(media)
+            if item.get("rel") == descriptor.get("rel")
+        ),
+        None,
+    )
+    if index is None:
+        media = media + [descriptor]
+        index = len(media) - 1
+    prompt = build_asset_prompt(
+        tool_id, tool_cfg, values, planned, descriptor, index, max(len(media), 1)
+    )
+    slug = generate_name(binary, model, prompt, timeout=timeout)
+    if not slug:
+        if log:
+            log(
+                f"AI naming: failed to generate a name for asset {descriptor.get('rel')}; "
+                "keeping the current name"
+            )
+        return None
+    slug = unique_slug(slug, used if used is not None else set())
+    if log:
+        log(f"AI naming: asset {descriptor.get('rel')} = {slug}")
+    return slug

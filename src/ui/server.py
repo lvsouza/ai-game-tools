@@ -49,6 +49,11 @@ MAX_UPLOAD = 512 * 1024 * 1024
 MAX_LOG_LINES = 6000
 MAX_JSON_BODY = 1 * 1024 * 1024
 TERMINAL_STATES = {"done", "error", "canceled", "interrupted"}
+# Incremental artifact publication while a job is still generating. A file is
+# only published after staying unchanged for two consecutive scans, so variants
+# show up in the UI as soon as they are finished.
+ARTIFACT_SCAN_INTERVAL = 0.5
+UNSTABLE_FILE_SUFFIXES = (".tmp", ".part", ".partial", ".incomplete", ".crdownload")
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 WEB_STATIC_EXTS = {
     ".html", ".js", ".mjs", ".css", ".map", ".json", ".txt",
@@ -1824,6 +1829,8 @@ class JobManager:
         job: dict[str, Any],
         tool_cfg: dict[str, Any],
         planned: list[dict[str, Any]],
+        used: set[str] | None = None,
+        skip_rels: set[str] | None = None,
     ) -> dict[str, str]:
         with self.lock:
             auto = bool((self.ui_state.get("naming") or {}).get("auto", True))
@@ -1847,6 +1854,8 @@ class JobManager:
                 tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
                 log=lambda text: self._append_log(job, "stdout", text),
                 should_stop=lambda: bool(job.get("cancel_requested")),
+                used=used,
+                skip_rels=skip_rels,
             )
         except Exception as exc:
             self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
@@ -1969,11 +1978,14 @@ class JobManager:
         tool_cfg: dict[str, Any],
         planned: list[dict[str, Any]] | None = None,
         asset_names: dict[str, str] | None = None,
+        move: bool | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
         if planned is None:
             planned = self._plan_artifacts(job, tool_cfg)
         names = asset_names or {}
         keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
+        if move is None:
+            move = not keep_job_dir
         slug = safe_name(str(job.get("tool") or "job").replace(".", "-"))
         artifacts: list[dict[str, Any]] = []
         errors: list[str] = []
@@ -1996,10 +2008,10 @@ class JobManager:
             moved = True
             try:
                 if os.path.abspath(path) != os.path.abspath(target):
-                    if keep_job_dir:
-                        shutil.copy2(path, target)
-                    else:
+                    if move:
                         shutil.move(path, target)
+                    else:
+                        shutil.copy2(path, target)
             except Exception as exc:
                 moved = False
                 errors.append(f"failed to publish {rel}: {exc}")
@@ -2015,6 +2027,7 @@ class JobManager:
                 "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
                 "primary": is_primary and moved,
                 "role": item.get("role"),
+                "rel": rel,
             }
             if asset_slug and moved:
                 artifact["title"] = asset_slug
@@ -2272,6 +2285,192 @@ class JobManager:
                 os.path.join(job_dir, "background"),
             )
 
+    def _start_artifact_watcher(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        published: dict[str, dict[str, Any]],
+        used_names: set[str],
+    ) -> tuple[threading.Thread, threading.Event]:
+        stop = threading.Event()
+        thread = threading.Thread(
+            target=self._artifact_watch_loop,
+            args=(job, tool_cfg, published, used_names, stop),
+            name="aigametools-artifacts",
+            daemon=True,
+        )
+        thread.start()
+        return thread, stop
+
+    def _artifact_watch_loop(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        published: dict[str, dict[str, Any]],
+        used_names: set[str],
+        stop: threading.Event,
+    ) -> None:
+        stable: dict[str, tuple[int, int]] = {}
+        while not stop.is_set():
+            try:
+                self._publish_ready_artifacts(
+                    job, tool_cfg, published, used_names, stable, stop
+                )
+            except Exception:
+                traceback.print_exc()
+            stop.wait(ARTIFACT_SCAN_INTERVAL)
+
+    def _publish_ready_artifacts(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        published: dict[str, dict[str, Any]],
+        used_names: set[str],
+        stable: dict[str, tuple[int, int]],
+        stop: threading.Event | None = None,
+    ) -> None:
+        """Publish variants that already look finished while the job runs.
+
+        A file only becomes ready after two consecutive scans with the same
+        size/mtime. Internal pipeline files are skipped so later commands can
+        still consume them from the job dir.
+        """
+        planned = self._plan_artifacts(job, tool_cfg)
+        patterns = tool_cfg.get("artifacts") or []
+        current: dict[str, tuple[int, int]] = {}
+        ready: list[dict[str, Any]] = []
+        for item in planned:
+            rel = str(item.get("rel") or "")
+            if not rel or rel in published or item.get("internal"):
+                continue
+            # A pipeline intermediate can be the temporary "primary" while the
+            # final output does not exist yet; never publish it early.
+            if self._artifact_internal_for(rel, patterns):
+                continue
+            lower = rel.lower()
+            if lower.endswith(UNSTABLE_FILE_SUFFIXES) or os.path.basename(lower).startswith("."):
+                continue
+            try:
+                stat = os.stat(str(item.get("path") or ""))
+            except OSError:
+                continue
+            signature = (int(stat.st_size), int(stat.st_mtime_ns))
+            current[rel] = signature
+            if stable.get(rel) == signature:
+                ready.append(item)
+        stable.clear()
+        stable.update(current)
+        for item in ready:
+            if stop is not None and stop.is_set():
+                break
+            self._publish_partial_artifact(job, tool_cfg, planned, item, published, used_names)
+
+    def _publish_partial_artifact(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        planned: list[dict[str, Any]],
+        item: dict[str, Any],
+        published: dict[str, dict[str, Any]],
+        used_names: set[str],
+    ) -> None:
+        rel = str(item.get("rel") or "")
+        asset_names: dict[str, str] = {}
+        if item.get("nameable"):
+            name = self._name_partial_asset(job, tool_cfg, planned, item, used_names)
+            if name:
+                asset_names[rel] = name
+        artifacts, errors = self._publish_artifacts(
+            job, tool_cfg, planned=[item], asset_names=asset_names, move=False
+        )
+        if errors or not artifacts:
+            for error in errors:
+                self._append_log(job, "stderr", error)
+            return
+        artifact = artifacts[0]
+        with self.lock:
+            job.setdefault("artifacts", [])
+            job["artifacts"].append(artifact)
+            job["artifacts"].sort(
+                key=lambda entry: (not entry.get("primary"), entry.get("name") or "")
+            )
+            job["updated"] = now_iso()
+            published[rel] = artifact
+            self._save_meta(job)
+            self.condition.notify_all()
+
+    def _name_partial_asset(
+        self,
+        job: dict[str, Any],
+        tool_cfg: dict[str, Any],
+        planned: list[dict[str, Any]],
+        descriptor: dict[str, Any],
+        used_names: set[str],
+    ) -> str | None:
+        with self.lock:
+            auto = bool((self.ui_state.get("naming") or {}).get("auto", True))
+        if not auto:
+            return None
+        module = self._naming_module()
+        if module is None:
+            return None
+        deps = getattr(self, "dependencies", None)
+        try:
+            return module.generate_asset_name(
+                str(job.get("tool") or ""),
+                tool_cfg,
+                job.get("values") or {},
+                planned,
+                descriptor,
+                data_dir=self.data_dir,
+                runtimes_dir=getattr(deps, "runtimes_dir", None)
+                or os.path.join(self.data_dir, "runtimes"),
+                tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+                used=used_names,
+                log=lambda text: self._append_log(job, "stdout", text),
+                should_stop=lambda: bool(job.get("cancel_requested")),
+            )
+        except Exception as exc:
+            self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
+            return None
+
+    def _merge_published_artifacts(
+        self,
+        tool_cfg: dict[str, Any],
+        planned: list[dict[str, Any]],
+        published: dict[str, dict[str, Any]],
+        new_artifacts: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Merge early-published variants with the final publication pass."""
+        keep_job_dir = bool(tool_cfg.get("keep_job_dir"))
+        by_rel = {str(item.get("rel") or ""): item for item in planned}
+        merged = list(new_artifacts)
+        for rel, artifact in published.items():
+            item = by_rel.get(rel) or {}
+            source = str(item.get("path") or "")
+            target = str(artifact.get("path") or "")
+            if source and target and os.path.abspath(source) != os.path.abspath(target):
+                if os.path.isfile(source):
+                    try:
+                        shutil.copy2(source, target)
+                        artifact["size"] = file_size(target)
+                    except Exception:
+                        pass
+                if not keep_job_dir:
+                    try:
+                        os.unlink(source)
+                    except OSError:
+                        pass
+            merged.append(artifact)
+        primary_rel = next(
+            (str(item.get("rel") or "") for item in planned if item.get("primary")), None
+        )
+        if primary_rel:
+            for artifact in merged:
+                artifact["primary"] = artifact.get("rel") == primary_rel
+        merged.sort(key=lambda entry: (not entry.get("primary"), entry.get("name") or ""))
+        return merged
+
     def _run_job(self, job_id: str) -> None:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -2322,32 +2521,44 @@ class JobManager:
             rc = rc or 1
             self._append_log(job, "stderr", err)
 
+        watcher_thread: threading.Thread | None = None
+        watcher_stop: threading.Event | None = None
+        published: dict[str, dict[str, Any]] = {}
+        used_names: set[str] = set()
+
         if not job.get("cancel_requested") and err is None and rc == 0:
             # one generation at a time in the same data dir
             with self._queue_lock():
-                command_envs = job.get("commands_env") or []
-                command_stdins = job.get("commands_stdin") or []
-                command_cwds = job.get("commands_cwd") or []
-                for index, command in enumerate(commands):
-                    if job.get("cancel_requested"):
-                        break
-                    if not command:
-                        continue
-                    cmd_env = env
-                    if index < len(command_envs) and command_envs[index]:
-                        cmd_env = env.copy()
-                        cmd_env.update(
-                            {str(key): str(value) for key, value in command_envs[index].items()}
+                watcher_thread, watcher_stop = self._start_artifact_watcher(
+                    job, tool_cfg, published, used_names
+                )
+                try:
+                    command_envs = job.get("commands_env") or []
+                    command_stdins = job.get("commands_stdin") or []
+                    command_cwds = job.get("commands_cwd") or []
+                    for index, command in enumerate(commands):
+                        if job.get("cancel_requested"):
+                            break
+                        if not command:
+                            continue
+                        cmd_env = env
+                        if index < len(command_envs) and command_envs[index]:
+                            cmd_env = env.copy()
+                            cmd_env.update(
+                                {str(key): str(value) for key, value in command_envs[index].items()}
+                            )
+                        cmd_cwd = job_cwd
+                        if index < len(command_cwds) and command_cwds[index]:
+                            cmd_cwd = str(command_cwds[index])
+                        stdin_data = command_stdins[index] if index < len(command_stdins) else None
+                        rc, err = self._run_process(
+                            job, command, cmd_env, cwd=cmd_cwd, stdin_data=stdin_data
                         )
-                    cmd_cwd = job_cwd
-                    if index < len(command_cwds) and command_cwds[index]:
-                        cmd_cwd = str(command_cwds[index])
-                    stdin_data = command_stdins[index] if index < len(command_stdins) else None
-                    rc, err = self._run_process(
-                        job, command, cmd_env, cwd=cmd_cwd, stdin_data=stdin_data
-                    )
-                    if err or rc != 0:
-                        break
+                        if err or rc != 0:
+                            break
+                finally:
+                    watcher_stop.set()
+                    watcher_thread.join()
 
         # Persist raw streams for debugging.
         try:
@@ -2366,13 +2577,25 @@ class JobManager:
             planned = self._plan_artifacts(job, tool_cfg)
             asset_names: dict[str, str] = {}
             if rc == 0 and err is None and not job.get("cancel_requested"):
-                asset_names = self._apply_ai_names(job, tool_cfg, planned)
-            artifacts, publish_errors = self._publish_artifacts(
-                job, tool_cfg, planned, asset_names
+                asset_names = self._apply_ai_names(
+                    job,
+                    tool_cfg,
+                    planned,
+                    used=used_names,
+                    skip_rels=set(published),
+                )
+            remaining = [
+                item for item in planned if str(item.get("rel") or "") not in published
+            ]
+            new_artifacts, publish_errors = self._publish_artifacts(
+                job, tool_cfg, remaining, asset_names
+            )
+            artifacts = self._merge_published_artifacts(
+                tool_cfg, planned, published, new_artifacts
             )
         except Exception as exc:
             traceback.print_exc()
-            artifacts = []
+            artifacts = list(published.values())
             publish_errors = [f"failed to publish artifacts: {exc}"]
 
         self._generate_thumbnail(job, artifacts)

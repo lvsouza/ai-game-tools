@@ -1330,6 +1330,85 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertGreater(len(body), 100)
 
+    def test_variants_appear_before_job_finishes(self) -> None:
+        job = self.submit(
+            "image.create",
+            {
+                "prompt": "variants",
+                "batch": 3,
+                "mock_sleep": 0.05,
+                "mock_variant_sleep": 1.2,
+            },
+        )
+        partial = None
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            status, data = self.request_json("GET", f"/api/jobs/{job}")
+            self.assertEqual(status, 200, data)
+            data = cast(dict[str, Any], data)
+            if data.get("status") == "running" and data.get("artifacts"):
+                partial = data
+                break
+            if data.get("status") in ("done", "error", "canceled", "interrupted"):
+                break
+            time.sleep(0.1)
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        self.assertIsNotNone(partial, "no variant was visible while the job was running")
+        partial = cast(dict[str, Any], partial)
+        self.assertLess(len(partial["artifacts"]), len(done["artifacts"]))
+        urls = [item["url"] for item in done["artifacts"] if item["type"] == "image"]
+        self.assertEqual(len(urls), 3, done["artifacts"])
+        self.assertEqual(len(set(urls)), 3)
+        self.assertFalse(glob.glob(os.path.join(done["job_dir"], "output*.png")))
+
+    def test_partial_publish_skips_internal_and_unstable_files(self) -> None:
+        job_dir = tempfile.mkdtemp(prefix="ui-partial-", dir=BASE_TMP)
+        env = {
+            "AIGAMETOOLS_NAMER_BIN": "/nonexistent/assetnamer",
+            "AIGAMETOOLS_NAMER_MODEL": "/nonexistent/model.gguf",
+        }
+        try:
+            with mock.patch.dict(os.environ, env, clear=False):
+                job: dict[str, Any] = {
+                    "id": "partial-" + os.path.basename(job_dir),
+                    "tool": "model3d.shape",
+                    "job_dir": job_dir,
+                    "output": os.path.join(job_dir, "output.glb"),
+                    "values": {},
+                    "artifacts": [],
+                }
+                tool_cfg = self.manager.tools["model3d.shape"]
+                published: dict[str, dict[str, Any]] = {}
+                used: set[str] = set()
+                stable: dict[str, tuple[int, int]] = {}
+
+                shape = os.path.join(job_dir, "shape", "mock")
+                os.makedirs(shape)
+                with open(os.path.join(shape, "mesh.glb"), "wb") as handle:
+                    handle.write(b"mesh")
+                with open(os.path.join(shape, "thumbnail.png"), "wb") as handle:
+                    handle.write(b"thumb")
+
+                self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
+                time.sleep(0.02)
+                self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
+                self.assertEqual(published, {})
+                self.assertEqual(job["artifacts"], [])
+
+                texture = os.path.join(job_dir, "texture", "mock")
+                os.makedirs(texture)
+                with open(os.path.join(texture, "model.glb"), "wb") as handle:
+                    handle.write(b"glb")
+                self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
+                self.assertEqual(published, {})
+                time.sleep(0.02)
+                self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
+                self.assertIn(os.path.join("texture", "mock", "model.glb"), published)
+                self.assertEqual(len(job["artifacts"]), 1)
+        finally:
+            shutil.rmtree(job_dir, ignore_errors=True)
+
     def test_artifacts_work_from_another_workspace(self) -> None:
         job = self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.1})
         job = self.wait_status(job, {"done", "error", "canceled"})

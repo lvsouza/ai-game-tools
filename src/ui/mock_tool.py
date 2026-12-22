@@ -88,6 +88,25 @@ def write_glb(path: str) -> None:
         handle.write(bin_bytes)
 
 
+def variant_count(values: dict) -> int:
+    """How many variants the mock should emit (mimics batch/count fields)."""
+    raw = values.get("mock_variants") or values.get("batch") or values.get("count") or 1
+    try:
+        return max(1, int(raw))
+    except (TypeError, ValueError):
+        return 1
+
+
+def variant_gap(values: dict, default: float) -> float:
+    raw = values.get("mock_variant_sleep")
+    if raw is None:
+        return max(0.0, default)
+    try:
+        return max(0.0, float(raw))
+    except (TypeError, ValueError):
+        return max(0.0, default)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
         warn("uso: mock_tool.py TOOL JOB_DIR")
@@ -114,15 +133,27 @@ def main(argv: list[str]) -> int:
         return 3
 
     if tool.startswith("audio."):
-        target = os.path.join(job_dir, "output.wav")
-        write_wav(target)
-        log(f"mock: wrote {target}")
+        count = variant_count(values)
+        gap = variant_gap(values, delay)
+        for index in range(1, count + 1):
+            name = "output.wav" if count == 1 else f"output_{index}.wav"
+            target = os.path.join(job_dir, name)
+            write_wav(target)
+            log(f"mock: wrote {target}")
+            if index < count:
+                time.sleep(gap)
         return 0
 
     if tool.startswith("image."):
-        target = os.path.join(job_dir, "output.png")
-        write_png(target)
-        log(f"mock: wrote {target}")
+        count = variant_count(values)
+        gap = variant_gap(values, delay)
+        for index in range(1, count + 1):
+            name = "output.png" if index == 1 else f"output_{index}.png"
+            target = os.path.join(job_dir, name)
+            write_png(target)
+            log(f"mock: wrote {target}")
+            if index < count:
+                time.sleep(gap)
         return 0
 
     if tool == "model3d.shape":

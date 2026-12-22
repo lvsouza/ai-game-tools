@@ -10,6 +10,7 @@ import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { assetName, jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
+import { ElapsedTime } from "./ElapsedTime";
 import { CanvasWorkbench } from "./canvas/CanvasWorkbench";
 import { AssetLoadingStage } from "./canvas/LoadingStage";
 import { buildLoadingInputs } from "./canvas/jobContext";
@@ -96,7 +97,9 @@ export function Viewport() {
         </div>
       )}
 
-      {job && !isTerminal(job.status) && (
+      {job && visible.length > 0 && <CanvasWorkbench job={job} artifact={selectedArtifact} />}
+
+      {job && !isTerminal(job.status) && visible.length === 0 && (
         <div className="canvas-loading-host">
           <AssetLoadingStage
             toolId={job.tool}
@@ -112,7 +115,19 @@ export function Viewport() {
         </div>
       )}
 
-      {job && isTerminal(job.status) && job.status === "error" && (
+      {job && !isTerminal(job.status) && visible.length > 0 && (
+        <div className="canvas-partial-status" role="status" aria-live="polite">
+          <span className="spinner" />
+          <span>
+            {job.status === "queued"
+              ? t("Waiting in queue")
+              : t("Generating remaining variations…")}
+          </span>
+          {job.started && <ElapsedTime started={job.started} />}
+        </div>
+      )}
+
+      {job && isTerminal(job.status) && job.status === "error" && visible.length === 0 && (
         <JobStatusPanel
           job={job}
           eyebrow={t("Job with error")}
@@ -121,7 +136,7 @@ export function Viewport() {
         />
       )}
 
-      {job && isTerminal(job.status) && (job.status === "canceled" || job.status === "interrupted") && (
+      {job && isTerminal(job.status) && (job.status === "canceled" || job.status === "interrupted") && visible.length === 0 && (
         <JobStatusPanel
           job={job}
           eyebrow={job.status === "canceled" ? t("Job canceled") : t("Job interrupted")}
@@ -144,11 +159,21 @@ export function Viewport() {
         />
       )}
 
-      {job && isTerminal(job.status) && job.status === "done" && visible.length > 0 && (
-        <CanvasWorkbench job={job} artifact={selectedArtifact} />
+      {job && isTerminal(job.status) && job.status !== "done" && visible.length > 0 && (
+        <div
+          className={`canvas-partial-status${job.status === "error" ? " is-error" : ""}`}
+          role="status"
+        >
+          <span>
+            {job.error ||
+              (job.status === "canceled"
+                ? t("The job was canceled; showing the results generated so far.")
+                : t("The job was interrupted; showing the results generated so far."))}
+          </span>
+        </div>
       )}
 
-      {job && isTerminal(job.status) && (
+      {job && (isTerminal(job.status) || visible.length > 0) && (
         <FloatingActions job={job} selectedArtifact={selectedArtifact} />
       )}
     </section>
