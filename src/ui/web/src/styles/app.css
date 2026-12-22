@@ -3983,6 +3983,88 @@ img {
   font-size: 12px;
 }
 
+.prompt-editor {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.prompt-editor-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.prompt-editor-hint {
+  margin: 0;
+  font-size: 11.5px;
+}
+
+.prompt-editor-textarea {
+  width: 100%;
+  min-height: 132px;
+  resize: vertical;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.prompt-editor-textarea:focus-visible {
+  outline: 2px solid rgba(124, 108, 255, 0.55);
+  outline-offset: 1px;
+}
+
+.prompt-editor-variables {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+}
+
+.prompt-editor-variables code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+}
+
+.prompt-editor-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.prompt-editor-badge {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ok);
+}
+
+.prompt-editor-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.prompt-editor-picker select {
+  flex: 1;
+  min-width: 0;
+}
+
 .dependency-card {
   display: grid;
   gap: 11px;

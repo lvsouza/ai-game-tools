@@ -121,13 +121,30 @@ export interface ViewerPrefs {
   projection: ViewerProjection;
 }
 
+export interface PromptOverrides {
+  naming: { job: string; asset: string };
+  translate: string;
+  improve: Record<string, string>;
+}
+
 export interface UiState {
   sidebars: { config: boolean; assets: boolean };
   random_seed: Record<string, boolean>;
   viewer: ViewerPrefs;
   favorites: Record<string, boolean>;
   naming: { auto: boolean };
+  prompts: PromptOverrides;
   language: "en" | "pt-BR" | null;
+}
+
+export interface PromptDefaults {
+  naming: {
+    job: string;
+    asset: string;
+    variables: { job: string[]; asset: string[] };
+  };
+  translate: string;
+  improve: Record<string, string>;
 }
 
 export interface ToolsConfig {

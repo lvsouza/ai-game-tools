@@ -1590,16 +1590,20 @@ if mode == "invalid":
     sys.exit(0)
 if mode == "fail_assets" and "Asset:" in prompt:
     sys.exit(4)
-if "Create ONE descriptive name for this generated game asset job" in prompt:
-    print("lunar_cow_herd")
-    sys.exit(0)
 if "Asset:" in prompt:
     match = re.search(r"Asset: (\\d+) of", prompt)
     index = int(match.group(1)) if match else 1
+    base_match = re.search(r"Base asset name: (\\w+)", prompt)
+    base = base_match.group(1) if base_match else ""
     if mode == "duplicate":
-        print("brown_cow")
+        print(base or "brown_cow")
+    elif base:
+        print(f"{base}_part{index}")
     else:
-        print(["brown_cow", "cow_in_field", "lucky_cow"][(index - 1) % 3])
+        print("brown_cow")
+    sys.exit(0)
+if "Job identifier:" in prompt:
+    print("lunar_cow_herd")
     sys.exit(0)
 print("fallback_name")
 """
@@ -1699,9 +1703,14 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
             by_name = {str(item["name"]): item for item in done["artifacts"]}
             self.assertIn("brown_cow.glb", by_name)
-            self.assertIn("cow_in_field.glb", by_name)
-            self.assertIn("lucky_cow.png", by_name)
-            self.assertTrue(all(by_name[name].get("title") for name in ("brown_cow.glb", "cow_in_field.glb", "lucky_cow.png")))
+            self.assertIn("brown_cow_part2.glb", by_name)
+            self.assertIn("brown_cow_part3.png", by_name)
+            self.assertTrue(
+                all(
+                    by_name[name].get("title")
+                    for name in ("brown_cow.glb", "brown_cow_part2.glb", "brown_cow_part3.png")
+                )
+            )
             lods = next(item for item in done["artifacts"] if item["name"].endswith("lods.json"))
             self.assertIsNone(lods.get("title"))
             self.assertFalse(lods.get("title_source"))
@@ -1711,9 +1720,13 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             with open(count, encoding="utf-8") as handle:
                 calls = [json.loads(line) for line in handle if line.strip()]
             self.assertEqual(len(calls), 4, calls)  # 1 job + 3 media assets
-            self.assertTrue(any("generated game asset job" in item["prompt"] for item in calls))
-            self.assertEqual(sum(1 for item in calls if "Asset:" in item["prompt"]), 3)
-            self.assertFalse(any("lods.json" in item["prompt"] for item in calls))
+            job_calls = [item for item in calls if "Job identifier:" in item["prompt"]]
+            self.assertEqual(len(job_calls), 1)
+            self.assertIn("Generates LOD levels", job_calls[0]["prompt"])
+            asset_calls = [item for item in calls if "Asset:" in item["prompt"]]
+            self.assertEqual(len(asset_calls), 3)
+            self.assertIn("Base asset name: brown_cow", asset_calls[1]["prompt"])
+            self.assertFalse(any("lods.json: " in item["prompt"] for item in asset_calls))
         finally:
             shutil.rmtree(base, ignore_errors=True)
 
@@ -1786,11 +1799,11 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             titles = sorted(
                 str(item["title"]) for item in done["artifacts"] if item.get("title")
             )
-            self.assertEqual(titles, ["brown_cow", "brown_cow_2", "brown_cow_3"])
+            self.assertEqual(titles, ["brown_cow", "brown_cow_lod1", "brown_cow_normal_map"])
             names = sorted(str(item["name"]) for item in done["artifacts"])
             self.assertIn("brown_cow.glb", names)
-            self.assertIn("brown_cow_2.glb", names)
-            self.assertIn("brown_cow_3.png", names)
+            self.assertIn("brown_cow_lod1.glb", names)
+            self.assertIn("brown_cow_normal_map.png", names)
         finally:
             shutil.rmtree(base, ignore_errors=True)
 
@@ -1815,6 +1828,165 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertFalse(module.nameable_asset("model3d.shape", "background/x/rgba.png", "image"))
         self.assertTrue(module.nameable_asset("model3d.background", "background/x/rgba.png", "image"))
 
+    def test_naming_module_templates_and_inputs(self) -> None:
+        import importlib.util
+
+        naming_path = os.path.abspath(os.path.join(UI_DIR, "..", "lib", "naming.py"))
+        spec = importlib.util.spec_from_file_location("naming_template_module", naming_path)
+        self.assertIsNotNone(spec)
+        module = importlib.util.module_from_spec(cast(Any, spec))
+        cast(Any, spec).loader.exec_module(module)
+
+        self.assertEqual(
+            module.render_template("Tool: {tool_id} {unknown}", {"tool_id": "image.create"}),
+            "Tool: image.create",
+        )
+        self.assertEqual(module.enforce_base("other", "cow", "lod1"), "cow_lod1")
+        self.assertEqual(module.enforce_base("cow_lod2", "cow", "lod1"), "cow_lod2")
+        self.assertEqual(module.enforce_base("cow", "cow", "normal"), "cow_normal")
+
+        tool_cfg = {
+            "fields": [
+                {"name": "prompt", "type": "textarea", "label": "Prompt"},
+                {"name": "negative", "type": "textarea", "label": "Negative"},
+                {"name": "steps", "type": "integer", "label": "Steps"},
+                {"name": "duration", "type": "number", "label": "Duration"},
+                {"name": "style", "type": "select", "label": "Style"},
+                {"name": "source_job", "type": "job", "label": "Source job"},
+            ]
+        }
+        values = {
+            "prompt": "a brass lantern",
+            "negative": "blurry, extra limbs",
+            "steps": 12,
+            "duration": 8,
+            "style": "pixel",
+            "source_job": "job-123",
+        }
+        descriptions, params = module._collect_inputs(
+            tool_cfg, values, {"job-123": "haunted_house (a haunted house at night)"}
+        )
+        self.assertIn("Prompt: a brass lantern", descriptions)
+        self.assertFalse(any("blurry" in item for item in descriptions))
+        self.assertIn("Source job: haunted_house (a haunted house at night)", descriptions)
+        self.assertFalse(any("job-123" in item for item in descriptions + params))
+        self.assertNotIn("Steps=12", params)
+        self.assertIn("Duration=8", params)
+        self.assertIn("Style=pixel", params)
+
+        job_prompt = module.build_job_prompt(
+            "image.create",
+            {"label": "Image creation", "category": "image", "description": "Text to image."},
+            {"prompt": "a brass lantern", "steps": 12},
+            [],
+        )
+        self.assertIn("Tool: Image creation (image.create)", job_prompt)
+        self.assertIn("Text to image.", job_prompt)
+        self.assertIn("Job identifier:", job_prompt)
+        self.assertNotIn("Steps", job_prompt)
+        self.assertIn("red_fox_snow_forest", job_prompt)
+
+    def test_prompt_defaults_and_overrides(self) -> None:
+        status, defaults = self.request_json("GET", "/api/prompts/defaults")
+        self.assertEqual(status, 200, defaults)
+        defaults = cast(dict[str, Any], defaults)
+        self.assertIn("{tool_id}", defaults["naming"]["job"])
+        self.assertIn("job_name", defaults["naming"]["variables"]["asset"])
+        self.assertTrue(defaults["translate"])
+        self.assertIn("default", defaults["improve"])
+        self.assertIn("image.create:prompt", defaults["improve"])
+
+        status, state = self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={
+                "prompts": {
+                    "naming": {"job": "CUSTOM JOB {tool_id} | {tool_label}"},
+                    "translate": "CUSTOM TRANSLATE",
+                    "improve": {
+                        "default": "CUSTOM GUIDE",
+                        "audio.effect:prompt": "CUSTOM SFX",
+                    },
+                }
+            },
+        )
+        self.assertEqual(status, 200, state)
+        state = cast(dict[str, Any], state)
+        self.assertEqual(
+            state["prompts"]["naming"]["job"], "CUSTOM JOB {tool_id} | {tool_label}"
+        )
+        self.assertEqual(state["prompts"]["translate"], "CUSTOM TRANSLATE")
+        self.assertEqual(state["prompts"]["improve"]["audio.effect:prompt"], "CUSTOM SFX")
+
+        # invalid values are ignored: wrong type, oversized text, invalid key
+        status, state = self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={
+                "prompts": {
+                    "naming": {"job": 42},
+                    "translate": "x" * 5000,
+                    "improve": {"not a key": "nope"},
+                }
+            },
+        )
+        self.assertEqual(status, 200, state)
+        state = cast(dict[str, Any], state)
+        self.assertEqual(
+            state["prompts"]["naming"]["job"], "CUSTOM JOB {tool_id} | {tool_label}"
+        )
+        self.assertEqual(state["prompts"]["translate"], "CUSTOM TRANSLATE")
+        self.assertNotIn("not a key", state["prompts"]["improve"])
+
+        # an empty string resets that entry to the built-in default
+        status, state = self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={"prompts": {"naming": {"job": ""}, "improve": {"default": ""}}},
+        )
+        self.assertEqual(status, 200, state)
+        state = cast(dict[str, Any], state)
+        self.assertEqual(state["prompts"]["naming"]["job"], "")
+        self.assertNotIn("default", state["prompts"]["improve"])
+        self.assertEqual(state["prompts"]["improve"]["audio.effect:prompt"], "CUSTOM SFX")
+        self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={"prompts": {"translate": "", "improve": {"audio.effect:prompt": ""}}},
+        )
+
+    def test_ai_naming_uses_custom_template(self) -> None:
+        script, model, count, base = self.make_fake_namer()
+        mesh = self.upload_mesh()
+        try:
+            self.request_json(
+                "POST",
+                "/api/ui-state",
+                payload={
+                    "prompts": {
+                        "naming": {"job": "NAME THIS: {tool_id} / {tool_description}"}
+                    }
+                },
+            )
+            with mock.patch.dict(os.environ, self.naming_env(script, model, count), clear=False):
+                job = self.submit("mesh.lod", {"mesh": mesh, "mock_sleep": 0.05})
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            with open(count, encoding="utf-8") as handle:
+                calls = [json.loads(line) for line in handle if line.strip()]
+            job_prompt = next(
+                item["prompt"] for item in calls if "NAME THIS:" in item["prompt"]
+            )
+            self.assertEqual(
+                job_prompt,
+                "NAME THIS: mesh.lod / Generates LOD levels in GLB (with optional normal map) "
+                "and a lods.json for use in the game.",
+            )
+        finally:
+            self.request_json(
+                "POST", "/api/ui-state", payload={"prompts": {"naming": {"job": ""}}}
+            )
+            shutil.rmtree(base, ignore_errors=True)
 
     def test_prompt_translate_and_improve_use_local_ai_and_translate_first(self) -> None:
         script, model, calls, base = self.make_fake_prompt_ai()
@@ -1928,6 +2100,53 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 "POST", "/api/prompts/translate", payload={"text": "oi"}
             )
         self.assertEqual(status, 503, data)
+
+    def test_prompt_actions_use_custom_prompts(self) -> None:
+        script, model, calls, base = self.make_fake_prompt_ai()
+        try:
+            self.request_json(
+                "POST",
+                "/api/ui-state",
+                payload={
+                    "prompts": {
+                        "translate": "CUSTOM TRANSLATE",
+                        "improve": {"audio.effect:prompt": "CUSTOM SFX GUIDE"},
+                    }
+                },
+            )
+            with mock.patch.dict(os.environ, self.prompt_env(script, model, calls), clear=False):
+                status, data = self.request_json(
+                    "POST", "/api/prompts/translate", payload={"text": "um gato"}
+                )
+                self.assertEqual(status, 200, data)
+                status, data = self.request_json(
+                    "POST",
+                    "/api/prompts/improve",
+                    payload={"text": "um miado", "tool_id": "audio.effect", "field": "prompt"},
+                )
+                self.assertEqual(status, 200, data)
+                self.assertEqual(data["provider"], "localai")
+            with open(calls, encoding="utf-8") as handle:
+                entries = [json.loads(line) for line in handle if line.strip()]
+            systems = [
+                entry["args"][entry["args"].index("-sys") + 1] for entry in entries
+            ]
+            self.assertEqual(len(systems), 3, entries)
+            self.assertIn("CUSTOM TRANSLATE", systems[0])
+            self.assertIn("CUSTOM TRANSLATE", systems[1])
+            self.assertIn("CUSTOM SFX GUIDE", systems[2])
+        finally:
+            self.request_json(
+                "POST",
+                "/api/ui-state",
+                payload={
+                    "prompts": {
+                        "translate": "",
+                        "improve": {"audio.effect:prompt": ""},
+                    }
+                },
+            )
+            shutil.rmtree(base, ignore_errors=True)
 
     def test_job_title_is_derived_from_prompt(self) -> None:
         job = self.submit(

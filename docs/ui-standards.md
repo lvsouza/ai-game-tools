@@ -452,11 +452,12 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
 
 - Overlay with `role="dialog"`, `aria-modal`, focus on close, `Esc` and
   backdrop click; body with scroll, fixed header/tabs.
-- **General** and **Tools** tabs.
+- **General**, **AI prompts** and **Tools** tabs (Tools is split by tool category).
 - **General** reads `/api/health` and `/api/ui-state`: mode, version, endpoint,
   workspace, uploads, outputs, data dir, runtimes dir, disk, GPU (vendor/architecture),
   architecture and the `naming.auto` toggle (automatically name jobs/assets with
-  the local Qwen3-4B model; default on).
+  the local Qwen3-4B model; default on). The prompts used by that model are edited
+  in **AI prompts** (see below).
 - **Tools** reads `/api/dependencies` and shows **one card per UI tool** (`tools.json`),
   plus a "Prompt improvement and translation" card for `localai`/`qwen3`:
   every requirement of the tool is listed as a download row (runtime and
@@ -490,6 +491,31 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   `naming.auto=false`, the server/CLI keeps the current names (prompt title and
   files `<tool>-<jobid>.<ext>`) without trying to download anything.
 
+### AI prompts (Settings → AI prompts)
+
+- `PromptsSettings.tsx` customizes the instructions given to the local Qwen3-4B
+  for job/asset naming, translation and inline improvement. Overrides live in
+  `ui-state.json` under `prompts` (`naming.job`, `naming.asset`, `translate`
+  and `improve` keyed by `tool_id:field` or `default`); an empty string removes
+  the override and restores the built-in prompt.
+- The naming templates (`src/lib/naming.py`) are rendered with placeholders:
+  `{tool_id}`, `{tool_label}`, `{tool_description}`, `{tool_family}`,
+  `{inputs}`, `{params}`, `{outputs}`, `{examples}`; asset prompts also receive
+  `{job_name}`, `{base_name}`, `{base_instruction}`, `{base_rule}`,
+  `{asset_kind}`, `{asset_role}`, `{asset_ext}`, `{asset_index}`,
+  `{asset_total}` and `{asset_primary}`. Unknown placeholders become empty.
+- Inputs are summarized for the model: the tool description, text fields,
+  selects/checkboxes, meaningful numeric parameters (quality knobs such as
+  steps/cfg are omitted) and referenced jobs resolved to their title/prompt
+  (never the raw UUID).
+- The first named asset defines the base stem; later assets must reuse it and
+  only add a suffix (LOD index, normal map, texture, format or ordinal). The
+  server enforces the stem in code even if the model ignores the instruction.
+- `GET /api/prompts/defaults` returns the built-in templates, their supported
+  placeholders and every improvement guide; saving reuses `POST /api/ui-state`.
+  The server validates types, a 4000-character limit and guide keys before
+  persisting.
+
 ## Default prompt editor and Local AI
 
 - All `textarea` fields of the forms use `PromptTextarea`
@@ -502,12 +528,14 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   guides installing the runtime and Qwen3-4B in Settings → Tools. While the action runs,
   the textarea is locked and the response of old requests is discarded.
 - `POST /api/prompts/translate` translates via `llama-completion` from the `localai`
-  runtime using the shared `qwen3` model; `POST /api/prompts/improve` always translates first and then:
+  runtime using the shared `qwen3` model and the translation system prompt
+  (customizable in Settings → AI prompts); `POST /api/prompts/improve` always translates first and then:
   - in `audio.music` (`prompt`/`lyrics`), prefers the native command
     `acestepmusic format-input` (the tool's LM format_sample, without loading
     DiT or generating audio) when the runtime exposes it;
   - in the other tools/fields, uses the local model with specific `PROMPT_GUIDES`
-    (FLUX.2 Klein 4B, MOSS SoundEffect v2, Piper TTS, ACE-Step).
+    (FLUX.2 Klein 4B, MOSS SoundEffect v2, Piper TTS, ACE-Step), each overridable
+    in Settings → AI prompts.
 - The `negative` field is refined as negative terms, not as a positive
   description; the context includes `tool_id` and `field`, and the backend validates that the
   field exists and is a `textarea`. Failures return an error in a toast; the result

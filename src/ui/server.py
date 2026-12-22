@@ -100,6 +100,9 @@ h1{margin-top:0}
 # ---------------------------------------------------------------------------
 DEFAULT_LANG = "en"
 SUPPORTED_LANGS = ("en", "pt-BR")
+PROMPT_OVERRIDE_MAX = 4000
+MAX_IMPROVE_PROMPTS = 64
+IMPROVE_PROMPT_KEY_RE = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_]+$")
 _LANG = threading.local()
 
 PT_BR_MESSAGES: dict[str, str] = {
@@ -666,8 +669,76 @@ class JobManager:
             },
             "favorites": {},
             "naming": {"auto": True},
+            "prompts": {
+                "naming": {"job": "", "asset": ""},
+                "translate": "",
+                "improve": {},
+            },
             "language": None,
         }
+
+    @staticmethod
+    def _prompt_override(value: Any) -> str | None:
+        """Validated prompt override; an empty string means 'use the default'."""
+        if not isinstance(value, str):
+            return None
+        text = value.strip()
+        if len(text) > PROMPT_OVERRIDE_MAX:
+            return None
+        return text
+
+    @classmethod
+    def _merge_prompt_overrides(
+        cls, current: dict[str, Any], payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        merged: dict[str, Any] = {
+            "naming": {"job": "", "asset": ""},
+            "translate": "",
+            "improve": {},
+        }
+        naming = current.get("naming")
+        if isinstance(naming, dict):
+            for key in ("job", "asset"):
+                text = cls._prompt_override(naming.get(key))
+                if text:
+                    merged["naming"][key] = text
+        translate = cls._prompt_override(current.get("translate"))
+        if translate:
+            merged["translate"] = translate
+        improve = current.get("improve")
+        if isinstance(improve, dict):
+            for key, value in list(improve.items())[:MAX_IMPROVE_PROMPTS]:
+                key = str(key)
+                if key != "default" and not IMPROVE_PROMPT_KEY_RE.match(key):
+                    continue
+                text = cls._prompt_override(value)
+                if text:
+                    merged["improve"][key] = text
+
+        requested = payload.get("naming")
+        if isinstance(requested, dict):
+            for key in ("job", "asset"):
+                text = cls._prompt_override(requested.get(key))
+                if text is not None:
+                    merged["naming"][key] = text
+        if "translate" in payload:
+            text = cls._prompt_override(payload.get("translate"))
+            if text is not None:
+                merged["translate"] = text
+        requested = payload.get("improve")
+        if isinstance(requested, dict):
+            for key, value in list(requested.items())[:MAX_IMPROVE_PROMPTS]:
+                key = str(key)
+                if key != "default" and not IMPROVE_PROMPT_KEY_RE.match(key):
+                    continue
+                text = cls._prompt_override(value)
+                if text is None:
+                    continue
+                if text:
+                    merged["improve"][key] = text
+                else:
+                    merged["improve"].pop(key, None)
+        return merged
 
     def _load_ui_state(self) -> dict[str, Any]:
         state = self._default_ui_state()
@@ -710,6 +781,9 @@ class JobManager:
             language = loaded.get("language")
             if language in SUPPORTED_LANGS:
                 state["language"] = language
+            prompts = loaded.get("prompts")
+            if isinstance(prompts, dict):
+                state["prompts"] = self._merge_prompt_overrides(state["prompts"], prompts)
         return state
 
     def _save_ui_state(self) -> None:
@@ -766,6 +840,11 @@ class JobManager:
                         current[job_id] = True
                     else:
                         current.pop(job_id, None)
+            prompts = payload.get("prompts")
+            if isinstance(prompts, dict):
+                self.ui_state["prompts"] = self._merge_prompt_overrides(
+                    self.ui_state.get("prompts") or {}, prompts
+                )
             self._save_ui_state()
             return json.loads(json.dumps(self.ui_state))
 
@@ -2100,17 +2179,46 @@ class JobManager:
     def _prompt_ai_module(self) -> Any | None:
         return load_prompt_ai_module(self.lib_dir, self.ui_dir)
 
+    def prompt_defaults(self) -> dict[str, Any]:
+        """Built-in naming/translation/improvement prompts for the settings UI."""
+        payload: dict[str, Any] = {
+            "naming": {"job": "", "asset": "", "variables": {"job": [], "asset": []}},
+            "translate": "",
+            "improve": {},
+        }
+        naming = self._naming_module()
+        if naming is not None:
+            defaults = naming.default_prompts()
+            payload["naming"] = {
+                "job": str(defaults.get("job") or ""),
+                "asset": str(defaults.get("asset") or ""),
+                "variables": defaults.get("variables")
+                or payload["naming"]["variables"],
+            }
+        prompt_ai = self._prompt_ai_module()
+        if prompt_ai is not None:
+            defaults = prompt_ai.default_prompts()
+            payload["translate"] = str(defaults.get("translate") or "")
+            payload["improve"] = defaults.get("improve") or {}
+        return payload
+
+    def prompt_overrides(self) -> dict[str, Any]:
+        with self.lock:
+            return json.loads(json.dumps(self.ui_state.get("prompts") or {}))
+
     def prompt_translate(self, payload: dict[str, Any]) -> dict[str, Any]:
         module = self._prompt_ai_module()
         if module is None:
             raise RuntimeError(tr("Prompt module unavailable"))
         deps = getattr(self, "dependencies", None)
+        prompts = self.prompt_overrides()
         with self.prompt_lock:
             text = module.translate_prompt(
                 payload.get("text"),
                 data_dir=self.data_dir,
                 runtimes_dir=getattr(deps, "runtimes_dir", None),
                 tools_dir=os.environ.get("AIGAMETOOLS_TOOLS_DIR"),
+                system=str(prompts.get("translate") or "") or None,
             )
         return {"ok": True, "text": text}
 
@@ -2139,6 +2247,7 @@ class JobManager:
         if self.runtime.installed("acestepmusic"):
             native_command = [self.runtime.binary("acestepmusic"), "format-input"]
             native_env = self.runtime.env_for("acestepmusic")
+        prompts = self.prompt_overrides()
         with self.prompt_lock:
             text, provider = module.improve_prompt(
                 payload.get("text"),
@@ -2150,8 +2259,41 @@ class JobManager:
                 native_command=native_command,
                 native_env=native_env,
                 tool_label=str(tool.get("label") or tool_id),
+                translate_system=str(prompts.get("translate") or "") or None,
+                guides=dict(prompts.get("improve") or {}),
             )
         return {"ok": True, "text": text, "provider": provider}
+
+    def _job_context_for(
+        self, tool_cfg: dict[str, Any], values: dict[str, Any]
+    ) -> dict[str, str]:
+        """Referenced job ids mapped to a human-readable title/prompt."""
+        context: dict[str, str] = {}
+        for field in tool_cfg.get("fields") or []:
+            if not isinstance(field, dict) or field.get("type") != "job":
+                continue
+            job_id = values.get(field.get("name"))
+            if not isinstance(job_id, str) or not job_id:
+                continue
+            with self.lock:
+                ref = self.jobs.get(job_id) or {}
+                title = str(ref.get("title") or "").strip()
+                ref_values = ref.get("values") or {}
+            prompt = next(
+                (
+                    str(ref_values[key]).strip()
+                    for key in ("prompt", "text", "lyrics", "sample_query")
+                    if isinstance(ref_values.get(key), str) and ref_values.get(key).strip()
+                ),
+                "",
+            )
+            if not title:
+                title = prompt
+            elif prompt and prompt not in title:
+                title = f"{title} ({prompt})"
+            if title:
+                context[job_id] = title
+        return context
 
     def _apply_ai_names(
         self,
@@ -2171,6 +2313,9 @@ class JobManager:
         if module is None:
             return {}
         deps = getattr(self, "dependencies", None)
+        with self.lock:
+            prompts = dict((self.ui_state.get("prompts") or {}).get("naming") or {})
+            base_name = str(job.get("ai_base_name") or "")
         try:
             job_name, asset_names = module.generate_names(
                 str(job.get("tool") or ""),
@@ -2185,6 +2330,9 @@ class JobManager:
                 should_stop=lambda: bool(job.get("cancel_requested")),
                 used=used,
                 skip_rels=skip_rels,
+                prompts=prompts,
+                job_context=self._job_context_for(tool_cfg, job.get("values") or {}),
+                base_name=base_name,
             )
         except Exception as exc:
             self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
@@ -2193,6 +2341,9 @@ class JobManager:
             with self.lock:
                 job["title"] = job_name
                 job["title_source"] = "ai"
+        if not base_name and asset_names:
+            with self.lock:
+                job["ai_base_name"] = next(iter(asset_names.values()))
         return asset_names
 
     @staticmethod
@@ -2744,8 +2895,12 @@ class JobManager:
         if module is None:
             return None
         deps = getattr(self, "dependencies", None)
+        with self.lock:
+            prompts = dict((self.ui_state.get("prompts") or {}).get("naming") or {})
+            base_name = str(job.get("ai_base_name") or "")
+            job_name = str(job.get("title") or "")
         try:
-            return module.generate_asset_name(
+            name = module.generate_asset_name(
                 str(job.get("tool") or ""),
                 tool_cfg,
                 job.get("values") or {},
@@ -2758,10 +2913,18 @@ class JobManager:
                 used=used_names,
                 log=lambda text: self._append_log(job, "stdout", text),
                 should_stop=lambda: bool(job.get("cancel_requested")),
+                prompts=prompts,
+                job_context=self._job_context_for(tool_cfg, job.get("values") or {}),
+                job_name=job_name,
+                base_name=base_name,
             )
         except Exception as exc:
             self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
             return None
+        if name and not base_name:
+            with self.lock:
+                job["ai_base_name"] = name
+        return name
 
     def _merge_published_artifacts(
         self,
@@ -4505,6 +4668,9 @@ class UIHandler(BaseHTTPRequestHandler):
                     return
                 if path == "/api/ui-state":
                     self._send_json(self.manager.ui_state_snapshot())
+                    return
+                if path == "/api/prompts/defaults":
+                    self._send_json(self.manager.prompt_defaults())
                     return
                 if path == "/api/presets/bonemap":
                     self._send_json({"presets": self.manager.list_bonemap_presets()})

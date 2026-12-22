@@ -111,6 +111,14 @@ NATIVE_FIELDS: dict[tuple[str, str], str] = {
 }
 
 
+def default_prompts() -> dict[str, Any]:
+    """Built-in translation prompt and one improvement guide per tool/field."""
+    improve = {"default": DEFAULT_IMPROVE_GUIDE}
+    for (tool_id, field), guide in PROMPT_GUIDES.items():
+        improve[f"{tool_id}:{field}"] = guide
+    return {"translate": TRANSLATE_SYSTEM, "improve": improve}
+
+
 class PromptAIError(RuntimeError):
     def __init__(self, message: str, status: int = 500) -> None:
         super().__init__(message)
@@ -292,10 +300,12 @@ def translate_prompt(
     data_dir: str,
     runtimes_dir: str | None = None,
     tools_dir: str | None = None,
+    system: str | None = None,
 ) -> str:
     cleaned = validate_text(text)
+    system_text = str(system or "").strip() or TRANSLATE_SYSTEM
     return run_local(
-        TRANSLATE_SYSTEM,
+        system_text,
         cleaned,
         data_dir=data_dir,
         runtimes_dir=runtimes_dir,
@@ -305,13 +315,31 @@ def translate_prompt(
     )
 
 
-def improve_system_prompt(tool_id: str, field: str, tool_label: str = "") -> str:
-    guide = PROMPT_GUIDES.get((tool_id, field), DEFAULT_IMPROVE_GUIDE)
+def resolve_guide(
+    tool_id: str, field: str, guides: dict[str, str] | None = None
+) -> str:
+    """Tool/field guide, then the user's generic guide, then the built-in one."""
+    custom = guides or {}
+    specific = str(custom.get(f"{tool_id}:{field}") or "").strip()
+    if specific:
+        return specific
+    generic = str(custom.get("default") or "").strip()
+    if generic:
+        return generic
+    return PROMPT_GUIDES.get((tool_id, field), DEFAULT_IMPROVE_GUIDE)
+
+
+def improve_system_prompt(
+    tool_id: str, field: str, tool_label: str = "", guide: str | None = None
+) -> str:
+    resolved = str(guide or "").strip() or PROMPT_GUIDES.get(
+        (tool_id, field), DEFAULT_IMPROVE_GUIDE
+    )
     label = tool_label or tool_id
     return (
         f"You improve prompts for the local tool {label} ({tool_id}), field '{field}'. "
         "The user's text has already been translated to English. Follow these "
-        f"tool-specific best practices: {guide}"
+        f"tool-specific best practices: {resolved}"
     )
 
 
@@ -388,6 +416,8 @@ def improve_prompt(
     native_command: list[str] | None = None,
     native_env: dict[str, str] | None = None,
     tool_label: str = "",
+    translate_system: str | None = None,
+    guides: dict[str, str] | None = None,
 ) -> tuple[str, str]:
     """Translate to English first, then improve. Returns (text, provider)."""
     cleaned = validate_text(text)
@@ -396,6 +426,7 @@ def improve_prompt(
         data_dir=data_dir,
         runtimes_dir=runtimes_dir,
         tools_dir=tools_dir,
+        system=translate_system,
     )
     native_field = NATIVE_FIELDS.get((tool_id, field))
     if native_field:
@@ -409,7 +440,9 @@ def improve_prompt(
         if native:
             return native, "native"
     improved = run_local(
-        improve_system_prompt(tool_id, field, tool_label),
+        improve_system_prompt(
+            tool_id, field, tool_label, guide=resolve_guide(tool_id, field, guides)
+        ),
         translated,
         data_dir=data_dir,
         runtimes_dir=runtimes_dir,

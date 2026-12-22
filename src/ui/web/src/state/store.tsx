@@ -115,9 +115,9 @@ interface WorkspaceContextValue {
   localaiReady: boolean;
 
   settingsOpen: boolean;
-  settingsTab: "general" | SettingsToolsTab;
-  setSettingsTab: (tab: "general" | SettingsToolsTab) => void;
-  openSettings: (tab?: "general" | SettingsToolsTab) => void;
+  settingsTab: SettingsTab;
+  setSettingsTab: (tab: SettingsTab) => void;
+  openSettings: (tab?: SettingsTab) => void;
   closeSettings: () => void;
 
   toasts: ToastItem[];
@@ -134,6 +134,8 @@ interface WorkspaceContextValue {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 export type SettingsToolsTab = "audio" | "image" | "3d" | "animation" | "other";
+
+export type SettingsTab = "general" | "prompts" | SettingsToolsTab;
 
 export function settingsToolsTabForCategory(category?: string): SettingsToolsTab {
   switch (category) {
@@ -283,7 +285,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [dependenciesError, setDependenciesError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTabState] =
-    useState<"general" | SettingsToolsTab>("general");
+    useState<SettingsTab>("general");
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
@@ -559,14 +561,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [config, isToolReady]);
 
   const openSettings = useCallback(
-    (tab: "general" | SettingsToolsTab = "general") => {
+    (tab: SettingsTab = "general") => {
       setSettingsTabState(tab);
       setSettingsOpen(true);
     },
     []
   );
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const setSettingsTab = useCallback((tab: "general" | SettingsToolsTab) => {
+  const setSettingsTab = useCallback((tab: SettingsTab) => {
     setSettingsTabState(tab);
   }, []);
 

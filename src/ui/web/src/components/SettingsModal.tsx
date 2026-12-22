@@ -7,6 +7,7 @@ import {
   type SettingsToolsTab,
 } from "../state/store";
 import { iconFor } from "./ToolRail";
+import { PromptsSettings } from "./PromptsSettings";
 import {
   Check,
   CircleAlert,
@@ -272,7 +273,8 @@ export function SettingsModal() {
     }
     return counts;
   }, [sourcesByTab]);
-  const activeSources = tab === "general" ? [] : sourcesByTab[tab];
+  const activeSources =
+    tab === "general" || tab === "prompts" ? [] : sourcesByTab[tab];
 
   if (!open) return null;
 
@@ -366,6 +368,15 @@ export function SettingsModal() {
             onClick={() => setTab("general")}
           >
             {t("General")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "prompts"}
+            className={`settings-tab${tab === "prompts" ? " active" : ""}`}
+            onClick={() => setTab("prompts")}
+          >
+            {t("AI prompts")}
           </button>
           {TOOLS_TABS.map((key) => (
             <button
@@ -575,6 +586,8 @@ export function SettingsModal() {
                 <code>NOTICE.md</code>.
               </div>
             </section>
+          ) : tab === "prompts" ? (
+            <PromptsSettings />
           ) : (
             <section className="settings-section" aria-label={t("Tool dependencies")}>
               <div className="settings-tools-head">

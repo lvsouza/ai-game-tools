@@ -514,4 +514,27 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "Runtime de IA local e o Qwen3-4B compartilhado usados para traduzir/melhorar prompts e nomear jobs e assets.",
   "Installed size: {installed} of {total}": "Tamanho instalado: {installed} de {total}",
   "Reinstall": "Reinstalar",
+  "AI prompts": "Prompts de IA",
+  "Customize the instructions used by the local model for naming, translation and inline prompt improvement. Fields left at the default use the built-in prompts.":
+    "Personalize as instruções usadas pelo modelo local para nomear, traduzir e melhorar prompts inline. Campos no padrão usam os prompts internos.",
+  "Used to name the job and each generated file. The asset prompt receives the base name of the first asset so sibling outputs (LODs, maps, formats) stay consistent.":
+    "Usado para nomear o job e cada arquivo gerado. O prompt de asset recebe o nome base do primeiro asset para manter os irmãos (LODs, mapas, formatos) consistentes.",
+  "Job name prompt": "Prompt do nome do job",
+  "Asset name prompt": "Prompt do nome do asset",
+  "Available placeholders": "Placeholders disponíveis",
+  "Translation": "Tradução",
+  "System prompt used by the translate button and by the first step of prompt improvement.":
+    "Prompt de sistema usado pelo botão de tradução e pela primeira etapa da melhoria de prompt.",
+  "Translation prompt": "Prompt de tradução",
+  "Prompt improvement": "Melhoria de prompt",
+  "Guide used by the improve button after translation. Music prompts and lyrics may use ACE-Step's native formatter instead of the local model.":
+    "Guia usado pelo botão de melhoria após a tradução. Prompts de música e letras podem usar o formatador nativo do ACE-Step em vez do modelo local.",
+  "Guide": "Guia",
+  "Default guide": "Guia padrão",
+  "Improvement guide": "Guia de melhoria",
+  "Customized": "Personalizado",
+  "Restore default": "Restaurar padrão",
+  "Saved.": "Salvo.",
+  "Failed to save prompts: {error}": "Falha ao salvar os prompts: {error}",
+  "Loading prompts…": "Carregando prompts…",
 };

@@ -4,6 +4,7 @@ import type {
   HealthInfo,
   JobSnapshot,
   JobSummary,
+  PromptDefaults,
   SystemMetrics,
   ToolsConfig,
   UiState,
@@ -71,8 +72,15 @@ export const api = {
     viewer?: Partial<UiState["viewer"]>;
     favorites?: Record<string, boolean>;
     naming?: Partial<UiState["naming"]>;
+    prompts?: {
+      naming?: Partial<UiState["prompts"]["naming"]>;
+      translate?: string;
+      improve?: Record<string, string>;
+    };
     language?: UiState["language"];
   }) => post<UiState>("/api/ui-state", patch),
+
+  getPromptDefaults: () => request<PromptDefaults>("/api/prompts/defaults"),
 
   getHealth: () => request<HealthInfo>("/api/health"),
 
