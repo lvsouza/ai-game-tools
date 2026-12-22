@@ -158,9 +158,16 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Input mesh": "Malha de entrada",
   "Preserves UV, materials, rig and animation. Legitimate open meshes stay open; the report shows the status.":
     "Preserva UV, materiais, rig e animação. Malhas abertas legítimas continuam abertas; o relatório informa o status.",
-  "Voxel remesh guarantees a closed solid, but discards UV, rig and animation. Use it for static props.":
-    "Voxel remesh garante um sólido fechado, mas descarta UV, rig e animação. Use para props estáticos.",
   "Cleanup": "Limpeza",
+
+  // tools/RetopoTool.tsx
+  "Retopology": "Retopologia",
+  "Rebuilds the topology as quads with QuadriFlow. Drops rig, UV and animation; unwraps new UVs at the end.":
+    "Reconstrói a topologia em quads com QuadriFlow. Descarta rig, UV e animação; desdobra novas UVs no final.",
+
+  // tools/InspectTool.tsx
+  "Read-only report: faces, vertices, watertight, boundary/non-manifold edges, components, rig and animations.":
+    "Relatório somente leitura: faces, vértices, watertight, arestas de borda/não-manifold, componentes, rig e animações.",
 
   // tools/MeshLodTool.tsx
   "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. The CLI `-o` is the LOD0; the rest go alongside.":

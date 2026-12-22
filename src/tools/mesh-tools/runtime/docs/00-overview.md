@@ -1,40 +1,60 @@
 # meshtools — 3D mesh post-processing
 
 **Blender headless** runtime (4.5 LTS) to make AIGameTools-generated GLBs
-game-ready: cleanup/watertight and LODs.
+game-ready: cleanup, retopology, LODs, animation retargeting and manual rigging.
 
 ## Commands
 
 ```bash
 meshtools cleanup model.glb -o model_clean.glb
-meshtools cleanup model.glb -o model_clean.glb --mode solid --target-faces 50000
+meshtools cleanup model.glb -o model_clean.glb --target-faces 50000
+meshtools retopo model.glb -o model_retopo.glb --target-faces 8000
 meshtools lod model.glb -o model_lod0.glb --preset desktop
 meshtools lod model.glb --out-dir out/ --levels 4 --bake-normals
 meshtools inspect model.glb --json
 ```
 
-## Cleanup modes
+## Cleanup
 
-- `preserve` (default): vertex merge, holes, degenerates, loose geometry,
-  interior faces, normals and optional decimation. **Keeps UVs, materials, rig,
-  weights and animations.**
-- `solid`: joins the meshes, applies voxel remesh (guarantees a closed surface)
-  and then decimates. **Destroys UVs/rig/animation** — use it for static props.
+`cleanup` merges vertices, fills holes, removes interior/degenerate/loose
+geometry, recalculates normals and optionally decimates. **It keeps UVs,
+materials, rig, weights and animations.** `--merge-distance 0` derives the
+threshold from the bounding box; `--max-hole-sides` leaves large open
+boundaries untouched.
 
 The report (`*.report.json`) includes `watertight`, `boundary_edges`,
 `non_manifold_edges`, components and bone/animation counts before and after.
-Legitimately open meshes (foliage, cloth, planes) stay open in
-`preserve`; the report only informs.
+Legitimately open meshes (foliage, cloth, planes) stay open; the report only
+informs.
+
+## Retopology
+
+`retopo` rebuilds the topology as quads with **QuadriFlow** and exports a new
+GLB. It is destructive by design: **rig, UVs and animations are dropped**, and
+a fresh UV map is created at the end (`--no-unwrap` to skip).
+
+- Non-watertight input is voxel-closed first (`--pre-remesh auto`, the default),
+  which is what keeps QuadriFlow from failing on ragged meshes.
+- `--project 0..1` shrinkwraps the quads back to the original surface;
+  `--project-limit` avoids pulling vertices across big holes.
+- The report (`*.report.json`) has quad ratio, watertight status, components,
+  mean/max distance to the original surface and the GLB summary.
+
+`solid` cleanup mode was removed; it now fails with a pointer to `retopo`.
 
 ## LODs
 
 - `--preset mobile|desktop|hero` picks default ratios; `custom` uses
   `--ratios` (e.g. `0.5,0.25,0.125`) or `--faces` (e.g. `50000,15000,5000`).
-- Output: `<base>_lod0.glb` … `<base>_lodN.glb`, `lods.json` and, if bake is
-  enabled, `<base>_lodN_normal.png`.
-- The normal map bake runs on **Cycles CPU** (selected→active). If the low
-  level lacks UVs, a `smart_project` is done. Bake failures do not abort the job:
-  the LOD is written without a normal map and the reason goes into `warnings`.
+- Output: `<base>_lod0.glb` … `<base>_lodN.glb`, `lods.json` (relative paths)
+  and, if bake is enabled, `<base>_lodN_<object>_normal.png`.
+- Decimation happens on the base mesh, **before** the Armature modifier, so
+  poses are never baked and vertex groups survive.
+- The normal map bake runs on **Cycles CPU** (selected→active), per object and
+  with its own cage distance. Each LOD gets its own material copy. If the low
+  level lacks UVs, a `smart_project` is done. Bake failures do not abort the
+  job: the LOD is written without a normal map and the reason goes into
+  `warnings`.
 - Rig/animation are preserved in the LODs (the Armature modifier remains targeted).
 
 ## Input format

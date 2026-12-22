@@ -173,6 +173,21 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("cleanup.py", " ".join(argv))
         self.assertIn("--job", argv)
 
+    def test_meshtools_retopo_and_inspect_scripts(self) -> None:
+        payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(payload, "blender", "blender"))
+        touch(os.path.join(payload, "scripts", "retopo.py"))
+        touch(os.path.join(payload, "scripts", "inspect.py"))
+        retopo = self.run_adapter(
+            "meshtools", "mesh.retopo", {"mesh": "/tmp/in.glb"}, spec_args=["retopo"]
+        )
+        self.assertIn("retopo.py", " ".join(retopo[0].argv))
+        inspect_cmd = self.run_adapter(
+            "meshtools", "mesh.inspect", {"mesh": "/tmp/in.glb"}, spec_args=["inspect"]
+        )
+        self.assertIn("inspect.py", " ".join(inspect_cmd[0].argv))
+        self.assertNotIn("-o", inspect_cmd[0].argv)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

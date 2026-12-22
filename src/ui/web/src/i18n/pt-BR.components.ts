@@ -264,6 +264,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "IA local indisponível — instale o runtime e o Qwen3-4B em Configurações → Outros",
   "local generation": "geração local",
   "Make watertight": "Deixar watertight",
+  "Clean mesh": "Limpar malha",
+  "Retopologize": "Retopologizar",
   "Manual rig": "Rig manual",
   "Map": "Mapear",
   "Map at least one bone before saving.": "Mapeie ao menos um osso antes de salvar.",

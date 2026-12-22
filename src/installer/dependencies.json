@@ -318,7 +318,7 @@
     },
     "meshtools": {
       "label": "Blender headless",
-      "description": "Blender headless: cleanup/LOD, animation retargeting and manual rigging with Mesh2Motion presets.",
+      "description": "Blender headless: cleanup, quad retopology, LODs, animation retargeting and manual rigging with Mesh2Motion presets.",
       "icon": "model3d",
       "category": "mesh",
       "ui_tools": [
@@ -339,9 +339,10 @@
         "recipe": "meshtools-runtime.sh",
         "target": "runtimes/meshtools",
         "required": [
-          "usr/share/meshtools/blender/blender",
-          "usr/share/meshtools/scripts/cleanup.py",
-          "usr/share/meshtools/scripts/rig_manual.py"
+     "usr/share/meshtools/blender/blender",
+     "usr/share/meshtools/scripts/cleanup.py",
+     "usr/share/meshtools/scripts/retopo.py",
+     "usr/share/meshtools/scripts/rig_manual.py"
         ]
       },
       "models": null,

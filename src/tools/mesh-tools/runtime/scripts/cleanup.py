@@ -2,7 +2,7 @@
 """Clean a generated mesh and (optionally) make it watertight.
 
 Usage:
-    meshtools cleanup INPUT.glb [-o OUT.glb] [--mode preserve|solid] [options]
+    meshtools cleanup INPUT.glb [-o OUT.glb] [options]
 """
 from __future__ import annotations
 
@@ -22,12 +22,13 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--job", help="job directory (UI); alias for --out-dir")
     ap.add_argument("--out-dir", help="output directory")
     ap.add_argument("--mode", choices=["preserve", "solid"], default="preserve",
-                    help="preserve = keeps rig/UV/animation; solid = voxel remesh (destructive)")
+                    help="preserve = keeps rig/UV/animation (solid was replaced by `meshtools retopo`)")
     ap.add_argument("--target-faces", type=int, default=0,
                     help="decimate to this total face count (0 = no decimation)")
-    ap.add_argument("--merge-distance", type=float, default=1e-4)
-    ap.add_argument("--voxel-size", type=float, default=0.0,
-                    help="voxel size for solid mode (0 = auto from bounding box)")
+    ap.add_argument("--merge-distance", type=float, default=0.0,
+                    help="merge vertices closer than this (0 = automatic from the bounding box)")
+    ap.add_argument("--max-hole-sides", type=int, default=64,
+                    help="only fill holes up to this many sides (0 = all)")
     ap.add_argument("--fill-holes", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--remove-interior", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--remove-degenerate", action=argparse.BooleanOptionalAction, default=True)
@@ -40,51 +41,50 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.mode == "solid":
+        raise mt.MeshToolsError(
+            "solid mode was replaced by `meshtools retopo` (quad remesh with clean topology)"
+        )
 
     mt.reset_scene()
     mt.report_progress(0.05, "importing mesh")
     mt.import_mesh(args.input)
     max_dim = mt.scene_max_dimension()
+    merge_distance = args.merge_distance
+    if merge_distance <= 0:
+        merge_distance = max(max_dim * 1e-5, 1e-7)
 
-    report: dict = {"input": str(Path(args.input).resolve()), "mode": args.mode, "warnings": []}
+    report: dict = {
+        "input": str(Path(args.input).resolve()),
+        "mode": args.mode,
+        "merge_distance": merge_distance,
+        "max_hole_sides": args.max_hole_sides,
+        "warnings": [],
+    }
     report["before"] = mt.aggregate_stats()
 
     rig_before = mt.has_rig()
     report["rig_before"] = rig_before
 
     meshes = mt.mesh_objects()
-    apply_transforms = bool(args.apply_transforms) and not (rig_before and args.mode == "preserve")
+    apply_transforms = bool(args.apply_transforms) and not rig_before
     if apply_transforms:
         mt.apply_transforms(meshes)
     elif args.apply_transforms and rig_before:
         report["warnings"].append("apply transforms skipped to preserve the rig")
-
-    if args.mode == "solid":
-        joined = mt.join_meshes()
-        if joined is None:
-            raise mt.MeshToolsError("no mesh to process")
-        if rig_before:
-            mt.drop_rig()
-            report["rig_lost"] = True
-            report["warnings"].append("solid mode removed the armature; watertight meshes do not keep skin")
-        voxel = args.voxel_size if args.voxel_size > 0 else max_dim / 256.0
-        report["voxel_size"] = voxel
-        mt.log(f"voxel remesh (size {voxel:.5f})")
-        mt.report_progress(0.2, "voxel remesh")
-        mt.voxel_remesh(joined, voxel)
-        meshes = mt.mesh_objects()
 
     for index, obj in enumerate(meshes, start=1):
         mt.report_progress(0.25 + 0.45 * index / max(1, len(meshes)), f"cleaning {obj.name}")
         mt.log(f"cleaning {obj.name} ({len(obj.data.polygons)} faces)")
         mt.cleanup_mesh(
             obj,
-            merge_distance=args.merge_distance,
+            merge_distance=merge_distance,
             fill_holes=args.fill_holes,
             remove_interior=args.remove_interior,
             remove_degenerate=args.remove_degenerate,
             remove_loose=args.remove_loose,
             recalc_normals=args.recalc_normals,
+            max_hole_sides=args.max_hole_sides,
         )
 
     faces_now = mt.total_faces()
@@ -92,8 +92,9 @@ def main(argv: list[str] | None = None) -> int:
         ratio = args.target_faces / float(faces_now)
         report["decimate_ratio"] = ratio
         mt.log(f"decimating {faces_now} -> {args.target_faces} faces (ratio {ratio:.4f})")
-        for obj in mt.mesh_objects():
-            mt.decimate_to_ratio(obj, ratio)
+        done = [mt.decimate_to_ratio(obj, ratio) for obj in mt.mesh_objects()]
+        if not any(done):
+            report["warnings"].append("decimation skipped: nothing left to reduce")
     elif args.target_faces and args.target_faces > 0:
         report["warnings"].append(
             f"target_faces {args.target_faces} >= current {faces_now}; no decimation applied"
@@ -116,9 +117,9 @@ def main(argv: list[str] | None = None) -> int:
     report["after"] = mt.aggregate_stats()
     report["rig_after"] = mt.has_rig()
     report["watertight"] = bool(report["after"].get("watertight"))
-    if not report["watertight"] and args.mode == "preserve":
+    if not report["watertight"]:
         report["warnings"].append(
-            "mesh remains open (non-watertight); use --mode solid for a guaranteed closed solid"
+            "mesh remains open (non-watertight); use `meshtools retopo` for a closed quad remesh"
         )
 
     mt.write_json(report_path, report)

@@ -103,7 +103,8 @@ Single source of truth: `useArtifactActions(artifact, sourceToolId)` in
 | Image (create/edit/3D preview) | "Image to 3D" | `model3d.create` → `image` |
 | 3D GLB | "Rig this mesh" | `rig.create` → `input` |
 | Rig GLB | "Animate this model" | `animation.create` → `target` |
-| GLB (Shape/Texture/Rig/Animation) | "Make watertight" | `mesh.cleanup` → `mesh` |
+| GLB (Shape/Texture/Rig/Animation) | "Clean mesh" | `mesh.cleanup` → `mesh` |
+| GLB (Shape/Texture/Cleanup/LOD) | "Retopologize" | `mesh.retopo` → `mesh` |
 | GLB (Shape/Texture/Rig/Animation) | "Generate LODs" | `mesh.lod` → `mesh` |
 | Rigged GLB (CLI/Assets) | (history) | `animation.retarget` (server-side, Animation type) |
 | Animation GLB | "Add more animations" | `animation.create` → `target` |
@@ -140,10 +141,10 @@ Rules:
 
 All catalog tools (`tools.json`) appear directly in the
 ToolRail under the corresponding type (`tools.json.types`) — including
-`mesh.cleanup`, `mesh.lod`, `model3d.background` and `animation.retarget`. The
-`useArtifactActions` chains remain as shortcuts in the viewport/footer
-(e.g. "Make watertight", "Generate LODs", "Rig this mesh"), but they don't
-replace the rail entry.
+`mesh.cleanup`, `mesh.retopo`, `mesh.lod`, `mesh.inspect`, `model3d.background`
+and `animation.retarget`. The `useArtifactActions` chains remain as shortcuts in
+the viewport/footer (e.g. "Clean mesh", "Retopologize", "Generate LODs", "Rig
+this mesh"), but they don't replace the rail entry.
 
 `ui.hidden: true` remains only as an escape for integration aliases without
 their own screen; don't use it to hide catalog tools. The client-side
@@ -245,6 +246,7 @@ preview, uses real input when available and is never just a generic spinner.
 | `model3d.shape` | Image reference in PiP + procedural 3D silhouette extruding; blurred/scan image. |
 | `model3d.texture` | Source shape/model (when available) with texture/light sweep; fallback in a square checkerboard card being "painted". |
 | `mesh.cleanup` | Original mesh on the 3D canvas with scan plane/wave and outlines being visually closed. |
+| `mesh.retopo` | Original mesh with a quad grid being redrawn over the surface. |
 | `mesh.lod` | Original mesh with rings/progressive simplification stages (LOD). |
 | `rig.create` / `rig.manual` | Original model on the 3D canvas, desaturated, with skeleton/joints being drawn and a weight heatmap by sweep. |
 | `animation.create` / `animation.retarget` | Target model with skeleton/source ghost, mini-timeline and motion trail. |

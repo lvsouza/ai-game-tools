@@ -34,7 +34,9 @@
    "label": "Mesh",
    "tools": [
     "mesh.cleanup",
-    "mesh.lod"
+    "mesh.retopo",
+    "mesh.lod",
+    "mesh.inspect"
    ]
   },
   {
@@ -2710,7 +2712,7 @@
    "label": "Mesh cleanup",
    "category": "mesh",
    "stage": "mesh",
-   "description": "Cleans the GLB and makes it watertight when possible with Blender. Preserves rig/UV/animation by default.",
+   "description": "Cleans the GLB and closes holes when possible with Blender. Preserves rig/UV/animation.",
    "command": [
     "mesh",
     "cleanup"
@@ -2750,25 +2752,8 @@
      "group": "primary",
      "tooltip": "Input model. Can come from Shape, Texture, Rig or Animation."
     },
-    {
-     "name": "mode",
-     "label": "Cleanup mode",
-     "type": "select",
-     "arg": "--mode",
-     "options": [
-      "preserve",
-      "solid"
-     ],
-     "default": "preserve",
-     "optionLabels": {
-      "preserve": "Preserve rig/UV/animation",
-      "solid": "Solid (voxel remesh, destructive)"
-     },
-     "group": "primary",
-     "tooltip": "preserve keeps UVs, materials, weights and animations. solid guarantees a closed solid, but discards UV/rig/animation."
-    },
-    {
-     "name": "target_faces",
+  {
+   "name": "target_faces",
      "label": "Target faces",
      "type": "integer",
      "arg": "--target-faces",
@@ -2779,31 +2764,31 @@
      "group": "primary",
      "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
     },
-    {
-     "name": "merge_distance",
-     "label": "Merge distance",
-     "type": "number",
-     "arg": "--merge-distance",
-     "default": 0.0001,
-     "min": 0,
-     "max": 1,
-     "step": 0.0001,
-     "group": "advanced",
-     "tooltip": "Merges vertices closer than this value (in model units)."
-    },
-    {
-     "name": "voxel_size",
-     "label": "Voxel (solid mode)",
-     "type": "number",
-     "arg": "--voxel-size",
-     "default": 0,
-     "min": 0,
-     "step": 0.001,
-     "group": "advanced",
-     "tooltip": "Voxel size for remesh in solid mode. 0 = automatic from the bounding box."
-    },
-    {
-     "name": "fill_holes",
+  {
+   "name": "merge_distance",
+   "label": "Merge distance",
+   "type": "number",
+   "arg": "--merge-distance",
+   "default": 0,
+   "min": 0,
+   "max": 1,
+   "step": 0.0001,
+   "group": "advanced",
+   "tooltip": "Merges vertices closer than this value (in model units). 0 = automatic from the bounding box."
+  },
+  {
+   "name": "max_hole_sides",
+   "label": "Max hole sides",
+   "type": "integer",
+   "arg": "--max-hole-sides",
+   "default": 64,
+   "min": 0,
+   "max": 100000,
+   "group": "advanced",
+   "tooltip": "Only fills holes up to this many sides. 0 = fill every hole. Large open boundaries are left untouched."
+  },
+  {
+   "name": "fill_holes",
      "label": "Fill holes",
      "type": "checkbox",
      "arg": "--fill-holes",
@@ -2865,16 +2850,215 @@
     }
    ],
    "ui": {
-    "icon": "mesh",
-    "tagline": "Cleans the mesh and tries to make it closed (watertight).",
-    "generateAgain": "another",
-    "source": {
-     "label": "Blender",
-     "url": "https://www.blender.org"
-    }
+   "icon": "mesh",
+   "tagline": "Cleans the mesh and tries to make it closed (watertight).",
+   "generateAgain": "another",
+   "source": {
+    "label": "Blender",
+    "url": "https://www.blender.org"
    }
+  }
+ },
+ "mesh.retopo": {
+  "label": "Retopology",
+  "category": "mesh",
+  "stage": "mesh",
+  "description": "Rebuilds the mesh with clean quad topology using QuadriFlow. Drops rig/UV/animation.",
+  "command": [
+   "mesh",
+   "retopo"
+  ],
+  "exec": {
+   "tool": "meshtools",
+   "args": [
+    "retopo"
+   ]
   },
-  "mesh.lod": {
+  "job_arg": "--job",
+  "keep_job_dir": true,
+  "output": {
+   "ext": "glb",
+   "none": true,
+   "glob": "*_retopo.glb"
+  },
+  "artifacts": [
+   {
+    "type": "model",
+    "glob": "*_retopo.glb"
+   },
+   {
+    "type": "file",
+    "glob": "*.report.json",
+    "internal": true
+   }
+  ],
+  "fields": [
+   {
+    "name": "mesh",
+    "label": "Mesh (.glb/.obj/.fbx)",
+    "type": "file",
+    "positional": true,
+    "accept": ".glb,.obj,.fbx",
+    "required": true,
+    "group": "primary",
+    "tooltip": "Input model. Can come from Shape, Texture, Cleanup or LOD."
+   },
+   {
+    "name": "target_faces",
+    "label": "Target quads",
+    "type": "integer",
+    "arg": "--target-faces",
+    "default": 8000,
+    "min": 100,
+    "max": 1000000,
+    "step": 500,
+    "group": "primary",
+    "tooltip": "Approximate face count of the quad result. QuadriFlow does not hit it exactly."
+   },
+   {
+    "name": "project",
+    "label": "Project to original",
+    "type": "number",
+    "arg": "--project",
+    "default": 0.5,
+    "min": 0,
+    "max": 1,
+    "step": 0.05,
+    "group": "primary",
+    "tooltip": "Shrinkwraps the quad mesh back to the original surface (0 = off, 1 = fully on the surface)."
+   },
+   {
+    "name": "pre_remesh",
+    "label": "Pre-remesh",
+    "type": "select",
+    "arg": "--pre-remesh",
+    "options": [
+     "auto",
+     "always",
+     "never"
+    ],
+    "default": "auto",
+    "optionLabels": {
+     "auto": "Auto (only if not watertight)",
+     "always": "Always",
+     "never": "Never"
+    },
+    "group": "advanced",
+    "tooltip": "Voxel remesh before QuadriFlow. Auto only runs it when the input is not watertight."
+   },
+   {
+    "name": "smooth_iterations",
+    "label": "Smooth iterations",
+    "type": "integer",
+    "arg": "--smooth-iterations",
+    "default": 0,
+    "min": 0,
+    "max": 50,
+    "group": "advanced"
+   },
+   {
+    "name": "unwrap",
+    "label": "Unwrap UVs",
+    "type": "checkbox",
+    "arg": "--unwrap",
+    "false_arg": "--no-unwrap",
+    "default": true,
+    "omit_true": true,
+    "group": "advanced",
+    "tooltip": "Creates a new UV map after retopology (old UVs are discarded)."
+   },
+   {
+    "name": "preserve_sharp",
+    "label": "Preserve sharp edges",
+    "type": "checkbox",
+    "arg": "--preserve-sharp",
+    "false_arg": "--no-preserve-sharp",
+    "default": true,
+    "omit_true": true,
+    "group": "advanced"
+   },
+   {
+    "name": "preserve_boundary",
+    "label": "Preserve boundaries",
+    "type": "checkbox",
+    "arg": "--preserve-boundary",
+    "false_arg": "--no-preserve-boundary",
+    "default": false,
+    "group": "advanced",
+    "tooltip": "Keeps open borders. Can stall QuadriFlow on thin meshes; holes are filled before the remesh anyway."
+   },
+   {
+    "name": "voxel_size",
+    "label": "Voxel size",
+    "type": "number",
+    "arg": "--voxel-size",
+    "default": 0,
+    "min": 0,
+    "step": 0.001,
+    "group": "advanced",
+    "tooltip": "Voxel size for the pre-remesh. 0 = automatic from the bounding box."
+   }
+  ],
+  "ui": {
+   "icon": "retopo",
+   "tagline": "Rebuilds topology into clean quads.",
+   "generateAgain": "another",
+   "source": {
+    "label": "Blender QuadriFlow",
+    "url": "https://www.blender.org"
+   }
+  }
+ },
+ "mesh.inspect": {
+  "label": "Mesh report",
+  "category": "mesh",
+  "stage": "mesh",
+  "description": "Reports faces, vertices, watertight status, boundary/non-manifold edges, components and rig counts.",
+  "command": [
+   "mesh",
+   "inspect"
+  ],
+  "exec": {
+   "tool": "meshtools",
+   "args": [
+    "inspect"
+   ]
+  },
+  "job_arg": "--job",
+  "keep_job_dir": true,
+  "output": {
+   "ext": "json",
+   "none": true,
+   "glob": "inspect.json"
+  },
+  "artifacts": [
+   {
+    "type": "file",
+    "glob": "inspect.json"
+   }
+  ],
+  "fields": [
+   {
+    "name": "mesh",
+    "label": "Mesh (.glb/.obj/.fbx)",
+    "type": "file",
+    "positional": true,
+    "accept": ".glb,.obj,.fbx",
+    "required": true,
+    "group": "primary"
+   }
+  ],
+  "ui": {
+   "icon": "inspect",
+   "tagline": "Inspects mesh quality and rig data.",
+   "generateAgain": "another",
+   "source": {
+    "label": "Blender",
+    "url": "https://www.blender.org"
+   }
+  }
+ },
+ "mesh.lod": {
    "label": "LODs",
    "category": "mesh",
    "stage": "mesh",
@@ -3601,10 +3785,12 @@
    "tools": [
     "model3d.create",
     "model3d.shape",
-    "model3d.texture",
-    "mesh.cleanup",
-    "mesh.lod"
-   ]
+   "model3d.texture",
+   "mesh.cleanup",
+   "mesh.retopo",
+   "mesh.lod",
+   "mesh.inspect"
+  ]
   },
   {
    "id": "animation",

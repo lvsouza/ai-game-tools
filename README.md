@@ -25,7 +25,7 @@ the browser UI is always available while the container runs.
 | `aigametools image create/edit` | FLUX.2 Klein 4B | images (Vulkan/RDNA3) |
 | `aigametools rig create` | SkinTokens | automatic mesh rigging (GPU) |
 | `aigametools model3d create` | TRELLIS.2 | image → 3D (GPU) |
-| `aigametools mesh cleanup/lod` | Blender headless | cleanup/watertight and LODs (CPU) |
+| `aigametools mesh cleanup/retopo/lod` | Blender headless | cleanup, quad retopology and LODs (CPU) |
 | `aigametools animation create` | Blender headless | animation retargeting (CPU) |
 
 `rig manual` and `animation.create` (browser animation tab) are client-side
@@ -187,7 +187,14 @@ python3 src/ui/test_server.py        # server/API unit tests
 ./build/test_appimage.sh --shell-only  # setup + info/deps/jobs through the container
 ./build/test_appimage.sh --deps-only   # install the CPU runtimes used by the tests
 ./build/test_appimage.sh               # piper + mesh + optional GPU
+python3 build/compare_retopo.py         # retopo comparison: voxel baseline vs QuadriFlow vs AutoRemesher
 ```
+
+`compare_retopo.py` generates a small corpus when the input folder is empty,
+runs every engine to the same face budget, renders shaded/wireframe previews and
+writes `report.json`/`report.md` under `.build-aigametools/retopo-compare/`.
+AutoRemesher is used when `AUTOREMESHER_BIN` (or `--autoremesher`) points to a
+binary; otherwise that engine is skipped.
 
 `build/test_appimage.sh` starts the container from a local image
 (`--image`, default `aigametools:test`), runs the real commands through the

@@ -143,6 +143,15 @@ def scene_max_dimension() -> float:
     return max((max_v - min_v).length, 1e-6)
 
 
+def object_max_dimension(obj: bpy.types.Object) -> float:
+    points = [obj.matrix_world @ Vector(corner) for corner in obj.bound_box]
+    if not points:
+        return 1.0
+    min_v = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
+    max_v = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
+    return max((max_v - min_v).length, 1e-6)
+
+
 def total_faces() -> int:
     return sum(len(obj.data.polygons) for obj in mesh_objects())
 
@@ -232,6 +241,7 @@ def cleanup_mesh(
     remove_degenerate: bool,
     remove_loose: bool,
     recalc_normals: bool,
+    max_hole_sides: int = 0,
 ) -> None:
     activate(obj)
     bpy.ops.object.mode_set(mode="EDIT")
@@ -244,8 +254,9 @@ def cleanup_mesh(
     if remove_loose:
         bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False)
     if fill_holes:
-        bpy.ops.mesh.select_all(action="DESELECT")
-        bpy.ops.mesh.fill_holes(sides=0)
+        # fill_holes only acts on selected boundary edges.
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.fill_holes(sides=max(0, int(max_hole_sides)))
     if remove_interior:
         try:
             bpy.context.tool_settings.mesh_select_mode = (False, False, True)
@@ -261,16 +272,36 @@ def cleanup_mesh(
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def decimate_to_ratio(obj: bpy.types.Object, ratio: float) -> None:
+def decimate_to_ratio(obj: bpy.types.Object, ratio: float, min_faces: int = 8) -> bool:
+    """Decimate the base mesh, keeping the modifier stack (rig) untouched.
+
+    The decimate modifier is inserted at the top of the stack and applied there,
+    so an Armature modifier is never evaluated/baked into the result.
+    Returns True when the object was decimated.
+    """
     ratio = max(0.0001, min(1.0, float(ratio)))
+    faces = len(obj.data.polygons)
+    if faces <= min_faces:
+        return False
     if ratio >= 0.9999:
-        return
+        return False
+    ratio = max(ratio, min_faces / float(faces))
     activate(obj)
     mod = obj.modifiers.new(name="meshtools_decimate", type="DECIMATE")
     mod.decimate_type = "COLLAPSE"
     mod.ratio = ratio
     mod.use_collapse_triangulate = True
-    bpy.ops.object.modifier_apply(modifier=mod.name)
+    try:
+        bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    except RuntimeError as exc:
+        warn(f"decimate skipped on {obj.name}: {exc}")
+        try:
+            obj.modifiers.remove(mod)
+        except Exception:
+            pass
+        return False
+    return True
 
 
 def join_meshes() -> bpy.types.Object | None:
@@ -288,7 +319,7 @@ def join_meshes() -> bpy.types.Object | None:
 
 
 def drop_rig() -> bool:
-    """Detach armatures from meshes (solid mode loses the rig by design)."""
+    """Detach armatures from meshes (retopo/pre-remesh loses the rig by design)."""
     dropped = False
     for obj in mesh_objects():
         for mod in list(obj.modifiers):
@@ -332,10 +363,17 @@ def _bsdf_and_output(nodes):
 
 
 def ensure_normal_material(obj: bpy.types.Object, image: bpy.types.Image):
+    # The material datablock is shared between the source and the LOD copies:
+    # duplicate it so a LOD normal map never leaks into LOD0 or another level.
+    if obj.data.materials:
+        for index, mat in enumerate(obj.data.materials):
+            if mat is not None:
+                obj.data.materials[index] = mat.copy()
     mat = obj.active_material
     if mat is None:
         mat = bpy.data.materials.new(f"{obj.name}_lod")
         obj.data.materials.append(mat)
+    mat.name = f"{obj.name}_lod"
     mat.use_nodes = True
     tree = mat.node_tree
     bsdf, output = _bsdf_and_output(tree.nodes)
@@ -343,7 +381,10 @@ def ensure_normal_material(obj: bpy.types.Object, image: bpy.types.Image):
         bsdf = tree.nodes.new("ShaderNodeBsdfPrincipled")
     if output is None:
         output = tree.nodes.new("ShaderNodeOutputMaterial")
-        tree.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
+    tree.links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
+    for stale in list(tree.nodes):
+        if stale.name in ("meshtools_normal_tex", "meshtools_normal_map"):
+            tree.nodes.remove(stale)
     tex = tree.nodes.new("ShaderNodeTexImage")
     tex.image = image
     tex.name = "meshtools_normal_tex"
@@ -361,7 +402,6 @@ def bake_normal_pair(
     low: bpy.types.Object,
     *,
     resolution: int,
-    max_dim: float,
     image_path: Path,
 ) -> bool:
     pose_state: dict[bpy.types.Object, str] = {}
@@ -384,11 +424,12 @@ def bake_normal_pair(
         image = bpy.data.images.new(f"{low.name}_normal", resolution, resolution, alpha=False)
         ensure_normal_material(low, image)
 
+        pair_dim = max(object_max_dimension(high), object_max_dimension(low), 1e-6)
         bake = scene.render.bake
         bake.use_selected_to_active = True
         bake.use_clear = True
-        bake.cage_extrusion = max_dim * 0.05
-        bake.max_ray_distance = max_dim * 0.10
+        bake.cage_extrusion = pair_dim * 0.05
+        bake.max_ray_distance = pair_dim * 0.10
         bake.margin = 8
         try:
             bake.margin_type = "EXTEND"
@@ -474,6 +515,42 @@ def export_glb(
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1, default=str), encoding="utf-8")
+
+
+def glb_summary(path: Path) -> dict:
+    """Read the JSON chunk of a GLB and summarize what was actually exported."""
+    import struct
+
+    try:
+        data = Path(path).read_bytes()
+    except OSError:
+        return {"valid": False}
+    if len(data) < 20 or data[:4] != b"glTF":
+        return {"valid": False}
+    total = struct.unpack_from("<I", data, 8)[0]
+    offset = 12
+    doc = None
+    while offset + 8 <= min(len(data), total + 8):
+        chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
+        offset += 8
+        chunk = data[offset:offset + chunk_len]
+        offset += chunk_len
+        if chunk_type == 0x4E4F534A:
+            doc = json.loads(chunk.decode("utf-8").rstrip("\x00 "))
+            break
+    if not isinstance(doc, dict):
+        return {"valid": False}
+    materials = doc.get("materials") or []
+    return {
+        "valid": True,
+        "meshes": len(doc.get("meshes") or []),
+        "nodes": len(doc.get("nodes") or []),
+        "materials": len(materials),
+        "images": len(doc.get("images") or []),
+        "animations": len(doc.get("animations") or []),
+        "skins": len(doc.get("skins") or []),
+        "has_normal_texture": any(bool(mat.get("normalTexture")) for mat in materials),
+    }
 
 
 def resolve_output_dir(job: str | None, out_dir: str | None, output: str | None) -> Path:

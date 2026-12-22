@@ -225,22 +225,45 @@
   },
   "mesh.cleanup": {
    "label": "Limpeza de malha",
-   "description": "Limpa o GLB e deixa watertight quando possível com Blender. Preserva rig/UV/animação por padrão.",
+   "description": "Limpa o GLB e fecha buracos quando possível com Blender. Preserva rig/UV/animação.",
    "tagline": "Limpa a malha e tenta deixá-la fechada (watertight).",
-   "fieldLabels": {
-    "0": "Malha (.glb/.obj/.fbx)",
-    "1": "Modo de limpeza",
-    "2": "Faces alvo",
-    "3": "Distância de merge",
-    "4": "Voxel (modo sólido)",
-    "5": "Preencher buracos",
-    "6": "Remover faces internas",
-    "7": "Remover degenerados",
-    "8": "Remover loose",
-    "9": "Recalcular normais",
-    "10": "Aplicar transformações"
-   }
-  },
+  "fieldLabels": {
+   "0": "Malha (.glb/.obj/.fbx)",
+   "1": "Faces alvo",
+   "2": "Distância de merge",
+   "3": "Lados máx. do buraco",
+   "4": "Preencher buracos",
+   "5": "Remover faces internas",
+   "6": "Remover degenerados",
+   "7": "Remover loose",
+   "8": "Recalcular normais",
+   "9": "Aplicar transformações"
+  }
+ },
+ "mesh.retopo": {
+  "label": "Retopologia",
+  "description": "Reconstrói a malha com topologia limpa em quads usando QuadriFlow. Descarta rig/UV/animação.",
+  "tagline": "Reconstrói a topologia em quads limpos.",
+  "fieldLabels": {
+   "0": "Malha (.glb/.obj/.fbx)",
+   "1": "Quads alvo",
+   "2": "Projetar no original",
+   "3": "Pré-remesh",
+   "4": "Iterações de suavização",
+   "5": "Desdobrar UVs",
+   "6": "Preservar arestas vivas",
+   "7": "Preservar bordas",
+   "8": "Tamanho do voxel"
+  }
+ },
+ "mesh.inspect": {
+  "label": "Relatório da malha",
+  "description": "Reporta faces, vértices, watertight, arestas de borda/não-manifold, componentes e contagens de rig.",
+  "tagline": "Inspeciona a qualidade da malha e os dados de rig.",
+  "fieldLabels": {
+   "0": "Malha (.glb/.obj/.fbx)"
+  }
+ },
   "mesh.lod": {
    "description": "Gera níveis LOD em GLB (com normal map opcional) e um lods.json para uso no jogo.",
    "tagline": "Gera níveis LOD e normal maps para modelos 3D.",

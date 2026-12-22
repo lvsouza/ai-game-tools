@@ -7,6 +7,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -83,7 +84,6 @@ def main(argv: list[str] | None = None) -> int:
     mt.reset_scene()
     mt.report_progress(0.05, "importing mesh")
     mt.import_mesh(args.input)
-    max_dim = mt.scene_max_dimension()
 
     out_dir = mt.resolve_output_dir(args.job, args.out_dir, args.output).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -99,12 +99,13 @@ def main(argv: list[str] | None = None) -> int:
             mt.log(f"cleanup before LOD: {obj.name}")
             mt.cleanup_mesh(
                 obj,
-                merge_distance=1e-4,
+                merge_distance=max(mt.object_max_dimension(obj) * 1e-5, 1e-7),
                 fill_holes=True,
                 remove_interior=True,
                 remove_degenerate=True,
                 remove_loose=True,
                 recalc_normals=True,
+                max_hole_sides=64,
             )
 
     high = mt.mesh_objects()
@@ -113,8 +114,12 @@ def main(argv: list[str] | None = None) -> int:
     ratios = level_ratios(args, base_faces)
     total_levels = len(ratios) + 1
 
+    def rel(path: Path) -> str:
+        return os.path.relpath(str(path), str(out_dir))
+
     manifest: dict = {
         "source": str(Path(args.input).resolve()),
+        "base": base,
         "preset": args.preset,
         "method": args.method,
         "levels": [],
@@ -122,11 +127,17 @@ def main(argv: list[str] | None = None) -> int:
         "lods": [],
     }
     manifest["levels"].append(
-        {"index": 0, "file": str(lod0_path), "ratio": 1.0, **base_stats}
+        {
+            "index": 0,
+            "file": rel(lod0_path),
+            "ratio": 1.0,
+            **base_stats,
+        }
     )
 
     mt.export_glb(lod0_path, objects=high, animations=True)
-    manifest["lods"].append(str(lod0_path))
+    manifest["levels"][0]["glb"] = mt.glb_summary(lod0_path)
+    manifest["lods"].append(rel(lod0_path))
     mt.report_progress(1.0 / total_levels, "LOD0")
 
     has_rig = mt.has_rig()
@@ -134,39 +145,54 @@ def main(argv: list[str] | None = None) -> int:
         mt.report_progress(index / total_levels, f"LOD{index}")
         low = duplicate_meshes(high, index)
         mt.log(f"LOD{index}: ratio {ratio:.4f} (~{int(base_faces * ratio)} faces)")
+        decimated = []
         for obj in low:
-            mt.decimate_to_ratio(obj, ratio)
+            if mt.decimate_to_ratio(obj, ratio):
+                decimated.append(obj.name)
+            else:
+                manifest["warnings"].append(f"LOD{index}: {obj.name} not decimated")
 
         normal_map = False
+        normal_maps = []
         if args.bake_normals:
             for src, dst in zip(high, low):
-                image_path = out_dir / f"{base}_lod{index}_normal.png"
-                normal_map = mt.bake_normal_pair(
+                if dst.name not in decimated:
+                    continue
+                image_path = out_dir / f"{base}_lod{index}_{src.name}_normal.png"
+                if mt.bake_normal_pair(
                     src, dst,
                     resolution=args.normal_resolution,
-                    max_dim=max_dim,
                     image_path=image_path,
-                ) or normal_map
+                ):
+                    normal_map = True
+                    normal_maps.append(rel(image_path))
             if not normal_map:
                 manifest["warnings"].append(f"LOD{index}: normal bake skipped")
 
         lod_path = lod0_path.with_name(f"{base}_lod{index}.glb")
         stats = mt.aggregate_stats(low)
         mt.export_glb(lod_path, objects=low, animations=True)
+        summary = mt.glb_summary(lod_path)
+        if normal_map and not summary.get("has_normal_texture"):
+            manifest["warnings"].append(
+                f"LOD{index}: normal map was baked but is missing from the exported GLB"
+            )
         manifest["levels"].append(
             {
                 "index": index,
-                "file": str(lod_path),
+                "file": rel(lod_path),
                 "ratio": ratio,
                 "normal_map": normal_map,
+                "normal_maps": normal_maps,
                 "rig": has_rig,
                 "faces": stats["faces"],
                 "vertices": stats["vertices"],
                 "triangles": stats["triangles"],
                 "watertight": stats["watertight"],
+                "glb": summary,
             }
         )
-        manifest["lods"].append(str(lod_path))
+        manifest["lods"].append(rel(lod_path))
 
         for obj in low:
             bpy.data.objects.remove(obj, do_unlink=True)

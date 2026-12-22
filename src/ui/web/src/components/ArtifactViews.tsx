@@ -195,6 +195,7 @@ export function useArtifactActions(
         "model3d.shape",
         "model3d.texture",
         "mesh.cleanup",
+        "mesh.retopo",
         "mesh.lod",
         "animation.retarget",
         "animation.create",
@@ -202,7 +203,8 @@ export function useArtifactActions(
       ];
       if (sourceToolId && meshSources.includes(sourceToolId)) {
         // Post-processing in the viewport footer, next to Rig/Animate.
-        chain("mesh.cleanup", "mesh", t("Make watertight"), Box, "toCleanup");
+        chain("mesh.cleanup", "mesh", t("Clean mesh"), Box, "toCleanup");
+        chain("mesh.retopo", "mesh", t("Retopologize"), WandSparkles, "toRetopo");
         chain("mesh.lod", "mesh", t("Generate LODs"), WandSparkles, "toLod");
       }
       if (
@@ -210,6 +212,7 @@ export function useArtifactActions(
         sourceToolId === "model3d.shape" ||
         sourceToolId === "model3d.texture" ||
         sourceToolId === "mesh.cleanup" ||
+        sourceToolId === "mesh.retopo" ||
         sourceToolId === "mesh.lod" ||
         sourceToolId === "animation.retarget" ||
         sourceToolId === "animation.create"

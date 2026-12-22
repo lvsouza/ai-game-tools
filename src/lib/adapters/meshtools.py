@@ -12,6 +12,8 @@ SCRIPT_BY_COMMAND = {
     "clean": "cleanup.py",
     "lod": "lod.py",
     "levels": "lod.py",
+    "retopo": "retopo.py",
+    "remesh": "retopo.py",
     "animation": "animation.py",
     "anim": "animation.py",
     "retarget": "animation.py",

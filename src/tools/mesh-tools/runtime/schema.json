@@ -9,8 +9,8 @@
  },
  "commands": {
   "cleanup": {
-   "usage": "meshtools cleanup INPUT.glb [-o OUT.glb] [--mode preserve|solid] [options]",
-   "description": "Merge duplicate vertices, fill holes, remove interior/degenerate/loose geometry, recalc normals and optionally decimate. preserve keeps rig/UV/animation; solid runs a voxel remesh (destructive).",
+   "usage": "meshtools cleanup INPUT.glb [-o OUT.glb] [options]",
+   "description": "Merge duplicate vertices, fill holes, remove interior/degenerate/loose geometry, recalc normals and optionally decimate. Keeps rig/UV/animation. For a closed quad remesh use `retopo`.",
    "options": {
     "input": {
      "type": "file",
@@ -36,7 +36,8 @@
       "preserve",
       "solid"
      ],
-     "default": "preserve"
+     "default": "preserve",
+     "description": "solid is deprecated and fails with a pointer to `retopo`"
     },
     "--target-faces": {
      "type": "integer",
@@ -44,12 +45,13 @@
     },
     "--merge-distance": {
      "type": "number",
-     "default": 0.0001
-    },
-    "--voxel-size": {
-     "type": "number",
      "default": 0.0,
-     "description": "solid mode; 0 = auto"
+     "description": "0 = automatic from the bounding box"
+    },
+    "--max-hole-sides": {
+     "type": "integer",
+     "default": 64,
+     "description": "only fill holes up to this many sides (0 = all)"
     },
     "--fill-holes": {
      "type": "boolean",
@@ -82,6 +84,85 @@
    "outputs": [
     "<name>_clean.glb",
     "<name>_clean.report.json"
+   ]
+  },
+  "retopo": {
+   "usage": "meshtools retopo INPUT.glb [-o OUT.glb] [--target-faces 8000] [options]",
+   "description": "Quad remesh with QuadriFlow (destructive: drops rig/UV/animation), optionally voxel-closing non-manifold input, projecting back to the original surface and unwrapping. Produces a clean, game-ready topology.",
+   "options": {
+    "input": {
+     "type": "file",
+     "required": true,
+     "accept": [
+      ".glb",
+      ".gltf",
+      ".obj",
+      ".fbx"
+     ]
+    },
+    "-o, --output": {
+     "type": "file",
+     "description": "output GLB"
+    },
+    "--job, --out-dir": {
+     "type": "dir"
+    },
+    "--target-faces": {
+     "type": "integer",
+     "default": 8000
+    },
+    "--seed": {
+     "type": "integer",
+     "default": 0
+    },
+    "--pre-remesh": {
+     "type": "enum",
+     "values": [
+      "auto",
+      "always",
+      "never"
+     ],
+     "default": "auto",
+     "description": "voxel remesh before QuadriFlow; auto runs it only when the mesh is not watertight"
+    },
+    "--voxel-size": {
+     "type": "number",
+     "default": 0.0,
+     "description": "0 = automatic from the bounding box"
+    },
+    "--project": {
+     "type": "number",
+     "default": 0.5,
+     "description": "shrinkwrap back to the original surface, 0..1 (0 = off)"
+    },
+    "--project-limit": {
+     "type": "number",
+     "default": 0.05,
+     "description": "max correction as a fraction of the bounding box (0 = no limit)"
+    },
+    "--smooth-iterations": {
+     "type": "integer",
+     "default": 0
+    },
+    "--preserve-sharp": {
+     "type": "boolean",
+     "default": true
+    },
+    "--preserve-boundary": {
+     "type": "boolean",
+     "default": true
+    },
+    "--unwrap": {
+     "type": "boolean",
+     "default": true
+    },
+    "--json": {
+     "type": "boolean"
+    }
+   },
+   "outputs": [
+    "<name>_retopo.glb",
+    "<name>_retopo.report.json"
    ]
   },
   "lod": {
