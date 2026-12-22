@@ -3603,7 +3603,14 @@
     "model3d.shape",
     "model3d.texture",
     "mesh.cleanup",
-    "mesh.lod",
+    "mesh.lod"
+   ]
+  },
+  {
+   "id": "animation",
+   "label": "Animation",
+   "icon": "animation",
+   "tools": [
     "rig.create",
     "rig.manual",
     "animation.create",

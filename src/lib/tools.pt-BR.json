@@ -19,6 +19,9 @@
   },
   "image": {
    "label": "Imagem"
+  },
+  "animation": {
+   "label": "Animação"
   }
  },
  "tools": {

@@ -8,14 +8,15 @@ such as animation, etc.). Every evolution of the interface must follow these sta
 `src/ui/web/src/components/StudioLayout.tsx`:
 
 1. **Topbar** — left (creation panel menu + brand/workspace), **central type
-   switch** (Audio · Image · 3D) in a segmented pill with a sliding
+   switch** (Audio · Image · 3D · Animation) in a segmented pill with a sliding
    indicator, right (queue/history, settings, assets). The type group
    occupies the center column of the header grid.
 2. **ToolRail** — narrow vertical bar that lists **directly all
    ready tools of the active type** (one button per tool, with an exclusive
    icon + name; no categories/flyout/subgroups). Scrolls vertically with a
-   thin scrollbar when needed. `Mesh`, `Rigging` and `Animation` are in the
-   **3D** type. The active tool is highlighted; `Extensions` is at the footer
+   thin scrollbar when needed. `Mesh` is in the **3D** type; `Rigging` and
+   `Animation` are in the **Animation** type. The active tool is highlighted;
+   `Extensions` is at the footer
    when a dependency is missing.
 3. **ConfigPanel** (~320px, collapsible) — header with standardized name,
    description in up to 2 lines and tag/link to the source; configuration of the
@@ -104,7 +105,7 @@ Single source of truth: `useArtifactActions(artifact, sourceToolId)` in
 | Rig GLB | "Animate this model" | `animation.create` → `target` |
 | GLB (Shape/Texture/Rig/Animation) | "Make watertight" | `mesh.cleanup` → `mesh` |
 | GLB (Shape/Texture/Rig/Animation) | "Generate LODs" | `mesh.lod` → `mesh` |
-| Rigged GLB (CLI/Assets) | (history) | `animation.retarget` (server-side, 3D type) |
+| Rigged GLB (CLI/Assets) | (history) | `animation.retarget` (server-side, Animation type) |
 | Animation GLB | "Add more animations" | `animation.create` → `target` |
 | Speech / Sound Effect | "Use as music reference" | `audio.music` → `reference_audio` |
 | Rig GLB / Music WAV | (endpoint — download only) | — |
@@ -147,7 +148,7 @@ replace the rail entry.
 `ui.hidden: true` remains only as an escape for integration aliases without
 their own screen; don't use it to hide catalog tools. The client-side
 **Animation** tab (`animation.create`) and the server-side **Retarget**
-(`animation.retarget`, Blender) are both in the **3D** type.
+(`animation.retarget`, Blender) are both in the **Animation** type.
 
 ## Viewport and canvas system
 
@@ -348,7 +349,7 @@ E.g. a new video tool, or a client-side capability like Animation:
 2. **`tools/<Tool>Tool.tsx`**: component with only the **configuration content**
    (no GenerateBar, no result) + registration in `tools/index.ts`
    (`TOOL_COMPONENTS`).
-3. **Types/ToolRail**: include the tool in `types` (Audio/Image/3D group) and in
+3. **Types/ToolRail**: include the tool in `types` (Audio/Image/3D/Animation group) and in
    `categories` (color metadata); define an exclusive `ui.icon` in
    `ToolRail.tsx` (`ICONS`). Fill `ui.tagline` (up to 2 lines),
    `ui.source` and a short `label` in `tools.json`.

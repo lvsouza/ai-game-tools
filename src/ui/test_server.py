@@ -1024,7 +1024,12 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 404)
 
     def test_spa_deep_routes_serve_index(self) -> None:
-        for route in ("/3d/model3d.shape", "/audio/audio.speak?jobid=old-job", "/image/image.create"):
+        for route in (
+            "/3d/model3d.shape",
+            "/animation/rig.create",
+            "/audio/audio.speak?jobid=old-job",
+            "/image/image.create",
+        ):
             status, body, headers = self.request("GET", route)
             self.assertEqual(status, 200, route)
             self.assertIn(b"aigametools", body.lower())
@@ -1035,7 +1040,7 @@ class UITestCase(unittest.TestCase):
     def test_workspace_types_cover_all_tools_with_unique_icons(self) -> None:
         cfg = self.manager.config
         types = cfg.get("types") or []
-        self.assertEqual([item["id"] for item in types], ["audio", "image", "3d"])
+        self.assertEqual([item["id"] for item in types], ["audio", "image", "3d", "animation"])
         covered = [tool_id for item in types for tool_id in item.get("tools", [])]
         self.assertEqual(len(covered), len(set(covered)), covered)
         self.assertEqual(set(covered), set(cfg.get("tools", {}).keys()))

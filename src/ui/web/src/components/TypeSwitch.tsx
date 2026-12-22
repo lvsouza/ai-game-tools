@@ -3,7 +3,7 @@ import type { CSSProperties } from "react";
 import { useWorkspace } from "../state/store";
 import { iconFor } from "./ToolRail";
 
-/** Central segmented switch between the three workspace content types. */
+/** Central segmented switch between the workspace content types. */
 export function TypeSwitch() {
   const { config, activeType, setToolType, toolReadiness, isToolReady, t } = useWorkspace();
   const types = config?.types || [];
