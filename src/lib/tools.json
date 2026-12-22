@@ -2753,17 +2753,35 @@
      "tooltip": "Input model. Can come from Shape, Texture, Rig or Animation."
     },
   {
+   "name": "objects",
+   "label": "Only objects",
+   "type": "text",
+   "arg": "--objects",
+   "placeholder": "Cow_LOD0,Cow_LOD1",
+   "group": "advanced",
+   "tooltip": "Comma-separated object name globs to process. Empty = every mesh."
+  },
+  {
+   "name": "skip_objects",
+   "label": "Skip objects",
+   "type": "text",
+   "arg": "--skip-objects",
+   "placeholder": "Cow_LOD2,Icosphere",
+   "group": "advanced",
+   "tooltip": "Comma-separated object name globs to leave untouched."
+  },
+  {
    "name": "target_faces",
-     "label": "Target faces",
-     "type": "integer",
-     "arg": "--target-faces",
-     "default": 0,
-     "min": 0,
-     "max": 5000000,
-     "step": 1000,
-     "group": "primary",
-     "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
-    },
+   "label": "Target faces",
+   "type": "integer",
+   "arg": "--target-faces",
+   "default": 0,
+   "min": 0,
+   "max": 5000000,
+   "step": 1000,
+   "group": "primary",
+   "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
+  },
   {
    "name": "merge_distance",
    "label": "Merge distance",
@@ -2915,11 +2933,20 @@
     "group": "primary",
     "tooltip": "Approximate face count of the quad result. QuadriFlow does not hit it exactly."
    },
-   {
-    "name": "project",
-    "label": "Project to original",
-    "type": "number",
-    "arg": "--project",
+  {
+   "name": "object",
+   "label": "Only object",
+   "type": "text",
+   "arg": "--object",
+   "placeholder": "Cow_LOD0",
+   "group": "advanced",
+   "tooltip": "Object name glob to retopologize. Empty = join every mesh."
+  },
+  {
+   "name": "project",
+   "label": "Project to original",
+   "type": "number",
+   "arg": "--project",
     "default": 0.5,
     "min": 0,
     "max": 1,
@@ -2997,6 +3024,17 @@
     "step": 0.001,
     "group": "advanced",
     "tooltip": "Voxel size for the pre-remesh. 0 = automatic from the bounding box."
+   },
+   {
+    "name": "pre_smooth",
+    "label": "Pre-remesh smoothing",
+    "type": "integer",
+    "arg": "--pre-smooth",
+    "default": 10,
+    "min": 0,
+    "max": 100,
+    "group": "advanced",
+    "tooltip": "Smoothing iterations after the voxel pre-remesh. The voxel surface is stair-stepped and QuadriFlow cancels on it without smoothing. 0 = off."
    }
   ],
   "ui": {

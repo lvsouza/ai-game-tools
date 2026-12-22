@@ -34,6 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--job", help="job directory (UI); alias for --out-dir")
     ap.add_argument("--out-dir", help="output directory")
     ap.add_argument("--target-faces", type=int, default=8000, help="target face count (quads)")
+    ap.add_argument("--object", help="only retopologize this object (name glob); default: every mesh")
     ap.add_argument("--seed", type=int, default=0, help="QuadriFlow seed")
     ap.add_argument(
         "--pre-remesh",
@@ -42,6 +43,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="voxel remesh before QuadriFlow: auto = only when the mesh is not watertight",
     )
     ap.add_argument("--voxel-size", type=float, default=0.0, help="voxel size (0 = auto)")
+    ap.add_argument(
+        "--pre-smooth",
+        type=int,
+        default=10,
+        help="smoothing iterations after the voxel pre-remesh (0 = off)",
+    )
     ap.add_argument(
         "--project",
         type=float,
@@ -118,9 +125,20 @@ def quadriflow_child(
     plus the failure reason.
     """
     tmp = Path(tempfile.mkdtemp(prefix="meshtools-retopo-"))
-    src = tmp / "input.glb"
+    src = tmp / "input.ply"
     dst = tmp / "quad.obj"
-    mt.export_glb(src, objects=[joined], animations=False)
+    # PLY without normals/UVs keeps the exact topology (GLB splits vertices on
+    # normal seams, which makes QuadriFlow see a non-manifold mesh).
+    bpy.ops.object.select_all(action="DESELECT")
+    joined.select_set(True)
+    bpy.context.view_layer.objects.active = joined
+    bpy.ops.wm.ply_export(
+        filepath=str(src),
+        export_selected_objects=True,
+        export_uv=False,
+        export_normals=False,
+        export_triangulated_mesh=False,
+    )
     cmd = [
         bpy.app.binary_path,
         "--background",
@@ -173,8 +191,12 @@ def main(argv: list[str] | None = None) -> int:
         mt.drop_rig()
         report["warnings"].append("retopo removed the armature: quad output does not keep skin")
 
-    mt.apply_transforms(mt.mesh_objects())
-    joined = mt.join_meshes()
+    targets = mt.filter_objects(mt.mesh_objects(), args.object)
+    if not targets:
+        raise mt.MeshToolsError(f"object filter matched no mesh: {args.object}")
+    report["objects"] = [obj.name for obj in targets]
+    mt.apply_transforms(targets)
+    joined = mt.join_meshes(targets)
     if joined is None:
         raise mt.MeshToolsError("no mesh to process")
     joined.name = "retopo_mesh"
@@ -212,7 +234,15 @@ def main(argv: list[str] | None = None) -> int:
             remove_loose=True,
             recalc_normals=True,
         )
+        if args.pre_smooth > 0:
+            # Voxel output is stair-stepped; QuadriFlow cancels on it.
+            mt.activate(joined)
+            mod = joined.modifiers.new(name="retopo_pre_smooth", type="SMOOTH")
+            mod.iterations = int(args.pre_smooth)
+            mod.factor = 0.5
+            bpy.ops.object.modifier_apply(modifier=mod.name)
     report["pre_remeshed"] = do_remesh
+    report["pre_smooth"] = args.pre_smooth if do_remesh else 0
 
     # QuadriFlow can run for hours when asked to upsample; retopology is meant
     # to reduce, so never target more faces than the input has.
@@ -268,7 +298,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         mt.activate(joined)
         try:
-            bpy.ops.object.quadriflow_remesh(
+            result = bpy.ops.object.quadriflow_remesh(
                 use_mesh_symmetry=False,
                 use_preserve_sharp=bool(args.preserve_sharp),
                 use_preserve_boundary=bool(args.preserve_boundary),
@@ -278,6 +308,8 @@ def main(argv: list[str] | None = None) -> int:
                 target_faces=target,
                 seed=args.seed,
             )
+            if "FINISHED" not in result:
+                raise mt.MeshToolsError(f"QuadriFlow did not finish: {sorted(result)}")
         except RuntimeError as exc:
             raise mt.MeshToolsError(
                 f"QuadriFlow failed: {exc}. Try --pre-remesh always or a lower --target-faces."

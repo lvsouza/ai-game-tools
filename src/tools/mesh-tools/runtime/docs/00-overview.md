@@ -20,7 +20,8 @@ meshtools inspect model.glb --json
 geometry, recalculates normals and optionally decimates. **It keeps UVs,
 materials, rig, weights and animations.** `--merge-distance 0` derives the
 threshold from the bounding box; `--max-hole-sides` leaves large open
-boundaries untouched.
+boundaries untouched; `--objects`/`--skip-objects` restrict which meshes are
+processed (the file is exported whole).
 
 The report (`*.report.json`) includes `watertight`, `boundary_edges`,
 `non_manifold_edges`, components and bone/animation counts before and after.
@@ -34,7 +35,15 @@ GLB. It is destructive by design: **rig, UVs and animations are dropped**, and
 a fresh UV map is created at the end (`--no-unwrap` to skip).
 
 - Non-watertight input is voxel-closed first (`--pre-remesh auto`, the default),
-  which is what keeps QuadriFlow from failing on ragged meshes.
+  which is what keeps QuadriFlow from failing on ragged meshes. The voxel
+  surface is smoothed (`--pre-smooth`, default 10) because QuadriFlow cancels
+  on stair-stepped geometry.
+- QuadriFlow runs in a child Blender with `--quadriflow-timeout` (default 300s);
+  on timeout it retries without sharp preservation and only then fails.
+  `--target-faces` is capped to the input face count (QuadriFlow can run for
+  hours when asked to upsample).
+- `--object` restricts the operation to one mesh (name glob); without it every
+  mesh in the file is joined.
 - `--project 0..1` shrinkwraps the quads back to the original surface;
   `--project-limit` avoids pulling vertices across big holes.
 - The report (`*.report.json`) has quad ratio, watertight status, components,

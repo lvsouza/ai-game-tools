@@ -87,6 +87,33 @@ def mesh_objects() -> list[bpy.types.Object]:
     return [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 
 
+def filter_objects(
+    objects: list[bpy.types.Object],
+    include: str | None = None,
+    exclude: str | None = None,
+) -> list[bpy.types.Object]:
+    """Keep objects matching the comma-separated name globs."""
+    import fnmatch
+
+    def matches(name: str, patterns: str | None) -> bool:
+        if not patterns:
+            return False
+        return any(
+            fnmatch.fnmatch(name, pattern.strip())
+            for pattern in patterns.split(",")
+            if pattern.strip()
+        )
+
+    selected = []
+    for obj in objects:
+        if include and not matches(obj.name, include):
+            continue
+        if exclude and matches(obj.name, exclude):
+            continue
+        selected.append(obj)
+    return selected
+
+
 def armatures() -> list[bpy.types.Object]:
     return [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
 
@@ -304,8 +331,8 @@ def decimate_to_ratio(obj: bpy.types.Object, ratio: float, min_faces: int = 8) -
     return True
 
 
-def join_meshes() -> bpy.types.Object | None:
-    objects = mesh_objects()
+def join_meshes(objects: list[bpy.types.Object] | None = None) -> bpy.types.Object | None:
+    objects = list(objects) if objects is not None else mesh_objects()
     if not objects:
         return None
     if len(objects) == 1:

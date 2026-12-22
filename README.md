@@ -188,6 +188,7 @@ python3 src/ui/test_server.py        # server/API unit tests
 ./build/test_appimage.sh --deps-only   # install the CPU runtimes used by the tests
 ./build/test_appimage.sh               # piper + mesh + optional GPU
 python3 build/compare_retopo.py         # retopo comparison: voxel baseline vs QuadriFlow vs AutoRemesher
+python3 build/validate_cow.py           # cow.glb end-to-end production validation (needs local runtimes)
 ```
 
 `compare_retopo.py` generates a small corpus when the input folder is empty,

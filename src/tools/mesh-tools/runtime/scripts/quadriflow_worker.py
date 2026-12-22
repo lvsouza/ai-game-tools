@@ -32,7 +32,10 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv if argv is not None else mt.script_args())
 
     mt.reset_scene()
-    mt.import_mesh(args.input)
+    if Path(args.input).suffix.lower() == ".ply":
+        bpy.ops.wm.ply_import(filepath=args.input)
+    else:
+        mt.import_mesh(args.input)
     obj = mt.join_meshes()
     if obj is None:
         raise mt.MeshToolsError("no mesh to remesh")
@@ -44,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     bpy.ops.mesh.remove_doubles(threshold=max(mt.object_max_dimension(obj) * 1e-6, 1e-7))
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.quadriflow_remesh(
+    result = bpy.ops.object.quadriflow_remesh(
         use_mesh_symmetry=False,
         use_preserve_sharp=bool(args.preserve_sharp),
         use_preserve_boundary=bool(args.preserve_boundary),
@@ -54,6 +57,8 @@ def main(argv: list[str] | None = None) -> int:
         target_faces=max(4, int(args.target_faces)),
         seed=args.seed,
     )
+    if "FINISHED" not in result:
+        raise mt.MeshToolsError(f"QuadriFlow did not finish: {sorted(result)}")
     out = Path(args.output)
     if out.suffix.lower() == ".obj":
         # GLB only stores triangles; OBJ keeps the quad topology intact.

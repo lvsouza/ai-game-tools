@@ -39,6 +39,10 @@
      "default": "preserve",
      "description": "solid is deprecated and fails with a pointer to `retopo`"
     },
+    "--objects, --skip-objects": {
+     "type": "string",
+     "description": "comma-separated object name globs to include/skip"
+    },
     "--target-faces": {
      "type": "integer",
      "default": 0
@@ -111,6 +115,10 @@
      "type": "integer",
      "default": 8000
     },
+    "--object": {
+     "type": "string",
+     "description": "object name glob to retopologize (default: join every mesh)"
+    },
     "--seed": {
      "type": "integer",
      "default": 0
@@ -129,6 +137,16 @@
      "type": "number",
      "default": 0.0,
      "description": "0 = automatic from the bounding box"
+    },
+    "--pre-smooth": {
+     "type": "integer",
+     "default": 10,
+     "description": "smoothing iterations after the voxel pre-remesh (0 = off)"
+    },
+    "--quadriflow-timeout": {
+     "type": "integer",
+     "default": 300,
+     "description": "kill QuadriFlow after N seconds and retry without sharp preservation (0 = no timeout)"
     },
     "--project": {
      "type": "number",

@@ -25,6 +25,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="preserve = keeps rig/UV/animation (solid was replaced by `meshtools retopo`)")
     ap.add_argument("--target-faces", type=int, default=0,
                     help="decimate to this total face count (0 = no decimation)")
+    ap.add_argument("--objects", help="only process these objects (comma-separated name globs)")
+    ap.add_argument("--skip-objects", help="skip these objects (comma-separated name globs)")
     ap.add_argument("--merge-distance", type=float, default=0.0,
                     help="merge vertices closer than this (0 = automatic from the bounding box)")
     ap.add_argument("--max-hole-sides", type=int, default=64,
@@ -66,7 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     rig_before = mt.has_rig()
     report["rig_before"] = rig_before
 
-    meshes = mt.mesh_objects()
+    meshes = mt.filter_objects(mt.mesh_objects(), args.objects, args.skip_objects)
+    if not meshes:
+        raise mt.MeshToolsError("object filter matched no mesh")
+    report["objects"] = [obj.name for obj in meshes]
     apply_transforms = bool(args.apply_transforms) and not rig_before
     if apply_transforms:
         mt.apply_transforms(meshes)
@@ -92,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         ratio = args.target_faces / float(faces_now)
         report["decimate_ratio"] = ratio
         mt.log(f"decimating {faces_now} -> {args.target_faces} faces (ratio {ratio:.4f})")
-        done = [mt.decimate_to_ratio(obj, ratio) for obj in mt.mesh_objects()]
+        done = [mt.decimate_to_ratio(obj, ratio) for obj in meshes]
         if not any(done):
             report["warnings"].append("decimation skipped: nothing left to reduce")
     elif args.target_faces and args.target_faces > 0:
