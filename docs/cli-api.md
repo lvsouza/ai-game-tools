@@ -87,6 +87,13 @@ Job snapshot: `id`, `tool`, `title`, `status`, `queue_position`, `error`,
 
 Statuses: `queued`, `running`, `done`, `error`, `canceled`, `interrupted`.
 
+`progress` (when the engine reports it) is an object with `percent` (0-100,
+`null` while indeterminate), `indeterminate`, `phase`, `phase_index`,
+`phase_total`, `step`/`steps`, `rate`, `eta` (seconds; `eta_source` is
+`engine` when the tool provided it, `estimate` otherwise) and `updated`.
+Log entries produced by progress bars carry `"progress": true` so clients can
+hide them from the log panel while keeping them in `stdout.log`/`stderr.log`.
+
 ### `GET /api/jobs/{id}/stream?since=N`
 
 Newline-delimited JSON stream that ends when the job reaches a terminal state:

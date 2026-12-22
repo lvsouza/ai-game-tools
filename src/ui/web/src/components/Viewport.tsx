@@ -108,6 +108,7 @@ export function Viewport() {
             status={job.status === "queued" ? "queued" : "running"}
             inputs={loadingInputs}
             started={job.started}
+            progress={job.progress}
           />
           <p className="canvas-loading-note">
             {t("job {id} — you can use other tools meanwhile", { id: job.id })}
@@ -192,7 +193,10 @@ function JobStatusPanel({
   message: string;
 }) {
   const { t } = useWorkspace();
-  const logLines = job.log.slice(-12).map((entry) => entry.text);
+  const logLines = job.log
+    .filter((entry) => !entry.progress)
+    .slice(-12)
+    .map((entry) => entry.text);
 
   return (
     <div className="viewport-error">

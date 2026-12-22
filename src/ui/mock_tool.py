@@ -107,6 +107,39 @@ def variant_gap(values: dict, default: float) -> float:
         return max(0.0, default)
 
 
+def emit_progress(kind: str, values: dict) -> None:
+    """Emit engine-like progress lines so the server parser can be tested."""
+    if not kind:
+        return
+    steps = int(values.get("mock_progress_steps") or 4)
+    steps = max(2, min(steps, 20))
+    gap = variant_gap(values, 0.02)
+    if kind == "tqdm":
+        for index in range(1, steps + 1):
+            percent = int(index * 100 / steps)
+            remaining = steps - index
+            warn(
+                f"{percent:3d}%|{'#' * index:<{steps}}| {index}/{steps} "
+                f"[00:0{index}<00:0{remaining}, 1.00s/it]"
+            )
+            time.sleep(gap)
+    elif kind == "sdcpp":
+        for index in range(1, steps + 1):
+            remaining = steps - index
+            sys.stdout.write(
+                f"\r  |{'=' * index}>{' ' * (steps - index)}| {index}/{steps} "
+                f"- 1.00s/it - ETA 00:0{remaining}"
+            )
+            sys.stdout.flush()
+            time.sleep(gap)
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+    elif kind == "marker":
+        for index in range(1, steps + 1):
+            warn(f"[progress] {index / steps:.3f} mock stage {index}")
+            time.sleep(gap)
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 3:
         warn("uso: mock_tool.py TOOL JOB_DIR")
@@ -127,6 +160,8 @@ def main(argv: list[str]) -> int:
     if prompt:
         log(f"mock: input={prompt[:120]}")
     time.sleep(max(0.0, delay))
+
+    emit_progress(str(values.get("mock_progress") or ""), values)
 
     if "fail" in prompt.lower() or values.get("mock_fail"):
         warn("mock: falha solicitada pelo teste")

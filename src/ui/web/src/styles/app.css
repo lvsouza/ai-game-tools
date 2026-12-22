@@ -4167,6 +4167,79 @@ img {
   font-size: 10.5px;
   overflow-wrap: anywhere;
 }
+.job-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.job-progress.compact {
+  gap: 2px;
+  margin-top: 3px;
+}
+.job-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.job-progress-phase {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.job-progress-pct {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.job-progress-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.job-progress.compact .job-progress-bar {
+  height: 3px;
+}
+.job-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent-grad);
+  transition: width var(--t-fast) var(--ease);
+}
+.job-progress.indeterminate .job-progress-bar span {
+  animation: job-progress-slide 1.5s ease-in-out infinite;
+}
+@keyframes job-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+.job-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.job-progress.compact .job-progress-meta {
+  display: none;
+}
+.details-progress {
+  margin: 2px 0 6px;
+}
+.asset-loading-copy .job-progress {
+  width: min(320px, 100%);
+  margin-top: 6px;
+}
 .dep-progress-actions { display: flex; justify-content: flex-end; }
 .dep-logs summary {
   cursor: pointer;

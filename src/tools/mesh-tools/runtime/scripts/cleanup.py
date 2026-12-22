@@ -42,6 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     mt.reset_scene()
+    mt.report_progress(0.05, "importing mesh")
     mt.import_mesh(args.input)
     max_dim = mt.scene_max_dimension()
 
@@ -69,10 +70,12 @@ def main(argv: list[str] | None = None) -> int:
         voxel = args.voxel_size if args.voxel_size > 0 else max_dim / 256.0
         report["voxel_size"] = voxel
         mt.log(f"voxel remesh (size {voxel:.5f})")
+        mt.report_progress(0.2, "voxel remesh")
         mt.voxel_remesh(joined, voxel)
         meshes = mt.mesh_objects()
 
-    for obj in meshes:
+    for index, obj in enumerate(meshes, start=1):
+        mt.report_progress(0.25 + 0.45 * index / max(1, len(meshes)), f"cleaning {obj.name}")
         mt.log(f"cleaning {obj.name} ({len(obj.data.polygons)} faces)")
         mt.cleanup_mesh(
             obj,
@@ -105,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     output = output.resolve()
     report_path = output.with_suffix(".report.json")
 
+    mt.report_progress(0.9, "exporting")
     mt.export_glb(output, objects=mt.mesh_objects(), animations=True)
 
     report["output"] = str(output)
@@ -118,6 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     mt.write_json(report_path, report)
+    mt.report_progress(1.0, "done")
 
     if args.json:
         import json

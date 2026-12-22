@@ -58,6 +58,9 @@ const BASE: Record<string, string> = {
   "Bind/skinning failed: {error}": "Falha no bind/skinning: {error}",
   "Failed to play clip: {error}": "Falha ao reproduzir clipe: {error}",
   "Layout without a preset.": "Layout sem preset.",
+  // Job progress
+  "Step {step}/{total}": "Passo {step}/{total}",
+  "ETA {time}": "Restante {time}",
 };
 
 export const PT_BR: Record<string, string> = {

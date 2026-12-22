@@ -253,6 +253,100 @@ class UITestCase(unittest.TestCase):
         done = events[-1]
         self.assertEqual(done["status"], "done", done)
         self.assertTrue(done["artifacts"], done)
+        self.assertEqual(done["progress"]["percent"], 100.0, done)
+
+    def test_progress_parsers(self) -> None:
+        tqdm = server.parse_line(" 12%|█▎        | 1/8 [00:02<00:17,  2.54s/it]")
+        self.assertIsNotNone(tqdm)
+        assert tqdm is not None
+        self.assertAlmostEqual(tqdm.percent or 0, 12.5)
+        self.assertEqual((tqdm.step, tqdm.steps), (1, 8))
+        self.assertEqual(tqdm.rate, "2.54s/it")
+        self.assertAlmostEqual(tqdm.eta or 0, 17.0)
+
+        sdcpp = server.parse_line("\x1b[K  |====>     | 2/4 - 1.23s/it - ETA 00:03")
+        self.assertIsNotNone(sdcpp)
+        assert sdcpp is not None
+        self.assertAlmostEqual(sdcpp.percent or 0, 50.0)
+        self.assertEqual((sdcpp.step, sdcpp.steps), (2, 4))
+        self.assertAlmostEqual(sdcpp.eta or 0, 3.0)
+
+        marker = server.parse_line("[progress] 0.350 Sampling the shape")
+        self.assertIsNotNone(marker)
+        assert marker is not None
+        self.assertAlmostEqual(marker.percent or 0, 35.0)
+        self.assertEqual(marker.label, "Sampling the shape")
+
+        self.assertIsNone(server.parse_line("plain log line"))
+        self.assertIsNone(
+            server.parse_line(
+                "Loading checkpoint shards:  50%|█████     | 1/2 [00:00<00:00,  3.26it/s]"
+            )
+        )
+        self.assertEqual(
+            server.parse_phase(
+                "audio.music",
+                "2026-01-01 | INFO | acestep... - [service_generate] DiT diffusion via PyTorch (cpu)...",
+            ),
+            "Diffusion",
+        )
+        self.assertIsNone(server.parse_phase("audio.speak", "nothing here"))
+
+    def test_progress_aggregation_across_phases(self) -> None:
+        job: dict[str, Any] = {
+            "tool": "model3d.shape",
+            "phases": [
+                {"label": "model3d.shape · background", "weight": 1.0},
+                {"label": "model3d.shape · shape", "weight": 1.0},
+            ],
+            "command_index": 1,
+            "started_ts": time.time() - 10,
+            "phase_started": time.time() - 5,
+            "progress": None,
+        }
+        self.manager._apply_progress(
+            job, server.ProgressUpdate(percent=50.0, step=1, steps=2, eta=4.0)
+        )
+        progress = job["progress"]
+        self.assertEqual(progress["percent"], 75.0)
+        self.assertEqual(progress["phase_index"], 2)
+        self.assertEqual(progress["phase_total"], 2)
+        self.assertEqual(progress["eta_source"], "engine")
+        self.assertGreaterEqual(progress["eta"], 4)
+
+        # A phase label alone must not reset the percentage.
+        self.manager._apply_progress(job, server.ProgressUpdate(label="Decoding audio"))
+        self.assertEqual(job["progress"]["percent"], 75.0)
+        self.assertEqual(job["progress"]["phase"], "Decoding audio")
+
+    def test_job_progress_from_tqdm_stream(self) -> None:
+        job_id = self.submit(
+            "audio.effect",
+            {"prompt": "rain", "mock_sleep": 0.05, "mock_progress": "tqdm"},
+        )
+        job = self.wait_status(job_id, {"done"})
+        progress = job.get("progress") or {}
+        self.assertEqual(progress.get("percent"), 100.0, progress)
+        self.assertEqual(progress.get("steps"), 4, progress)
+        self.assertEqual(progress.get("step"), 4, progress)
+        flagged = [entry for entry in job["log"] if entry.get("progress")]
+        self.assertGreaterEqual(len(flagged), 4, flagged)
+
+    def test_job_progress_splits_carriage_returns(self) -> None:
+        job_id = self.submit(
+            "image.create",
+            {"prompt": "progress", "mock_sleep": 0.05, "mock_progress": "sdcpp"},
+        )
+        job = self.wait_status(job_id, {"done"})
+        flagged = [entry for entry in job["log"] if entry.get("progress")]
+        texts = [entry["text"] for entry in flagged]
+        self.assertGreaterEqual(len(texts), 4, texts)
+        self.assertTrue(any("1/4" in text for text in texts), texts)
+        self.assertTrue(any("4/4" in text for text in texts), texts)
+        self.assertTrue(
+            os.path.isfile(self.manager.progress_estimates_path),
+            self.manager.progress_estimates_path,
+        )
 
     def test_dependencies_status(self) -> None:
         status, data = self.request_json("GET", "/api/dependencies")

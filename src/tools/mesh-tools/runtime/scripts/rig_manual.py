@@ -683,6 +683,7 @@ def create_command(args) -> int:
     else:
         scale_arg = "auto"
     mt.reset_scene()
+    mt.report_progress(0.1, "importing mesh")
     mt.import_mesh(args.model)
     meshes = mt.mesh_objects()
     mt.activate(meshes[0])
@@ -842,11 +843,13 @@ def create_command(args) -> int:
         )
     if args.auto_weights is False:
         log("--no-auto-weights: using only the layout overrides")
+    mt.report_progress(0.7, "assigning skin weights")
     assign_skin(armature, weights_by_mesh)
 
     clip_spec = args.clips
     if clip_spec is None and args.clips_all:
         clip_spec = "all"
+    mt.report_progress(0.8, "importing clips")
     actions = import_clips(armature, preset_id, clip_spec, args.catalog_dir, layout)
 
     out_dir = Path(args.out_dir) if args.out_dir else None
@@ -858,7 +861,9 @@ def create_command(args) -> int:
         output = out_dir / "rig-manual.glb"
     else:
         output = Path(args.model).with_name(Path(args.model).stem + "-rigged.glb")
+    mt.report_progress(0.9, "exporting")
     export_rig(output, armature, actions)
+    mt.report_progress(1.0, "done")
     report = {
         "output": str(output.resolve()),
         "preset": preset_id,

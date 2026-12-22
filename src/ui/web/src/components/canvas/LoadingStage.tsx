@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useWorkspace } from "../../state/store";
 import { LazyModel3DViewer } from "../Model3DViewerLazy";
 import { ElapsedTime } from "../ElapsedTime";
+import { JobProgressBar } from "../JobProgressBar";
+import type { JobProgress } from "../../types";
 
 export type LoadingPresetId =
   | "audio-speak"
@@ -67,6 +69,7 @@ interface AssetLoadingStageProps {
   inputs?: LoadingInputs;
   compact?: boolean;
   started?: string | number | null;
+  progress?: JobProgress | null;
 }
 
 const WAVE_HEIGHTS = Array.from({ length: 44 }, (_, index) => {
@@ -150,6 +153,7 @@ export function AssetLoadingStage({
   inputs,
   compact,
   started,
+  progress,
 }: AssetLoadingStageProps) {
   const { t } = useWorkspace();
   const preset = loadingPresetFor(toolId);
@@ -330,6 +334,7 @@ export function AssetLoadingStage({
           {queued ? t("In queue") : t("Generating")} · {label || "Preview"}
         </span>
         <strong>{statusText}</strong>
+        {!queued && progress && <JobProgressBar progress={progress} />}
         {!queued && started && <ElapsedTime started={started} className="asset-loading-time" />}
       </div>
     </div>

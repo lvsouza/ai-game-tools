@@ -33,6 +33,15 @@ def log(message: str) -> None:
     print(f"[meshtools] {message}", flush=True)
 
 
+def report_progress(value: float, text: str = "") -> None:
+    """Machine-readable progress line consumed by the aigametools server."""
+    try:
+        fraction = max(0.0, min(1.0, float(value)))
+    except (TypeError, ValueError):
+        return
+    print(f"[progress] {fraction:.3f} {text}".rstrip(), file=sys.stderr, flush=True)
+
+
 def warn(message: str) -> None:
     print(f"[meshtools] WARNING: {message}", file=sys.stderr, flush=True)
 

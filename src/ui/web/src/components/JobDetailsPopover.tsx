@@ -3,6 +3,7 @@ import { api, elapsedSeconds, formatDateTime, formatSize } from "../api/client";
 import { assetName, pickArtifact, jobTitle, isInternalArtifact } from "../tools/shared";
 import { useWorkspace, useTool } from "../state/store";
 import { JobStatusBadge } from "./JobStatusBadge";
+import { JobProgressBar } from "./JobProgressBar";
 import { useArtifactActions } from "./ArtifactViews";
 import { ArtifactThumb } from "./AssetThumb";
 import { ElapsedTime } from "./ElapsedTime";
@@ -176,6 +177,11 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
         />
       )}
       {job.error && <div className="error-banner"><span>{job.error}</span></div>}
+      {job.progress && !isTerminalStatus(job.status) && (
+        <div className="details-progress">
+          <JobProgressBar progress={job.progress} />
+        </div>
+      )}
 
       <div className="details-rows">
         {artifact?.title && <DetailRow label={t("Asset name")} value={artifact.title} />}

@@ -8,6 +8,7 @@ tools (and therefore no two models) run at the same time.
 from __future__ import annotations
 
 import argparse
+import codecs
 import contextlib
 from dataclasses import dataclass
 import fcntl
@@ -42,6 +43,7 @@ if _LIB_DIR not in sys.path:
 
 from adapters import AdapterContext, ToolCommand, native_adapter_for  # noqa: E402
 from adapters.base import field_args  # noqa: E402
+from progress import ProgressUpdate, parse_line, parse_phase, strip_ansi  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
 
 API_VERSION = 1
@@ -67,6 +69,7 @@ class BuiltCommands:
     commands: list[ToolCommand]
     output: str
     exec_tools: list[str]
+    labels: list[str]
 
     def __iter__(self):
         # Compatibility with the old (commands, output, exec_tools) tuple.
@@ -615,6 +618,10 @@ class JobManager:
         for directory in (self.jobs_dir, self.cache_dir, self.presets_dir):
             os.makedirs(directory, exist_ok=True)
         self.ui_state = self._load_ui_state()
+        self.progress_estimates_path = os.path.join(
+            self.cache_dir, "progress-estimates.json"
+        )
+        self.progress_estimates: dict[str, list[float]] = self._load_progress_estimates()
 
         self.lock = threading.RLock()
         self.condition = threading.Condition(self.lock)
@@ -810,6 +817,11 @@ class JobManager:
         meta.setdefault("cancel_requested", False)
         meta.setdefault("command", [])
         meta.setdefault("origin", "ui")
+        meta.setdefault("phases", [])
+        meta.setdefault("command_index", 0)
+        meta.setdefault("phase_started", None)
+        meta.setdefault("progress", None)
+        meta.setdefault("started_ts", None)
         job_dir = str(meta.get("job_dir") or "")
         if not job_dir or not os.path.isabs(job_dir):
             job_dir = os.path.dirname(meta_path)
@@ -977,6 +989,172 @@ class JobManager:
                 position += 1
         return position
 
+    # ------------------------------------------------------------- progress
+    def _load_progress_estimates(self) -> dict[str, list[float]]:
+        try:
+            with open(self.progress_estimates_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except Exception:
+            return {}
+        phases = data.get("phases") if isinstance(data, dict) else None
+        if not isinstance(phases, dict):
+            return {}
+        estimates: dict[str, list[float]] = {}
+        for key, samples in phases.items():
+            if not isinstance(samples, list):
+                continue
+            values = [
+                float(value)
+                for value in samples
+                if isinstance(value, (int, float)) and value > 0
+            ]
+            if values:
+                estimates[str(key)] = values[-10:]
+        return estimates
+
+    def _save_progress_estimates(self) -> None:
+        try:
+            os.makedirs(os.path.dirname(self.progress_estimates_path), exist_ok=True)
+            tmp = self.progress_estimates_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump({"version": 1, "phases": self.progress_estimates}, handle)
+            os.replace(tmp, self.progress_estimates_path)
+        except OSError:
+            pass
+
+    def _record_phase_duration(self, tool: str, label: str, seconds: float) -> None:
+        if not label or seconds <= 0:
+            return
+        samples = self.progress_estimates.setdefault(f"{tool}|{label}", [])
+        samples.append(round(float(seconds), 2))
+        del samples[:-10]
+        self._save_progress_estimates()
+
+    def _phase_estimate(self, tool: str, label: str) -> float | None:
+        samples = self.progress_estimates.get(f"{tool}|{label}") or []
+        if not samples:
+            return None
+        return sum(samples) / len(samples)
+
+    def _estimate_eta(
+        self,
+        job: dict[str, Any],
+        index: int,
+        weights: list[float],
+        total: float,
+        done: float,
+        fraction: float,
+        overall: float,
+        engine_eta: float | None,
+        elapsed: float,
+    ) -> int | None:
+        tool = str(job.get("tool") or "")
+        phases = job.get("phases") or []
+        remaining = max(0.0, total - (done + fraction * weights[index]))
+        tail = 0.0
+        for phase in phases[index + 1:]:
+            tail += self._phase_estimate(tool, str(phase.get("label") or "")) or 0.0
+        if engine_eta is not None:
+            phase_elapsed = time.time() - float(job.get("phase_started") or time.time())
+            per_weight = (
+                phase_elapsed / (fraction * weights[index])
+                if fraction > 0 and phase_elapsed > 0
+                else None
+            )
+            if per_weight is not None:
+                tail = remaining * per_weight
+            return max(0, int(round(engine_eta + tail)))
+        if overall >= 3.0 and elapsed >= 5.0:
+            return max(0, int(round(elapsed * (100.0 - overall) / overall)))
+        if fraction > 0 and remaining > 0 and elapsed > 0:
+            covered = done + fraction * weights[index]
+            if covered > 0:
+                tail = max(tail, elapsed * remaining / covered)
+        return int(round(tail)) if tail > 0 else None
+
+    def _apply_progress(self, job: dict[str, Any], update: ProgressUpdate) -> None:
+        with self.lock:
+            phases = job.get("phases") or []
+            weights = [max(0.0001, float(p.get("weight") or 1.0)) for p in phases] or [1.0]
+            total = sum(weights)
+            index = int(job.get("command_index") or 0)
+            index = max(0, min(index, len(weights) - 1))
+            done = sum(weights[:index])
+            progress = job.get("progress")
+            if not isinstance(progress, dict):
+                progress = {}
+            label_only = update.percent is None and update.step is None
+            if label_only:
+                overall = float(progress.get("percent") or 0.0)
+                fraction = 0.0
+            else:
+                fraction = (
+                    max(0.0, min(1.0, update.percent / 100.0))
+                    if update.percent is not None
+                    else 0.0
+                )
+                overall = (done + fraction * weights[index]) / total * 100.0
+                progress["percent"] = round(overall, 1)
+                progress["indeterminate"] = update.percent is None
+            if update.label:
+                progress["phase"] = update.label
+            elif not progress.get("phase") and index < len(phases):
+                progress["phase"] = str(phases[index].get("label") or "")
+            progress["phase_index"] = index + 1
+            progress["phase_total"] = len(weights)
+            if update.step is not None:
+                progress["step"] = update.step
+            if update.steps is not None:
+                progress["steps"] = update.steps
+            if update.rate is not None:
+                progress["rate"] = update.rate
+            if not label_only:
+                now = time.time()
+                started_ts = float(job.get("started_ts") or now)
+                eta = self._estimate_eta(
+                    job, index, weights, total, done, fraction, overall,
+                    update.eta, now - started_ts,
+                )
+                progress["eta"] = eta
+                progress["eta_source"] = (
+                    "engine" if update.eta is not None
+                    else ("estimate" if eta is not None else None)
+                )
+            progress["updated"] = now_iso()
+            job["progress"] = progress
+            self.condition.notify_all()
+
+    def _complete_phase(self, job: dict[str, Any], index: int) -> None:
+        with self.lock:
+            phases = job.get("phases") or []
+            started = float(job.get("phase_started") or 0)
+            if index < len(phases) and started:
+                self._record_phase_duration(
+                    str(job.get("tool") or ""),
+                    str(phases[index].get("label") or ""),
+                    time.time() - started,
+                )
+            job["command_index"] = index + 1
+            job["phase_started"] = time.time()
+            self.condition.notify_all()
+
+    def _finish_progress(self, job: dict[str, Any], status: str) -> None:
+        with self.lock:
+            progress = job.get("progress")
+            if not isinstance(progress, dict):
+                if status != "done":
+                    return
+                progress = {}
+            if status == "done":
+                progress["percent"] = 100.0
+                progress["eta"] = 0
+                progress["indeterminate"] = False
+            else:
+                progress["eta"] = None
+            progress["updated"] = now_iso()
+            job["progress"] = progress
+            self.condition.notify_all()
+
     def snapshot(self, job_id: str, since: int = 0) -> dict[str, Any] | None:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -999,6 +1177,7 @@ class JobManager:
                 "started": job.get("started"),
                 "finished": job.get("finished"),
                 "queue_position": self._queue_position(job_id),
+                "progress": job.get("progress"),
                 "returncode": job.get("returncode"),
                 "error": job.get("error"),
                 "values": job.get("values", {}),
@@ -1029,6 +1208,7 @@ class JobManager:
             "updated": job.get("updated"),
             "started": job.get("started"),
             "queue_position": self._queue_position(job["id"]),
+            "progress": job.get("progress"),
             "workspace": job.get("workspace"),
             "outputs_dir": job.get("outputs_dir"),
             "values": job.get("values", {}),
@@ -1381,6 +1561,7 @@ class JobManager:
             output=output_path,
         )
         commands: list[ToolCommand] = []
+        labels: list[str] = []
         exec_tools: list[str] = []
         output_handled = False
         for step in steps:
@@ -1414,13 +1595,17 @@ class JobManager:
             exec_tools.append(exec_tool)
 
             adapter = None if self.mock else native_adapter_for(exec_tool)
+            base_label = " ".join(str(part) for part in (step.get("command") or [])) or exec_tool
             if adapter is not None:
                 step_args = field_args(
                     tool_cfg, values, {field["name"] for field in selected}
                 )
-                commands.extend(
-                    adapter.commands_for_step(ctx, exec_spec, step, step_args)
-                )
+                produced = adapter.commands_for_step(ctx, exec_spec, step, step_args)
+                for offset, command in enumerate(produced):
+                    commands.append(command)
+                    labels.append(
+                        self._phase_label(base_label, command.argv, offset, len(produced))
+                    )
                 output_handled = output_handled or bool(
                     getattr(adapter, "handles_output", False)
                 )
@@ -1473,6 +1658,7 @@ class JobManager:
                     cmd.append(str(step_output.get("arg") or "-o"))
                     cmd.append(step_path)
             commands.append(ToolCommand(cmd))
+            labels.append(base_label)
 
         if advanced and advanced.strip() and commands:
             commands[-1].argv.extend(shlex.split(advanced))
@@ -1483,7 +1669,27 @@ class JobManager:
                 commands[-1].argv.append(output_path)
             else:
                 commands[-1].argv.extend([str(output_cfg.get("arg") or "-o"), output_path])
-        return BuiltCommands(commands, output_path, exec_tools)
+        return BuiltCommands(commands, output_path, exec_tools, labels)
+
+    @staticmethod
+    def _phase_label(base: str, argv: list[str], offset: int, count: int) -> str:
+        """Human label for one command of a pipeline step."""
+        if count <= 1:
+            return base
+        action = ""
+        for token in ("background", "shape", "texture", "post"):
+            if token in argv:
+                action = token
+                break
+        if not action:
+            for part in argv:
+                name = os.path.basename(str(part))
+                if name.endswith(".py"):
+                    action = os.path.splitext(name)[0]
+                    break
+        if not action:
+            action = f"{offset + 1}/{count}"
+        return f"{base} · {action}" if base else action
 
     def _build_command(
         self,
@@ -1538,6 +1744,7 @@ class JobManager:
             "created": now_iso(),
             "updated": now_iso(),
             "started": None,
+            "started_ts": None,
             "finished": None,
             "returncode": None,
             "error": None,
@@ -1549,6 +1756,17 @@ class JobManager:
             "commands_stdin": [command.stdin for command in built.commands],
             "commands_cwd": [command.cwd for command in built.commands],
             "exec_tools": exec_tools,
+            "phases": (
+                [{"label": "mock", "weight": 1.0}]
+                if self.mock
+                else [
+                    {"label": label, "weight": 1.0}
+                    for label in (built.labels or [stage or tool_id])
+                ]
+            ),
+            "command_index": 0,
+            "phase_started": None,
+            "progress": None,
             "output": output_path,
             "job_dir": job_dir,
             "workspace": self.workspace_dir,
@@ -1682,10 +1900,15 @@ class JobManager:
 
         threading.Thread(target=force, daemon=True).start()
 
-    def _append_log(self, job: dict[str, Any], stream: str, text: str) -> None:
+    def _append_log(
+        self, job: dict[str, Any], stream: str, text: str, progress: bool = False
+    ) -> None:
         with self.lock:
             n = job.get("log_version", 0)
-            job.setdefault("log", []).append({"n": n, "stream": stream, "text": text})
+            entry: dict[str, Any] = {"n": n, "stream": stream, "text": text}
+            if progress:
+                entry["progress"] = True
+            job.setdefault("log", []).append(entry)
             job["log_version"] = n + 1
             self.condition.notify_all()
             if len(job["log"]) > MAX_LOG_LINES:
@@ -1693,15 +1916,65 @@ class JobManager:
                 del job["log"][:drop]
                 job["log_start"] = job.get("log_start", 0) + drop
 
+    def _handle_stream_line(
+        self, job: dict[str, Any], stream_name: str, text: str, label: str = ""
+    ) -> None:
+        text = strip_ansi(text).rstrip()
+        if not text.strip():
+            return
+        if label:
+            text = f"[{label}] {text}"
+        update = parse_line(text)
+        if update is not None:
+            self._apply_progress(job, update)
+            self._append_log(job, stream_name, text, progress=True)
+            return
+        phase = parse_phase(str(job.get("tool") or ""), text)
+        if phase:
+            self._apply_progress(job, ProgressUpdate(label=phase))
+        self._append_log(job, stream_name, text)
+
     def _read_stream(self, job: dict[str, Any], stream, name: str, label: str = "") -> None:
+        """Read a process pipe, splitting lines on both \\n and \\r.
+
+        Several engines (stable-diffusion.cpp) redraw their progress bar with
+        carriage returns, so a plain readline() would only deliver one huge
+        line at the end.
+        """
         try:
-            for line in iter(stream.readline, ""):
-                text = line.rstrip("\n")
-                if label:
-                    text = f"[{label}] {text}"
-                self._append_log(job, name, text)
-        except Exception:
-            pass
+            fd = stream.fileno()
+        except (AttributeError, OSError, ValueError):
+            fd = None
+        if fd is None:
+            try:
+                for line in iter(stream.readline, ""):
+                    self._handle_stream_line(job, name, line, label)
+            except Exception:
+                pass
+            finally:
+                try:
+                    stream.close()
+                except Exception:
+                    pass
+            return
+        decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+        pending = ""
+        try:
+            while True:
+                try:
+                    data = os.read(fd, 4096)
+                except OSError:
+                    break
+                if not data:
+                    break
+                pending += decoder.decode(data)
+                parts = re.split(r"[\r\n]", pending)
+                pending = parts.pop()
+                for part in parts:
+                    self._handle_stream_line(job, name, part, label)
+            pending += decoder.decode(b"", final=True)
+            if pending:
+                self._handle_stream_line(job, name, pending, label)
         finally:
             try:
                 stream.close()
@@ -2534,6 +2807,9 @@ class JobManager:
                 return
             job["status"] = "running"
             job["started"] = now_iso()
+            job["started_ts"] = time.time()
+            job["phase_started"] = job["started_ts"]
+            job["command_index"] = 0
             job["updated"] = job["started"]
             self.current_id = job_id
             self._save_meta(job)
@@ -2597,6 +2873,9 @@ class JobManager:
                             break
                         if not command:
                             continue
+                        with self.lock:
+                            job["command_index"] = index
+                            job["phase_started"] = time.time()
                         cmd_env = env
                         if index < len(command_envs) and command_envs[index]:
                             cmd_env = env.copy()
@@ -2610,6 +2889,7 @@ class JobManager:
                         rc, err = self._run_process(
                             job, command, cmd_env, cwd=cmd_cwd, stdin_data=stdin_data
                         )
+                        self._complete_phase(job, index)
                         if err or rc != 0:
                             break
                 finally:
@@ -2675,6 +2955,7 @@ class JobManager:
             job["finished"] = now_iso()
             job["updated"] = job["finished"]
             job["artifacts"] = artifacts
+            self._finish_progress(job, str(job["status"]))
             self.current_id = None
             self._save_meta(job)
             self.condition.notify_all()
@@ -4072,6 +4353,7 @@ class UIHandler(BaseHTTPRequestHandler):
         cursor = max(0, since)
         last_status: Any = None
         last_queue: Any = None
+        last_progress: Any = None
         try:
             while True:
                 with manager.condition:
@@ -4080,9 +4362,17 @@ class UIHandler(BaseHTTPRequestHandler):
                         break
                     status = snap.get("status")
                     queue_position = snap.get("queue_position")
+                    progress = snap.get("progress")
+                    progress_key = (
+                        json.dumps(progress, sort_keys=True) if progress else None
+                    )
                     terminal = status in TERMINAL_STATES
                     events: list[dict[str, Any]] = []
-                    if status != last_status or queue_position != last_queue:
+                    if (
+                        status != last_status
+                        or queue_position != last_queue
+                        or progress_key != last_progress
+                    ):
                         events.append(
                             {
                                 "type": "snapshot",
@@ -4091,10 +4381,12 @@ class UIHandler(BaseHTTPRequestHandler):
                                 "title": snap.get("title"),
                                 "status": status,
                                 "queue_position": queue_position,
+                                "progress": progress,
                             }
                         )
                         last_status = status
                         last_queue = queue_position
+                        last_progress = progress_key
                     for entry in snap.get("log") or []:
                         events.append(
                             {
@@ -4114,6 +4406,7 @@ class UIHandler(BaseHTTPRequestHandler):
                                 "returncode": snap.get("returncode"),
                                 "error": snap.get("error"),
                                 "title": snap.get("title"),
+                                "progress": progress,
                                 "artifacts": snap.get("artifacts") or [],
                             }
                         )

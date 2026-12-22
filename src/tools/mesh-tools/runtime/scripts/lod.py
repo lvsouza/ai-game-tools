@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     args.levels = max(2, min(6, args.levels))
 
     mt.reset_scene()
+    mt.report_progress(0.05, "importing mesh")
     mt.import_mesh(args.input)
     max_dim = mt.scene_max_dimension()
 
@@ -94,6 +95,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cleanup:
         for obj in mt.mesh_objects():
+            mt.report_progress(0.1, f"cleanup {obj.name}")
             mt.log(f"cleanup before LOD: {obj.name}")
             mt.cleanup_mesh(
                 obj,
@@ -125,9 +127,11 @@ def main(argv: list[str] | None = None) -> int:
 
     mt.export_glb(lod0_path, objects=high, animations=True)
     manifest["lods"].append(str(lod0_path))
+    mt.report_progress(1.0 / total_levels, "LOD0")
 
     has_rig = mt.has_rig()
     for index, ratio in enumerate(ratios, start=1):
+        mt.report_progress(index / total_levels, f"LOD{index}")
         low = duplicate_meshes(high, index)
         mt.log(f"LOD{index}: ratio {ratio:.4f} (~{int(base_faces * ratio)} faces)")
         for obj in low:
@@ -170,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest["levels_total"] = total_levels
     manifest_path = out_dir / "lods.json"
     mt.write_json(manifest_path, manifest)
+    mt.report_progress(1.0, "done")
 
     if args.json:
         import json

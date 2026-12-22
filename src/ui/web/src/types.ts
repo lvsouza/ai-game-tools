@@ -303,6 +303,22 @@ export interface Artifact {
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";
 
+/** Progress of a running job, parsed by the server from the engine output. */
+export interface JobProgress {
+  percent?: number | null;
+  indeterminate?: boolean;
+  phase?: string | null;
+  phase_index?: number;
+  phase_total?: number;
+  step?: number | null;
+  steps?: number | null;
+  rate?: string | null;
+  /** Seconds remaining (engine ETA when available, otherwise an estimate). */
+  eta?: number | null;
+  eta_source?: "engine" | "estimate" | string | null;
+  updated?: string | null;
+}
+
 export interface JobSummary {
   id: string;
   tool: string;
@@ -318,6 +334,7 @@ export interface JobSummary {
   updated: string | null;
   started?: string | null;
   queue_position: number;
+  progress?: JobProgress | null;
   artifacts: Artifact[];
   error: string | null;
   values?: Record<string, unknown>;
@@ -329,6 +346,8 @@ export interface LogEntry {
   n: number;
   stream: "stdout" | "stderr";
   text: string;
+  /** Engine progress line (tqdm/sd-cli/marker); hidden from the log panel. */
+  progress?: boolean;
 }
 
 export interface JobSnapshot extends JobSummary {

@@ -693,6 +693,7 @@ def catalog_command(args) -> int:
 
 def create_command(args) -> int:
     mt.reset_scene()
+    mt.report_progress(0.05, "importing target")
     target_actions_before = set(bpy.data.actions)
     target_objects = import_any(args.target)
     target_imported_actions = [action for action in bpy.data.actions if action not in target_actions_before]
@@ -734,7 +735,7 @@ def create_command(args) -> int:
         "mapping": {},
     }
     used_names = {action.name for action in target_existing}
-    for clip_name, source_path, rest_path in clips:
+    for clip_index, (clip_name, source_path, rest_path) in enumerate(clips, start=1):
         rest_objects: list[bpy.types.Object] = []
         rest_rig = None
         if rest_path:
@@ -786,6 +787,11 @@ def create_command(args) -> int:
             mapping[source_root] = target_root
         report["mapping"] = mapping
         for index, action in enumerate(selected):
+            mt.report_progress(
+                0.05
+                + 0.85 * (clip_index - 1 + (index + 1) / max(1, len(selected))) / len(clips),
+                f"{clip_name} {index + 1}/{len(selected)}",
+            )
             original_name = action.name or f"{clip_name}-{index + 1}"
             try:
                 action.name = f"__retarget_source__{index}_{original_name}"
@@ -818,12 +824,14 @@ def create_command(args) -> int:
     out_dir = mt.resolve_output_dir(args.job, args.out_dir, args.output)
     output = Path(args.output) if args.output else out_dir / "animation.glb"
     output = output.resolve()
+    mt.report_progress(0.92, "exporting")
     export_animation(output, target_arm, target_actions)
     report["output"] = str(output)
     report["glb"] = report_glb(output)
     report_path = output.with_suffix(".report.json")
     report["report"] = str(report_path)
     mt.write_json(report_path, report)
+    mt.report_progress(1.0, "done")
     if args.json:
         print(json.dumps(report, indent=1, default=str))
     else:

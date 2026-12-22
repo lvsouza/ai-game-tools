@@ -3,6 +3,7 @@ import { api, formatDateTime } from "../api/client";
 import { useWorkspace, useTool } from "../state/store";
 import { statusLabel, categoryAccent, jobTitle, visibleArtifacts } from "../tools/shared";
 import { JobStatusBadge } from "./JobStatusBadge";
+import { JobProgressBar } from "./JobProgressBar";
 import { ArtifactThumb } from "./AssetThumb";
 import {
   Bell,
@@ -366,6 +367,7 @@ function QueueRow({ job, onSelect, onCancel }: QueueRowProps) {
           {statusLabel(job)} · {formatDateTime(job.created)}
           {job.error ? ` · ${job.error}` : ""}
         </div>
+        {job.status === "running" && <JobProgressBar progress={job.progress} />}
       </div>
       <JobStatusBadge status={job.status} queuePosition={job.queue_position} started={job.started} />
       {cancellable && onCancel && (

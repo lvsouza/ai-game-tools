@@ -13,6 +13,7 @@ import {
   type AssetFilter,
 } from "../tools/shared";
 import { CircleStop, File, Star, Trash2, X } from "lucide-react";
+import { JobProgressBar } from "./JobProgressBar";
 import type { Artifact, JobSummary } from "../types";
 
 const FILTERS: { value: AssetFilter; label: string }[] = [
@@ -410,6 +411,7 @@ function AssetCard({
           tool?.label || job.tool
         )}
       </span>
+      {job.status === "running" && <JobProgressBar progress={job.progress} compact />}
       {!busy && job.status !== "done" && job.status !== "queued" && job.status !== "running" && (
         <span className={`asset-state state-${job.status}`}>
           {job.status === "error" ? t("error") : job.status}
