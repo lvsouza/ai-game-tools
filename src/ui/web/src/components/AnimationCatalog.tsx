@@ -64,7 +64,7 @@ export function AnimationCatalog() {
       <div className="catalog-notice">
         <p className="anim-error">{error}</p>
         <p className="hint">
-          {t("Install it in")} <b>{t("Settings → Tools → Animation catalog")}</b>.{" "}
+          {t("Install it in")} <b>{t("Settings → Animation → Animation catalog")}</b>.{" "}
           {t("In a development checkout, generate it with")}{" "}
           <code>python3 build/vendor-mesh2motion-animations.py</code>.
         </p>

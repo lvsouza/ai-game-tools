@@ -3633,22 +3633,6 @@ img {
   margin-top: 10px;
 }
 
-.settings-language-option {
-  padding: 8px 14px;
-  border-radius: var(--radius-m);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.settings-language-option.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
-  font-weight: 600;
-}
-
 .confirm-modal {
   width: min(440px, 100%);
   display: flex;
@@ -3730,6 +3714,7 @@ img {
 
 .settings-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 0 20px;
   border-bottom: 1px solid var(--border);

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { CSSProperties } from "react";
-import { useWorkspace } from "../state/store";
+import { useWorkspace, settingsToolsTabForCategory } from "../state/store";
 import {
   ArrowLeftRight,
   AudioWaveform,
@@ -127,7 +127,9 @@ export function ToolRail() {
           <button
             type="button"
             className="rail-tool rail-extension"
-            onClick={() => openSettings("tools")}
+            onClick={() =>
+              openSettings(settingsToolsTabForCategory(config?.tools?.[toolId ?? ""]?.category))
+            }
             title={t("Add or manage tools")}
             aria-label={t("Add or manage tools")}
           >

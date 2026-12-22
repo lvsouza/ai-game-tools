@@ -80,7 +80,7 @@ export function PromptTextarea({
   };
 
   const missingAiTitle = !localaiReady
-    ? t("Local AI unavailable — install the runtime and Qwen3-4B in Settings → Tools")
+    ? t("Local AI unavailable — install the runtime and Qwen3-4B in Settings → Other")
     : "";
   const emptyTitle = !text.trim() ? t("Type a prompt first") : "";
   const actionsBlocked = disabled || busy !== null || !localaiReady || !text.trim() || !toolId;

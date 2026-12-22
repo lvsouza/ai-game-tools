@@ -55,7 +55,7 @@ export function ConfigPanel() {
         ) : (
           <p className="config-empty-hint">
             {t("No tools ready at the moment. Use the")} <b>{t("Extensions")}</b>{" "}
-            {t("button in the sidebar to open Settings → Tools and install what you need.")}
+            {t("button in the sidebar to open Settings and install what you need.")}
           </p>
         )}
       </div>

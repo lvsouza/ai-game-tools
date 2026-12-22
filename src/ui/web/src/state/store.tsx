@@ -115,9 +115,9 @@ interface WorkspaceContextValue {
   localaiReady: boolean;
 
   settingsOpen: boolean;
-  settingsTab: "general" | "tools";
-  setSettingsTab: (tab: "general" | "tools") => void;
-  openSettings: (tab?: "general" | "tools") => void;
+  settingsTab: "general" | SettingsToolsTab;
+  setSettingsTab: (tab: "general" | SettingsToolsTab) => void;
+  openSettings: (tab?: "general" | SettingsToolsTab) => void;
   closeSettings: () => void;
 
   toasts: ToastItem[];
@@ -132,6 +132,25 @@ interface WorkspaceContextValue {
 }
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+export type SettingsToolsTab = "audio" | "image" | "3d" | "animation" | "other";
+
+export function settingsToolsTabForCategory(category?: string): SettingsToolsTab {
+  switch (category) {
+    case "audio":
+      return "audio";
+    case "image":
+      return "image";
+    case "model3d":
+    case "mesh":
+    case "rig":
+      return "3d";
+    case "animation":
+      return "animation";
+    default:
+      return "other";
+  }
+}
 
 const TOOL_KEY = "aigametools.tool";
 const TYPE_KEY = "aigametools.type";
@@ -263,7 +282,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [dependenciesLoading, setDependenciesLoading] = useState(true);
   const [dependenciesError, setDependenciesError] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTabState] = useState<"general" | "tools">("general");
+  const [settingsTab, setSettingsTabState] =
+    useState<"general" | SettingsToolsTab>("general");
   const [lightbox, setLightbox] = useState<{ url: string; name: string } | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastSeq = useRef(0);
@@ -538,12 +558,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     return ids;
   }, [config, isToolReady]);
 
-  const openSettings = useCallback((tab: "general" | "tools" = "general") => {
-    setSettingsTabState(tab);
-    setSettingsOpen(true);
-  }, []);
+  const openSettings = useCallback(
+    (tab: "general" | SettingsToolsTab = "general") => {
+      setSettingsTabState(tab);
+      setSettingsOpen(true);
+    },
+    []
+  );
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-  const setSettingsTab = useCallback((tab: "general" | "tools") => {
+  const setSettingsTab = useCallback((tab: "general" | SettingsToolsTab) => {
     setSettingsTabState(tab);
   }, []);
 

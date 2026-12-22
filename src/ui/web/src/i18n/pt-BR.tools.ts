@@ -225,6 +225,6 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Clear source": "Limpar origem",
 
   // animation/catalog.ts
-  "Catalog not available ({status}). Install it in Settings → Tools (or run build/vendor-mesh2motion-animations.py in the checkout).":
-    "Catálogo não disponível ({status}). Instale em Configurações → Ferramentas (ou rode build/vendor-mesh2motion-animations.py no checkout).",
+  "Catalog not available ({status}). Install it in Settings → Animation (or run build/vendor-mesh2motion-animations.py in the checkout).":
+    "Catálogo não disponível ({status}). Instale em Configurações → Animação (ou rode build/vendor-mesh2motion-animations.py no checkout).",
 };

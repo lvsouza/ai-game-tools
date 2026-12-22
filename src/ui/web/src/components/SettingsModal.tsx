@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, formatDuration, formatSize } from "../api/client";
 import { LOCALES } from "../i18n";
-import { useWorkspace } from "../state/store";
+import {
+  settingsToolsTabForCategory,
+  useWorkspace,
+  type SettingsToolsTab,
+} from "../state/store";
 import { iconFor } from "./ToolRail";
 import {
   Check,
@@ -33,6 +37,16 @@ const PART_LABEL: Record<string, string> = {
 
 const PART_ORDER = ["runtime", "models"] as const;
 type PartKey = (typeof PART_ORDER)[number];
+
+const TOOLS_TABS: SettingsToolsTab[] = ["audio", "image", "3d", "animation", "other"];
+
+const TOOLS_TAB_LABEL: Record<SettingsToolsTab, string> = {
+  audio: "Audio",
+  image: "Image",
+  "3d": "3D",
+  animation: "Animation",
+  other: "Other",
+};
 
 function modeLabel(
   mode: string | undefined,
@@ -84,6 +98,7 @@ interface RequirementSource {
   label: string;
   description?: string;
   icon?: string;
+  category: string;
   dependencies: DependencyTool[];
   utility?: boolean;
 }
@@ -120,6 +135,7 @@ function buildRequirementSources(
       label: tool.label,
       description: tool.description,
       icon: tool.ui?.icon,
+      category: tool.category,
       dependencies: expand(direct),
     });
   }
@@ -132,6 +148,7 @@ function buildRequirementSources(
         "Local AI runtime and the shared Qwen3-4B used to translate/improve prompts and to name jobs and assets."
       ),
       icon: "texture",
+      category: "utility",
       dependencies: expand([localai]),
       utility: true,
     });
@@ -222,6 +239,40 @@ export function SettingsModal() {
     }
     return usage;
   }, [requirementSources]);
+  const sourcesByTab = useMemo(() => {
+    const groups: Record<SettingsToolsTab, RequirementSource[]> = {
+      audio: [],
+      image: [],
+      "3d": [],
+      animation: [],
+      other: [],
+    };
+    for (const source of requirementSources) {
+      groups[settingsToolsTabForCategory(source.category)].push(source);
+    }
+    return groups;
+  }, [requirementSources]);
+  const missingByTab = useMemo(() => {
+    const counts: Record<SettingsToolsTab, number> = {
+      audio: 0,
+      image: 0,
+      "3d": 0,
+      animation: 0,
+      other: 0,
+    };
+    for (const key of TOOLS_TABS) {
+      const seen = new Set<string>();
+      for (const source of sourcesByTab[key]) {
+        for (const dep of source.dependencies) {
+          if (seen.has(dep.id)) continue;
+          seen.add(dep.id);
+          if (dep.status === "missing" || dep.status === "partial") counts[key] += 1;
+        }
+      }
+    }
+    return counts;
+  }, [sourcesByTab]);
+  const activeSources = tab === "general" ? [] : sourcesByTab[tab];
 
   if (!open) return null;
 
@@ -316,18 +367,21 @@ export function SettingsModal() {
           >
             {t("General")}
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === "tools"}
-            className={`settings-tab${tab === "tools" ? " active" : ""}`}
-            onClick={() => setTab("tools")}
-          >
-            {t("Tools")}
-            {summary && summary.missing > 0 && (
-              <span className="settings-tab-badge">{summary.missing}</span>
-            )}
-          </button>
+          {TOOLS_TABS.map((key) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              className={`settings-tab${tab === key ? " active" : ""}`}
+              onClick={() => setTab(key)}
+            >
+              {t(TOOLS_TAB_LABEL[key])}
+              {missingByTab[key] > 0 && (
+                <span className="settings-tab-badge">{missingByTab[key]}</span>
+              )}
+            </button>
+          ))}
         </div>
 
         <div className="settings-body">
@@ -404,7 +458,8 @@ export function SettingsModal() {
                     <button
                       key={item.id}
                       type="button"
-                      className={`settings-language-option${locale === item.id ? " active" : ""}`}
+                      className={`btn small${locale === item.id ? " primary" : " subtle"}`}
+                      aria-pressed={locale === item.id}
                       onClick={() => setLocale(item.id)}
                     >
                       {item.label}
@@ -435,7 +490,7 @@ export function SettingsModal() {
                   <p className="settings-hint">
                     {namingInstalled
                       ? t("Local AI runtime and Qwen3-4B installed.")
-                      : t("Local AI runtime or Qwen3-4B not installed — download them in Settings → Tools.")}
+                      : t("Local AI runtime or Qwen3-4B not installed — download them in Settings → Other.")}
                   </p>
                 )}
               </div>
@@ -561,9 +616,9 @@ export function SettingsModal() {
                 </div>
               )}
 
-              {depsStatus && (
+              {depsStatus && activeSources.length > 0 && (
                 <div className="dep-tool-grid">
-                  {requirementSources.map((source) => (
+                  {activeSources.map((source) => (
                     <ToolRequirementCard
                       key={source.id}
                       source={source}
@@ -582,8 +637,12 @@ export function SettingsModal() {
                 </div>
               )}
 
-              {depsStatus && requirementSources.length === 0 && (
-                <p className="muted">{t("No dependency registered in this environment.")}</p>
+              {depsStatus && activeSources.length === 0 && (
+                <p className="muted">
+                  {requirementSources.length === 0
+                    ? t("No dependency registered in this environment.")
+                    : t("No dependency in this category.")}
+                </p>
               )}
             </section>
           )}

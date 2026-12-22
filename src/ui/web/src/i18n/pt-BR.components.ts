@@ -47,8 +47,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Bone mapping": "Mapeamento de ossos",
   "Both": "Am",
   "Bundled": "Incluído",
-  "button in the sidebar to open Settings → Tools and install what you need.":
-    "na barra lateral para abrir Configurações → Ferramentas e instalar o que precisar.",
+  "button in the sidebar to open Settings and install what you need.":
+    "na barra lateral para abrir Configurações e instalar o que precisar.",
   "Cancel": "Cancelar",
   "Cancel job": "Cancelar job",
   "Cancel job {name}": "Cancelar job {name}",
@@ -256,10 +256,10 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Loading…": "Carregando…",
   "{loaded}/{total} completed": "{loaded}/{total} concluídos",
   "Local AI runtime and Qwen3-4B installed.": "Runtime de IA local e Qwen3-4B instalados.",
-  "Local AI runtime or Qwen3-4B not installed — download them in Settings → Tools.":
-    "Runtime de IA local ou Qwen3-4B não instalado — baixe em Configurações → Ferramentas.",
-  "Local AI unavailable — install the runtime and Qwen3-4B in Settings → Tools":
-    "IA local indisponível — instale o runtime e o Qwen3-4B em Configurações → Ferramentas",
+  "Local AI runtime or Qwen3-4B not installed — download them in Settings → Other.":
+    "Runtime de IA local ou Qwen3-4B não instalado — baixe em Configurações → Outros.",
+  "Local AI unavailable — install the runtime and Qwen3-4B in Settings → Other":
+    "IA local indisponível — instale o runtime e o Qwen3-4B em Configurações → Outros",
   "local generation": "geração local",
   "Make watertight": "Deixar watertight",
   "Manual rig": "Rig manual",
@@ -300,6 +300,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "No completed work yet.": "Nenhum trabalho concluído ainda.",
   "No dependency registered in this environment.":
     "Nenhuma dependência cadastrada neste ambiente.",
+  "No dependency in this category.": "Nenhuma dependência nesta categoria.",
   "No favorite jobs yet.": "Nenhum job favorito ainda.",
   "No jobs yet.": "Nenhum job ainda.",
   "No tool ready in this type.": "Nenhuma ferramenta pronta neste tipo.",
@@ -318,6 +319,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "optional": "opcional",
   "Original": "Original",
   "Original texture": "Textura original",
+  "Other": "Outros",
   "Other parameters": "Outros parâmetros",
   "Outputs": "Saídas",
   "Package total:": "Total do pacote:",
@@ -395,7 +397,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Server": "Servidor",
   "Settings": "Configurações",
   "Settings sections": "Seções de configuração",
-  "Settings → Tools → Animation catalog": "Configurações → Ferramentas → Catálogo de animações",
+  "Settings → Animation → Animation catalog": "Configurações → Animação → Catálogo de animações",
   "Show after: {name}": "Mostrar depois: {name}",
   "Show assets": "Mostrar assets",
   "Show before: {name}": "Mostrar antes: {name}",
@@ -445,6 +447,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "Este job será removido do histórico e da biblioteca de assets.",
   "Toggle gizmo space (world/local)": "Alternar espaço do gizmo (mundo/local)",
   "Tool": "Ferramenta",
+  "Tool categories": "Categorias de ferramentas",
   "Tool dependencies": "Dependências das ferramentas",
   "Tools": "Ferramentas",
   "Tools in catalog": "Ferramentas no catálogo",

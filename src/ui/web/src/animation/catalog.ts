@@ -59,7 +59,7 @@ export async function loadCatalog(): Promise<Catalog> {
         if (!response.ok) {
           throw new Error(
             t(
-              "Catalog not available ({status}). Install it in Settings → Tools (or run build/vendor-mesh2motion-animations.py in the checkout).",
+              "Catalog not available ({status}). Install it in Settings → Animation (or run build/vendor-mesh2motion-animations.py in the checkout).",
               { status: response.status }
             )
           );
