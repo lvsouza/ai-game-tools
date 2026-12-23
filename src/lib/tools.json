@@ -2121,11 +2121,15 @@
      "glob": "texture/*/thumbnail.png",
      "internal": true
     },
-    {
-     "type": "model",
-     "glob": "shape/*/mesh.glb",
-     "internal": true
-    },
+   {
+    "type": "model",
+    "glob": "shape/*/mesh.glb",
+    "internal": true
+   },
+   {
+    "type": "model",
+    "glob": "shape/*/mesh_repaired.glb"
+   },
     {
      "type": "model",
      "glob": "shape/*/preview.glb",
@@ -2183,21 +2187,22 @@
        "shape"
       ]
      },
-     "fields": [
-      "image",
-      "pipeline",
-      "seed",
-      "steps",
-      "shape_preprocessed"
-     ],
-     "when_in": {
-      "field": "mode",
-      "values": [
-       "shape",
-       "staged"
-      ]
-     }
-    },
+  "fields": [
+   "image",
+   "pipeline",
+   "seed",
+   "steps",
+   "shape_preprocessed",
+   "post_repair"
+  ],
+  "when_in": {
+   "field": "mode",
+   "values": [
+    "shape",
+    "staged"
+   ]
+  }
+ },
     {
      "command": [
       "model3d",
@@ -2374,6 +2379,15 @@
      "min": 5000,
      "max": 1000000,
      "group": "primary"
+    },
+    {
+     "name": "post_repair",
+     "label": "Repair shape mesh",
+     "type": "checkbox",
+     "arg": "--post-repair",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Runs the CuMesh repair on the saved shape mesh (non-manifold, holes). Native texturing re-decodes from state.pt; chain to Texture 3D (mesh mode) to consume the repaired mesh."
     }
    ],
    "ui": {
@@ -2496,6 +2510,7 @@
      "name": "texture_mode",
      "label": "Texture source",
      "type": "select",
+     "arg": "--texture-mode",
      "options": [
       "shape",
       "mesh"
@@ -2507,6 +2522,7 @@
      "name": "source_job",
      "label": "Source shape",
      "type": "job",
+     "arg": "--source-job",
      "group": "primary"
     },
     {
@@ -2521,6 +2537,7 @@
      "name": "reference_job",
      "label": "Project reference",
      "type": "job",
+     "arg": "--reference-job",
      "group": "primary"
     },
     {
@@ -2855,18 +2872,37 @@
      "omit_true": true,
      "group": "advanced"
     },
-    {
-     "name": "apply_transforms",
-     "label": "Apply transforms",
-     "type": "checkbox",
-     "arg": "--apply-transforms",
-     "false_arg": "--no-apply-transforms",
-     "default": true,
-     "omit_true": true,
-     "group": "advanced",
-     "tooltip": "Applies scale/rotation to the mesh. Automatically ignored when there is a rig in preserve mode."
-    }
+  {
+   "name": "apply_transforms",
+   "label": "Apply transforms",
+   "type": "checkbox",
+   "arg": "--apply-transforms",
+   "false_arg": "--no-apply-transforms",
+   "default": true,
+   "omit_true": true,
+   "group": "advanced",
+   "tooltip": "Applies scale/rotation to the mesh. Automatically ignored when there is a rig in preserve mode."
+  },
+  {
+   "name": "repair_mode",
+   "label": "Non-manifold repair",
+   "type": "select",
+   "arg": "--repair-mode",
+   "options": [
+    "none",
+    "split",
+    "delete"
    ],
+   "default": "none",
+   "optionLabels": {
+    "none": "Off",
+    "split": "Split sheets (keeps faces)",
+    "delete": "Delete faces (destructive)"
+   },
+   "group": "advanced",
+   "tooltip": "split duplicates vertices to separate non-manifold sheets (rig/UV kept); delete removes the offending faces. Holes can be filled afterwards."
+  }
+ ],
    "ui": {
    "icon": "mesh",
    "tagline": "Cleans the mesh and tries to make it closed (watertight).",

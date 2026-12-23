@@ -30,6 +30,8 @@ class Trellis2modelAdapter(ToolAdapter):
             rest = field_args(ctx.tool_cfg, ctx.values, selected - {"image", "pipeline"})
             skip_background = "--no-background" in rest
             rest = [item for item in rest if item != "--no-background"]
+            post_repair = "--post-repair" in rest
+            rest = [item for item in rest if item != "--post-repair"]
             pipeline = str(ctx.value("pipeline", "512"))
             commands: list[ToolCommand] = []
             if not skip_background:
@@ -60,6 +62,24 @@ class Trellis2modelAdapter(ToolAdapter):
                     ]
                 )
             )
+            if post_repair:
+                # Repairs the saved shape mesh; native texturing still uses
+                # state.pt, so chain to texture-mesh to consume this mesh.
+                commands.append(
+                    ToolCommand(
+                        [
+                            python,
+                            os.path.join(src, "mesh_postprocess.py"),
+                            "--job",
+                            ctx.job_dir,
+                            "--shape-newest",
+                            "--repair",
+                            "--fill-holes",
+                            "0.03",
+                        ],
+                        cwd=src,
+                    )
+                )
             return commands
 
         if action == "texture":

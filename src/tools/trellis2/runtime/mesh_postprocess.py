@@ -73,10 +73,12 @@ def parse_options(items: list[str]) -> dict:
 
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="mesh_postprocess", description=__doc__)
-    ap.add_argument("input", help="input mesh (.glb/.gltf/.obj/.ply)")
+    ap.add_argument("input", nargs="?", help="input mesh (.glb/.gltf/.obj/.ply)")
     ap.add_argument("-o", "--output", help="output GLB (default: <out-dir>/<name>_post.glb)")
     ap.add_argument("--job", help="job directory; writes <name>_post.glb and the report there")
     ap.add_argument("--out-dir")
+    ap.add_argument("--shape-newest", action="store_true",
+                    help="use the newest shape/*/mesh.glb under --job and write mesh_repaired.glb there")
     ap.add_argument("--repair", action=argparse.BooleanOptionalAction, default=True,
                     help="repair non-manifold edges by splitting vertices")
     ap.add_argument("--drop-non-manifold-faces", action="store_true",
@@ -96,9 +98,30 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def newest_shape(job_dir: str) -> Path:
+    candidates = [
+        path
+        for path in (Path(job_dir) / "shape").glob("*/mesh.glb")
+        if path.is_file()
+    ]
+    if not candidates:
+        raise SystemExit(f"no shape/*/mesh.glb under {job_dir}")
+    return max(candidates, key=lambda path: path.stat().st_mtime)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     started = time.time()
+
+    if args.shape_newest:
+        if not args.job:
+            raise SystemExit("--shape-newest requires --job")
+        input_path = newest_shape(args.job)
+        if not args.output:
+            args.output = str(input_path.with_name("mesh_repaired.glb"))
+        args.input = str(input_path)
+    if not args.input:
+        raise SystemExit("input is required (or use --shape-newest with --job)")
 
     source = load_mesh(args.input)
     before = stats(source)

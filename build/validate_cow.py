@@ -43,13 +43,14 @@ CLEAN = "cow_01_cleaned_preserve_uv.glb"
 RETOPO = "cow_02_retopo_quads_3k.glb"
 POST = "cow_02b_cumesh_repaired.glb"
 TEXTURED = "cow_03_retopo_textured.glb"
+TEXTURED_AI = "cow_03b_retopo_textured_trellis.glb"
 RIGGED = "cow_04_retopo_textured_rigged.glb"
 ANIMATED = "cow_05_rigged_idle_animation.glb"
 LOD0 = "cow_06_final_lod0_hero.glb"
 LOD1 = "cow_06_final_lod1_desktop.glb"
 LOD2 = "cow_06_final_lod2_mobile.glb"
 
-ALL_STAGES = ["raw", "alt", "clean", "retopo", "post", "texture", "rig", "anim", "lod"]
+ALL_STAGES = ["raw", "alt", "clean", "retopo", "post", "texture", "texture_ai", "rig", "anim", "lod"]
 
 
 def free_port() -> int:
@@ -521,6 +522,70 @@ class Pipeline:
         except Exception as exc:
             self.fail("texture", TEXTURED, exc)
 
+    def stage_texture_ai(self) -> None:
+        if not self.wants("texture_ai") or self.reuse("texture_ai", TEXTURED_AI):
+            return
+        try:
+            reference = self.out / "ref" / "cow_reference_front.png"
+            stdout = self.run(
+                "texture-ai-background",
+                [
+                    self.args.cli,
+                    "model3d",
+                    "background",
+                    str(reference),
+                    "-o",
+                    str(self.out / "ref" / "cow_reference_cutout.png"),
+                    "--force",
+                    "--json",
+                ],
+                timeout=3600,
+            )
+            start, end = stdout.find("{"), stdout.rfind("}")
+            background = json.loads(stdout[start:end + 1])
+            job_id = background.get("id")
+            if not job_id:
+                raise RuntimeError("background job id not found")
+            inspect_path = self.reports / f"inspect_{Path(RETOPO).stem}.json"
+            faces = 200000
+            if inspect_path.is_file():
+                faces = json.loads(inspect_path.read_text())["stats"].get("faces") or faces
+            out = self.glb(TEXTURED_AI)
+            self.run(
+                "texture-ai",
+                [
+                    self.args.cli,
+                    "model3d",
+                    "texture",
+                    "--texture-mode",
+                    "mesh",
+                    "--mesh",
+                    str(self.glb(RETOPO)),
+                    "--reference-job",
+                    job_id,
+                    "--faces",
+                    str(faces),
+                    "--texture-size",
+                    "2048",
+                    "--advanced",
+                    "--opt resolution=1024 --opt remesh=false",
+                    "-o",
+                    str(out),
+                    "--force",
+                ],
+                timeout=3600,
+            )
+            summary = glb_summary(out)
+            self.gate(
+                "TRELLIS texture-mesh produces PBR maps",
+                summary.get("images", 0) >= 1 and summary.get("materials", 0) >= 1,
+                f"images={summary.get('images')} materials={summary.get('materials')} "
+                f"normal={summary.get('has_normal_texture')} faces={faces}",
+            )
+            self.record("texture_ai", TEXTURED_AI, out)
+        except Exception as exc:
+            self.fail("texture_ai", TEXTURED_AI, exc)
+
     def stage_rig(self) -> None:
         if not self.wants("rig") or self.reuse("rig", RIGGED):
             return
@@ -564,15 +629,53 @@ class Pipeline:
                 label="anim-render-new",
                 timeout=1800,
             )
+            self.blender_script(
+                COW_STAGE,
+                "render-animation",
+                out,
+                self.previews / "anim_new_bones",
+                "--bones",
+                label="anim-render-new-bones",
+                timeout=1800,
+            )
             if Path(self.args.cow).is_file():
                 self.blender_script(
                     COW_STAGE,
                     "render-animation",
                     self.args.cow,
-                    self.previews / "anim_source",
+                    self.previews / "anim_source_cow",
+                    "--object",
+                    "Cow_LOD0",
                     label="anim-render-source",
                     timeout=1800,
                 )
+                review = subprocess.run(
+                    [
+                        sys.executable,
+                        str(ROOT / "build" / "review_animation.py"),
+                        "--source",
+                        str(self.previews / "anim_source_cow"),
+                        "--target",
+                        str(self.previews / "anim_new_bones"),
+                        "--iou-target",
+                        str(self.previews / "anim_new"),
+                        "--out",
+                        str(self.out / "review"),
+                    ],
+                    capture_output=True,
+                    text=True,
+                )
+                if review.returncode == 0:
+                    metrics = json.loads((self.out / "review" / "silhouette.json").read_text())
+                    aligned = [item["aligned"] for item in metrics.values()]
+                    mean = sum(aligned) / len(aligned) if aligned else 0.0
+                    self.gate(
+                        "animation visual similarity",
+                        mean >= 0.7,
+                        f"aligned silhouette IoU mean {mean:.3f} (below 0.7 = keep experimental)",
+                    )
+                else:
+                    self.gate("animation visual similarity", None, review.stderr[-300:])
             rig_report = self.reports / f"inspect_{Path(RIGGED).stem}.json"
             if rig_report.is_file():
                 rig = json.loads(rig_report.read_text()).get("rig_stats") or {}
@@ -675,6 +778,7 @@ class Pipeline:
             ("retopo", self.stage_retopo),
             ("post", self.stage_post),
             ("texture", self.stage_texture),
+            ("texture_ai", self.stage_texture_ai),
             ("rig", self.stage_rig),
             ("anim", self.stage_anim),
             ("lod", self.stage_lod),

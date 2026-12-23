@@ -32,6 +32,11 @@ The report (`*.report.json`) includes `watertight`, `boundary_edges`,
 Legitimately open meshes (foliage, cloth, planes) stay open; the report only
 informs.
 
+`--repair-mode split` separates non-manifold sheets by duplicating vertices
+(rig, UV and weights are kept; boundary edges may increase). `delete` removes
+the offending faces instead. The `repair` block of the report compares the
+welded non-manifold count before and after.
+
 ## Retopology
 
 `retopo` rebuilds the topology as quads with **QuadriFlow** and exports a new

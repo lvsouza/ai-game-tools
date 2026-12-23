@@ -295,7 +295,9 @@ def cleanup_mesh(
     remove_loose: bool,
     recalc_normals: bool,
     max_hole_sides: int = 0,
-) -> None:
+    repair_mode: str = "none",
+) -> dict | None:
+    repair_before = None
     activate(obj)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -305,6 +307,33 @@ def cleanup_mesh(
     if remove_degenerate:
         bpy.ops.mesh.dissolve_degenerate(threshold=max(merge_distance, 1e-6))
     if remove_loose:
+        bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False)
+    if repair_mode in ("split", "delete"):
+        # Measure the welded mesh before repairing (the raw glTF index buffer
+        # splits vertices, so its non-manifold count is meaningless).
+        bpy.ops.object.mode_set(mode="OBJECT")
+        measured = mesh_stats(obj)
+        repair_before = {
+            "non_manifold_edges": measured["non_manifold_edges"],
+            "boundary_edges": measured["boundary_edges"],
+        }
+        bpy.ops.object.mode_set(mode="EDIT")
+        # Non-manifold edges only: boundaries are handled by fill_holes.
+        bpy.context.tool_settings.mesh_select_mode = (False, True, False)
+        bpy.ops.mesh.select_all(action="DESELECT")
+        bpy.ops.mesh.select_non_manifold(
+            extend=False,
+            use_wire=True,
+            use_boundary=False,
+            use_multi_face=True,
+            use_non_contiguous=True,
+            use_verts=True,
+        )
+        if repair_mode == "delete":
+            bpy.ops.mesh.delete(type="FACE")
+        else:
+            bpy.ops.mesh.edge_split(type="EDGE")
+        bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.mesh.delete_loose(use_verts=True, use_edges=True, use_faces=False)
     if fill_holes:
         # fill_holes only acts on selected boundary edges.
@@ -323,6 +352,7 @@ def cleanup_mesh(
         bpy.ops.mesh.normals_make_consistent(inside=False)
 
     bpy.ops.object.mode_set(mode="OBJECT")
+    return repair_before
 
 
 def decimate_to_ratio(obj: bpy.types.Object, ratio: float, min_faces: int = 8) -> bool:

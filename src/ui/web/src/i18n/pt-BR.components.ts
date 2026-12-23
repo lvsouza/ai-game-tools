@@ -266,6 +266,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Make watertight": "Deixar watertight",
   "Clean mesh": "Limpar malha",
   "Retopologize": "Retopologizar",
+  "Repair mesh": "Reparar malha",
+  "Texture this mesh": "Texturizar esta malha",
   "Experimental": "Experimental",
   "Experimental: review the result before using it in production.":
     "Experimental: revise o resultado antes de usar em produção.",

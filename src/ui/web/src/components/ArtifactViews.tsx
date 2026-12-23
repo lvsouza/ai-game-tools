@@ -5,7 +5,7 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { Bone, Box, CopyPlus, Download, Music, PersonStanding, Scissors, WandSparkles } from "lucide-react";
+import { Bone, Box, CopyPlus, Download, Music, PersonStanding, Scissors, WandSparkles, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot, UploadResult } from "../types";
@@ -196,6 +196,7 @@ export function useArtifactActions(
         "model3d.texture",
         "mesh.cleanup",
         "mesh.retopo",
+        "mesh.postprocess",
         "mesh.lod",
         "animation.retarget",
         "animation.create",
@@ -205,7 +206,30 @@ export function useArtifactActions(
         // Post-processing in the viewport footer, next to Rig/Animate.
         chain("mesh.cleanup", "mesh", t("Clean mesh"), Box, "toCleanup");
         chain("mesh.retopo", "mesh", t("Retopologize"), WandSparkles, "toRetopo");
+        chain("mesh.postprocess", "mesh", t("Repair mesh"), Wrench, "toRepair");
         chain("mesh.lod", "mesh", t("Generate LODs"), WandSparkles, "toLod");
+      }
+      if (
+        sourceJob &&
+        (sourceToolId === "mesh.postprocess" || sourceToolId === "mesh.retopo") &&
+        isToolReady("model3d.texture")
+      ) {
+        actions.push({
+          id: "texture-mesh",
+          label: t("Texture this mesh"),
+          icon: WandSparkles,
+          run: () => {
+            setValue("model3d.texture", "texture_mode", "mesh");
+            setValue("model3d.texture", "reference_job", sourceJob.id);
+            void sendAsReference(
+              artifact,
+              "model3d.texture",
+              "mesh",
+              t("Texture this mesh"),
+              sourceJob.id
+            );
+          },
+        });
       }
       if (
         sourceToolId === "model3d.create" ||
@@ -213,6 +237,7 @@ export function useArtifactActions(
         sourceToolId === "model3d.texture" ||
         sourceToolId === "mesh.cleanup" ||
         sourceToolId === "mesh.retopo" ||
+        sourceToolId === "mesh.postprocess" ||
         sourceToolId === "mesh.lod" ||
         sourceToolId === "animation.retarget" ||
         sourceToolId === "animation.create"

@@ -102,16 +102,53 @@ ANIM_VIEWS = {
 }
 
 
+def bone_sticks(armatures: list, color: tuple[float, float, float, float]) -> list:
+    """Cylinders between every posed bone head/tail, rebuilt per frame."""
+    sticks = []
+    for arm in armatures:
+        for bone in arm.pose.bones:
+            head = arm.matrix_world @ bone.head
+            tail = arm.matrix_world @ bone.tail
+            vector = tail - head
+            length = vector.length
+            if length < 1e-6:
+                continue
+            bpy.ops.mesh.primitive_cylinder_add(
+                vertices=6,
+                radius=max(length * 0.02, 0.0015),
+                depth=length,
+                location=(head + tail) / 2,
+            )
+            stick = bpy.context.object
+            stick.rotation_mode = "QUATERNION"
+            stick.rotation_quaternion = vector.to_track_quat("Z", "Y")
+            stick.color = color
+            sticks.append(stick)
+    return sticks
+
+
 def render_animation(
     input_path: str,
     out_dir: str,
     frames: list[int],
     views: list[str],
     size: int = 512,
+    object_filter: str | None = None,
+    bones: bool = False,
 ) -> None:
     mt.reset_scene()
     mt.import_mesh(input_path)
     objects = mt.mesh_objects()
+    if object_filter:
+        import fnmatch
+
+        keep = [obj for obj in objects if fnmatch.fnmatch(obj.name, object_filter)]
+        if not keep:
+            raise mt.MeshToolsError(f"object filter matched no mesh: {object_filter}")
+        for obj in objects:
+            if obj not in keep:
+                obj.hide_set(True)
+        objects = keep
     points = [
         obj.matrix_world @ Vector(corner) for obj in objects for corner in obj.bound_box
     ]
@@ -126,12 +163,15 @@ def render_animation(
     scene.render.resolution_y = size
     scene.render.image_settings.file_format = "PNG"
     scene.display.shading.light = "STUDIO"
-    scene.display.shading.color_type = "SINGLE"
+    scene.display.shading.color_type = "OBJECT" if bones else "SINGLE"
     scene.display.shading.single_color = (0.55, 0.57, 0.62)
     scene.display.shading.show_shadows = True
     scene.display.shading.show_cavity = True
     scene.display.shading.background_type = "VIEWPORT"
     scene.display.shading.background_color = (0.12, 0.12, 0.14)
+    for obj in objects:
+        obj.color = (0.55, 0.57, 0.62, 1.0)
+    armatures = [obj for obj in bpy.data.objects if obj.type == "ARMATURE"]
 
     cam_data = bpy.data.cameras.new("anim_cam")
     cam = bpy.data.objects.new("anim_cam", cam_data)
@@ -143,12 +183,15 @@ def render_animation(
     out.mkdir(parents=True, exist_ok=True)
     for frame in frames:
         scene.frame_set(frame)
+        sticks = bone_sticks(armatures, (1.0, 0.15, 0.1, 1.0)) if bones else []
         for view in views:
             direction = ANIM_VIEWS[view].normalized()
             cam.location = center + direction * span * 2.2
             cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
             scene.render.filepath = str(out / f"frame_{frame:03d}_{view}.png")
             bpy.ops.render.render(write_still=True)
+        for stick in sticks:
+            bpy.data.objects.remove(stick, do_unlink=True)
     print(str(out))
 
 
@@ -276,6 +319,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--frames", default="1,10,20")
     p.add_argument("--views", default="front,side,three_quarter")
     p.add_argument("--size", type=int, default=512)
+    p.add_argument("--object", help="only render this mesh (name glob)")
+    p.add_argument("--bones", action="store_true", help="overlay posed bones")
     args = ap.parse_args(argv if argv is not None else mt.script_args())
 
     if args.command == "extract":
@@ -297,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
             [int(frame) for frame in args.frames.split(",") if frame.strip()],
             views,
             args.size,
+            args.object,
+            args.bones,
         )
     return 0
 

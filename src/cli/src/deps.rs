@@ -129,7 +129,9 @@ fn print_op(op: &Value) {
 fn install(api: &Api, args: &[String], opts: &RunOptions) -> Result<i32> {
     let tool = tool_arg(args)?;
     let parts = opt_value(args, "--parts").unwrap_or("all");
-    let token = opt_value(args, "--token");
+    let token = opt_value(args, "--token")
+        .map(str::to_string)
+        .or_else(|| std::env::var("HF_TOKEN").ok());
     api.check_compat()?;
     let mut body = json!({"parts": parts});
     if let Some(token) = token {

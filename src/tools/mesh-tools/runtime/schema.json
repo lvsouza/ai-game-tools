@@ -57,6 +57,16 @@
      "default": 64,
      "description": "only fill holes up to this many sides (0 = all)"
     },
+    "--repair-mode": {
+     "type": "enum",
+     "values": [
+      "none",
+      "split",
+      "delete"
+     ],
+     "default": "none",
+     "description": "non-manifold repair: split separates sheets (keeps rig/UV), delete drops faces"
+    },
     "--fill-holes": {
      "type": "boolean",
      "default": true

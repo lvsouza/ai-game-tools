@@ -57,7 +57,8 @@ derived from the prompt/input, with fallback to the label).
 - **Header**: short/standardized noun `label` in `tools.json`; `ui.tagline`
   describes what the tool does in at most two lines (`.tagline` with
   `line-clamp: 2`); `ui.source` renders an external tag/link (`label` + `url`)
-  to the repository, model or company page.
+  to the repository, model or company page. `ui.experimental: true` adds an
+  **Experimental** badge (quality may vary; e.g. `animation.retarget`).
 - **All content below the header scrolls** (`.config-scroll` with
   `overflow-y: auto; min-height: 0;` and children `flex: none`). Never create
   internal scroll inside the form (e.g. accordion body).
@@ -105,6 +106,8 @@ Single source of truth: `useArtifactActions(artifact, sourceToolId)` in
 | Rig GLB | "Animate this model" | `animation.create` → `target` |
 | GLB (Shape/Texture/Rig/Animation) | "Clean mesh" | `mesh.cleanup` → `mesh` |
 | GLB (Shape/Texture/Cleanup/LOD) | "Retopologize" | `mesh.retopo` → `mesh` |
+| GLB (Shape/Retopo/Cleanup) | "Repair mesh" | `mesh.postprocess` → `mesh` |
+| GLB (Repair/Retopo output) | "Texture this mesh" | `model3d.texture` (mesh mode) → `mesh` |
 | GLB (Shape/Texture/Rig/Animation) | "Generate LODs" | `mesh.lod` → `mesh` |
 | Rigged GLB (CLI/Assets) | (history) | `animation.retarget` (server-side, Animation type) |
 | Animation GLB | "Add more animations" | `animation.create` → `target` |
@@ -247,6 +250,7 @@ preview, uses real input when available and is never just a generic spinner.
 | `model3d.texture` | Source shape/model (when available) with texture/light sweep; fallback in a square checkerboard card being "painted". |
 | `mesh.cleanup` | Original mesh on the 3D canvas with scan plane/wave and outlines being visually closed. |
 | `mesh.retopo` | Original mesh with a quad grid being redrawn over the surface. |
+| `mesh.postprocess` | Original mesh with defects highlighted and patched by a sweep. |
 | `mesh.lod` | Original mesh with rings/progressive simplification stages (LOD). |
 | `rig.create` / `rig.manual` | Original model on the 3D canvas, desaturated, with skeleton/joints being drawn and a weight heatmap by sweep. |
 | `animation.create` / `animation.retarget` | Target model with skeleton/source ghost, mini-timeline and motion trail. |

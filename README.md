@@ -26,6 +26,8 @@ the browser UI is always available while the container runs.
 | `aigametools rig create` | SkinTokens | automatic mesh rigging (GPU) |
 | `aigametools model3d create` | TRELLIS.2 | image → 3D (GPU) |
 | `aigametools mesh cleanup/retopo/lod` | Blender headless | cleanup, quad retopology and LODs (CPU) |
+| `aigametools mesh postprocess` | CuMesh (TRELLIS runtime) | mesh repair, hole filling and simplification (GPU) |
+| `aigametools mesh inspect` | Blender headless | mesh quality and rig report |
 | `aigametools animation create` | Blender headless | animation retargeting (CPU) |
 
 `rig manual` and `animation.create` (browser animation tab) are client-side

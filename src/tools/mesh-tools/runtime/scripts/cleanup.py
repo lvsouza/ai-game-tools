@@ -31,6 +31,8 @@ def build_parser() -> argparse.ArgumentParser:
                     help="merge vertices closer than this (0 = automatic from the bounding box)")
     ap.add_argument("--max-hole-sides", type=int, default=64,
                     help="only fill holes up to this many sides (0 = all)")
+    ap.add_argument("--repair-mode", choices=["none", "split", "delete"], default="none",
+                    help="non-manifold repair: split separates the sheets, delete drops faces")
     ap.add_argument("--fill-holes", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--remove-interior", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--remove-degenerate", action=argparse.BooleanOptionalAction, default=True)
@@ -78,10 +80,11 @@ def main(argv: list[str] | None = None) -> int:
     elif args.apply_transforms and rig_before:
         report["warnings"].append("apply transforms skipped to preserve the rig")
 
+    repair_before = {"non_manifold_edges": 0, "boundary_edges": 0}
     for index, obj in enumerate(meshes, start=1):
         mt.report_progress(0.25 + 0.45 * index / max(1, len(meshes)), f"cleaning {obj.name}")
         mt.log(f"cleaning {obj.name} ({len(obj.data.polygons)} faces)")
-        mt.cleanup_mesh(
+        info = mt.cleanup_mesh(
             obj,
             merge_distance=merge_distance,
             fill_holes=args.fill_holes,
@@ -90,7 +93,11 @@ def main(argv: list[str] | None = None) -> int:
             remove_loose=args.remove_loose,
             recalc_normals=args.recalc_normals,
             max_hole_sides=args.max_hole_sides,
+            repair_mode=args.repair_mode,
         )
+        if info:
+            for key in repair_before:
+                repair_before[key] += int(info.get(key) or 0)
 
     faces_now = mt.total_faces()
     if args.target_faces and args.target_faces > 0 and faces_now > args.target_faces:
@@ -121,6 +128,14 @@ def main(argv: list[str] | None = None) -> int:
     report["report"] = str(report_path)
     report["after"] = mt.aggregate_stats()
     report["rig_after"] = mt.has_rig()
+    if args.repair_mode != "none":
+        report["repair"] = {
+            "mode": args.repair_mode,
+            "non_manifold_before": repair_before["non_manifold_edges"],
+            "non_manifold_after": report["after"].get("non_manifold_edges"),
+            "boundary_before": repair_before["boundary_edges"],
+            "boundary_after": report["after"].get("boundary_edges"),
+        }
     report["watertight"] = bool(report["after"].get("watertight"))
     if not report["watertight"]:
         report["warnings"].append(

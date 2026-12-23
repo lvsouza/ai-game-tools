@@ -48,6 +48,7 @@ export function loadingPresetFor(toolId: string | null | undefined): LoadingPres
       return "model-texture";
     case "mesh.cleanup":
     case "mesh.retopo":
+    case "mesh.postprocess":
       return "mesh-cleanup";
     case "mesh.lod":
       return "mesh-lod";

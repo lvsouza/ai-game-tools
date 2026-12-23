@@ -139,6 +139,26 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(argv[2], "/tmp/in.png")
         self.assertTrue(argv[3].endswith("output.glb"))
 
+    def test_trellis_shape_post_repair(self) -> None:
+        payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        adapter = native_adapter_for("trellis2model")
+        ctx = self.context(
+            "model3d.shape",
+            {"image": "/tmp/in.png", "pipeline": "512", "post_repair": True},
+        )
+        commands = adapter.commands_for_step(
+            ctx,
+            {"tool": "trellis2model", "args": ["shape"]},
+            {"fields": ["image", "pipeline", "post_repair"]},
+            [],
+        )
+        self.assertEqual(len(commands), 3, [cmd.argv for cmd in commands])
+        post = commands[-1].argv
+        self.assertIn("mesh_postprocess.py", " ".join(post))
+        self.assertIn("--shape-newest", post)
+        self.assertIn("--job", post)
+
     def test_trellis_postprocess_mesh(self) -> None:
         payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")
         touch_executable(os.path.join(payload, "python", "bin", "python3.12"))

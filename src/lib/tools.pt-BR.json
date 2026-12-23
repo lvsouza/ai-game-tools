@@ -189,14 +189,15 @@
    "label": "Shape 3D",
    "description": "Imagem para shape 3D. Escolha apenas shape, shape + textura ou shape + textura integrada.",
    "tagline": "Cria o shape 3D a partir de uma imagem, com textura opcional.",
-   "fieldLabels": {
-    "0": "Imagem de entrada",
-    "2": "Modo",
-    "5": "Textura",
-    "6": "Faces alvo",
-    "9": "Remover faces internas",
-    "13": "Faces alvo (integrada)"
-   }
+  "fieldLabels": {
+   "0": "Imagem de entrada",
+   "2": "Modo",
+   "5": "Textura",
+   "6": "Faces alvo",
+   "9": "Remover faces internas",
+   "13": "Faces alvo (integrada)",
+   "14": "Reparar malha do shape"
+  }
   },
   "model3d.texture": {
    "label": "Textura 3D",
@@ -239,7 +240,8 @@
    "8": "Remover degenerados",
    "9": "Remover loose",
    "10": "Recalcular normais",
-   "11": "Aplicar transformações"
+   "11": "Aplicar transformações",
+   "12": "Reparo non-manifold"
   }
  },
  "mesh.retopo": {
