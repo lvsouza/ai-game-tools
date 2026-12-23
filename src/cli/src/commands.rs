@@ -112,6 +112,12 @@ pub const COMMANDS: &[CommandSpec] = &[
         tool: "animation.retarget",
         aliases: &["retarget", "anim"],
     },
+    CommandSpec {
+        group: "animation",
+        action: "ardy",
+        tool: "animation.ardy",
+        aliases: &["motion", "t2m"],
+    },
 ];
 
 pub fn specs_for_group(group: &str) -> Vec<&'static CommandSpec> {

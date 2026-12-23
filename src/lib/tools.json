@@ -52,7 +52,8 @@
    "label": "Animation",
    "tools": [
     "animation.create",
-    "animation.retarget"
+    "animation.retarget",
+    "animation.ardy"
    ]
   }
  ],
@@ -4165,6 +4166,256 @@
      "url": "https://github.com/Mesh2Motion/mesh2motion-app"
     }
    }
+  },
+  "animation.ardy": {
+   "label": "ARDY motion",
+   "category": "animation",
+   "stage": "animation",
+   "description": "Text-to-motion with ARDY (NVIDIA): generates a humanoid animation and retargets it onto your rig. GPU (ROCm/CUDA) or CPU.",
+   "command": [
+    "animation",
+    "ardy"
+   ],
+   "exec": {
+    "tool": "ardy",
+    "args": [
+     "generate"
+    ]
+   },
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
+    "glob": "*.glb"
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*.glb"
+    },
+    {
+     "type": "file",
+     "glob": "*.npz",
+     "internal": true
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json",
+     "internal": true
+    }
+   ],
+   "advanced": true,
+   "fields": [
+    {
+     "name": "target",
+     "label": "Rigged model (.glb/.gltf/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.gltf,.fbx",
+     "required": true,
+     "group": "primary",
+     "help": "Mesh with skeleton (Rig output or upload)."
+    },
+    {
+     "name": "prompt",
+     "label": "Motion prompt",
+     "type": "textarea",
+     "required": false,
+     "group": "primary",
+     "placeholder": "A person walks in a circle.",
+     "help": "Describe the motion in physical terms. Optional when a timeline is provided."
+    },
+    {
+     "name": "model",
+     "label": "ARDY checkpoint",
+     "type": "select",
+     "arg": "--model",
+     "options": [
+      "soma",
+      "core",
+      "g1"
+     ],
+     "optionLabels": {
+      "soma": "SOMA (human, 30 fps)",
+      "core": "Core (human, 20 fps)",
+      "g1": "Unitree G1 (robot, 25 fps)"
+     },
+     "default": "soma",
+     "group": "primary",
+     "tooltip": "Only installed checkpoints resolve; the default install provides SOMA."
+    },
+    {
+     "name": "duration",
+     "label": "Duration (s)",
+     "type": "number",
+     "arg": "--duration",
+     "default": 5.0,
+     "min": 0.5,
+     "max": 10,
+     "step": 0.5,
+     "group": "primary"
+    },
+    {
+     "name": "seed",
+     "label": "Seed",
+     "type": "integer",
+     "arg": "--seed",
+     "group": "advanced",
+     "tooltip": "Empty = random."
+    },
+    {
+     "name": "diffusion_steps",
+     "label": "Diffusion steps",
+     "type": "integer",
+     "arg": "--diffusion-steps",
+     "min": 1,
+     "max": 100,
+     "group": "advanced",
+     "tooltip": "Empty = the checkpoint schedule. Fewer steps = faster."
+    },
+    {
+     "name": "cfg_weight",
+     "label": "CFG weight",
+     "type": "number",
+     "arg": "--cfg-weight",
+     "default": 2.0,
+     "min": 1,
+     "max": 10,
+     "step": 0.1,
+     "group": "advanced"
+    },
+    {
+     "name": "history_frames",
+     "label": "History frames",
+     "type": "integer",
+     "arg": "--history-frames",
+     "min": 1,
+     "group": "advanced",
+     "tooltip": "Context per autoregressive step (multiple of the checkpoint token size). Empty = auto."
+    },
+    {
+     "name": "constraints",
+     "label": "Constraints JSON",
+     "type": "file",
+     "arg": "--constraints",
+     "accept": ".json",
+     "group": "advanced",
+     "tooltip": "ARDY constraint list (root waypoints, keyframes, end-effectors)."
+    },
+    {
+     "name": "timeline",
+     "label": "Timeline JSON",
+     "type": "file",
+     "arg": "--timeline",
+     "accept": ".json",
+     "group": "advanced",
+     "tooltip": "Timeline exported from the web editor: merges the referenced clips."
+    },
+    {
+     "name": "profile",
+     "label": "Memory profile",
+     "type": "select",
+     "arg": "--profile",
+     "options": [
+      "low-vram",
+      "all-gpu"
+     ],
+     "optionLabels": {
+      "low-vram": "Low VRAM (text encoder on CPU)",
+      "all-gpu": "All GPU (needs ~16 GB VRAM)"
+     },
+     "default": "low-vram",
+     "group": "advanced"
+    },
+    {
+     "name": "device",
+     "label": "Device",
+     "type": "select",
+     "arg": "--device",
+     "options": [
+      "auto",
+      "cuda",
+      "cpu"
+     ],
+     "optionLabels": {
+      "auto": "Automatic",
+      "cuda": "GPU (ROCm/CUDA)",
+      "cpu": "CPU"
+     },
+     "default": "auto",
+     "group": "advanced"
+    },
+    {
+     "name": "text_encoder_device",
+     "label": "Text encoder device",
+     "type": "select",
+     "arg": "--text-encoder-device",
+     "options": [
+      "auto",
+      "cuda",
+      "cpu"
+     ],
+     "default": "auto",
+     "group": "advanced"
+    },
+    {
+     "name": "no_postprocess",
+     "label": "Skip foot-skating fix",
+     "type": "checkbox",
+     "arg": "--no-postprocess",
+     "default": false,
+     "group": "advanced"
+    },
+    {
+     "name": "mode",
+     "label": "Retarget mode",
+     "type": "select",
+     "arg": "--mode",
+     "options": [
+      "retarget",
+      "simple"
+     ],
+     "optionLabels": {
+      "retarget": "Compensate rest-pose (recommended)",
+      "simple": "Copy rotations"
+     },
+     "default": "retarget",
+     "group": "advanced"
+    },
+    {
+     "name": "map",
+     "label": "Bone mapping",
+     "type": "select",
+     "arg": "--map",
+     "options": [
+      "auto",
+      "names",
+      "position"
+     ],
+     "default": "auto",
+     "group": "advanced"
+    },
+    {
+     "name": "root_motion",
+     "label": "Apply root motion",
+     "type": "checkbox",
+     "arg": "--root-motion",
+     "false_arg": "--no-root-motion",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    }
+   ],
+   "ui": {
+    "icon": "ardy",
+    "tagline": "Animates a rigged humanoid from text with ARDY.",
+    "generateAgain": "another",
+    "source": {
+     "label": "ARDY (NVIDIA)",
+     "url": "https://research.nvidia.com/labs/sil/projects/ardy/"
+    }
+   }
   }
  },
  "types": [
@@ -4212,7 +4463,8 @@
     "rig.create",
     "rig.manual",
     "animation.create",
-    "animation.retarget"
+    "animation.retarget",
+    "animation.ardy"
    ]
   }
  ]

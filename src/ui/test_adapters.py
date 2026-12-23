@@ -83,9 +83,44 @@ class AdapterTestCase(unittest.TestCase):
     def test_every_runtime_tool_has_an_adapter(self) -> None:
         for tool in (
             "pipertts", "mosssfx", "acestepmusic", "skintokensrig",
-            "trellis2model", "fluximage", "meshtools",
+            "trellis2model", "fluximage", "meshtools", "ardy",
         ):
             self.assertIsNotNone(native_adapter_for(tool), tool)
+
+    def test_ardy_generate_and_retarget(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy", "animation.ardy", {"target": "/tmp/hero.glb", "prompt": "A person waves."}
+        )
+        self.assertEqual(len(commands), 2)
+        generate, retarget = commands
+        self.assertTrue(generate.argv[1].endswith("ardy_generate.py"))
+        self.assertEqual(generate.argv[generate.argv.index("--prompt") + 1], "A person waves.")
+        self.assertTrue(generate.argv[generate.argv.index("--output") + 1].endswith("motion.npz"))
+        self.assertEqual(generate.cwd, os.path.join(ardy_payload, "src"))
+        self.assertIn("ardy_motion.py", " ".join(retarget.argv))
+        self.assertEqual(retarget.argv[retarget.argv.index("--target") + 1], "/tmp/hero.glb")
+        self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith("output.glb"))
+
+    def test_ardy_timeline_only_runs_blender(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {"target": "/tmp/hero.glb", "timeline": "/tmp/timeline.json"},
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertIn("ardy_motion.py", " ".join(commands[0].argv))
+        self.assertIn("--timeline", commands[0].argv)
 
     def test_pipertts_uses_voice_and_stdin(self) -> None:
         prefix = os.path.join(self.runtimes, "pipertts")

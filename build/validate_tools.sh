@@ -31,7 +31,7 @@ Usage: build/validate_tools.sh [options]
 Options:
   --appimage PATH   AppImage to use (default: AIGameTools-x86_64.AppImage)
   --image IMG       container image (default: aigametools:test)
-  --only LIST       piper,mesh,flux,moss,ace,skin,trellis (comma-separated)
+  --only LIST       piper,mesh,flux,moss,ace,skin,ardy,trellis (comma-separated)
   --results DIR     results directory (default: validation-results/run)
   --token TOKEN     Hugging Face token for TRELLIS.2 (default: $HF_TOKEN or the tool .env)
   --skip-gpu        do not run GPU tools
@@ -319,6 +319,29 @@ main() {
     else
       record skin fail "rig create" "$(( $(date +%s) - start ))" "see logs/skin.log"
       return 1
+    fi
+  fi
+
+  if selected ardy && has_gpu; then
+    local dir="$RESULTS/outputs/ardy"
+    local rigged="$RESULTS/outputs/skin/rigged.glb"
+    mkdir -p "$dir"
+    if [ ! -f "$rigged" ]; then
+      log "ardy skipped: needs --only skin,ardy to produce a rigged input"
+    else
+      if ! "$APPIMAGE" deps install ardy >"$RESULTS/logs/ardy.log" 2>&1; then
+        record ardy fail "deps install" 0 "see logs/ardy.log"
+        return 1
+      fi
+      local start; start="$(date +%s)"
+      if timeout 2400 "$APPIMAGE" animation ardy --force "$rigged" -o "$dir/wave.glb" \
+          --prompt "A person waves." --duration 3 --seed 42 >>"$RESULTS/logs/ardy.log" 2>&1 \
+         && check_file "$dir/wave.glb"; then
+        record ardy pass "animation ardy" "$(( $(date +%s) - start ))"
+      else
+        record ardy fail "animation ardy" "$(( $(date +%s) - start ))" "see logs/ardy.log"
+        return 1
+      fi
     fi
   fi
 

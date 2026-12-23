@@ -236,4 +236,36 @@ export const PT_BR_TOOLS: Record<string, string> = {
   // animation/catalog.ts
   "Catalog not available ({status}). Install it in Settings → Animation (or run build/vendor-mesh2motion-animations.py in the checkout).":
     "Catálogo não disponível ({status}). Instale em Configurações → Animação (ou rode build/vendor-mesh2motion-animations.py no checkout).",
+
+  // tools/ArdyTool.tsx + components/ArdyWorkspace.tsx
+  "Motion": "Movimento",
+  "ARDY generates the motion from text and retargets it onto your rig. On 8 GB cards the text encoder runs on the CPU (low-vram profile). The equivalent CLI is: aigametools animation ardy.":
+    "O ARDY gera o movimento a partir do texto e aplica no seu rig. Em placas de 8 GB o text encoder roda na CPU (perfil low-vram). O comando equivalente é: aigametools animation ardy.",
+  "Timeline: author constraints and arrange generated clips.":
+    "Timeline: crie constraints e organize os clipes gerados.",
+  "Export timeline": "Exportar timeline",
+  "Select a generated clip to preview it here.": "Selecione um clipe gerado para pré-visualizar aqui.",
+  "Segment": "Trecho",
+  "Waypoint": "Waypoint",
+  "Pose keyframe": "Keyframe de pose",
+  "Playhead: {time}s": "Cursor: {time}s",
+  "Prompt": "Prompt",
+  "Constraints": "Constraints",
+  "Clips": "Clipes",
+  "empty prompt": "prompt vazio",
+  "A person walks forward.": "Uma pessoa anda para frente.",
+  "Generated clips": "Clipes gerados",
+  "No ARDY result yet. Generate a segment to see clips here.":
+    "Nenhum resultado do ARDY ainda. Gere um trecho para ver os clipes aqui.",
+  "No constraints yet.": "Nenhuma constraint ainda.",
+  "Root waypoint": "Waypoint de raiz",
+  "Heading (degrees)": "Direção (graus)",
+  "Prompt segments": "Trechos de prompt",
+  "Select a clip in the timeline first.": "Selecione um clipe na timeline primeiro.",
+  "This clip has no stored motion file.": "Este clipe não tem arquivo de movimento salvo.",
+  "Upload a rigged model in the form first.": "Envie um modelo rigado no formulário primeiro.",
+  "Write a prompt for the segment.": "Escreva um prompt para o trecho.",
+  "ARDY segment submitted to the queue.": "Trecho do ARDY enviado para a fila.",
+  "Add at least one generated clip to the timeline.": "Adicione ao menos um clipe gerado à timeline.",
+  "Timeline export submitted to the queue.": "Export da timeline enviado para a fila.",
 };

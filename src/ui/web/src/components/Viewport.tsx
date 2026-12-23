@@ -5,6 +5,7 @@ import { formatDateTime } from "../api/client";
 import { iconFor } from "./ToolRail";
 import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
+import { ArdyWorkspace } from "./ArdyWorkspace";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
@@ -43,6 +44,10 @@ export function Viewport() {
 
   if (toolId === "animation.create" && !selectedJobId) {
     return <AnimationWorkspace />;
+  }
+
+  if (toolId === "animation.ardy" && !selectedJobId) {
+    return <ArdyWorkspace />;
   }
 
   return (

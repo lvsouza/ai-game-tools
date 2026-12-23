@@ -15,6 +15,7 @@ import { RetopoTool } from "./RetopoTool";
 import { InspectTool } from "./InspectTool";
 import { MeshLodTool } from "./MeshLodTool";
 import { AnimationRetargetTool } from "./AnimationRetargetTool";
+import { ArdyTool } from "./ArdyTool";
 import { RigTool } from "./RigTool";
 import { AnimationTool } from "./AnimationTool";
 import { ManualRigTool } from "./ManualRigTool";
@@ -37,6 +38,7 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "mesh.inspect": InspectTool,
   "mesh.lod": MeshLodTool,
   "animation.retarget": AnimationRetargetTool,
+  "animation.ardy": ArdyTool,
   "rig.create": RigTool,
   "animation.create": AnimationTool,
   "rig.manual": ManualRigTool,

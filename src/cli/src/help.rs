@@ -24,7 +24,7 @@ GROUPS
   model3d create|shape|texture|background    image to 3D
   mesh cleanup|lod                 mesh post-processing
   rig create                       automatic rigging
-  animation create                 animation retargeting
+  animation create|ardy            animation retargeting and ARDY text-to-motion
 
 OUTPUT
   -o PATH   where to save the result (default: ./).

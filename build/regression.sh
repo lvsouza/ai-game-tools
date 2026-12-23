@@ -20,7 +20,7 @@ BASELINE_FILE="$REG_DIR/baseline.json"
 CURRENT="$REG_DIR/current.json"
 APPIMAGE_DEFAULT="$ROOT_DIR/AIGameTools-x86_64.AppImage"
 
-TOOL_KEYS=(acestepmusic fluximage mosssfx pipertts skintokensrig trellis2model)
+TOOL_KEYS=(acestepmusic ardy fluximage mosssfx pipertts skintokensrig trellis2model)
 
 BASELINE=0
 REPORT=0

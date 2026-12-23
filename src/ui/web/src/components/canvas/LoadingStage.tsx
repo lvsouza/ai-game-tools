@@ -57,6 +57,7 @@ export function loadingPresetFor(toolId: string | null | undefined): LoadingPres
       return "rig";
     case "animation.create":
     case "animation.retarget":
+    case "animation.ardy":
       return "animation";
     default:
       return "file";

@@ -14,6 +14,7 @@ import sys
 
 TOOL_IDS = (
     "acestepmusic",
+    "ardy",
     "fluximage",
     "mosssfx",
     "pipertts",
@@ -212,6 +213,8 @@ class ToolRuntime:
             self._activate_skintokens(env, root, payload, data)
         elif tool == "trellis2model":
             self._activate_trellis2(env, root, payload, data)
+        elif tool == "ardy":
+            self._activate_ardy(env, root, payload, data)
         elif tool == "meshtools":
             self._blender_dirs(env, data)
         elif tool == "fluximage":
@@ -354,6 +357,32 @@ class ToolRuntime:
             env["TRITON_CACHE_DIR"],
             env["TRELLIS2MODEL_RUNS_DIR"],
             env["HF_MODULES_CACHE"],
+            os.path.join(data, "outputs"),
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _activate_ardy(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        src = os.path.join(payload, "src")
+        _prepend(env, "PYTHONPATH", src)
+        env["HF_HOME"] = os.path.join(data, "hf")
+        env["HF_HUB_CACHE"] = os.path.join(data, "hf", "hub")
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["CHECKPOINTS_DIR"] = os.path.join(data, "checkpoints")
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(data, "cache", "torchinductor")
+        env.setdefault("ARDY_PROFILE", "low-vram")
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        _prepend(env, "LD_LIBRARY_PATH", os.path.join(payload, "python", "lib"))
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            if not env.get("HSA_OVERRIDE_GFX_VERSION"):
+                env.pop("HSA_OVERRIDE_GFX_VERSION", None)
+            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+        for path in (
+            env["HF_HUB_CACHE"],
+            env["CHECKPOINTS_DIR"],
+            env["TRITON_CACHE_DIR"],
+            env["TORCHINDUCTOR_CACHE_DIR"],
             os.path.join(data, "outputs"),
         ):
             os.makedirs(path, exist_ok=True)

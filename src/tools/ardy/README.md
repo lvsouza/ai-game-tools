@@ -1,0 +1,43 @@
+# ARDY - text-to-motion animation
+
+Integration of [ARDY](https://research.nvidia.com/labs/sil/projects/ardy/)
+(NVIDIA, SIGGRAPH 2026): an autoregressive diffusion model that generates
+humanoid motion from text and kinematic constraints. The motion is retargeted
+onto a rigged model with Blender and exported as an animated GLB.
+
+> This tool is installed and executed by the aigametools container
+> (`aigametools deps install ardy`). `runtime/` keeps the scripts, schema and
+> docs used by the container recipes.
+
+## What it does
+
+- Input: a **rigged** model (`.glb/.gltf/.fbx`) plus a **prompt** (and optional
+  constraints or a timeline).
+- Generation: SOMA (default), Core or G1 checkpoint; LLM2Vec text encoder.
+- Retarget: ARDY skeleton -> your rig (auto/name/position/manual mapping).
+- Output: `output.glb` with the animation baked, game-engine ready.
+
+## Requirements
+
+- Linux x86_64. GPU optional: AMD ROCm (`gfx1102`), NVIDIA CUDA or CPU.
+- 8 GB VRAM works with the default `low-vram` profile: denoiser on GPU, text
+  encoder on CPU (needs ~16 GB RAM; 32 GB recommended).
+- Hugging Face token with access to the gated Llama 3 license (text encoder).
+
+## Use
+
+```bash
+aigametools deps install ardy
+aigametools animation ardy --target hero.glb --prompt "A person waves." -o wave.glb
+```
+
+See `runtime/docs/` for options, constraints, timeline format and
+troubleshooting.
+
+## Credits and licenses
+
+- Code: [nv-tlabs/ardy](https://github.com/nv-tlabs/ardy) - Apache-2.0.
+- Checkpoints: [nvidia/ardy collection](https://huggingface.co/collections/nvidia/ardy) -
+  NVIDIA Open Model Agreement (commercial use allowed; NVIDIA does not claim
+  ownership of outputs).
+- Text encoder: LLM2Vec on Meta Llama 3 8B - Llama 3 Community License.

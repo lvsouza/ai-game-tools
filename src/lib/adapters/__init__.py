@@ -31,4 +31,4 @@ def native_tools() -> set[str]:
 
 
 # Import native adapters so they register themselves.
-from . import acestepmusic, fluximage, meshtools, mosssfx, pipertts, skintokensrig, trellis2model  # noqa: E402,F401
+from . import acestepmusic, ardy, fluximage, meshtools, mosssfx, pipertts, skintokensrig, trellis2model  # noqa: E402,F401

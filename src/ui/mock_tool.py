@@ -238,6 +238,15 @@ def main(argv: list[str]) -> int:
         log("mock: wrote animation artifact")
         return 0
 
+    if tool == "animation.ardy":
+        write_glb(os.path.join(job_dir, "output.glb"))
+        with open(os.path.join(job_dir, "motion.npz"), "wb") as handle:
+            handle.write(b"PK\x03\x04mock-npz")
+        with open(os.path.join(job_dir, "output.report.json"), "w", encoding="utf-8") as handle:
+            json.dump({"clips": [{"name": "mock"}], "mapping": {}}, handle)
+        log("mock: wrote ardy artifacts")
+        return 0
+
     if tool.startswith("mesh."):
         if tool == "mesh.inspect":
             with open(os.path.join(job_dir, "inspect.json"), "w", encoding="utf-8") as handle:

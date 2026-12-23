@@ -537,6 +537,67 @@
       },
       "models": null,
       "assets": []
+    },
+    "ardy": {
+      "label": "ARDY (NVIDIA)",
+      "description": "Text-to-motion animation; PyTorch (ROCm/CUDA/CPU) + LLM2Vec text encoder, retargeted with Blender.",
+      "icon": "animation",
+      "category": "animation",
+      "hardware": {
+        "compute": "any",
+        "backends": ["rocm", "cuda"],
+        "min_vram_gb": 8,
+        "min_ram_gb": 32,
+        "note": "8 GB cards: denoiser on GPU, ~16 GB text encoder on CPU (low-vram profile). One job at a time."
+      },
+      "ui_tools": [
+        "animation.ardy"
+      ],
+      "requires": [
+        "meshtools"
+      ],
+      "model": {
+        "name": "ARDY-SOMA + LLM2Vec (Llama-3-8B)",
+        "repo": "https://huggingface.co/collections/nvidia/ardy",
+        "license": "ARDY code Apache-2.0; checkpoints NVIDIA Open Model Agreement (commercial use allowed); text encoder Llama 3 Community License (gated)"
+      },
+      "requires_token": true,
+      "token_parts": [
+        "models"
+      ],
+      "token_hint": "The LLM2Vec text encoder is gated behind the Meta Llama 3 license. Accept it on Hugging Face and provide a read token.",
+      "token_url": "https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp",
+      "runtime": {
+        "label": "ARDY runtime",
+        "size": 9500000000,
+        "recipe": "ardy-runtime.sh",
+        "target": "runtimes/ardy",
+        "required": [
+          "usr/share/ardy/python/bin/python3.11",
+          "usr/share/ardy/src/ardy/__init__.py",
+          "usr/share/ardy/scripts/ardy_generate.py"
+        ]
+      },
+      "models": {
+        "label": "ARDY weights",
+        "size": 18000000000,
+        "recipe": "ardy-models.sh",
+        "target": "tools/ardy",
+        "required": [
+          "checkpoints/ARDY-SOMA-RP-30FPS-Horizon60/config.yaml",
+          "hf/hub/models--McGill-NLP--LLM2Vec-Meta-Llama-3-8B-Instruct-mntp/snapshots/*/config.json"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/ardy/runtime/schema.json",
+          "to": "ardy/schema.json"
+        },
+        {
+          "from": "src/tools/ardy/runtime/scripts",
+          "to": "ardy/scripts"
+        }
+      ]
     }
   }
 }

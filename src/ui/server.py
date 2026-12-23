@@ -2683,6 +2683,8 @@ class JobManager:
             return "meshtools"
         if tool_id == "animation.retarget":
             return "meshtools"
+        if tool_id == "animation.ardy":
+            return "ardy"
         return None
 
     @staticmethod

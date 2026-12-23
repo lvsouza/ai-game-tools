@@ -376,6 +376,30 @@
     "2": "Modo de retarget",
     "3": "Aplicar root motion (translação)"
    }
+  },
+  "animation.ardy": {
+   "label": "ARDY motion",
+   "description": "Texto para movimento com ARDY (NVIDIA): gera uma animação de humanoide e aplica no seu rig. GPU (ROCm/CUDA) ou CPU.",
+   "tagline": "Anima um humanoide rigado a partir de texto com ARDY.",
+   "fieldLabels": {
+    "0": "Modelo rigado (.glb/.gltf/.fbx)",
+    "1": "Prompt de movimento",
+    "2": "Checkpoint ARDY",
+    "3": "Duração (s)",
+    "4": "Seed",
+    "5": "Passos de difusão",
+    "6": "Peso CFG",
+    "7": "Frames de histórico",
+    "8": "Constraints JSON",
+    "9": "Timeline JSON",
+    "10": "Perfil de memória",
+    "11": "Dispositivo",
+    "12": "Dispositivo do text encoder",
+    "13": "Pular correção de pé deslizando",
+    "14": "Modo de retarget",
+    "15": "Mapeamento de ossos",
+    "16": "Aplicar root motion"
+   }
   }
  }
 }

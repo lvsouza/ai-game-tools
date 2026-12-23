@@ -8,6 +8,7 @@ import {
   Box,
   File,
   FileSearch,
+  Footprints,
   Grid3x3,
   Image,
   Layers,
@@ -47,6 +48,7 @@ const ICONS: Record<string, LucideIcon> = {
   rigAuto: Sparkles,
   rigManual: Bone,
   animation: PersonStanding,
+  ardy: Footprints,
   retarget: ArrowLeftRight,
 };
 

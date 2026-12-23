@@ -29,6 +29,7 @@ the browser UI is always available while the container runs.
 | `aigametools mesh postprocess` | CuMesh (TRELLIS runtime) | mesh repair, hole filling and simplification (GPU) |
 | `aigametools mesh inspect` | Blender headless | mesh quality and rig report |
 | `aigametools animation create` | Blender headless | animation retargeting (CPU) |
+| `aigametools animation ardy` | ARDY (NVIDIA) | text-to-motion animation (GPU/CPU) |
 
 `rig manual` and `animation.create` (browser animation tab) are client-side
 tools: they run only in the web UI, using the Mesh2Motion presets/animations.
@@ -156,7 +157,8 @@ by git. What is versioned is what's needed to rebuild everything from scratch.
 - **Rust (cargo)** only to build the CLI/AppImage.
 - **AMD GPU (ROCm) or CPU** is the supported focus; NVIDIA (CUDA 12.8+) is
   best-effort. FLUX uses Vulkan (AMD or NVIDIA driver); Piper, ACE-Step and
-  Blender run on CPU.
+  Blender run on CPU. ARDY runs on ROCm/CUDA (denoiser) with the text encoder on
+  CPU by default (`--profile low-vram`), or fully on CPU with `--device cpu`.
 - Space: the AppImage is ~1.5 MB; runtimes and weights live in
   `~/.aigametools/state` (everything can exceed ~80 GB - install only what you
   use).

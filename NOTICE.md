@@ -47,6 +47,12 @@ project does not bundle or download by default any non-commercial model.
 - **GPL-3.0** components (Blender, the mesh scripts, the Michelangelo subtree,
   the libQEx/CoMISo libraries linked into AutoRemesher) do not cover the content
   they generate; outputs can be used commercially.
+- The **NVIDIA Open Model Agreement** (ARDY checkpoints) states that the works
+  "are commercially usable" and that NVIDIA "does not claim ownership to any
+  outputs generated using the Works".
+- The **Llama 3 Community License** (ARDY text encoder) allows commercial use
+  of outputs, with attribution and a 700M monthly-active-users threshold for
+  the model itself.
 - Third-party services or models installed by the user outside this project
   (e.g. additional Piper voices) follow their own licenses.
 
@@ -64,6 +70,7 @@ project does not bundle or download by default any non-commercial model.
 | Piper | rhasspy | https://github.com/rhasspy/piper | release `2023.11.14-2` | speech synthesis | MIT |
 | piper-voices | rhasspy | https://huggingface.co/rhasspy/piper-voices | - | ONNX voices | per voice (see below) |
 | llama.cpp | ggml-org | https://github.com/ggml-org/llama.cpp | release `b11556` | CPU runtime of Local AI | MIT |
+| ARDY | NVIDIA | https://github.com/nv-tlabs/ardy | `e706e27acc88070918308a10922b8f7174d0825e` | text-to-motion animation | Apache-2.0 (checkpoints: NVIDIA Open Model Agreement) |
 
 ### Blender (GPL-3.0)
 
@@ -122,6 +129,15 @@ Weights are downloaded from the repositories below and are not versioned.
   commercial-use list. The voice catalog still lists other voices for the user
   to download; many are non-commercial, so check the `MODEL_CARD` before using
   a voice commercially.
+- ARDY: `nvidia/ARDY-SOMA-RP-30FPS-Horizon60` (and the other checkpoints in the
+  `nvidia/ardy` collection) - **NVIDIA Open Model Agreement**, which permits
+  commercial use and does not claim ownership of outputs; redistribution must
+  keep the license and the NOTICE attribution. Text encoder:
+  `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp` and
+  `...-mntp-supervised` (LLM2Vec project, MIT code) built on
+  `meta-llama/Meta-Llama-3-8B-Instruct` - **Llama 3 Community License**
+  (gated; accept it on Hugging Face and provide a token). The weights are
+  downloaded by the user and are not redistributed with this project.
 
 ## Build and packaging tools
 

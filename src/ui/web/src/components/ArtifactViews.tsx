@@ -5,7 +5,7 @@ import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { AudioPlayer } from "./AudioPlayer";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
-import { Bone, Box, CopyPlus, Download, Music, PersonStanding, Scissors, WandSparkles, Wrench } from "lucide-react";
+import { Bone, Box, CopyPlus, Download, Footprints, Music, PersonStanding, Scissors, WandSparkles, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot, UploadResult } from "../types";
@@ -247,6 +247,16 @@ export function useArtifactActions(
       }
       if (sourceToolId === "rig.create" || sourceToolId === "rig.manual") {
         chain("animation.create", "target", t("Animate this model"), PersonStanding, "toAnimation");
+        chain("animation.ardy", "target", t("Animate with ARDY"), Footprints, "toArdy");
+      }
+      if (sourceToolId === "animation.ardy") {
+        chain(
+          "animation.ardy",
+          "target",
+          t("Continue with this model"),
+          Footprints,
+          "moreArdy"
+        );
       }
       if (sourceToolId === "animation.create") {
         chain(

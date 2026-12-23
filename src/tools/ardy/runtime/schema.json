@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "name": "ardy",
+  "version": "1.0.0",
+  "commit": "e706e27acc88070918308a10922b8f7174d0825e",
+  "description": "ARDY (NVIDIA) text-to-motion for humanoid characters. A prompt (plus optional kinematic constraints) becomes a motion, retargeted onto a rigged GLB with Blender. Runs on AMD (ROCm), NVIDIA (CUDA) or CPU; the runtime, checkpoints and LLM2Vec text encoder are installed on demand.",
+  "stdout": "Progress lines use the [progress] marker; the final artifact path is printed on the last line.",
+  "requirements": {
+    "platform": "Linux x86_64",
+    "gpu": "optional: AMD GPU with ROCm (gfx arch detected), NVIDIA GPU with CUDA, or CPU",
+    "ram_gib": 32,
+    "vram_gib": 8,
+    "disk_gib": 35,
+    "network": "not required at runtime"
+  },
+  "commands": {
+    "generate": {
+      "summary": "Generate a humanoid animation from text and retarget it onto a rigged model.",
+      "usage": "ardy generate --prompt TEXT --target RIGGED.glb -o OUT.glb [options]",
+      "inputs": {
+        "target": "rigged .glb/.gltf/.fbx (armature required)",
+        "prompt": "text describing the motion; optional when --timeline is used",
+        "constraints": "optional ARDY constraint list (JSON)",
+        "timeline": "optional timeline JSON from the web editor (clips to merge)"
+      },
+      "options": {
+        "model": {"type": "enum", "values": ["soma", "core", "g1"], "default": "soma", "description": "checkpoint nickname; only installed checkpoints resolve"},
+        "duration": {"type": "number", "default": 5.0, "minimum": 0.5, "maximum": 10.0, "description": "motion length in seconds"},
+        "seed": {"type": "integer", "description": "random seed (unset = random)"},
+        "diffusion-steps": {"type": "integer", "description": "denoising steps; default is the checkpoint schedule length"},
+        "cfg-weight": {"type": "number", "default": 2.0, "description": "classifier-free guidance weight"},
+        "profile": {"type": "enum", "values": ["low-vram", "all-gpu"], "default": "low-vram", "description": "low-vram keeps the text encoder on CPU (8 GB cards); all-gpu moves it to the GPU"},
+        "device": {"type": "enum", "values": ["auto", "cuda", "cpu"], "default": "auto"},
+        "text-encoder-device": {"type": "enum", "values": ["auto", "cuda", "cpu"], "default": "auto"},
+        "mode": {"type": "enum", "values": ["retarget", "simple"], "default": "retarget", "description": "Blender bone mapping mode"},
+        "map": {"type": "enum", "values": ["auto", "names", "position"], "default": "auto"},
+        "root-motion": {"type": "boolean", "default": true},
+        "history-frames": {"type": "integer", "description": "history context per autoregressive step"},
+        "no-postprocess": {"type": "boolean", "default": false, "description": "skip foot-skating correction"}
+      }
+    }
+  },
+  "outputs": ["output.glb", "motion.npz (internal)", "output.report.json (internal)"],
+  "environment": {
+    "CHECKPOINTS_DIR": "released ARDY model folders",
+    "HF_HOME": "huggingface cache with the LLM2Vec text encoder",
+    "ARDY_DEVICE": "optional default device (auto/cuda/cpu)",
+    "ARDY_TEXT_ENCODER_DEVICE": "optional text-encoder device",
+    "ARDY_PROFILE": "optional default profile (low-vram/all-gpu)"
+  },
+  "exit_codes": {"0": "success", "2": "invalid input or missing runtime", "3": "generation failed"}
+}

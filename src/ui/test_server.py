@@ -2564,6 +2564,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             "mesh.cleanup": {"mesh": path},
             "mesh.lod": {"mesh": path},
             "animation.retarget": {"target": path, "catalog": "horse/walk"},
+            "animation.ardy": {"target": path, "prompt": "A person waves."},
             "rig.create": {"input": path},
         }
         for tool, values in cases.items():
@@ -2647,6 +2648,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_rig_manual_cli_runtime_mapping(self) -> None:
         self.assertEqual(self.manager._fetch_tool_for("rig.manual"), "meshtools")
+        self.assertEqual(self.manager._fetch_tool_for("animation.ardy"), "ardy")
 
     def test_rig_manual_artifact_import(self) -> None:
         status, body, _ = self.request(

@@ -35,7 +35,7 @@ Usage: build/test_appimage.sh [options]
 Options:
   --appimage PATH   AppImage to test (default: AIGameTools-x86_64.AppImage)
   --image IMG       container image (default: aigametools:test)
-  --only LIST       piper,flux,ace,moss,skin,trellis,mesh (comma-separated)
+  --only LIST       piper,flux,ace,moss,skin,ardy,trellis,mesh (comma-separated)
   --skip-gpu        do not run GPU tools
   --shell-only      only setup + info/devices/deps/jobs
   --deps-only       only install the runtimes used by the selected tools
@@ -272,6 +272,24 @@ run_skin() {
   summary_line "skin OK $(stat -c %s "$OUT/model_rigged.glb") bytes"
 }
 
+run_ardy() {
+  selected ardy || return 0
+  has_gpu || return 0
+  log "ARDY (GPU)"
+  install_dep ardy
+  [ "$DEPS_ONLY" = "1" ] && return 0
+  if [ ! -f "$OUT/model_rigged.glb" ]; then
+    summary_line "ardy skipped (needs a rigged model: include skin in --only)"
+    return 0
+  fi
+  run_timed ardy 2400 "$APPIMAGE" animation ardy "$OUT/model_rigged.glb" \
+    --prompt "A person waves." --duration 3 --seed 42 \
+    -o "$OUT/ardy_wave.glb" \
+    || die "ardy failed (see $LOGS/ardy.log)"
+  check_glb "$OUT/ardy_wave.glb"
+  summary_line "ardy OK $(stat -c %s "$OUT/ardy_wave.glb") bytes"
+}
+
 run_trellis() {
   selected trellis || return 0
   has_gpu || return 0
@@ -340,6 +358,7 @@ PY
     run_moss
     run_ace
     run_skin
+    run_ardy
     run_trellis
   fi
 

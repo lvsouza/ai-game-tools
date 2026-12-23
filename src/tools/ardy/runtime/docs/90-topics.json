@@ -1,0 +1,10 @@
+{
+  "topics": [
+    {"name": "overview", "file": "00-overview.md", "title": "Overview, pipeline, requirements", "commands": ["generate"]},
+    {"name": "input", "file": "10-input.md", "title": "Target rig, prompts and constraints", "commands": ["generate"]},
+    {"name": "generate", "file": "20-generate.md", "title": "Options, memory profiles and outputs", "commands": ["generate"]},
+    {"name": "recipes", "file": "50-recipes.md", "title": "Concrete CLI and web recipes", "commands": ["generate"]},
+    {"name": "agents", "file": "60-agents.md", "title": "Contract for AI agents (JSON, exit codes)", "commands": ["generate", "schema"]},
+    {"name": "troubleshooting", "file": "80-troubleshooting.md", "title": "Common errors and fixes", "commands": ["info", "devices"]}
+  ]
+}
