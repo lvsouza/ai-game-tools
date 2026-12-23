@@ -395,10 +395,14 @@
     "10": "Perfil de memória",
     "11": "Dispositivo",
     "12": "Dispositivo do text encoder",
-    "13": "Pular correção de pé deslizando",
-    "14": "Modo de retarget",
-    "15": "Mapeamento de ossos",
-    "16": "Aplicar root motion"
+    "13": "Text encoder",
+    "14": "Descarregar text encoder na CPU",
+    "15": "Fallback automático para CPU",
+    "16": "Pular correção de pé deslizando",
+    "17": "Modo de retarget",
+    "18": "Mapeamento de ossos",
+    "19": "Aplicar root motion",
+    "20": "Loop (um ciclo de marcha, no lugar)"
    }
   }
  }

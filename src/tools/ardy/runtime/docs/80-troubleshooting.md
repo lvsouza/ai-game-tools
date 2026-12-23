@@ -13,8 +13,9 @@ snapshot download.
 
 ## "requer HF_TOKEN" / 401 from Hugging Face
 
-The LLM2Vec text encoder is gated behind the Meta Llama 3 license. Accept it on
-Hugging Face and pass a token:
+Only the bf16 fallback (`--text-encoder llama`) is gated behind the Meta Llama 3
+license. The default NF4 encoder is public. If you really need the bf16 path,
+accept the license on Hugging Face and pass a token:
 
 ```bash
 aigametools deps install ardy --parts models --token hf_...
@@ -22,15 +23,18 @@ aigametools deps install ardy --parts models --token hf_...
 
 ## Out of memory on the GPU
 
-- Keep `--profile low-vram` (default): the text encoder stays on the CPU.
+- Keep `--profile low-vram` (default) and the NF4 text encoder (`--text-encoder auto`).
+- Add `--offload` to keep the text encoder in system RAM.
 - Lower `--duration` or `--diffusion-steps`.
+- `--auto-cpu-fallback` (default) retries on CPU after an OOM, but that is slow.
 - Close other GPU jobs (the queue serializes jobs, but other apps count too).
 - On 8 GB AMD cards keep one job at a time.
 
 ## Out of memory on the CPU
 
-The text encoder needs ~16 GB of RAM in bf16. Close other apps or use a machine
-with 32 GB. `--device cpu` moves everything to RAM (more is needed).
+The bf16 text encoder needs ~16 GB of RAM; the NF4 one needs ~5 GB. Prefer NF4,
+close other apps or use a machine with 32 GB. `--device cpu` moves everything to
+RAM (more is needed).
 
 ## Slow generation
 

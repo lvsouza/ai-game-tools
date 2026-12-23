@@ -6,9 +6,14 @@ Runs inside Blender through the aigametools meshtools runtime:
         --motion motion.npz --target character.glb --output output.glb
     blender ... -- --timeline timeline.json --target character.glb --output merged.glb
 
-The NPZ is produced by ardy_generate.py and carries the joint names, the
-parent hierarchy and the rest joints, so the ARDY skeleton can be rebuilt and
-its global poses retargeted with the same mapping code as animation.py.
+The NPZ is produced by ardy_generate.py and carries the joint names, the parent
+hierarchy and the rest joints, so the ARDY skeleton can be rebuilt and its global
+poses retargeted with the same bone-mapping code as animation.py.
+
+ARDY poses are global rotations relative to the T-pose (identity at rest). The
+target rig (e.g. SkinTokens on an A-pose mesh) has different rest frames, so the
+retargeter aligns each bone's rest direction before applying the source rotation
+delta, then converts the result back to local pose-bone quaternions.
 """
 
 from __future__ import annotations
@@ -22,16 +27,19 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-import mesh_tools as mt
-import animation as anim
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import common as mt  # noqa: E402
+import animation as anim  # noqa: E402
 
 AXIS_CHANGE = {
     "y": Matrix(((1.0, 0.0, 0.0), (0.0, 0.0, -1.0), (0.0, 1.0, 0.0))),
     "z": Matrix.Identity(3),
 }
+IDENTITY_Q = Quaternion()
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="ardy_motion", description=__doc__)
     ap.add_argument("--motion", help="ARDY NPZ with the generated motion")
     ap.add_argument("--timeline", help="Timeline JSON with clips to merge")
@@ -40,11 +48,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--map", choices=["auto", "names", "position"], default="auto")
     ap.add_argument("--bone-map", action="append", default=[])
     ap.add_argument("--root-motion", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--loop", action="store_true", help="trim to one gait cycle and keep the root in place")
     ap.add_argument("--fps", type=float, default=0.0, help="Timeline fps (default: target/timeline)")
     ap.add_argument("--up-axis", choices=["y", "z"], default="y", help="ARDY world up axis")
     ap.add_argument("--output", required=True)
     ap.add_argument("--json", action="store_true")
-    return ap.parse_args(mt.script_args(argv))
+    return ap.parse_args(mt.script_args())
 
 
 def convert_point(point, up: str) -> Vector:
@@ -60,79 +69,138 @@ def convert_rotation(rows, up: str) -> Matrix:
     return change @ rot @ change.transposed()
 
 
-def build_source_armature(npz, up: str):
-    names = [str(name) for name in json.loads(str(npz["joint_names"]))]
-    parents = [int(parent) for parent in npz["parents"].tolist()]
-    rest = npz["rest_joints"]
-    collection = bpy.context.scene.collection
-    armature_data = bpy.data.armatures.new("ARDY")
-    armature = bpy.data.objects.new("ARDY", armature_data)
-    collection.objects.link(armature)
-    bpy.context.view_layer.objects.active = armature
-    bpy.ops.object.mode_set(mode="EDIT")
-    edit_bones = []
+def _unbatch(value):
+    arr = np.asarray(value)
+    if arr.ndim >= 3 and arr.shape[0] == 1:
+        return arr[0]
+    return arr
+
+
+def loop_bounds(foot_contacts) -> tuple[int, int] | None:
+    contacts = _unbatch(foot_contacts)
+    if contacts.ndim != 2 or contacts.shape[0] < 4:
+        return None
+    half = contacts.shape[1] // 2
+    left = contacts[:, :half].max(axis=1) > 0.5
+    right = contacts[:, half:].max(axis=1) > 0.5
+    for signal in (left, right):
+        starts = [index for index in range(1, len(signal)) if signal[index] and not signal[index - 1]]
+        if len(starts) >= 2:
+            return starts[0], starts[1]
+    return None
+
+
+def make_loop(arrays: dict) -> tuple[dict, dict]:
+    """Trim the motion to one gait cycle and remove the root XZ drift (treadmill loop)."""
+    posed = _unbatch(arrays["posed_joints"])
+    bounds = loop_bounds(arrays.get("foot_contacts"))
+    if bounds is None:
+        mt.warn("loop: gait cycle not detected; keeping the full clip")
+        start, end = 0, posed.shape[0] - 1
+    else:
+        start, end = bounds
+    out: dict = {}
+    for key, value in arrays.items():
+        arr = _unbatch(value)
+        if arr.ndim >= 1 and arr.shape[0] == posed.shape[0]:
+            arr = arr[start : end + 1]
+        out[key] = arr
+    root_idx = int(np.asarray(arrays.get("root_idx", 0)).reshape(-1)[0])
+    posed = np.array(out["posed_joints"], dtype=np.float32, copy=True)
+    origin_x, origin_z = float(posed[0, root_idx, 0]), float(posed[0, root_idx, 2])
+    for frame in range(posed.shape[0]):
+        posed[frame, :, 0] -= posed[frame, root_idx, 0] - origin_x
+        posed[frame, :, 2] -= posed[frame, root_idx, 2] - origin_z
+    out["posed_joints"] = posed
+    if "root_positions" in out:
+        root_positions = np.array(out["root_positions"], dtype=np.float32, copy=True)
+        root_positions[:, 0] -= root_positions[:, 0] - origin_x
+        root_positions[:, 2] -= root_positions[:, 2] - origin_z
+        out["root_positions"] = root_positions
+    mt.log(f"loop: frames {start}..{end} ({end - start + 1} frames, in place)")
+    info = {
+        "detected": bounds is not None,
+        "start": start,
+        "end": end,
+        "frames": end - start + 1,
+        "in_place": True,
+    }
+    return out, info
+
+
+def array_names(arrays: dict) -> tuple[list[str], list[int]]:
+    names = [str(name) for name in json.loads(str(arrays["joint_names"]))]
+    parents = [int(parent) for parent in np.asarray(arrays["parents"]).reshape(-1).tolist()]
+    return names, parents
+
+
+def source_rig(arrays: dict, up: str) -> anim.Rig:
+    names, parents = array_names(arrays)
+    rest = np.asarray(arrays["rest_joints"]).reshape(len(names), 3)
+    bones = []
     for index, name in enumerate(names):
-        bone = armature_data.edit_bones.new(name)
-        bone.head = convert_point(rest[index], up)
-        bone.tail = bone.head + Vector((0.0, 0.1, 0.0))
-        if parents[index] >= 0:
-            bone.parent = armature_data.edit_bones[names[parents[index]]]
-        edit_bones.append(bone)
-    for bone in edit_bones:
-        children = list(bone.children)
-        if children:
-            candidate = children[0].head
-            if (candidate - bone.head).length > 1e-4:
-                bone.tail = candidate
-    bpy.ops.object.mode_set(mode="OBJECT")
-    return armature, names
+        bones.append(
+            {
+                "name": name,
+                "parent": names[parents[index]] if parents[index] >= 0 else None,
+                "rest_quat": Quaternion(),
+                "rest_loc": Vector(),
+                "world": convert_point(rest[index], up),
+            }
+        )
+    return anim.Rig("ARDY", bones)
 
 
-def bake_motion(armature, npz, names: list[str], up: str):
-    posed = npz["posed_joints"]
-    rotations = npz["global_rot_mats"]
-    frames = int(posed.shape[0])
-    action = bpy.data.actions.new("ARDY-motion")
-    armature.animation_data_create()
-    armature.animation_data.action = action
-    samples: dict[tuple[str, str, int], list[tuple[int, float]]] = {}
-    previous: dict[str, Quaternion] = {}
-    poses: dict[str, Matrix] = {}
-    for frame in range(frames):
-        for index, name in enumerate(names):
-            pose_bone = armature.pose.bones[name]
-            matrix = Matrix.Translation(convert_point(posed[frame][index], up)) @ convert_rotation(
-                rotations[frame][index], up
-            ).to_4x4()
-            rest = pose_bone.bone.matrix_local
-            if pose_bone.parent:
-                rest_parent = pose_bone.parent.bone.matrix_local
-                basis = rest.inverted() @ rest_parent @ poses[pose_bone.parent.name].inverted() @ matrix
-            else:
-                basis = rest.inverted() @ matrix
-            poses[name] = matrix
-            location, quaternion, _scale = basis.decompose()
-            last = previous.get(name)
-            if last is not None and last.dot(quaternion) < 0:
-                quaternion = -quaternion
-            previous[name] = quaternion
-            for axis in range(3):
-                samples.setdefault((name, "location", axis), []).append((frame + 1, location[axis]))
-            for axis in range(4):
-                samples.setdefault((name, "rotation_quaternion", axis), []).append(
-                    (frame + 1, quaternion[axis])
-                )
-    for (name, prop, axis), rows in samples.items():
-        curve = action.fcurves.new(f'pose.bones["{name}"].{prop}', index=axis, action_group=name)
-        for frame, value in rows:
-            point = curve.keyframe_points.insert(frame, value)
-            point.interpolation = "LINEAR"
-    return action, frames
+def armature_rig(armature: bpy.types.Object) -> anim.Rig:
+    """Rig in armature space (for rest rotations and local directions)."""
+    bones = []
+    for bone in armature.data.bones:
+        rest = (
+            bone.parent.matrix_local.inverted() @ bone.matrix_local
+            if bone.parent
+            else bone.matrix_local.copy()
+        )
+        bones.append(
+            {
+                "name": bone.name,
+                "parent": bone.parent.name if bone.parent else None,
+                "rest_quat": rest.to_quaternion(),
+                "rest_loc": rest.to_translation(),
+                "world": bone.head_local.copy(),
+            }
+        )
+    return anim.Rig(armature.name, bones, armature)
 
 
-def retarget(ns, source_armature, target_armature, source_action, report: dict) -> list:
-    target = anim.target_rig(target_armature)
-    source = anim.source_armature_rig(source_armature)
+def rest_direction(rig: anim.Rig, name: str) -> Vector:
+    """Direction of the bone along its primary child (or the incoming direction)."""
+    bone = rig.bones[name]
+    pos = bone["world"]
+    kids = rig.children.get(name, [])
+    parent = bone.get("parent")
+    incoming = None
+    if parent in rig.bones:
+        delta = pos - rig.bones[parent]["world"]
+        if delta.length > 1e-6:
+            incoming = delta.normalized()
+    if kids:
+        scored = []
+        for kid in kids:
+            vector = rig.bones[kid]["world"] - pos
+            if vector.length < 1e-6:
+                continue
+            direction = vector.normalized()
+            score = direction.dot(incoming) if incoming is not None else direction.z
+            scored.append((score, direction))
+        if scored:
+            scored.sort(key=lambda item: item[0], reverse=True)
+            return scored[0][1]
+    if incoming is not None:
+        return incoming
+    return Vector((0.0, 0.0, 1.0))
+
+
+def build_mapping(ns, source: anim.Rig, target: anim.Rig) -> tuple[dict[str, str], str | None, str | None]:
     mapping = dict(anim.parse_bone_map(ns.bone_map, None))
     if not mapping:
         if ns.map in ("auto", "names"):
@@ -147,21 +215,131 @@ def retarget(ns, source_armature, target_armature, source_action, report: dict) 
         mapping = {src: dst for src, dst in mapping.items() if dst != target_root}
     if ns.root_motion and source_root and target_root:
         mapping[source_root] = target_root
-    report["mapping"] = mapping
-    created, keys = anim.create_action(
-        target_armature,
-        source,
-        target,
-        mapping,
-        source_action,
-        [],
-        source_armature,
-        ns.mode,
-        ns.root_motion,
-        source_action.name,
-    )
-    report["clips"].append({"name": created.name, "keys": keys})
-    return [created]
+    return mapping, source_root, target_root
+
+
+def apply_motion(
+    ns,
+    target_armature: bpy.types.Object,
+    target_world: anim.Rig,
+    source: anim.Rig,
+    mapping: dict[str, str],
+    arrays: dict,
+    report: dict,
+) -> list:
+    names, _parents = array_names(arrays)
+    name_index = {name: index for index, name in enumerate(names)}
+    posed = _unbatch(arrays["posed_joints"])
+    rotations = _unbatch(arrays["global_rot_mats"])
+    frames = int(posed.shape[0])
+    root_idx = int(np.asarray(arrays.get("root_idx", 0)).reshape(-1)[0])
+    up = ns.up_axis
+
+    target_local = armature_rig(target_armature)
+    arm_world = target_armature.matrix_world.to_quaternion().to_matrix()
+    arm_inv = arm_world.transposed()
+    data_bones = target_armature.data.bones
+    rest_global = {bone.name: bone.matrix_local.to_quaternion() for bone in data_bones}
+    parent_of = {bone.name: bone.parent.name if bone.parent else None for bone in data_bones}
+
+    prepared = []
+    mapped_targets = []
+    for src_name, tgt_name in mapping.items():
+        if src_name not in name_index or tgt_name not in target_local.bones:
+            continue
+        source_dir = (arm_inv @ rest_direction(source, src_name)).normalized()
+        target_dir = rest_direction(target_local, tgt_name).normalized()
+        align = IDENTITY_Q.copy() if ns.mode == "simple" else target_dir.rotation_difference(source_dir)
+        prepared.append((name_index[src_name], tgt_name, align, rest_global[tgt_name]))
+        mapped_targets.append(tgt_name)
+    if not prepared:
+        raise mt.MeshToolsError("mapping has no usable bones for the motion")
+
+    samples: dict[str, list[Quaternion]] = {name: [] for name in mapped_targets}
+    previous: dict[str, Quaternion] = {}
+    root_samples: list[Vector] = []
+
+    source_root_name = names[root_idx]
+    target_root = mapping.get(source_root_name) if ns.root_motion else None
+    if target_root not in target_local.bones:
+        target_root = None
+    root_rest = rest_global.get(target_root) if target_root else None
+    root_base = convert_point(posed[0, root_idx], up)
+    location_scale = anim.rig_location_scale(source, target_world)
+
+    for frame in range(frames):
+        desired: dict[str, Quaternion] = {}
+        for source_index, tgt_name, align, rest_rot in prepared:
+            rotation = (arm_inv @ convert_rotation(rotations[frame, source_index], up) @ arm_world).to_quaternion()
+            desired[tgt_name] = (rotation @ align) @ rest_rot
+
+        cache: dict[str, Quaternion] = {}
+
+        def pose_global(name: str) -> Quaternion:
+            if name in cache:
+                return cache[name]
+            parent = parent_of.get(name)
+            relative = (
+                rest_global[parent].inverted() @ rest_global[name]
+                if parent
+                else rest_global[name]
+            )
+            parent_pose = pose_global(parent) if parent else IDENTITY_Q.copy()
+            if name in desired:
+                basis = (parent_pose @ relative).inverted() @ desired[name]
+            else:
+                basis = IDENTITY_Q.copy()
+            cache[name] = parent_pose @ relative @ basis
+            return cache[name]
+
+        for name in mapped_targets:
+            parent = parent_of.get(name)
+            relative = (
+                rest_global[parent].inverted() @ rest_global[name]
+                if parent
+                else rest_global[name]
+            )
+            parent_pose = pose_global(parent) if parent else IDENTITY_Q.copy()
+            quaternion = ((parent_pose @ relative).inverted() @ desired[name]).normalized()
+            previous_q = previous.get(name)
+            if previous_q is not None and previous_q.dot(quaternion) < 0:
+                quaternion = -quaternion
+            previous[name] = quaternion
+            samples[name].append(quaternion)
+
+        if root_rest is not None:
+            delta = convert_point(posed[frame, root_idx], up) - root_base
+            delta_arm = (arm_inv @ delta) * location_scale
+            root_samples.append(root_rest.inverted() @ delta_arm)
+
+    action = bpy.data.actions.new("ARDY-motion")
+    target_armature.animation_data_create()
+    target_armature.animation_data.action = action
+    keys = 0
+    for name, quaternions in samples.items():
+        pose_bone = target_armature.pose.bones.get(name)
+        if pose_bone is not None:
+            pose_bone.rotation_mode = "QUATERNION"
+        for axis in range(4):
+            curve = action.fcurves.new(
+                f'pose.bones["{name}"].rotation_quaternion', index=axis, action_group=name
+            )
+            for offset, quaternion in enumerate(quaternions):
+                point = curve.keyframe_points.insert(offset + 1, quaternion[axis])
+                point.interpolation = "LINEAR"
+                keys += 1
+    if root_samples and target_root is not None:
+        for axis in range(3):
+            curve = action.fcurves.new(
+                f'pose.bones["{target_root}"].location', index=axis, action_group=target_root
+            )
+            for offset, location in enumerate(root_samples):
+                point = curve.keyframe_points.insert(offset + 1, location[axis])
+                point.interpolation = "LINEAR"
+                keys += 1
+
+    report["clips"].append({"name": action.name, "keys": keys})
+    return [action]
 
 
 def merge_timeline(ns, target_armature, report: dict) -> list:
@@ -205,8 +383,8 @@ def merge_timeline(ns, target_armature, report: dict) -> list:
     return [merged] if entries else []
 
 
-def main(argv: list[str] | None = None) -> int:
-    ns = parse_args(argv)
+def main() -> int:
+    ns = parse_args()
     mt.reset_scene()
     report: dict = {
         "target": str(Path(ns.target).resolve()),
@@ -222,25 +400,45 @@ def main(argv: list[str] | None = None) -> int:
     if not armatures:
         raise mt.MeshToolsError("target has no armature; rig the mesh first")
     target_armature = armatures[0]
+    target_world = anim.target_rig(target_armature)
 
     actions: list = []
     if ns.motion and Path(ns.motion).is_file():
-        mt.report_progress(0.08, "rebuilding ARDY skeleton")
-        npz = np.load(ns.motion, allow_pickle=False)
-        source_armature, names = build_source_armature(npz, ns.up_axis)
-        mt.report_progress(0.15, "baking ARDY motion")
-        source_action, frames = bake_motion(source_armature, npz, names, ns.up_axis)
-        report["source_frames"] = frames
-        report["source_bones"] = len(names)
-        mt.report_progress(0.35, "retargeting")
-        actions.extend(retarget(ns, source_armature, target_armature, source_action, report))
+        mt.report_progress(0.08, "reading ARDY motion")
+        data = np.load(ns.motion, allow_pickle=False)
+        arrays = {key: data[key] for key in data.files}
+        loop_info = None
+        if ns.loop:
+            arrays, loop_info = make_loop(arrays)
+        report["source_frames"] = int(_unbatch(arrays["posed_joints"]).shape[0])
+        if loop_info:
+            report["loop"] = loop_info
+        source = source_rig(arrays, ns.up_axis)
+        report["source_bones"] = len(source.bones)
+        mt.report_progress(0.25, "mapping bones")
+        mapping, _source_root, _target_root = build_mapping(ns, source, target_world)
+        report["mapping"] = mapping
+        mt.report_progress(0.45, "retargeting")
+        actions.extend(
+            apply_motion(ns, target_armature, target_world, source, mapping, arrays, report)
+        )
 
     if ns.timeline:
-        mt.report_progress(0.55, "merging timeline")
+        mt.report_progress(0.7, "merging timeline")
         actions.extend(merge_timeline(ns, target_armature, report))
 
     if not actions:
         raise mt.MeshToolsError("nothing to do: provide --motion and/or --timeline")
+
+    # The glTF exporter (ACTIONS mode) also exports leftover source actions
+    # (imported timeline clips), so keep only the final ones.
+    for action in list(bpy.data.actions):
+        if action in actions:
+            continue
+        try:
+            bpy.data.actions.remove(action)
+        except Exception:
+            pass
 
     output = Path(ns.output).resolve()
     mt.report_progress(0.9, "exporting")

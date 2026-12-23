@@ -133,11 +133,14 @@ Weights are downloaded from the repositories below and are not versioned.
   `nvidia/ardy` collection) - **NVIDIA Open Model Agreement**, which permits
   commercial use and does not claim ownership of outputs; redistribution must
   keep the license and the NOTICE attribution. Text encoder:
-  `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp` and
-  `...-mntp-supervised` (LLM2Vec project, MIT code) built on
-  `meta-llama/Meta-Llama-3-8B-Instruct` - **Llama 3 Community License**
-  (gated; accept it on Hugging Face and provide a token). The weights are
-  downloaded by the user and are not redistributed with this project.
+  `Aero-Ex/KIMODO-Meta3_llm2vec_NF4` - NF4-quantized LLM2Vec encoder published by
+  the Aero-Ex low-VRAM fork of ARDY (https://github.com/Aero-Ex/ardy), loaded
+  with `bitsandbytes` (MIT); the bf16 fallback uses
+  `McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp` and `...-mntp-supervised`
+  (LLM2Vec project, MIT code) built on `meta-llama/Meta-Llama-3-8B-Instruct` -
+  **Llama 3 Community License** (gated; accept it on Hugging Face and provide a
+  token). The weights are downloaded by the user and are not redistributed with
+  this project.
 
 ## Build and packaging tools
 

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { animatedBoneNames, createSkeletonHelper } from "../utils/skeleton";
 import { useWorkspace } from "../state/store";
 import { Bone, Box, Columns2, Grid3x3, Pause, Play, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
@@ -98,6 +99,20 @@ export function Model3DViewer({
   const [compareOn, setCompareOn] = useState(false);
   const [compareMode, setCompareMode] = useState<CompareMode>("side");
 
+  const syncSkeletonVisibility = () => {
+    const activeCompare = compareOn && Boolean(compareRootRef.current);
+    helpersRef.current.forEach((helper) => {
+      const role = helper.userData.skeletonRole as "main" | "compare" | undefined;
+      if (role === "compare") {
+        helper.visible =
+          prefsRef.current.skeleton && activeCompare && compareMode !== "a";
+      } else {
+        helper.visible =
+          prefsRef.current.skeleton && !(activeCompare && compareMode === "b");
+      }
+    });
+  };
+
   const applyViewerPrefs = () => {
     const scene = sceneRef.current;
     if (!scene) return;
@@ -105,9 +120,7 @@ export function Model3DViewer({
     applySceneGrid(scene, prefsRef.current.grid);
     applyShadingMode(rootRef.current, prefsRef.current.shading);
     applyShadingMode(compareRootRef.current, prefsRef.current.shading);
-    helpersRef.current.forEach((helper) => {
-      helper.visible = prefsRef.current.skeleton;
-    });
+    syncSkeletonVisibility();
     if (controlsRef.current) {
       controlsRef.current.autoRotate = prefsRef.current.auto_rotate;
     }
@@ -116,7 +129,7 @@ export function Model3DViewer({
   useEffect(() => {
     applyViewerPrefs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewerPrefs.auto_rotate, viewerPrefs.skeleton, viewerPrefs.grid, viewerPrefs.lighting, viewerPrefs.shading, hasSkin]);
+  }, [viewerPrefs.auto_rotate, viewerPrefs.skeleton, viewerPrefs.grid, viewerPrefs.lighting, viewerPrefs.shading, hasSkin, compareOn, compareMode]);
 
   useEffect(() => {
     const p = perspRef.current;
@@ -263,11 +276,20 @@ export function Model3DViewer({
           playingRef.current = firstKey !== null;
         }
 
+        const animatedBones = animatedBoneNames(root, gltf.animations);
+        const compareAnimated = compareGltf && compareRootRef.current
+          ? animatedBoneNames(compareRootRef.current, compareGltf.animations)
+          : undefined;
         const helpers: THREE.SkeletonHelper[] = [];
-        const addHelper = (target: THREE.Object3D) => {
-          const helper = new THREE.SkeletonHelper(target);
+        const addHelper = (
+          target: THREE.Object3D,
+          role: "main" | "compare",
+          allowed?: ReadonlySet<string>
+        ) => {
+          const helper = createSkeletonHelper(target, allowed);
           if (helper.bones.length > 0) {
-            helper.visible = prefsRef.current.skeleton;
+            helper.userData.skeletonRole = role;
+            helper.visible = role === "main" ? prefsRef.current.skeleton : false;
             helper.renderOrder = 999;
             (helper.material as THREE.LineBasicMaterial).linewidth = 2;
             helpers.push(helper);
@@ -277,8 +299,8 @@ export function Model3DViewer({
             (helper.material as THREE.Material).dispose();
           }
         };
-        addHelper(root);
-        if (compareRootRef.current) addHelper(compareRootRef.current);
+        addHelper(root, "main", animatedBones);
+        if (compareRootRef.current) addHelper(compareRootRef.current, "compare", compareAnimated);
         helpersRef.current = helpers;
         setHasSkin(helpers.length > 0);
 
@@ -410,6 +432,7 @@ export function Model3DViewer({
         if (baseCompare) compareRoot.position.x += targetB - centerB.x;
       }
     }
+    syncSkeletonVisibility();
 
     const scene = sceneRef.current;
     const camera = cameraRef.current;

@@ -59,7 +59,10 @@ def tokenize(name: str) -> list[str]:
 
 
 def is_leaf(name: str) -> bool:
-    return re.search(r"(^|[^a-z])(leaf|tip|nub|end)([^a-z]|$)", name, re.I) is not None
+    segment = name.split("|")[-1].split(":")[-1]
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", segment)
+    tokens = [token.lower() for token in re.split(r"[^A-Za-z]+", spaced) if token]
+    return bool(tokens) and tokens[-1] in {"leaf", "tip", "nub", "end"}
 
 
 def slot_for_bone(name: str) -> str | None:
@@ -165,7 +168,10 @@ class Rig:
         return current
 
     def head(self) -> str | None:
-        named = next((name for name in self.bones if slot_for_bone(name) == "head"), None)
+        named = next(
+            (name for name in self.bones if slot_for_bone(name) == "head" and not is_leaf(name)),
+            None,
+        )
         if named:
             return named
         best = None
@@ -256,6 +262,10 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
         else 1.0
     )
 
+    source_has_head = any(
+        slot_for_bone(name) == "head" and not is_leaf(name) for name in source.bones
+    )
+    reserve_head = target_head if source_has_head else None
     target_entries = [
         {
             "name": name,
@@ -289,11 +299,26 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
             candidates = [entry for entry in candidates if math.copysign(1.0, entry["pos"].x) == left_sign]
         elif item["slot"].startswith("right_"):
             candidates = [entry for entry in candidates if math.copysign(1.0, entry["pos"].x) == -left_sign]
+        if reserve_head:
+            if item["slot"] == "head":
+                preferred = [entry for entry in candidates if entry["name"] == reserve_head]
+                if preferred:
+                    mapping[item["name"]] = reserve_head
+                    used.add(reserve_head)
+                    continue
+            else:
+                # A target rig may have fewer spine/neck bones than the source:
+                # never let an intermediate bone (e.g. Neck2) consume the head.
+                without_head = [entry for entry in candidates if entry["name"] != reserve_head]
+                if not without_head:
+                    continue
+                candidates = without_head
         mapped_parent = mapping.get(item["parent"]) if item["parent"] else None
         if mapped_parent:
             strict = [entry for entry in candidates if entry["parent"] == mapped_parent]
-            if strict:
-                candidates = strict
+            if not strict:
+                continue
+            candidates = strict
         non_leaf = [entry for entry in candidates if not entry["leaf"]]
         if non_leaf:
             candidates = non_leaf

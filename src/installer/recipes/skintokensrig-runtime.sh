@@ -41,6 +41,8 @@ git -C "$SRC" apply "$ASSETS/skintokensrig/skintokens-rocm.patch"
 
 step "SkinTokens: Python dependencies"
 "$PY/bin/python3.11" -m pip install --no-cache-dir -r "$SRC/requirements.txt"
+# requests/tqdm were pulled in by gradio (removed below); demo.py imports them directly.
+"$PY/bin/python3.11" -m pip install --no-cache-dir requests tqdm
 "$PY/bin/python3.11" "$ASSETS/skintokensrig/patch-bpy-lifecycle.py" "$SRC"
 "$PY/bin/python3.11" -m pip uninstall -y -q gradio gradio_client >/dev/null 2>&1 || true
 

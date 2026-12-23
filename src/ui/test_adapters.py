@@ -107,6 +107,43 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(retarget.argv[retarget.argv.index("--target") + 1], "/tmp/hero.glb")
         self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith("output.glb"))
 
+    def test_ardy_low_vram_flags(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "prompt": "A person waves.",
+                "text_encoder": "nf4",
+                "offload": True,
+                "auto_cpu_fallback": False,
+            },
+        )
+        argv = commands[0].argv
+        self.assertEqual(argv[argv.index("--text-encoder") + 1], "nf4")
+        self.assertIn("--offload", argv)
+        self.assertIn("--no-auto-cpu-fallback", argv)
+
+    def test_ardy_loop_flag(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {"target": "/tmp/hero.glb", "prompt": "A person walks.", "loop": True},
+        )
+        self.assertIn("--loop", commands[-1].argv)
+
     def test_ardy_timeline_only_runs_blender(self) -> None:
         ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
         touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))

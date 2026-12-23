@@ -20,9 +20,11 @@ onto a rigged model with Blender and exported as an animated GLB.
 ## Requirements
 
 - Linux x86_64. GPU optional: AMD ROCm (`gfx1102`), NVIDIA CUDA or CPU.
-- 8 GB VRAM works with the default `low-vram` profile: denoiser on GPU, text
-  encoder on CPU (needs ~16 GB RAM; 32 GB recommended).
-- Hugging Face token with access to the gated Llama 3 license (text encoder).
+- 8 GB VRAM works with the default `low-vram` profile and the NF4 text encoder
+  (~5 GB): denoiser and encoder fit the GPU, or use `--offload` to keep the
+  encoder on CPU (32 GB RAM recommended for the CPU paths).
+- The default NF4 encoder is public; only the bf16 fallback needs a Hugging Face
+  token with access to the gated Llama 3 license.
 
 ## Use
 

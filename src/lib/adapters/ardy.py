@@ -56,10 +56,15 @@ class ArdyAdapter(ToolAdapter):
             ("history_frames", "--history-frames"),
             ("constraints", "--constraints"),
             ("timeline", "--timeline"),
+            ("text_encoder", "--text-encoder"),
         ):
             value = ctx.value(name)
             if value not in (None, ""):
                 argv.extend([flag, str(value)])
+        if ctx.values.get("offload") is True:
+            argv.append("--offload")
+        if ctx.values.get("auto_cpu_fallback") is False:
+            argv.append("--no-auto-cpu-fallback")
         if ctx.values.get("no_postprocess") is True:
             argv.append("--no-postprocess")
         env = {
@@ -105,6 +110,8 @@ class ArdyAdapter(ToolAdapter):
             argv.extend(["--timeline", str(timeline)])
         if ctx.values.get("root_motion") is False:
             argv.append("--no-root-motion")
+        if ctx.values.get("loop") is True:
+            argv.append("--loop")
         return ToolCommand(argv)
 
     def commands_for_step(self, ctx, spec, step, args):

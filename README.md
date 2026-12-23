@@ -157,8 +157,9 @@ by git. What is versioned is what's needed to rebuild everything from scratch.
 - **Rust (cargo)** only to build the CLI/AppImage.
 - **AMD GPU (ROCm) or CPU** is the supported focus; NVIDIA (CUDA 12.8+) is
   best-effort. FLUX uses Vulkan (AMD or NVIDIA driver); Piper, ACE-Step and
-  Blender run on CPU. ARDY runs on ROCm/CUDA (denoiser) with the text encoder on
-  CPU by default (`--profile low-vram`), or fully on CPU with `--device cpu`.
+  Blender run on CPU. ARDY runs on ROCm/CUDA/CPU with the NF4 text encoder
+  (~5 GB) on the GPU next to the denoiser, or on CPU with `--offload` /
+  `--device cpu`.
 - Space: the AppImage is ~1.5 MB; runtimes and weights live in
   `~/.aigametools/state` (everything can exceed ~80 GB - install only what you
   use).

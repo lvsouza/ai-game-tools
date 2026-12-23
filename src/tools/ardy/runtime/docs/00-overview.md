@@ -21,22 +21,26 @@ baked animation clips, ready for a game engine.
 ## Requirements
 
 - Linux x86_64. GPU optional: AMD ROCm (`gfx1102` native), NVIDIA CUDA or CPU.
-- 8 GB VRAM is enough with the default `low-vram` profile: the denoiser runs on
-  the GPU and the ~16 GB text encoder on the CPU. 32 GB of RAM is recommended
-  for that split; `all-gpu` needs ~16 GB of VRAM.
-- The LLM2Vec text encoder (Llama-3-8B based) is **gated**: a Hugging Face token
-  with access to the Meta Llama 3 license is required at install time.
+- 8 GB VRAM works with the default `low-vram` profile and the NF4 text encoder
+  (~5 GB): the denoiser and the encoder fit the GPU, or the encoder stays on CPU
+  with `--offload`. 32 GB of RAM is recommended for the CPU paths.
+- The default NF4 text encoder (`Aero-Ex/KIMODO-Meta3_llm2vec_NF4`) is public.
+  Only the bf16 fallback (`--text-encoder llama`) needs a Hugging Face token with
+  access to the Meta Llama 3 license.
 
 ## Quick start
 
 ```bash
-aigametools deps install ardy          # runtime + SOMA checkpoint + text encoder
+aigametools deps install ardy          # runtime + SOMA checkpoint + NF4 text encoder
 aigametools animation ardy --target hero.glb --prompt "A person waves." -o hero_wave.glb
 ```
 
 ## Credits and licenses
 
 - Code: https://github.com/nv-tlabs/ardy (Apache-2.0).
+- Low-VRAM text encoder and offload ideas: Aero-Ex fork
+  (https://github.com/Aero-Ex/ardy), NF4 weights
+  https://huggingface.co/Aero-Ex/KIMODO-Meta3_llm2vec_NF4, `bitsandbytes` (MIT).
 - Checkpoints: https://huggingface.co/collections/nvidia/ardy (NVIDIA Open Model
   Agreement - commercial use allowed, outputs not owned by NVIDIA).
 - Text encoder: LLM2Vec on Meta Llama 3 8B (Llama 3 Community License).

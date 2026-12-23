@@ -548,7 +548,7 @@
         "backends": ["rocm", "cuda"],
         "min_vram_gb": 8,
         "min_ram_gb": 32,
-        "note": "8 GB cards: denoiser on GPU, ~16 GB text encoder on CPU (low-vram profile). One job at a time."
+        "note": "8 GB cards: NF4 text encoder (~5 GB) + denoiser on GPU, or --offload to keep the encoder in RAM. One job at a time."
       },
       "ui_tools": [
         "animation.ardy"
@@ -557,19 +557,14 @@
         "meshtools"
       ],
       "model": {
-        "name": "ARDY-SOMA + LLM2Vec (Llama-3-8B)",
+        "name": "ARDY-SOMA + LLM2Vec NF4 (Llama-3-8B)",
         "repo": "https://huggingface.co/collections/nvidia/ardy",
-        "license": "ARDY code Apache-2.0; checkpoints NVIDIA Open Model Agreement (commercial use allowed); text encoder Llama 3 Community License (gated)"
+        "license": "ARDY code Apache-2.0; checkpoints NVIDIA Open Model Agreement (commercial use allowed); text encoder Llama 3 Community License (NF4 derivative by Aero-Ex)"
       },
-      "requires_token": true,
-      "token_parts": [
-        "models"
-      ],
-      "token_hint": "The LLM2Vec text encoder is gated behind the Meta Llama 3 license. Accept it on Hugging Face and provide a read token.",
-      "token_url": "https://huggingface.co/McGill-NLP/LLM2Vec-Meta-Llama-3-8B-Instruct-mntp",
+      "requires_token": false,
       "runtime": {
         "label": "ARDY runtime",
-        "size": 9500000000,
+        "size": 10000000000,
         "recipe": "ardy-runtime.sh",
         "target": "runtimes/ardy",
         "required": [
@@ -580,12 +575,12 @@
       },
       "models": {
         "label": "ARDY weights",
-        "size": 18000000000,
+        "size": 8000000000,
         "recipe": "ardy-models.sh",
         "target": "tools/ardy",
         "required": [
           "checkpoints/ARDY-SOMA-RP-30FPS-Horizon60/config.yaml",
-          "hf/hub/models--McGill-NLP--LLM2Vec-Meta-Llama-3-8B-Instruct-mntp/snapshots/*/config.json"
+          "hf/hub/models--Aero-Ex--KIMODO-Meta3_llm2vec_NF4/snapshots/*/model.safetensors"
         ]
       },
       "assets": [

@@ -3,14 +3,16 @@
 
 Runs inside the ARDY runtime venv (usr/share/ardy/python) with the upstream
 code at usr/share/ardy/src. It mirrors scripts/generate.py from nv-tlabs/ardy
-but adds device placement for low-VRAM cards, a merged constraint list built
-from the web timeline and a richer NPZ (joint names, hierarchy and rest pose
-are kept so the Blender retarget step can rebuild the armature).
+but adds memory-optimized loading for small cards (NF4 text encoder from the
+Aero-Ex low-VRAM work, CPU/GPU placement, OOM fallbacks), a merged constraint
+list built from the web timeline and a richer NPZ (joint names, hierarchy and
+rest pose are kept so the Blender retarget step can rebuild the armature).
 """
 
 from __future__ import annotations
 
 import argparse
+import gc
 import json
 import os
 import sys
@@ -18,6 +20,8 @@ import time
 from pathlib import Path
 
 import numpy as np
+
+NF4_REPO = "Aero-Ex/KIMODO-Meta3_llm2vec_NF4"
 
 
 def mark(progress: float, text: str) -> None:
@@ -42,30 +46,74 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--output", required=True, help="Output NPZ path.")
     parser.add_argument("--device", choices=["auto", "cuda", "cpu"], default="auto")
     parser.add_argument("--text-encoder-device", choices=["auto", "cuda", "cpu"], default="auto")
+    parser.add_argument("--text-encoder", choices=["auto", "nf4", "llama"], default="auto")
     parser.add_argument("--profile", choices=["low-vram", "all-gpu"], default="low-vram")
+    parser.add_argument("--offload", action=argparse.BooleanOptionalAction, default=None)
+    parser.add_argument("--auto-cpu-fallback", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--no-postprocess", action="store_true")
     parser.add_argument("--checkpoints-dir", default=None)
     return parser.parse_args(argv)
+
+
+def nf4_snapshot() -> str | None:
+    explicit = os.environ.get("ARDY_NF4_TEXT_ENCODER_DIR")
+    if explicit and os.path.isdir(explicit):
+        return explicit
+    try:
+        from huggingface_hub import snapshot_download
+
+        return snapshot_download(NF4_REPO, local_files_only=True)
+    except Exception:
+        return None
 
 
 def resolve_devices(args: argparse.Namespace) -> tuple[str, str]:
     import torch
 
     has_cuda = torch.cuda.is_available()
-    if args.device == "cpu" or not has_cuda:
-        main = "cpu"
-    else:
-        main = "cuda:0"
+    main = "cpu" if args.device == "cpu" or not has_cuda else "cuda:0"
+    uses_nf4 = args.text_encoder in ("auto", "nf4") and nf4_snapshot() is not None
 
     if args.text_encoder_device == "cpu":
         text = "cpu"
     elif args.text_encoder_device == "cuda":
         text = "cuda:0" if has_cuda else "cpu"
+    elif args.offload:
+        text = "cpu"
+    elif uses_nf4:
+        # NF4 (~5 GB) is designed to fit small cards next to the denoiser.
+        text = main
     else:
-        # Auto: the LLM2Vec text encoder (Llama-3-8B, bf16 ~16 GB) does not fit
-        # an 8 GB card, so low-vram keeps it on CPU and the denoiser on GPU.
+        # bf16 LLM2Vec is ~16 GB: keep it on the CPU unless the whole model fits.
         text = "cpu" if args.profile == "low-vram" else main
     return main, text
+
+
+def load_encoder(kind: str, device: str):
+    from ardy.model.load_model import load_text_encoder as upstream
+
+    if kind in ("auto", "nf4"):
+        path = nf4_snapshot()
+        if path:
+            try:
+                from ardy.model import LLM2VecEncoder
+
+                log(f"text encoder: NF4 ({path}) on {device}")
+                return LLM2VecEncoder(
+                    base_model_name_or_path=path,
+                    peft_model_name_or_path=None,
+                    dtype="bfloat16",
+                    llm_dim=4096,
+                    device=device,
+                )
+            except Exception as error:  # noqa: BLE001
+                log(f"NF4 text encoder failed ({type(error).__name__}: {error})")
+                if kind == "nf4":
+                    log("falling back to the LLM2Vec bf16 encoder")
+        elif kind == "nf4":
+            raise SystemExit("ardy: the NF4 text encoder is not installed (deps install ardy)")
+    log(f"text encoder: LLM2Vec on {device}")
+    return upstream(mode="local", device=device)
 
 
 def timeline_markers(path: str | None) -> dict:
@@ -121,10 +169,12 @@ def _fullbody_from_clip(marker: dict, frame: int) -> dict:
     from ardy.geometry import matrix_to_axis_angle
 
     data = np.load(str(marker["clip"]))
-    index = max(0, min(int(marker.get("frame", 0)), int(data["local_rot_mats"].shape[0]) - 1))
-    local = torch.tensor(np.asarray(data["local_rot_mats"][index], dtype=np.float32))
-    axis_angle = matrix_to_axis_angle(local).cpu().numpy()
-    root_positions = np.asarray(data["root_positions"], dtype=np.float32)
+    local_rot = np.asarray(data["local_rot_mats"], dtype=np.float32)
+    if local_rot.ndim == 4:
+        local_rot = local_rot[0]
+    root_positions = np.asarray(data["root_positions"], dtype=np.float32).reshape(-1, 3)
+    index = max(0, min(int(marker.get("frame", 0)), int(local_rot.shape[0]) - 1))
+    axis_angle = matrix_to_axis_angle(torch.tensor(local_rot[index])).cpu().numpy()
     return {
         "type": "fullbody",
         "frame_indices": [frame],
@@ -139,8 +189,7 @@ def default_history_frames(fps: float, gen_horizon_len: int, num_frames_per_toke
     return ((max_window_len - gen_horizon_len) // num_frames_per_token) * num_frames_per_token
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
+def run(args: argparse.Namespace) -> int:
     started = time.time()
 
     import torch
@@ -155,23 +204,16 @@ def main(argv: list[str] | None = None) -> int:
     from ardy.model.loading import get_env_var
     from ardy.model.registry import resolve_model_name
 
-    try:
-        from ardy.model.load_model import load_text_encoder
-    except ImportError:  # pragma: no cover - older upstream layouts
-        load_text_encoder = None
-
     checkpoints_dir = args.checkpoints_dir or get_env_var("CHECKPOINTS_DIR")
     model_name = args.model or DEFAULT_MODEL
     resolved = resolve_model_name(model_name, checkpoints_dir=checkpoints_dir)
     log(f"checkpoint={resolved}")
 
-    text_encoder = None
-    if load_text_encoder is not None:
-        text_encoder = load_text_encoder(mode="local", device=text_device)
+    encoder = load_encoder(args.text_encoder, text_device)
     model = load_model(
         resolved,
         device=device,
-        text_encoder=text_encoder,
+        text_encoder=encoder,
         checkpoints_dir=checkpoints_dir,
     )
 
@@ -229,18 +271,30 @@ def main(argv: list[str] | None = None) -> int:
             device=device,
         )
 
+    def generate():
+        return model(
+            [prompt],
+            num_frames,
+            num_denoising_steps=diffusion_steps,
+            pad_mask=pad_mask,
+            first_heading_angle=first_heading,
+            motion_mask=motion_mask,
+            observed_motion=observed_motion,
+            cfg_weight=args.cfg_weight,
+            crop_history_length=history_frames,
+        )
+
     mark(0.2, f"generating {num_frames} frames ({diffusion_steps} steps)")
-    motion = model(
-        [prompt],
-        num_frames,
-        num_denoising_steps=diffusion_steps,
-        pad_mask=pad_mask,
-        first_heading_angle=first_heading,
-        motion_mask=motion_mask,
-        observed_motion=observed_motion,
-        cfg_weight=args.cfg_weight,
-        crop_history_length=history_frames,
-    )
+    try:
+        motion = generate()
+    except torch.cuda.OutOfMemoryError:
+        if str(text_device) == "cpu":
+            raise
+        log("GPU OOM: moving the text encoder to the CPU and retrying")
+        encoder.to("cpu")
+        torch.cuda.empty_cache()
+        motion = generate()
+
     output = model.motion_rep.inverse(motion, is_normalized=True)
 
     mark(0.8, "post-processing")
@@ -284,6 +338,24 @@ def main(argv: list[str] | None = None) -> int:
     mark(1.0, "done")
     log(f"motion written to {args.output} ({time.time() - started:.1f}s)")
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    try:
+        return run(args)
+    except Exception as error:  # noqa: BLE001
+        import torch
+
+        oom = isinstance(error, torch.cuda.OutOfMemoryError)
+        if not oom or args.device == "cpu" or not args.auto_cpu_fallback:
+            raise
+        log("GPU OOM: retrying the whole generation on CPU (slow)")
+        gc.collect()
+        torch.cuda.empty_cache()
+        args.device = "cpu"
+        args.text_encoder_device = "cpu"
+        return run(args)
 
 
 if __name__ == "__main__":

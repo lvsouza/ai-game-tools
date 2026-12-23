@@ -41,6 +41,7 @@ git -C "$SRC" checkout -q "$ARDY_COMMIT"
 step "ARDY: Python dependencies (core inference; no demo/TensorRT extras)"
 CMAKE_BUILD_PARALLEL_LEVEL="$MAX_JOBS" \
   "$PY/bin/python3.11" -m pip install --no-cache-dir -e "$SRC"
+"$PY/bin/python3.11" -m pip install --no-cache-dir bitsandbytes
 
 step "ARDY: schema and scripts"
 mkdir -p "$PAYLOAD/scripts"

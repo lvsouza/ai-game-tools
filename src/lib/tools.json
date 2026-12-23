@@ -4322,11 +4322,12 @@
       "all-gpu"
      ],
      "optionLabels": {
-      "low-vram": "Low VRAM (text encoder on CPU)",
-      "all-gpu": "All GPU (needs ~16 GB VRAM)"
+      "low-vram": "Low VRAM (8 GB cards)",
+      "all-gpu": "All GPU (needs ~16 GB VRAM for bf16)"
      },
      "default": "low-vram",
-     "group": "advanced"
+     "group": "advanced",
+     "tooltip": "Low VRAM keeps the bf16 text encoder on the CPU; with the NF4 encoder the GPU is used when it fits."
     },
     {
      "name": "device",
@@ -4358,6 +4359,46 @@
      ],
      "default": "auto",
      "group": "advanced"
+    },
+    {
+     "name": "text_encoder",
+     "label": "Text encoder",
+     "type": "select",
+     "arg": "--text-encoder",
+     "options": [
+      "auto",
+      "nf4",
+      "llama"
+     ],
+     "optionLabels": {
+      "auto": "Automatic (NF4 when installed)",
+      "nf4": "NF4 quantized (~5 GB)",
+      "llama": "LLM2Vec bf16 (~16 GB)"
+     },
+     "default": "auto",
+     "group": "advanced",
+     "tooltip": "NF4 is the low-VRAM encoder from the Aero-Ex work; bf16 needs much more memory."
+    },
+    {
+     "name": "offload",
+     "label": "Offload text encoder to CPU",
+     "type": "checkbox",
+     "arg": "--offload",
+     "false_arg": "--no-offload",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Keeps the text encoder in system RAM even in the all-gpu profile."
+    },
+    {
+     "name": "auto_cpu_fallback",
+     "label": "Automatic CPU fallback",
+     "type": "checkbox",
+     "arg": "--auto-cpu-fallback",
+     "false_arg": "--no-auto-cpu-fallback",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "If the GPU runs out of memory, retries the generation on the CPU."
     },
     {
      "name": "no_postprocess",
@@ -4405,6 +4446,15 @@
      "default": true,
      "omit_true": true,
      "group": "advanced"
+    },
+    {
+     "name": "loop",
+     "label": "Loop (one gait cycle, in place)",
+     "type": "checkbox",
+     "arg": "--loop",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Trims the motion to one walking cycle detected from the foot contacts and removes the root drift, so the clip loops in place."
     }
    ],
    "ui": {

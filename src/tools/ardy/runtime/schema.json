@@ -29,12 +29,16 @@
         "seed": {"type": "integer", "description": "random seed (unset = random)"},
         "diffusion-steps": {"type": "integer", "description": "denoising steps; default is the checkpoint schedule length"},
         "cfg-weight": {"type": "number", "default": 2.0, "description": "classifier-free guidance weight"},
-        "profile": {"type": "enum", "values": ["low-vram", "all-gpu"], "default": "low-vram", "description": "low-vram keeps the text encoder on CPU (8 GB cards); all-gpu moves it to the GPU"},
+        "profile": {"type": "enum", "values": ["low-vram", "all-gpu"], "default": "low-vram", "description": "low-vram keeps the bf16 text encoder on CPU (8 GB cards); all-gpu moves it to the GPU"},
         "device": {"type": "enum", "values": ["auto", "cuda", "cpu"], "default": "auto"},
         "text-encoder-device": {"type": "enum", "values": ["auto", "cuda", "cpu"], "default": "auto"},
+        "text-encoder": {"type": "enum", "values": ["auto", "nf4", "llama"], "default": "auto", "description": "auto uses the NF4 encoder (~5 GB) when installed; llama is the bf16 LLM2Vec (~16 GB)"},
+        "offload": {"type": "boolean", "default": false, "description": "force the text encoder to the CPU"},
+        "auto-cpu-fallback": {"type": "boolean", "default": true, "description": "rerun on CPU after a GPU OOM"},
         "mode": {"type": "enum", "values": ["retarget", "simple"], "default": "retarget", "description": "Blender bone mapping mode"},
         "map": {"type": "enum", "values": ["auto", "names", "position"], "default": "auto"},
         "root-motion": {"type": "boolean", "default": true},
+        "loop": {"type": "boolean", "default": false, "description": "trim to one gait cycle and keep the root in place (seamless loop)"},
         "history-frames": {"type": "integer", "description": "history context per autoregressive step"},
         "no-postprocess": {"type": "boolean", "default": false, "description": "skip foot-skating correction"}
       }

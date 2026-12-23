@@ -9,23 +9,31 @@
 | Seed | `--seed` | random | reproducible results |
 | Diffusion steps | `--diffusion-steps` | checkpoint schedule | fewer = faster |
 | CFG weight | `--cfg-weight` | `2.0` | prompt adherence |
-| Profile | `--profile` | `low-vram` | `low-vram` puts the text encoder on CPU |
+| Profile | `--profile` | `low-vram` | `low-vram` keeps the bf16 encoder on CPU |
 | Device | `--device` | `auto` | denoiser device |
-| Text encoder device | `--text-encoder-device` | `auto` | follows the profile |
+| Text encoder device | `--text-encoder-device` | `auto` | follows the encoder/profile |
+| Text encoder | `--text-encoder` | `auto` | `auto`/`nf4`/`llama` (NF4 ~5 GB, bf16 ~16 GB) |
+| Offload | `--offload` | off | forces the text encoder to the CPU |
+| CPU fallback | `--auto-cpu-fallback` | on | retries on CPU after a GPU OOM |
 | History frames | `--history-frames` | auto | context per autoregressive step |
 | Constraints | `--constraints` | - | ARDY constraint list JSON |
 | Timeline | `--timeline` | - | merges clips from the web editor |
 | Retarget mode | `--mode` | `retarget` | `retarget`/`simple` |
 | Bone mapping | `--map` | `auto` | `auto`/`names`/`position` |
 | Root motion | `--root-motion` | on | `--no-root-motion` disables |
+| Loop | `--loop` | off | trims one gait cycle and keeps the root in place |
 | Postprocess | `--no-postprocess` | off | skips foot-skating correction |
 
 ## Memory behavior
 
-- `low-vram` (default): denoiser on the GPU, LLM2Vec text encoder on CPU. Fits
-  8 GB cards; the CPU encoder is the slow part (~16 GB RAM in bf16).
-- `all-gpu`: everything on the GPU; needs ~16 GB VRAM for the encoder.
-- `--device cpu`: pure CPU; slow but works on machines without a GPU.
+- The text encoder is the memory hog: `nf4` (default, from the Aero-Ex low-VRAM
+  work) is ~5 GB; the bf16 LLM2Vec is ~16 GB.
+- With NF4 the encoder goes to the GPU when one is available (fits next to the
+  192M-parameter denoiser on 8 GB cards); `--offload` forces it to the CPU.
+- Without NF4 (`llama`) the encoder stays on the CPU in the `low-vram` profile.
+- `--device cpu`: everything on the CPU - slow but works without a GPU.
+- On a GPU OOM the wrapper first moves the encoder to the CPU and retries; with
+  `--auto-cpu-fallback` (default) it can rerun the whole generation on CPU.
 - One job at a time: the queue already serializes everything.
 
 ## Outputs
