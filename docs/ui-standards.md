@@ -554,6 +554,38 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   `LLMHandler`/`format_sample`. Older runtimes without the command keep using
   the local fallback automatically.
 
+## Onboarding modal
+
+`OnboardingModal` (`src/ui/web/src/components/OnboardingModal.tsx`) is the
+first-run wizard rendered by `StudioLayout`; it replaces the old language-only
+dialog and is gated by `onboardingOpen` from the store.
+
+- Four slides: **Welcome** (pitch + interface language), **Hardware**
+  (machine summary and compatibility), **Tools** (every tool with inline
+  downloads) and **Ready** (summary).
+- Completion lives in the server `ui-state.json` (`onboarding.done` +
+  `onboarding.version`); `ONBOARDING_VERSION` in the store lets a future UI
+  change show it again. `Skip`, `Esc` and the close button also mark it done;
+  Settings → General has **Show onboarding again** (`replayOnboarding`).
+- Language is chosen on the first slide (`setLocale`, same persistence as
+  before); Settings → General keeps the language selector.
+- Hardware requirements come from each dependency's `hardware` block in
+  `src/installer/dependencies.json` (`compute: cpu|gpu|any|none`, `backends`,
+  `min_vram_gb`, `min_ram_gb`, `note`), exposed by `/api/dependencies`. The
+  verdict combines it with `/api/health` (GPU vendor/architecture, disk) and
+  `/api/system` (CPU, RAM, GPU name, VRAM) in
+  `components/onboarding/hardware.ts`: `ready`, `limited`, `unavailable`, `cpu`
+  or `browser`.
+- Tool cards invert `ui_tools` with `buildRequirementSources`
+  (`utils/dependencies.ts`, shared with Settings) and install the missing
+  runtime/model parts of the tool plus its shared requirements through
+  `installDependency`; progress, pause/resume/cancel reuse the workspace
+  dependency state, and downloads continue in the background after the modal
+  closes. TRELLIS.2 asks for its external token inline (never persisted).
+- Accessibility: `role="dialog"`, `aria-modal`, focus trap, `Esc` to skip,
+  focus restore, body scroll lock, `aria-live` progress and reduced-motion
+  support.
+
 ## Execution environments
 
 - **Dev**: `./build-container.sh --dev` — real backend on :7861 (runtimes and

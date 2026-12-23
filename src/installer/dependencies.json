@@ -7,6 +7,10 @@
       "description": "CPU speech synthesis with Piper.",
       "icon": "speak",
       "category": "audio",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 4
+      },
       "ui_tools": [
         "audio.speak"
       ],
@@ -42,6 +46,11 @@
       "description": "Music from text/lyrics; PyTorch CPU.",
       "icon": "music",
       "category": "audio",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 16,
+        "note": "Runs on CPU; long tracks can take a while."
+      },
       "ui_tools": [
         "audio.music"
       ],
@@ -106,6 +115,12 @@
       "description": "Sound effects with MOSS; PyTorch (ROCm/CUDA).",
       "icon": "sfx",
       "category": "audio",
+      "hardware": {
+        "compute": "gpu",
+        "backends": ["rocm", "cuda"],
+        "min_vram_gb": 8,
+        "note": "Optimized for 8 GB cards."
+      },
       "ui_tools": [
         "audio.effect"
       ],
@@ -156,6 +171,12 @@
       "description": "Text-to-image and editing with stable-diffusion.cpp/Vulkan.",
       "icon": "image",
       "category": "image",
+      "hardware": {
+        "compute": "gpu",
+        "backends": ["vulkan"],
+        "min_vram_gb": 8,
+        "note": "Uses the Vulkan driver (AMD or NVIDIA); 8 GB cards work with CPU offload."
+      },
       "ui_tools": [
         "image.create",
         "image.edit"
@@ -201,6 +222,12 @@
       "description": "Image→textured 3D; PyTorch (ROCm/CUDA) and GPU extensions.",
       "icon": "model3d",
       "category": "model3d",
+      "hardware": {
+        "compute": "gpu",
+        "backends": ["rocm", "cuda"],
+        "min_vram_gb": 8,
+        "note": "The 512 pipeline fits 8 GB cards with weight streaming."
+      },
       "ui_tools": [
         "model3d.create",
         "model3d.shape",
@@ -271,6 +298,12 @@
       "description": "Automatic mesh rigging; PyTorch (ROCm/CUDA) + bpy.",
       "icon": "rig",
       "category": "rig",
+      "hardware": {
+        "compute": "gpu",
+        "backends": ["rocm", "cuda"],
+        "min_vram_gb": 8,
+        "note": "One GPU task at a time on 8 GB cards."
+      },
       "ui_tools": [
         "rig.create"
       ],
@@ -325,6 +358,10 @@
       "description": "Blender headless: cleanup, quad retopology, LODs, animation retargeting and manual rigging with Mesh2Motion presets.",
       "icon": "model3d",
       "category": "mesh",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 8
+      },
       "ui_tools": [
         "mesh.cleanup",
         "mesh.lod",
@@ -370,6 +407,11 @@
       "description": "Text encoder shared by FLUX.2 Klein and by local prompt translation/improvement and asset naming. Downloaded once and used by both.",
       "icon": "texture",
       "category": "utility",
+      "hardware": {
+        "compute": "any",
+        "backends": ["rocm", "cuda"],
+        "note": "Runs on CPU; faster with a GPU."
+      },
       "ui_tools": [],
       "model": {
         "name": "Qwen3-4B-Q8_0",
@@ -398,6 +440,10 @@
       "description": "CPU llama.cpp runtime used to translate and improve prompts and to generate English (snake_case) names for jobs and assets. Uses the shared Qwen3-4B model. Optional: without it, prompts and names keep the default behavior.",
       "icon": "texture",
       "category": "utility",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 4
+      },
       "ui_tools": [],
       "requires": [
         "qwen3"
@@ -425,6 +471,9 @@
       "description": "CC0 Mesh2Motion clips used in the Animation tab (client-side).",
       "icon": "animation",
       "category": "animation",
+      "hardware": {
+        "compute": "none"
+      },
       "ui_tools": [
         "animation.create"
       ],
@@ -462,6 +511,10 @@
       "description": "Automatic quad remeshing used to compare/retopologize meshes.",
       "icon": "model3d",
       "category": "mesh",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 8
+      },
       "ui_tools": [],
       "model": {
         "name": "AutoRemesher (no AI model)",

@@ -137,6 +137,7 @@ export interface UiState {
   naming: { auto: boolean };
   prompts: PromptOverrides;
   language: "en" | "pt-BR" | null;
+  onboarding: { done: boolean; version: number };
 }
 
 export interface PromptDefaults {
@@ -181,6 +182,18 @@ export interface DependencyPart {
   installed_size?: number;
 }
 
+export interface DependencyHardware {
+  /** Where the tool runs: cpu, gpu, either (any) or none (plain data). */
+  compute?: "cpu" | "gpu" | "any" | "none";
+  /** GPU APIs the tool can use: rocm, cuda, vulkan. */
+  backends?: string[];
+  /** Recommended minimum VRAM in GB for GPU tools. */
+  min_vram_gb?: number;
+  /** Recommended minimum system RAM in GB. */
+  min_ram_gb?: number;
+  note?: string;
+}
+
 export interface DependencyTool {
   id: string;
   label: string;
@@ -189,6 +202,7 @@ export interface DependencyTool {
   category: string;
   ui_tools: string[];
   model: { name?: string; repo?: string; license?: string };
+  hardware?: DependencyHardware;
   requires?: string[];
   requires_token: boolean;
   token_parts: string[];

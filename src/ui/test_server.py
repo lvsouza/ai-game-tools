@@ -365,6 +365,12 @@ class UITestCase(unittest.TestCase):
         qwen3 = next(item for item in data["tools"] if item["id"] == "qwen3")
         self.assertEqual(qwen3["model"]["license"], "Apache-2.0")
         self.assertEqual(qwen3["parts"]["models"]["status"], "missing")
+        pipertts = next(item for item in data["tools"] if item["id"] == "pipertts")
+        self.assertEqual(pipertts["hardware"]["compute"], "cpu")
+        trellis = next(item for item in data["tools"] if item["id"] == "trellis2model")
+        self.assertEqual(trellis["hardware"]["compute"], "gpu")
+        self.assertIn("rocm", trellis["hardware"]["backends"])
+        self.assertEqual(trellis["hardware"]["min_vram_gb"], 8)
         self.assertIsNone(data.get("active"))
 
     def test_installer_staged_assets_are_strict_and_target_env(self) -> None:
@@ -1011,6 +1017,7 @@ class UITestCase(unittest.TestCase):
         self.assertFalse(data["viewer"]["skeleton"])
         self.assertTrue(data["naming"]["auto"])
         self.assertIsNone(data["language"])
+        self.assertEqual(data["onboarding"], {"done": False, "version": 0})
 
         status, data = self.request_json(
             "POST",
@@ -1020,6 +1027,7 @@ class UITestCase(unittest.TestCase):
                 "random_seed": {"model3d.shape": False},
                 "viewer": {"auto_rotate": False, "wireframe": True, "skeleton": True},
                 "language": "pt-BR",
+                "onboarding": {"done": True, "version": 1},
             },
         )
         self.assertEqual(status, 200, data)
@@ -1030,6 +1038,7 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["viewer"]["wireframe"])
         self.assertTrue(data["viewer"]["skeleton"])
         self.assertEqual(data["language"], "pt-BR")
+        self.assertEqual(data["onboarding"], {"done": True, "version": 1})
 
         status, data = self.request_json("GET", "/api/ui-state")
         data = cast(dict[str, Any], data)
@@ -1039,11 +1048,27 @@ class UITestCase(unittest.TestCase):
         self.assertTrue(data["viewer"]["wireframe"])
         self.assertTrue(data["viewer"]["skeleton"])
         self.assertEqual(data["language"], "pt-BR")
+        self.assertEqual(data["onboarding"], {"done": True, "version": 1})
 
         status, data = self.request_json("POST", "/api/ui-state", payload={"language": "xx"})
         self.assertEqual(status, 200, data)
         data = cast(dict[str, Any], data)
         self.assertEqual(data["language"], "pt-BR")
+
+        status, data = self.request_json(
+            "POST",
+            "/api/ui-state",
+            payload={"onboarding": {"done": "yes", "version": -3}},
+        )
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["onboarding"], {"done": True, "version": 1})
+
+        status, data = self.request_json(
+            "POST", "/api/ui-state", payload={"onboarding": {"done": False}}
+        )
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["onboarding"], {"done": False, "version": 1})
 
     def test_accept_language_localizes_api_errors(self) -> None:
         status, data = self.request_json("GET", "/api/jobs/does-not-exist")

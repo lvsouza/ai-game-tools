@@ -179,6 +179,7 @@ def status_payload(
             "category": cfg.get("category") or "",
             "ui_tools": cfg.get("ui_tools") or [],
             "model": cfg.get("model") or {},
+            "hardware": cfg.get("hardware") or {},
             "requires_token": bool(cfg.get("requires_token")),
             "requires": [str(item) for item in cfg.get("requires") or []],
             "token_parts": cfg.get("token_parts") or [],

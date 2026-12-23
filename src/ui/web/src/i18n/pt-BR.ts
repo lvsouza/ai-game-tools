@@ -3,6 +3,7 @@
  * the code; missing entries fall back to English.
  */
 import { PT_BR_COMPONENTS } from "./pt-BR.components";
+import { PT_BR_ONBOARDING } from "./pt-BR.onboarding";
 import { PT_BR_TOOLS } from "./pt-BR.tools";
 
 const BASE: Record<string, string> = {
@@ -67,4 +68,5 @@ export const PT_BR: Record<string, string> = {
   ...BASE,
   ...PT_BR_TOOLS,
   ...PT_BR_COMPONENTS,
+  ...PT_BR_ONBOARDING,
 };

@@ -675,6 +675,7 @@ class JobManager:
                 "improve": {},
             },
             "language": None,
+            "onboarding": {"done": False, "version": 0},
         }
 
     @staticmethod
@@ -781,6 +782,13 @@ class JobManager:
             language = loaded.get("language")
             if language in SUPPORTED_LANGS:
                 state["language"] = language
+            onboarding = loaded.get("onboarding")
+            if isinstance(onboarding, dict):
+                if isinstance(onboarding.get("done"), bool):
+                    state["onboarding"]["done"] = onboarding["done"]
+                version = onboarding.get("version")
+                if isinstance(version, int) and not isinstance(version, bool) and version >= 0:
+                    state["onboarding"]["version"] = version
             prompts = loaded.get("prompts")
             if isinstance(prompts, dict):
                 state["prompts"] = self._merge_prompt_overrides(state["prompts"], prompts)
@@ -828,6 +836,14 @@ class JobManager:
             language = payload.get("language")
             if language in SUPPORTED_LANGS:
                 self.ui_state["language"] = language
+            onboarding = payload.get("onboarding")
+            if isinstance(onboarding, dict):
+                current = self.ui_state.setdefault("onboarding", {"done": False, "version": 0})
+                if isinstance(onboarding.get("done"), bool):
+                    current["done"] = onboarding["done"]
+                version = onboarding.get("version")
+                if isinstance(version, int) and not isinstance(version, bool) and version >= 0:
+                    current["version"] = version
             favorites = payload.get("favorites")
             if isinstance(favorites, dict):
                 current = self.ui_state.setdefault("favorites", {})
@@ -3424,6 +3440,7 @@ class DependencyManager:
                 "category": cfg.get("category") or "",
                 "ui_tools": cfg.get("ui_tools") or [],
                 "model": cfg.get("model") or {},
+                "hardware": cfg.get("hardware") or {},
                 "requires_token": bool(cfg.get("requires_token")),
                 "token_parts": cfg.get("token_parts") or [],
                 "token_hint": cfg.get("token_hint") or "",

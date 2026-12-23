@@ -78,6 +78,7 @@ export const api = {
       improve?: Record<string, string>;
     };
     language?: UiState["language"];
+    onboarding?: Partial<UiState["onboarding"]>;
   }) => post<UiState>("/api/ui-state", patch),
 
   getPromptDefaults: () => request<PromptDefaults>("/api/prompts/defaults"),

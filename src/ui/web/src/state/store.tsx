@@ -128,6 +128,8 @@ interface WorkspaceContextValue {
   setLocale: (locale: Locale) => void;
   t: (key: string, params?: LocaleParams) => string;
   onboardingOpen: boolean;
+  completeOnboarding: () => void;
+  replayOnboarding: () => void;
   suggestedLocale: Locale | null;
 }
 
@@ -157,6 +159,9 @@ export function settingsToolsTabForCategory(category?: string): SettingsToolsTab
 const TOOL_KEY = "aigametools.tool";
 const TYPE_KEY = "aigametools.type";
 const TOOLS_BY_TYPE_KEY = "aigametools.toolByType";
+
+/** Bump to show the onboarding again after a major UI change. */
+export const ONBOARDING_VERSION = 1;
 
 function readToolMap(): Record<string, string> {
   const raw = readStorage(TOOLS_BY_TYPE_KEY);
@@ -213,9 +218,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [baseConfig, setBaseConfig] = useState<ToolsConfig | null>(null);
   const [toolsOverlay, setToolsOverlay] = useState<ToolsLocalizationOverlay | null>(null);
   const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale() ?? DEFAULT_LOCALE);
-  const [languageChosen, setLanguageChosen] = useState<boolean>(
-    () => readStoredLocale() !== null
-  );
+  const [onboarding, setOnboarding] = useState<{ done: boolean; version: number }>({
+    done: false,
+    version: 0,
+  });
   const [suggestedLocale] = useState<Locale | null>(() => detectBrowserLocale());
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [configError, setConfigError] = useState<string | null>(null);
@@ -228,7 +234,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     storeLocale(next);
-    setLanguageChosen(true);
     void api.updateUiState({ language: next }).catch(() => undefined);
   }, []);
 
@@ -342,12 +347,16 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           if (serverLocale) {
             setLocaleState(serverLocale);
             storeLocale(serverLocale);
-            setLanguageChosen(true);
           } else if (readStoredLocale()) {
-            setLanguageChosen(true);
             void api
               .updateUiState({ language: readStoredLocale() as Locale })
               .catch(() => undefined);
+          }
+          if (uiState.onboarding) {
+            setOnboarding({
+              done: Boolean(uiState.onboarding.done),
+              version: Number(uiState.onboarding.version) || 0,
+            });
           }
           setConfigOpen(uiState.sidebars.config);
           setAssetsOpen(uiState.sidebars.assets);
@@ -1070,7 +1079,22 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     navigate,
   ]);
 
-  const onboardingOpen = !loadingConfig && !languageChosen;
+  const completeOnboarding = useCallback(() => {
+    setOnboarding({ done: true, version: ONBOARDING_VERSION });
+    void api
+      .updateUiState({ onboarding: { done: true, version: ONBOARDING_VERSION } })
+      .catch(() => undefined);
+  }, []);
+
+  const replayOnboarding = useCallback(() => {
+    setOnboarding((current) => ({ ...current, done: false }));
+    void api
+      .updateUiState({ onboarding: { done: false } })
+      .catch(() => undefined);
+  }, []);
+
+  const onboardingOpen =
+    !loadingConfig && (!onboarding.done || onboarding.version < ONBOARDING_VERSION);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({
@@ -1138,6 +1162,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setLocale,
       t,
       onboardingOpen,
+      completeOnboarding,
+      replayOnboarding,
       suggestedLocale,
     }),
     [
@@ -1203,6 +1229,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setLocale,
       t,
       onboardingOpen,
+      completeOnboarding,
+      replayOnboarding,
       suggestedLocale,
     ]
   );
