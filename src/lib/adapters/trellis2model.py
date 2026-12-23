@@ -102,6 +102,16 @@ class Trellis2modelAdapter(ToolAdapter):
                 )
             ]
 
+        if action == "postprocess":
+            argv = [python, os.path.join(src, "mesh_postprocess.py"), *args]
+            job_arg = step.get("job_arg") or ctx.tool_cfg.get("job_arg")
+            if job_arg:
+                argv.extend([str(job_arg), ctx.job_dir])
+            output_cfg = ctx.tool_cfg.get("output") or {}
+            if not output_cfg.get("none"):
+                argv.extend([str(output_cfg.get("arg") or "-o"), ctx.output])
+            return [ToolCommand(argv, cwd=src)]
+
         return [
             ToolCommand(
                 [python, os.path.join(src, "generate.py"), *exec_args, image, ctx.output, *args]

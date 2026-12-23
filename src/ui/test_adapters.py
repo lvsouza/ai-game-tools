@@ -139,6 +139,18 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(argv[2], "/tmp/in.png")
         self.assertTrue(argv[3].endswith("output.glb"))
 
+    def test_trellis_postprocess_mesh(self) -> None:
+        payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        touch(os.path.join(payload, "src", "mesh_postprocess.py"))
+        commands = self.run_adapter(
+            "trellis2model", "mesh.postprocess", {"mesh": "/tmp/in.glb"}, spec_args=["postprocess"]
+        )
+        argv = commands[0].argv
+        self.assertTrue(argv[1].endswith("src/mesh_postprocess.py"))
+        self.assertIn("--job", argv)
+        self.assertEqual(commands[0].cwd, os.path.join(payload, "src"))
+
     def test_fluximage_builds_sdcli_args(self) -> None:
         prefix = os.path.join(self.runtimes, "fluximage")
         touch_executable(os.path.join(prefix, "usr", "bin", "sd-cli"))

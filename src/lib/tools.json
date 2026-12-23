@@ -2906,6 +2906,18 @@
    },
    {
     "type": "file",
+    "glob": "*_retopo.obj"
+   },
+   {
+    "type": "file",
+    "glob": "*_retopo.fbx"
+   },
+   {
+    "type": "file",
+    "glob": "*_retopo.blend"
+   },
+   {
+    "type": "file",
     "glob": "*.report.json",
     "internal": true
    }
@@ -3035,6 +3047,15 @@
     "max": 100,
     "group": "advanced",
     "tooltip": "Smoothing iterations after the voxel pre-remesh. The voxel surface is stair-stepped and QuadriFlow cancels on it without smoothing. 0 = off."
+   },
+   {
+    "name": "quad_format",
+    "label": "Extra quad exports",
+    "type": "text",
+    "arg": "--quad-format",
+    "default": "obj,fbx,blend",
+    "group": "advanced",
+    "tooltip": "Comma list of quad-preserving formats written next to the GLB: obj, fbx, blend. The GLB itself is triangulated (glTF stores triangles). Use `none` for GLB only."
    }
   ],
   "ui": {
@@ -3084,6 +3105,17 @@
     "accept": ".glb,.obj,.fbx",
     "required": true,
     "group": "primary"
+   },
+   {
+    "name": "weld",
+    "label": "Weld split vertices",
+    "type": "checkbox",
+    "arg": "--weld",
+    "false_arg": "--no-weld",
+    "default": true,
+    "omit_true": true,
+    "group": "advanced",
+    "tooltip": "glTF splits vertices on normal/UV seams; welding first gives the real topology. The raw numbers stay in the report under `raw`."
    }
   ],
   "ui": {
@@ -3093,6 +3125,140 @@
    "source": {
     "label": "Blender",
     "url": "https://www.blender.org"
+   }
+  }
+ },
+ "mesh.postprocess": {
+  "label": "Mesh repair",
+  "category": "mesh",
+  "stage": "mesh",
+  "description": "Repairs non-manifold geometry, fills holes and simplifies a mesh with CuMesh on the GPU. Shape-only: drops rig/UV/animation.",
+  "command": [
+   "mesh",
+   "postprocess"
+  ],
+  "exec": {
+   "tool": "trellis2model",
+   "args": [
+    "postprocess"
+   ]
+  },
+  "dep_parts": [
+   "runtime"
+  ],
+  "job_arg": "--job",
+  "keep_job_dir": true,
+  "output": {
+   "ext": "glb",
+   "none": true,
+   "glob": "*_post.glb"
+  },
+  "artifacts": [
+   {
+    "type": "model",
+    "glob": "*_post.glb"
+   },
+   {
+    "type": "file",
+    "glob": "*.report.json",
+    "internal": true
+   }
+  ],
+  "fields": [
+   {
+    "name": "mesh",
+    "label": "Mesh (.glb/.obj/..)",
+    "type": "file",
+    "positional": true,
+    "accept": ".glb,.gltf,.obj,.ply",
+    "required": true,
+    "group": "primary",
+    "tooltip": "Shape-only input. Rigged/animated meshes lose skin and animation."
+   },
+   {
+    "name": "repair",
+    "label": "Repair non-manifold",
+    "type": "checkbox",
+    "arg": "--repair",
+    "false_arg": "--no-repair",
+    "default": true,
+    "omit_true": true,
+    "group": "primary"
+   },
+   {
+    "name": "fill_holes",
+    "label": "Fill holes (bbox fraction)",
+    "type": "number",
+    "arg": "--fill-holes",
+    "default": 0.03,
+    "min": 0,
+    "max": 1,
+    "step": 0.01,
+    "group": "primary",
+    "tooltip": "Maximum hole perimeter as a fraction of the bounding-box diagonal. 0 = off."
+   },
+   {
+    "name": "remove_small",
+    "label": "Remove small parts",
+    "type": "number",
+    "arg": "--remove-small",
+    "default": 0,
+    "min": 0,
+    "max": 1,
+    "step": 0.001,
+    "group": "advanced",
+    "tooltip": "Drop components smaller than this fraction of the bbox diagonal. 0 = off."
+   },
+   {
+    "name": "simplify",
+    "label": "Simplify to faces",
+    "type": "integer",
+    "arg": "--simplify",
+    "default": 0,
+    "min": 0,
+    "max": 5000000,
+    "step": 1000,
+    "group": "primary",
+    "tooltip": "Target face count after repair. 0 = keep the repaired count."
+   },
+   {
+    "name": "simplify_opt",
+    "label": "Simplify weights",
+    "type": "text",
+    "arg": "--simplify-opt",
+    "placeholder": "lambda_curvature=0.05,lambda_area=0.01",
+    "group": "advanced",
+    "tooltip": "CuMesh simplify options: lambda_edge_length, lambda_skinny, lambda_curvature, lambda_boundary, lambda_area, qem_regularization."
+   },
+   {
+    "name": "unwrap",
+    "label": "Unwrap UVs",
+    "type": "checkbox",
+    "arg": "--unwrap",
+    "false_arg": "--no-unwrap",
+    "default": false,
+    "group": "advanced",
+    "tooltip": "Creates a new UV atlas with xatlas after the repair."
+   },
+   {
+    "name": "texture_size",
+    "label": "UV texture size",
+    "type": "integer",
+    "arg": "--texture-size",
+    "default": 2048,
+    "min": 256,
+    "max": 8192,
+    "step": 256,
+    "group": "advanced"
+   }
+  ],
+  "ui": {
+   "icon": "repair",
+   "tagline": "Repairs, fills and simplifies meshes with CuMesh.",
+   "generateAgain": "another",
+   "source": {
+    "label": "CuMesh",
+    "url": "https://github.com/JeffreyXiang/CuMesh"
    }
   }
  },
@@ -3715,10 +3881,11 @@
      "tooltip": "Empty uses the built-in uncompressed catalog."
     }
    ],
-   "ui": {
-    "icon": "retarget",
-    "tagline": "Transfers animations to a rig using Blender.",
-    "generateAgain": "another",
+ "ui": {
+  "icon": "retarget",
+  "tagline": "Transfers animations to a rig using Blender.",
+  "experimental": true,
+  "generateAgain": "another",
     "source": {
      "label": "Blender",
      "url": "https://www.blender.org"
@@ -3826,6 +3993,7 @@
    "model3d.texture",
    "mesh.cleanup",
    "mesh.retopo",
+   "mesh.postprocess",
    "mesh.lod",
    "mesh.inspect"
   ]

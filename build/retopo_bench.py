@@ -131,10 +131,42 @@ def weld_objects() -> None:
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def mesh_stats(path: str) -> dict:
+def surface_error(target: bpy.types.Object, reference_path: str) -> dict:
+    from mathutils.bvhtree import BVHTree
+
+    known = {obj.name for obj in bpy.data.objects}
+    mt.import_mesh(reference_path)
+    refs = [obj for obj in bpy.data.objects if obj.name not in known and obj.type == "MESH"]
+    vertices: list[Vector] = []
+    polygons: list[tuple[int, ...]] = []
+    for obj in refs:
+        base = len(vertices)
+        vertices.extend(obj.matrix_world @ vertex.co for vertex in obj.data.vertices)
+        polygons.extend(tuple(base + index for index in poly.vertices) for poly in obj.data.polygons)
+    if not vertices or not polygons:
+        return {}
+    tree = BVHTree.FromPolygons(vertices, polygons, all_triangles=False)
+    distances = []
+    for vertex in target.data.vertices:
+        co = target.matrix_world @ vertex.co
+        nearest = tree.find_nearest(co)
+        if nearest and nearest[0] is not None:
+            distances.append((nearest[0] - co).length)
+    if not distances:
+        return {}
+    distances.sort()
+    return {
+        "mean": sum(distances) / len(distances),
+        "max": distances[-1],
+        "p95": distances[int(len(distances) * 0.95)],
+    }
+
+
+def mesh_stats(path: str, reference: str | None = None) -> dict:
     mt.reset_scene()
     mt.import_mesh(path)
     weld_objects()
+    target = mt.mesh_objects()[0]
     stats = mt.aggregate_stats()
     quads = sum(
         1 for obj in mt.mesh_objects() for poly in obj.data.polygons if len(poly.vertices) == 4
@@ -142,6 +174,8 @@ def mesh_stats(path: str) -> dict:
     stats["quads"] = quads
     stats["quads_ratio"] = quads / max(1, stats.get("faces", 0))
     stats["glb"] = mt.glb_summary(Path(path))
+    if reference:
+        stats["error"] = surface_error(target, reference)
     return stats
 
 
@@ -228,6 +262,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("stats")
     p.add_argument("input")
+    p.add_argument("--reference", help="original GLB for surface-error metrics")
 
     p = sub.add_parser("to-obj")
     p.add_argument("input")
@@ -249,7 +284,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "preview":
         preview(args.input, args.output, wire=args.wire)
     elif args.command == "stats":
-        print(json.dumps(mesh_stats(args.input), default=str))
+        print(json.dumps(mesh_stats(args.input, args.reference), default=str))
     elif args.command == "to-obj":
         to_obj(args.input, args.output)
     elif args.command == "from-obj":

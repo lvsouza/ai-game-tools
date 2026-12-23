@@ -486,6 +486,21 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.config-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(241, 180, 80, 0.45);
+  background: rgba(241, 180, 80, 0.12);
+  color: #f1b450;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
 .config-source {
   display: inline-flex;
   align-items: center;

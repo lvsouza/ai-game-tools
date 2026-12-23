@@ -21,6 +21,7 @@ import {
   Sparkles,
   WandSparkles,
   Waypoints,
+  Wrench,
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -38,6 +39,7 @@ const ICONS: Record<string, LucideIcon> = {
   model3d: Box,
   mesh: Waypoints,
   retopo: Grid3x3,
+  repair: Wrench,
   inspect: FileSearch,
   lod: Layers,
   rigAuto: Sparkles,

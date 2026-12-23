@@ -131,7 +131,8 @@ def run_autoremesher(
     obj_out = tmp / f"{source.stem}_quad.obj"
     bench(blender_bin, "to-obj", source, obj_in)
     started = time.time()
-    env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
+    env = dict(os.environ)
+    env.pop("QT_QPA_PLATFORM", None)
     proc = subprocess.run(
         [
             str(binary),
@@ -218,7 +219,7 @@ def main(argv: list[str] | None = None) -> int:
                 rows.append({"input": source.name, "engine": engine, "error": str(exc)})
                 print(f"  error: {exc}")
                 continue
-            stats = bench(blender_bin, "stats", output) or {}
+            stats = bench(blender_bin, "stats", output, "--reference", source) or {}
             report = extra.get("report") or {}
             quads_ratio = extra.get("quads_ratio")
             if quads_ratio is None:
@@ -238,10 +239,9 @@ def main(argv: list[str] | None = None) -> int:
                 "boundary_edges": stats.get("boundary_edges"),
                 "components": stats.get("components"),
                 "uv": bool(report.get("uv")),
+                "error_mean": (stats.get("error") or {}).get("mean"),
+                "error_max": (stats.get("error") or {}).get("max"),
             }
-            if engine == "quadriflow" and report:
-                row["error_mean"] = (report.get("error") or {}).get("mean")
-                row["error_max"] = (report.get("error") or {}).get("max")
             rows.append(row)
             if not args.skip_previews:
                 previews(blender_bin, output, output_dir / "previews")
@@ -249,17 +249,20 @@ def main(argv: list[str] | None = None) -> int:
     output_dir.mkdir(parents=True, exist_ok=True)
     (output_dir / "report.json").write_text(json.dumps(rows, indent=1))
     lines = [
-        "| Input | Engine | Faces | Quads | Watertight | Non-manifold | Components | Time (s) |",
-        "|---|---|---|---|---|---|---|---|",
+        "| Input | Engine | Faces | Quads | Watertight | Non-manifold | Components | Err mean | Time (s) |",
+        "|---|---|---|---|---|---|---|---|---|",
     ]
     for row in rows:
         if row.get("error"):
-            lines.append(f"| {row['input']} | {row['engine']} | error | | | | | |")
+            lines.append(f"| {row['input']} | {row['engine']} | error | | | | | | |")
             continue
+        err = row.get("error_mean")
         lines.append(
             "| {input} | {engine} | {faces} | {quads:.0%} | {watertight} | {non_manifold_edges} | "
-            "{components} | {seconds} |".format(
-                quads=float(row.get("quads_ratio") or 0), **row
+            "{components} | {err} | {seconds} |".format(
+                quads=float(row.get("quads_ratio") or 0),
+                err=f"{err:.5f}" if isinstance(err, (int, float)) else "-",
+                **row,
             )
         )
     report = "\n".join(lines) + "\n"

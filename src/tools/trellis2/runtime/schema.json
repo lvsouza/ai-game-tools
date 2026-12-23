@@ -125,6 +125,21 @@
         "flow": {"type": "boolean", "default": true}
       }
     },
+    "postprocess": {
+      "summary": "Internal mesh utility (UI tool mesh.postprocess): repair non-manifold geometry, fill holes, simplify with CuMesh weights and optionally unwrap a GLB on the GPU. Shape-only.",
+      "usage": "python mesh_postprocess.py INPUT -o OUT.glb [--repair] [--fill-holes F] [--remove-small F] [--simplify N] [--simplify-opt NAME=VALUE] [--unwrap]",
+      "options": {
+        "repair": {"type": "boolean", "default": true, "description": "split vertices on non-manifold edges"},
+        "drop-non-manifold-faces": {"type": "boolean", "default": false, "description": "delete faces on non-manifold edges (destructive)"},
+        "fill-holes": {"type": "number", "default": 0.03, "description": "max hole perimeter as a fraction of the bbox diagonal (0 = off)"},
+        "remove-small": {"type": "number", "default": 0.0},
+        "simplify": {"type": "integer", "default": 0},
+        "simplify-opt": {"type": "string", "repeatable": true, "description": "lambda_edge_length, lambda_skinny, lambda_curvature, lambda_boundary, lambda_area, qem_regularization"},
+        "unwrap": {"type": "boolean", "default": false},
+        "texture-size": {"type": "integer", "default": 2048}
+      },
+      "outputs": {"stdout_json": ["input", "output", "operations", "before", "after", "uv", "seconds"]}
+    },
     "preview": {
       "summary": "Render a PNG contact sheet (four views) from a GLB/OBJ or from a saved job artifact. No OpenGL; CPU by default.",
       "usage": "trellis2model preview INPUT [-o OUT.png] [--size N] [--cpu|--gpu] [--json]  |  trellis2model preview --job DIR [--stage shape|texture] [--shape DIR] [--texture DIR]",

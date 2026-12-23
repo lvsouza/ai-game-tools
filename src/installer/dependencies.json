@@ -256,12 +256,16 @@
           "from": "src/tools/trellis2/runtime/build-env.sh",
           "to": "trellis2model/build-env.sh"
         },
-        {
-          "from": "src/tools/trellis2/runtime/schema.json",
-          "to": "trellis2model/schema.json"
-        }
-      ]
-    },
+  {
+    "from": "src/tools/trellis2/runtime/schema.json",
+    "to": "trellis2model/schema.json"
+   },
+   {
+    "from": "src/tools/trellis2/runtime/mesh_postprocess.py",
+    "to": "trellis2model/mesh_postprocess.py"
+   }
+  ]
+ },
     "skintokensrig": {
       "label": "SkinTokens",
       "description": "Automatic mesh rigging; PyTorch (ROCm/CUDA) + bpy.",
@@ -452,6 +456,30 @@
           "to": "animationcatalog/LICENSE-CC0.MD"
         }
       ]
+    },
+    "autoremesher": {
+      "label": "AutoRemesher",
+      "description": "Automatic quad remeshing used to compare/retopologize meshes.",
+      "icon": "model3d",
+      "category": "mesh",
+      "ui_tools": [],
+      "model": {
+        "name": "AutoRemesher (no AI model)",
+        "repo": "https://github.com/huxingyi/autoremesher",
+        "license": "AutoRemesher: MIT; bundled libQEx/CoMISo: GPL-3.0; Qt5 runtime: LGPL-3.0"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "AutoRemesher runtime",
+        "size": 60000000,
+        "recipe": "autoremesher-runtime.sh",
+        "target": "runtimes/autoremesher",
+        "required": [
+          "usr/bin/autoremesher"
+        ]
+      },
+      "models": null,
+      "assets": []
     }
   }
 }

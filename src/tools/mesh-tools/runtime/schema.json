@@ -174,12 +174,20 @@
      "type": "boolean",
      "default": true
     },
+    "--quad-format": {
+     "type": "string",
+     "default": "obj,fbx,blend",
+     "description": "extra quad-preserving exports (obj, fbx, blend; none = GLB only)"
+    },
     "--json": {
      "type": "boolean"
     }
    },
    "outputs": [
     "<name>_retopo.glb",
+    "<name>_retopo.obj",
+    "<name>_retopo.fbx",
+    "<name>_retopo.blend",
     "<name>_retopo.report.json"
    ]
   },
@@ -283,6 +291,11 @@
     },
     "--job, --out-dir": {
      "type": "dir"
+    },
+    "--weld": {
+     "type": "boolean",
+     "default": true,
+     "description": "merge split vertices before measuring; raw numbers stay under `raw`"
     },
     "--json": {
      "type": "boolean"

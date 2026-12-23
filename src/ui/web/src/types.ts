@@ -52,6 +52,8 @@ export interface ToolUI {
   hidden?: boolean;
   /** Label of the "Generate again" button when re-running a selected asset. */
   generateAgain?: string;
+  /** Quality may vary; the UI shows an Experimental badge. */
+  experimental?: boolean;
 }
 
 export interface ToolPipelineStep {

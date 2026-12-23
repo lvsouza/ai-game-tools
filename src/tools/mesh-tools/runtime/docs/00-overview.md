@@ -9,10 +9,14 @@ game-ready: cleanup, retopology, LODs, animation retargeting and manual rigging.
 meshtools cleanup model.glb -o model_clean.glb
 meshtools cleanup model.glb -o model_clean.glb --target-faces 50000
 meshtools retopo model.glb -o model_retopo.glb --target-faces 8000
+meshtools retopo model.glb -o model_retopo.glb --quad-format obj,fbx,blend
 meshtools lod model.glb -o model_lod0.glb --preset desktop
 meshtools lod model.glb --out-dir out/ --levels 4 --bake-normals
 meshtools inspect model.glb --json
 ```
+
+The `mesh postprocess` UI tool (CuMesh repair) runs in the TRELLIS.2 runtime,
+not in Blender; see the "Repair with CuMesh" section.
 
 ## Cleanup
 
@@ -46,10 +50,42 @@ a fresh UV map is created at the end (`--no-unwrap` to skip).
   mesh in the file is joined.
 - `--project 0..1` shrinkwraps the quads back to the original surface;
   `--project-limit` avoids pulling vertices across big holes.
+- `--quad-format obj,fbx,blend` writes quad-preserving companions next to the
+  GLB (the GLB itself is always triangulated: glTF only stores triangles).
 - The report (`*.report.json`) has quad ratio, watertight status, components,
   mean/max distance to the original surface and the GLB summary.
 
 `solid` cleanup mode was removed; it now fails with a pointer to `retopo`.
+
+### AutoRemesher (optional comparison)
+
+The `autoremesher` runtime recipe builds AutoRemesher for benchmarking. On the
+three-model corpus it delivered 97-99% quads and near-zero surface error, but
+non-watertight output with non-manifold edges and several components (and it
+failed on one smooth organic mesh), while QuadriFlow stayed watertight and
+connected. It is **not** part of the default retopo path; reproduce with
+`python3 build/compare_retopo.py` and `AUTOREMESHER_BIN`.
+
+## Inspect
+
+`inspect` welds the glTF-split vertices before measuring (`--no-weld` to keep
+the raw index buffer) and reports faces, boundary/non-manifold edges,
+components, watertight, and rig coverage (`unweighted_vertices`,
+`max_influences`, `weighted_bones`). The raw numbers stay under `raw`, so a
+"fragmented" GLB can be told apart from a genuinely broken mesh.
+
+## Repair with CuMesh
+
+`mesh postprocess` repairs a shape-only mesh on the GPU through the TRELLIS.2
+runtime: duplicate/degenerate faces, non-manifold edges/faces, small
+components, orientation, hole filling (perimeter as a fraction of the bbox
+diagonal), weighted simplification (`lambda_edge_length`, `lambda_skinny`,
+`lambda_curvature`, `lambda_boundary`, `lambda_area`, `qem_regularization`) and
+an optional xatlas unwrap. It drops rig/UV/animation by design; use `cleanup`
+for rigged assets. `--repair` splits vertices on non-manifold edges;
+`--drop-non-manifold-faces` deletes those faces instead (destructive). The
+report measures the repaired geometry **before** the UV unwrap, since xatlas
+splits vertices on chart seams by design (`after_unwrap` shows those numbers).
 
 ## LODs
 

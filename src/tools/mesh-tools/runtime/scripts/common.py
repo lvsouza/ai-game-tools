@@ -148,6 +148,32 @@ def object_mode() -> None:
         bpy.ops.object.mode_set(mode="OBJECT")
 
 
+def weld_objects(
+    objects: list[bpy.types.Object] | None = None,
+    threshold: float | None = None,
+) -> float:
+    """Merge the vertices that glTF splits on normal/UV seams.
+
+    Returns the threshold used (0 when nothing was done).
+    """
+    objects = list(objects) if objects is not None else mesh_objects()
+    if not objects:
+        return 0.0
+    if threshold is None:
+        max_dim = max(object_max_dimension(obj) for obj in objects)
+        threshold = max(max_dim * 1e-6, 1e-7)
+    if threshold <= 0:
+        return 0.0
+    for obj in objects:
+        activate(obj)
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.remove_doubles(threshold=threshold)
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    return threshold
+
+
 def apply_transforms(objects: list[bpy.types.Object]) -> None:
     if not objects:
         return

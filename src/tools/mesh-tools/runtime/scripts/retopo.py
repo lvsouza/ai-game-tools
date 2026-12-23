@@ -73,6 +73,11 @@ def build_parser() -> argparse.ArgumentParser:
     # meshes, and holes are filled before the remesh anyway.
     ap.add_argument("--preserve-boundary", action=argparse.BooleanOptionalAction, default=False)
     ap.add_argument("--unwrap", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument(
+        "--quad-format",
+        default="obj,fbx,blend",
+        help="comma list of extra quad-preserving exports: obj,fbx,blend (none = only GLB)",
+    )
     ap.add_argument("--json", action="store_true", help="print the report as JSON")
     return ap
 
@@ -364,15 +369,51 @@ def main(argv: list[str] | None = None) -> int:
 
     after = mt.mesh_stats(joined)
     quads = sum(1 for poly in joined.data.polygons if len(poly.vertices) == 4)
+    error = surface_error(joined, reference)
+
+    quad_files: list[str] = []
+    formats = {part.strip().lower() for part in str(args.quad_format).split(",") if part.strip()}
+    mt.activate(joined)
+    if "obj" in formats:
+        path = output.with_suffix(".obj")
+        bpy.ops.wm.obj_export(
+            filepath=str(path),
+            export_selected_objects=True,
+            export_triangulated_mesh=False,
+            export_uv=True,
+            export_normals=True,
+            export_materials=True,
+        )
+        quad_files.append(str(path))
+    if "fbx" in formats:
+        path = output.with_suffix(".fbx")
+        bpy.ops.export_scene.fbx(
+            filepath=str(path),
+            use_selection=True,
+            object_types={"MESH"},
+            add_leaf_bones=False,
+            bake_anim=False,
+            path_mode="AUTO",
+        )
+        quad_files.append(str(path))
+    if "blend" in formats:
+        path = output.with_suffix(".blend")
+        for obj in list(bpy.data.objects):
+            if obj is not joined:
+                bpy.data.objects.remove(obj, do_unlink=True)
+        bpy.ops.wm.save_as_mainfile(filepath=str(path), copy=True)
+        quad_files.append(str(path))
+
     report.update(
         {
             "output": str(output),
             "report": str(report_path),
+            "quad_files": quad_files,
             "after": after,
             "quads": quads,
             "quads_ratio": quads / max(1, after["faces"]),
             "uv": bool(joined.data.uv_layers),
-            "error": surface_error(joined, reference),
+            "error": error,
             "glb": mt.glb_summary(output),
             "seconds": round(time.time() - started, 2),
         }

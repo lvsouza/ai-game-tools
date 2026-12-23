@@ -41,6 +41,7 @@ RAW = "cow_00_raw_from_trellis.glb"
 ALT = "cow_alt_00_cleanup_original_rig.glb"
 CLEAN = "cow_01_cleaned_preserve_uv.glb"
 RETOPO = "cow_02_retopo_quads_3k.glb"
+POST = "cow_02b_cumesh_repaired.glb"
 TEXTURED = "cow_03_retopo_textured.glb"
 RIGGED = "cow_04_retopo_textured_rigged.glb"
 ANIMATED = "cow_05_rigged_idle_animation.glb"
@@ -48,7 +49,7 @@ LOD0 = "cow_06_final_lod0_hero.glb"
 LOD1 = "cow_06_final_lod1_desktop.glb"
 LOD2 = "cow_06_final_lod2_mobile.glb"
 
-ALL_STAGES = ["raw", "alt", "clean", "retopo", "texture", "rig", "anim", "lod"]
+ALL_STAGES = ["raw", "alt", "clean", "retopo", "post", "texture", "rig", "anim", "lod"]
 
 
 def free_port() -> int:
@@ -323,6 +324,17 @@ class Pipeline:
                 COW_STAGE, "render-textured", raw, self.out / "ref" / "cow_reference_front.png", label="raw-reference"
             )
             self.record("raw", RAW, raw)
+            report_path = self.reports / f"inspect_{Path(RAW).stem}.json"
+            if report_path.is_file():
+                data = json.loads(report_path.read_text())
+                raw_stats, stats = data["raw"]["stats"], data["stats"]
+                self.gate(
+                    "inspect weld separates glTF seams",
+                    stats.get("components", 999) <= 5
+                    and raw_stats.get("components", 0) > stats.get("components", 0),
+                    f"components {raw_stats.get('components')} -> {stats.get('components')}; "
+                    f"boundary {raw_stats.get('boundary_edges')} -> {stats.get('boundary_edges')}",
+                )
         except Exception as exc:
             self.fail("raw", RAW, exc)
 
@@ -424,8 +436,64 @@ class Pipeline:
                     f"mean={error.get('mean')} max={error.get('max')}",
                 )
             self.record("retopo", RETOPO, out)
+            obj_path = out.with_suffix(".obj")
+            if obj_path.is_file():
+                faces = quads = 0
+                for line in obj_path.read_text(errors="ignore").splitlines():
+                    if line.startswith("f "):
+                        faces += 1
+                        quads += len(line.split()) == 5
+                self.gate(
+                    "quad OBJ export",
+                    faces > 0 and quads == faces,
+                    f"{quads}/{faces} quads",
+                )
+            extras = [out.with_suffix(ext).is_file() for ext in (".obj", ".fbx", ".blend")]
+            self.gate("quad FBX/BLEND exports", all(extras), f"obj/fbx/blend={extras}")
         except Exception as exc:
             self.fail("retopo", RETOPO, exc)
+
+    def stage_post(self) -> None:
+        if not self.wants("post") or self.reuse("post", POST):
+            return
+        try:
+            out = self.glb(POST)
+            cmd = [
+                self.args.cli,
+                "mesh",
+                "postprocess",
+                str(self.glb(RAW)),
+                "-o",
+                str(out),
+                "--repair",
+                "--fill-holes",
+                "0.03",
+                "--simplify",
+                str(self.args.post_simplify),
+                "--unwrap",
+                *(["--force"] if self.args.force else []),
+            ]
+            stdout = self.run("postprocess", cmd, timeout=1800)
+            self.record("post", POST, out)
+            report_paths = [
+                line.split("result: ", 1)[1].strip()
+                for line in stdout.splitlines()
+                if line.startswith("result: ") and line.strip().endswith(".report.json")
+            ]
+            if report_paths:
+                data = json.loads(Path(report_paths[-1]).read_text())
+                before, after = data.get("before") or {}, data.get("after") or {}
+                shutil.copy2(report_paths[-1], self.reports / f"{Path(POST).stem}.postprocess.json")
+                self.gate(
+                    "CuMesh repair removes non-manifold edges",
+                    after.get("non_manifold_edges") == 0
+                    and after.get("components", 999) <= before.get("components", 0),
+                    f"non-manifold {before.get('non_manifold_edges')} -> {after.get('non_manifold_edges')}; "
+                    f"components {before.get('components')} -> {after.get('components')}; "
+                    f"boundary {before.get('boundary_edges')} -> {after.get('boundary_edges')}",
+                )
+        except Exception as exc:
+            self.fail("post", POST, exc)
 
     def stage_texture(self) -> None:
         if not self.wants("texture") or self.reuse("texture", TEXTURED):
@@ -488,6 +556,35 @@ class Pipeline:
             summary = glb_summary(out)
             self.gate("animation retargeted", summary.get("animations", 0) >= 1, f"animations={summary.get('animations')}")
             self.record("anim", ANIMATED, out)
+            self.blender_script(
+                COW_STAGE,
+                "render-animation",
+                out,
+                self.previews / "anim_new",
+                label="anim-render-new",
+                timeout=1800,
+            )
+            if Path(self.args.cow).is_file():
+                self.blender_script(
+                    COW_STAGE,
+                    "render-animation",
+                    self.args.cow,
+                    self.previews / "anim_source",
+                    label="anim-render-source",
+                    timeout=1800,
+                )
+            rig_report = self.reports / f"inspect_{Path(RIGGED).stem}.json"
+            if rig_report.is_file():
+                rig = json.loads(rig_report.read_text()).get("rig_stats") or {}
+                total = (rig.get("weighted_vertices") or 0) + (rig.get("unweighted_vertices") or 0)
+                unweighted = rig.get("unweighted_vertices") or 0
+                self.gate(
+                    "rig weights cover the mesh",
+                    total > 0
+                    and unweighted <= max(1, int(total * 0.01))
+                    and (rig.get("max_influences") or 0) <= 8,
+                    f"unweighted={unweighted}/{total} max_influences={rig.get('max_influences')} bones={rig.get('weighted_bones')}",
+                )
         except Exception as exc:
             self.fail("anim", ANIMATED, exc)
 
@@ -538,7 +635,7 @@ class Pipeline:
         lines = [
             "# Cow 3D production validation",
             "",
-            "Input: `cow.glb` - `Cow_LOD0` treated as a fresh TRELLIS output.",
+            f"Input: `{Path(self.args.cow).name}` - `Cow_LOD0` treated as a fresh TRELLIS output.",
             "",
             "| Stage | File | Status | Notes |",
             "|---|---|---|---|",
@@ -555,6 +652,7 @@ class Pipeline:
             "- `cow_alt_00_cleanup_original_rig.glb`: control; cleanup of the original rigged asset (LOD0+LOD1 only).",
             "- `cow_01_cleaned_preserve_uv.glb`: repair without retopology (UV/texture kept).",
             "- `cow_02_retopo_quads_3k.glb`: QuadriFlow, 3000 quad target, projected and unwrapped.",
+            "- `cow_02b_cumesh_repaired.glb`: CuMesh repair of the raw mesh (non-manifold, holes, simplify, unwrap).",
             "- `cow_03_retopo_textured.glb`: original texture + normal baked from the raw mesh onto the new topology.",
             "- `cow_04_retopo_textured_rigged.glb`: SkinTokens rig on the textured retopo.",
             "- `cow_05_rigged_idle_animation.glb`: `Cow|Idle` retargeted onto the new rig.",
@@ -575,6 +673,7 @@ class Pipeline:
             ("alt", self.stage_alt),
             ("clean", self.stage_clean),
             ("retopo", self.stage_retopo),
+            ("post", self.stage_post),
             ("texture", self.stage_texture),
             ("rig", self.stage_rig),
             ("anim", self.stage_anim),
@@ -602,6 +701,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--blender")
     ap.add_argument("--stages", default="all", help="comma list: raw,alt,clean,retopo,texture,rig,anim,lod")
     ap.add_argument("--target-faces", type=int, default=3000)
+    ap.add_argument("--cli", default="aigametools", help="CLI used for container-side stages")
+    ap.add_argument("--post-simplify", type=int, default=5000)
     ap.add_argument("--texture-size", type=int, default=2048)
     ap.add_argument("--quadriflow-timeout", type=int, default=120)
     ap.add_argument("--gpu-timeout", type=int, default=3600)
@@ -616,8 +717,8 @@ def main(argv: list[str] | None = None) -> int:
         if unknown:
             ap.error(f"unknown stages: {sorted(unknown)}")
     args.cow = str(Path(args.cow).resolve())
-    if not Path(args.cow).is_file():
-        ap.error(f"cow not found: {args.cow}")
+    if not Path(args.cow).is_file() and {"raw", "alt", "anim"} & set(args.stages):
+        ap.error(f"cow not found: {args.cow} (needed by raw/alt/anim)")
     return Pipeline(args).run_all()
 
 

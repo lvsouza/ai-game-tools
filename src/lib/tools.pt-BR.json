@@ -257,7 +257,23 @@
    "7": "Preservar arestas vivas",
    "8": "Preservar bordas",
    "9": "Tamanho do voxel",
-   "10": "Suavização pré-remesh"
+   "10": "Suavização pré-remesh",
+   "11": "Exportações quad extras"
+  }
+ },
+ "mesh.postprocess": {
+  "label": "Reparo de malha",
+  "description": "Repara geometria não-manifold, preenche buracos e simplifica com CuMesh na GPU. Somente shape: descarta rig/UV/animação.",
+  "tagline": "Repara, preenche e simplifica malhas com CuMesh.",
+  "fieldLabels": {
+   "0": "Malha (.glb/.obj/..)",
+   "1": "Reparar não-manifold",
+   "2": "Preencher buracos (fração da bbox)",
+   "3": "Remover partes pequenas",
+   "4": "Simplificar para faces",
+   "5": "Pesos da simplificação",
+   "6": "Desdobrar UVs",
+   "7": "Resolução da textura UV"
   }
  },
  "mesh.inspect": {
@@ -265,7 +281,8 @@
   "description": "Reporta faces, vértices, watertight, arestas de borda/não-manifold, componentes e contagens de rig.",
   "tagline": "Inspeciona a qualidade da malha e os dados de rig.",
   "fieldLabels": {
-   "0": "Malha (.glb/.obj/.fbx)"
+   "0": "Malha (.glb/.obj/.fbx)",
+   "1": "Soldar vértices divididos"
   }
  },
   "mesh.lod": {

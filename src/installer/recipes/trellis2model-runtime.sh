@@ -68,4 +68,5 @@ mv "$SRC" "$PAYLOAD/src"
 
 step "TRELLIS.2: schema"
 cp -a "$ASSETS/trellis2model/schema.json" "$PAYLOAD/schema.json"
+cp -a "$ASSETS/trellis2model/mesh_postprocess.py" "$PAYLOAD/src/mesh_postprocess.py"
 progress 100 "runtime installed"

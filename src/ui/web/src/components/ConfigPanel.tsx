@@ -33,6 +33,14 @@ export function ConfigPanel() {
               <p className="tagline" title={tool.ui?.tagline || tool.description}>
                 {tool.ui?.tagline || tool.description}
               </p>
+              {tool.ui?.experimental && (
+                <span
+                  className="config-badge"
+                  title={t("Experimental: review the result before using it in production.")}
+                >
+                  {t("Experimental")}
+                </span>
+              )}
               {tool.ui?.source && (
                 <a
                   className="config-source"

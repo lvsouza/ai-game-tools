@@ -95,6 +95,63 @@ def render_textured(input_path: str, output_path: str, size: int = 768) -> None:
     print(str(out))
 
 
+ANIM_VIEWS = {
+    "front": Vector((0.0, -1.0, 0.15)),
+    "side": Vector((1.0, 0.0, 0.15)),
+    "three_quarter": Vector((1.0, -1.0, 0.4)),
+}
+
+
+def render_animation(
+    input_path: str,
+    out_dir: str,
+    frames: list[int],
+    views: list[str],
+    size: int = 512,
+) -> None:
+    mt.reset_scene()
+    mt.import_mesh(input_path)
+    objects = mt.mesh_objects()
+    points = [
+        obj.matrix_world @ Vector(corner) for obj in objects for corner in obj.bound_box
+    ]
+    low = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
+    high = Vector((max(p.x for p in points), max(p.y for p in points), max(p.z for p in points)))
+    center = (low + high) / 2
+    span = max((high - low).length, 1e-3)
+
+    scene = bpy.context.scene
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.render.resolution_x = size
+    scene.render.resolution_y = size
+    scene.render.image_settings.file_format = "PNG"
+    scene.display.shading.light = "STUDIO"
+    scene.display.shading.color_type = "SINGLE"
+    scene.display.shading.single_color = (0.55, 0.57, 0.62)
+    scene.display.shading.show_shadows = True
+    scene.display.shading.show_cavity = True
+    scene.display.shading.background_type = "VIEWPORT"
+    scene.display.shading.background_color = (0.12, 0.12, 0.14)
+
+    cam_data = bpy.data.cameras.new("anim_cam")
+    cam = bpy.data.objects.new("anim_cam", cam_data)
+    scene.collection.objects.link(cam)
+    cam_data.lens = 55
+    scene.camera = cam
+
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    for frame in frames:
+        scene.frame_set(frame)
+        for view in views:
+            direction = ANIM_VIEWS[view].normalized()
+            cam.location = center + direction * span * 2.2
+            cam.rotation_euler = (center - cam.location).to_track_quat("-Z", "Y").to_euler()
+            scene.render.filepath = str(out / f"frame_{frame:03d}_{view}.png")
+            bpy.ops.render.render(write_still=True)
+    print(str(out))
+
+
 def texture_transfer(
     high_path: str,
     low_path: str,
@@ -213,6 +270,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("output")
     p.add_argument("--resolution", type=int, default=2048)
     p.add_argument("--normal", action=argparse.BooleanOptionalAction, default=True)
+    p = sub.add_parser("render-animation")
+    p.add_argument("input")
+    p.add_argument("out_dir")
+    p.add_argument("--frames", default="1,10,20")
+    p.add_argument("--views", default="front,side,three_quarter")
+    p.add_argument("--size", type=int, default=512)
     args = ap.parse_args(argv if argv is not None else mt.script_args())
 
     if args.command == "extract":
@@ -222,6 +285,18 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "texture-transfer":
         texture_transfer(
             args.high, args.low, args.output, args.resolution, args.normal
+        )
+    elif args.command == "render-animation":
+        views = [view.strip() for view in args.views.split(",") if view.strip()]
+        unknown = set(views) - set(ANIM_VIEWS)
+        if unknown:
+            ap.error(f"unknown views: {sorted(unknown)}")
+        render_animation(
+            args.input,
+            args.out_dir,
+            [int(frame) for frame in args.frames.split(",") if frame.strip()],
+            views,
+            args.size,
         )
     return 0
 

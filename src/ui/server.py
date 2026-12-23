@@ -2661,6 +2661,8 @@ class JobManager:
             return "meshtools"
         if tool_id.startswith("rig."):
             return "skintokensrig"
+        if tool_id == "mesh.postprocess":
+            return "trellis2model"
         if tool_id.startswith("mesh."):
             return "meshtools"
         if tool_id == "animation.retarget":
@@ -3560,7 +3562,8 @@ class DependencyManager:
         if module is None:
             return []
         missing: list[str] = []
-        for key in ("runtime", "models"):
+        ui_cfg = self.manager.tools.get(ui_tool) or {}
+        for key in ui_cfg.get("dep_parts") or ("runtime", "models"):
             part = cfg.get(key)
             if not isinstance(part, dict):
                 continue

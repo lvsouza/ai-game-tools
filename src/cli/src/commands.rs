@@ -72,6 +72,24 @@ pub const COMMANDS: &[CommandSpec] = &[
     },
     CommandSpec {
         group: "mesh",
+        action: "retopo",
+        tool: "mesh.retopo",
+        aliases: &["remesh", "quad"],
+    },
+    CommandSpec {
+        group: "mesh",
+        action: "postprocess",
+        tool: "mesh.postprocess",
+        aliases: &["repair"],
+    },
+    CommandSpec {
+        group: "mesh",
+        action: "inspect",
+        tool: "mesh.inspect",
+        aliases: &["info", "report"],
+    },
+    CommandSpec {
+        group: "mesh",
         action: "lod",
         tool: "mesh.lod",
         aliases: &["levels"],
