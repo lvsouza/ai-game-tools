@@ -79,6 +79,11 @@ jobs:
       - name: Slim container
         run: ./build-container.sh --tag "${IMAGE,,}:${GITHUB_SHA::12}"
 
+      - name: Container import smoke test
+        run: |
+          docker run --rm --entrypoint python3 "${IMAGE,,}:${GITHUB_SHA::12}" \
+            -c "import sys; sys.path.insert(0, '/opt/aigametools/ui'); import server; print('server imports OK')"
+
       - name: Container + CLI integration
         env:
           AIGAMETOOLS_DIR: ${{ runner.temp }}/aigametools-home/.aigametools
@@ -92,6 +97,14 @@ jobs:
           ./squashfs-root/AppRun deps status
           ./squashfs-root/AppRun jobs list
           ./squashfs-root/AppRun unsetup
+
+      - name: Container diagnostics
+        if: failure()
+        run: |
+          docker ps -a || true
+          docker logs --tail 200 aigametools 2>&1 || true
+          df -h || true
+          free -h || true
 
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin

@@ -33,7 +33,7 @@ Options:
 The slim image does not embed runtimes/weights/animations. The build context is
 assembled in .build-aigametools/slim-context with:
   lib/         tools.json and shared Python modules
-  ui/          server.py and compiled dist
+  ui/          server Python modules and compiled dist
   installer/   installer, recipes and manifest
   installers/  only our wrappers/patches/docs
 
@@ -113,7 +113,7 @@ printf '\n==> preparando contexto em %s\n' "$CONTEXT_DIR"
 rm -rf "$CONTEXT_DIR"
 mkdir -p "$CONTEXT_DIR/lib" "$CONTEXT_DIR/ui" "$CONTEXT_DIR/installer" "$CONTEXT_DIR/installers"
 cp -a "$ROOT_DIR/src/lib/." "$CONTEXT_DIR/lib/"
-cp "$ROOT_DIR/src/ui/server.py" "$CONTEXT_DIR/ui/"
+find "$ROOT_DIR/src/ui" -maxdepth 1 -name '*.py' ! -name 'test_*.py' -exec cp {} "$CONTEXT_DIR/ui/" \;
 cp -a "$ROOT_DIR/src/ui/dist" "$CONTEXT_DIR/ui/dist"
 cp -a "$ROOT_DIR/src/installer/." "$CONTEXT_DIR/installer/"
 rm -rf "$CONTEXT_DIR/installer/__pycache__" "$CONTEXT_DIR/installer/recipes/__pycache__"

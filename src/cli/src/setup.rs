@@ -229,16 +229,51 @@ pub fn setup(options: &SetupOptions) -> Result<()> {
     Ok(())
 }
 
+fn container_state() -> Option<String> {
+    output(
+        Command::new("docker")
+            .args(["inspect", "--format", "{{.State.Status}} {{.State.ExitCode}}", "aigametools"]),
+    )
+    .map(|text| text.trim().to_string())
+}
+
+fn container_logs() -> String {
+    output(Command::new("docker").args(["logs", "--tail", "100", "aigametools"]))
+        .unwrap_or_default()
+}
+
 fn wait_health(port: u16) -> Result<()> {
     let api = Api::new(&format!("http://127.0.0.1:{port}"));
-    let deadline = Instant::now() + Duration::from_secs(180);
+    let deadline = Instant::now() + Duration::from_secs(300);
+    let mut restarting_since: Option<Instant> = None;
     while Instant::now() < deadline {
         if api.get_json("/api/health").is_ok() {
             return Ok(());
         }
+        match container_state().as_deref() {
+            Some(state) if state.starts_with("exited") || state.starts_with("dead") => {
+                bail!(
+                    "the container stopped before becoming healthy ({state})\n{}",
+                    container_logs()
+                );
+            }
+            Some(state) if state.starts_with("restarting") => {
+                let since = *restarting_since.get_or_insert_with(Instant::now);
+                if since.elapsed() > Duration::from_secs(20) {
+                    bail!(
+                        "the container keeps restarting ({state})\n{}",
+                        container_logs()
+                    );
+                }
+            }
+            _ => restarting_since = None,
+        }
         std::thread::sleep(Duration::from_secs(1));
     }
-    bail!("the container did not become healthy in 180s (docker logs aigametools)")
+    bail!(
+        "the container did not become healthy in 300s (docker logs aigametools)\n{}",
+        container_logs()
+    )
 }
 
 pub fn update() -> Result<()> {
