@@ -9,17 +9,24 @@ export function isInternalArtifact(artifact: Artifact): boolean {
   const base = (artifact.name || "").split("/").pop()?.toLowerCase() || "";
   const mime = (artifact.mime || "").toLowerCase();
   if (
-    base.endsWith(".json") ||
-    mime === "application/json" ||
-    mime === "text/json" ||
     base.endsWith("-input.png") ||
     base.endsWith("-preview.png") ||
     base.endsWith("-thumbnail.png")
   ) {
     return true;
   }
+  // The server already decides `internal` (reports stay internal unless they
+  // are the primary output); only fall back to the JSON heuristic for legacy
+  // history entries without the flag.
   if (typeof artifact.internal === "boolean") return artifact.internal;
-  return false;
+  return base.endsWith(".json") || mime === "application/json" || mime === "text/json";
+}
+
+/** True when the artifact is a JSON report/metadata file. */
+export function isJsonArtifact(artifact: Artifact): boolean {
+  const base = (artifact.name || "").split("/").pop()?.toLowerCase() || "";
+  const mime = (artifact.mime || "").toLowerCase();
+  return base.endsWith(".json") || mime === "application/json" || mime === "text/json";
 }
 
 /** Real assets: media only (image/audio/model), without internal files. */
@@ -34,6 +41,19 @@ export function visibleArtifacts(job: {
     return artifacts.filter((artifact) => artifact.type === "image");
   }
   return artifacts;
+}
+
+/**
+ * Artifacts the viewport can show: the media assets, or - for report-only
+ * tools (mesh.inspect) - the non-internal files they published.
+ */
+export function viewportArtifacts(job: {
+  tool: string;
+  artifacts: Artifact[];
+}): Artifact[] {
+  const media = visibleArtifacts(job);
+  if (media.length > 0) return media;
+  return job.artifacts.filter((artifact) => !isInternalArtifact(artifact));
 }
 
 export function jobTitle(job: {
@@ -67,10 +87,11 @@ export function isMediaArtifact(artifact: Artifact): boolean {
 /** Selects the artifact by assetKey, falling back to the primary/first. */
 export function pickArtifact(
   job: { id: string; tool: string; artifacts: Artifact[] } | null | undefined,
-  assetKey?: string | null
+  assetKey?: string | null,
+  list?: Artifact[]
 ): Artifact | null {
   if (!job) return null;
-  const artifacts = visibleArtifacts(job);
+  const artifacts = list ?? visibleArtifacts(job);
   if (assetKey) {
     const selected = artifacts.find((item) => `${job.id}:${item.url}` === assetKey);
     if (selected) return selected;

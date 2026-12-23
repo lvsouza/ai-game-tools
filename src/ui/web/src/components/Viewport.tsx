@@ -8,7 +8,7 @@ import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
-import { assetName, jobTitle, pickArtifact, visibleArtifacts } from "../tools/shared";
+import { assetName, jobTitle, pickArtifact, viewportArtifacts } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
 import { ElapsedTime } from "./ElapsedTime";
 import { CanvasWorkbench } from "./canvas/CanvasWorkbench";
@@ -23,10 +23,10 @@ export function Viewport() {
   const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs, t } =
     useWorkspace();
   const { job, missing: jobMissing } = useJobDetail(selectedJobId);
-  const visible = useMemo(() => (job ? visibleArtifacts(job) : []), [job]);
+  const visible = useMemo(() => (job ? viewportArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
-    () => pickArtifact(job, selectedAssetKey),
-    [job, selectedAssetKey]
+    () => pickArtifact(job, selectedAssetKey, visible),
+    [job, selectedAssetKey, visible]
   );
   const tool = config?.tools?.[toolId || ""] || null;
   const viewedTool = config?.tools?.[job?.tool || ""] || tool;
@@ -282,7 +282,7 @@ function FloatingActions({
   selectedArtifact: Artifact | null;
 }) {
   const { openLightbox, t } = useWorkspace();
-  const artifacts = visibleArtifacts(job);
+  const artifacts = viewportArtifacts(job);
   const primary =
     selectedArtifact ||
     artifacts.find((item) => item.primary) ||

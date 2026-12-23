@@ -239,6 +239,25 @@ def main(argv: list[str]) -> int:
         return 0
 
     if tool.startswith("mesh."):
+        if tool == "mesh.inspect":
+            with open(os.path.join(job_dir, "inspect.json"), "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "input": "mock_input.glb",
+                        "welded": True,
+                        "stats": {
+                            "vertices": 1024,
+                            "faces": 2048,
+                            "watertight": True,
+                            "components": 1,
+                            "non_manifold_edges": 0,
+                        },
+                    },
+                    handle,
+                    indent=1,
+                )
+            log("mock: wrote inspect report")
+            return 0
         if tool == "mesh.cleanup":
             write_glb(os.path.join(job_dir, "model_clean.glb"))
             with open(os.path.join(job_dir, "model_clean.report.json"), "w", encoding="utf-8") as handle:

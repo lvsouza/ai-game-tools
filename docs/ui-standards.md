@@ -328,17 +328,20 @@ Mandatory rules:
   selectors and asset details. `artifact.name` remains the real filename
   (`<asset_slug>.<ext>` for named media assets; internal files such as
   thumbnails, `lods.json` and `*.report.json` don't receive a generated name).
-- Assets are media only (`image`/`audio`/`model`). The card counter, the
-  Assets grid and the canvas preview/gallery consider only these
-  artifacts; `type: "file"` files and JSONs/metadata neither count nor appear
-  in the preview. Jobs without media assets show a placeholder and open the
-  "No artifacts" state (never a blank screen).
+- Assets are media only (`image`/`audio`/`model`). The card counter and the
+  Assets grid consider only these artifacts; `type: "file"` files and
+  JSONs/metadata neither count nor appear there. The viewport shows the media
+  artifacts, or - for report-only tools (`mesh.inspect`) - the non-internal
+  files they published (JSON reports render in the JSON viewer). Jobs with
+  nothing to show open the "No artifacts" state (never a blank screen).
 - **Internal files** (JSONs/metadata, `.report.json`, `lods.json`,
   thumbnails/previews, pipeline intermediates and pre-processed reference
-  images, marked with `"internal": true` in `tools.json` or detected
-  automatically as `.json`) don't appear in any filter/card of the Assets
-  grid and don't count in the card's quantity chip; they remain accessible for
-  download in the "Internal files" section of the job details popover.
+  images, marked with `"internal": true` in `tools.json` - or detected
+  automatically as `.json`/preview images for legacy jobs without the flag)
+  don't appear in any filter/card of the Assets grid and don't count in the
+  card's quantity chip; they remain accessible for download in the "Internal
+  files" section of the job details popover. The explicit `internal` sent by
+  the server wins over the extension heuristic.
 - Details popover: status, file/path, tool, dates, duration,
   format, size, all inputs used (prompt, base files with selectable path
   and preview via `/api/jobs/<id>/inputs/<field>`, referenced jobs

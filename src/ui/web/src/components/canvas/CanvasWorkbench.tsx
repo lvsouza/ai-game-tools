@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatSize } from "../../api/client";
 import { useWorkspace } from "../../state/store";
-import { assetName, visibleArtifacts } from "../../tools/shared";
+import { assetName, isJsonArtifact, viewportArtifacts } from "../../tools/shared";
 import type { Artifact, JobSnapshot } from "../../types";
 import { CompareSlider } from "../CompareSlider";
 import { ImageArtifact } from "../ImageViewer";
@@ -10,6 +10,7 @@ import { WaveformPlayer } from "../WaveformPlayer";
 import { Download, File } from "lucide-react";
 import { SceneToolbar, SceneToolButton, SceneToolGroup } from "../SceneToolbar";
 import { ArtifactGallery } from "./ArtifactGallery";
+import { JsonArtifactView } from "../JsonViewer";
 import { getCompareCandidate } from "./jobContext";
 
 interface CanvasWorkbenchProps {
@@ -19,7 +20,7 @@ interface CanvasWorkbenchProps {
 
 export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
   const { selectJob, getFile, config, jobs, t } = useWorkspace();
-  const artifacts = useMemo(() => visibleArtifacts(job), [job]);
+  const artifacts = useMemo(() => viewportArtifacts(job), [job]);
   const selected = artifact || artifacts.find((item) => item.primary) || artifacts[0] || null;
   const [compareOn, setCompareOn] = useState(false);
 
@@ -95,6 +96,12 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
           compareUrl={compareCandidate?.url}
           compareName={compareCandidate?.name}
         />
+      </div>
+    );
+  } else if (isJsonArtifact(selected)) {
+    stage = (
+      <div className="viewport-stage">
+        <JsonArtifactView artifact={selected} />
       </div>
     );
   } else {

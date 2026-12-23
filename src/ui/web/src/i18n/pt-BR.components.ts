@@ -92,6 +92,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Content type": "Tipo de conteúdo",
   "Continue with this model": "Continuar com este modelo",
   "Contrast": "Contraste",
+  "Copied": "Copiado",
+  "Copy": "Copiar",
   "Could not load the model in the viewer. The download is still available.":
     "Não foi possível carregar o modelo no visualizador. O download continua disponível.",
   "Could not play in the browser — use the download below.":
@@ -159,6 +161,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Failed to load assets: {error}": "Falha ao carregar assets: {error}",
   "Failed to load history: {error}": "Falha ao carregar histórico: {error}",
   "Failed to load more.": "Falha ao carregar mais.",
+  "Failed to load the report. Download it to inspect it.":
+    "Falha ao carregar o relatório. Baixe-o para inspecionar.",
   "Failed to load tools:": "Falha ao carregar ferramentas:",
   "Failed to prepare reference: {error}": "Falha ao preparar referência: {error}",
   "Failed to restore parameters: {error}": "Falha ao restaurar parâmetros: {error}",
@@ -252,6 +256,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Loading dependencies…": "Carregando dependências…",
   "Loading job…": "Carregando job…",
   "Loading model…": "Carregando modelo…",
+  "Loading report…": "Carregando relatório…",
   "Loading the selected asset parameters…":
     "Carregando os parâmetros do asset selecionado…",
   "Loading workspace…": "Carregando workspace…",
