@@ -532,7 +532,7 @@ def assign_skin(armature, weights_by_mesh: list[dict[int, dict[str, float]]]) ->
         obj.matrix_parent_inverse = armature.matrix_world.inverted()
 
 
-def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: str | None, layout: dict) -> list[bpy.types.Action]:
+def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: str | None, layout: dict, position_bone: str | None = None) -> list[bpy.types.Action]:
     if clip_spec is None:
         clips = layout.get("clips") if isinstance(layout, dict) else None
         if not clips:
@@ -591,6 +591,7 @@ def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: s
             created, _keys = anim.create_action(
                 armature, source, target, mapping, action,
                 source_em, source_arm, "retarget", True, name,
+                track_position_bone=True, position_bone_name=position_bone,
             )
             try:
                 created.use_fake_user = True
@@ -850,7 +851,7 @@ def create_command(args) -> int:
     if clip_spec is None and args.clips_all:
         clip_spec = "all"
     mt.report_progress(0.8, "importing clips")
-    actions = import_clips(armature, preset_id, clip_spec, args.catalog_dir, layout)
+    actions = import_clips(armature, preset_id, clip_spec, args.catalog_dir, layout, rig.get("position_bone"))
 
     out_dir = Path(args.out_dir) if args.out_dir else None
     if args.job:

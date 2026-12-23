@@ -78,6 +78,27 @@ interface BoneTransform {
 
 type BoneSnapshot = Map<string, BoneTransform>;
 
+interface RigSnapshot {
+  bones: BoneSnapshot;
+  skeleton: BoneTransform;
+  model: BoneTransform;
+  skeletonScale: number;
+}
+
+function captureObjectTransform(object: THREE.Object3D): BoneTransform {
+  return {
+    position: object.position.clone(),
+    quaternion: object.quaternion.clone(),
+    scale: object.scale.clone(),
+  };
+}
+
+function applyObjectTransform(object: THREE.Object3D, value: BoneTransform): void {
+  object.position.copy(value.position);
+  object.quaternion.copy(value.quaternion);
+  object.scale.copy(value.scale);
+}
+
 const initialState: RigState = {
   version: 0,
   status: "idle",
@@ -157,8 +178,11 @@ export class ManualRigEngine {
 
   private listeners = new Set<() => void>();
   private baseTransforms = new Map<string, BoneTransform>();
-  private undoStack: BoneSnapshot[] = [];
-  private redoStack: BoneSnapshot[] = [];
+  private undoStack: RigSnapshot[] = [];
+  private redoStack: RigSnapshot[] = [];
+  private previewSnapshot: BoneSnapshot | null = null;
+  private positionBoneName: string | null = null;
+  private lastScaleUndoAt = 0;
   private independent = new IndependentBoneMovement();
   private dragBone: THREE.Bone | null = null;
   private dragMirrorBone: THREE.Bone | undefined;
@@ -251,6 +275,7 @@ export class ManualRigEngine {
     this.skinnedMeshes = [];
     this.skeleton = null;
     this.mixer = null;
+    this.previewSnapshot = null;
     this.weightPaintManager.clear();
     this.patch({
       skinReady: false,
@@ -288,6 +313,8 @@ export class ManualRigEngine {
     this.baseTransforms.clear();
     this.undoStack = [];
     this.redoStack = [];
+    this.previewSnapshot = null;
+    this.positionBoneName = null;
     this.patch({
       skeletonLoaded: false,
       bones: [],
@@ -389,6 +416,7 @@ export class ManualRigEngine {
       this.skeletonGroup.add(root);
       this.skeletonGroup.updateMatrixWorld(true);
       this.bones = remaining;
+      this.positionBoneName = preset.position_bone || null;
       this.baseTransforms.clear();
       for (const bone of this.bones) {
         this.baseTransforms.set(bone.uuid, {
@@ -529,6 +557,7 @@ export class ManualRigEngine {
 
   autoFitSkeleton(): void {
     if (!this.state.skeletonLoaded || !this.state.modelLoaded) return;
+    this.stopPreview();
     this.skeletonGroup.position.set(0, 0, 0);
     this.skeletonGroup.updateMatrixWorld(true);
     for (const bone of this.bones) {
@@ -583,13 +612,20 @@ export class ManualRigEngine {
   }
 
   setSkeletonScale(scale: number): void {
+    const now = performance.now();
+    if (now - this.lastScaleUndoAt > 600) this.pushUndo();
+    this.lastScaleUndoAt = now;
     this.applySkeletonScale(scale);
     this.patch({ skeletonScale: scale, frameVersion: this.state.frameVersion + 1 });
   }
 
-  resetSkeleton(): void {
+  alignSkeleton(): void {
     this.pushUndo();
     this.autoFitSkeleton();
+  }
+
+  resetSkeleton(): void {
+    this.alignSkeleton();
   }
 
   setHandType(handType: HandVariant): void {
@@ -664,32 +700,50 @@ export class ManualRigEngine {
     mirror.updateWorldMatrix(true, true);
   }
 
+  private captureSnapshot(): RigSnapshot {
+    return {
+      bones: snapshotBones(this.bones),
+      skeleton: captureObjectTransform(this.skeletonGroup),
+      model: captureObjectTransform(this.modelGroup),
+      skeletonScale: this.state.skeletonScale,
+    };
+  }
+
+  private restoreSnapshot(snapshot: RigSnapshot): void {
+    restoreBones(this.bones, snapshot.bones);
+    applyObjectTransform(this.skeletonGroup, snapshot.skeleton);
+    applyObjectTransform(this.modelGroup, snapshot.model);
+    this.skeletonGroup.updateMatrixWorld(true);
+    this.modelGroup.updateMatrixWorld(true);
+    this.markSkinDirty();
+    this.updateBoneVisuals();
+    this.lastScaleUndoAt = 0;
+    this.patch({ skeletonScale: snapshot.skeletonScale });
+  }
+
   pushUndo(): void {
-    this.undoStack.push(snapshotBones(this.bones));
+    this.undoStack.push(this.captureSnapshot());
     if (this.undoStack.length > 50) this.undoStack.shift();
     this.redoStack = [];
+    this.lastScaleUndoAt = 0;
     this.patch({ undoCount: this.undoStack.length, redoCount: 0 });
   }
 
   undo(): void {
+    this.stopPreview();
     const previous = this.undoStack.pop();
     if (!previous) return;
-    this.redoStack.push(snapshotBones(this.bones));
-    restoreBones(this.bones, previous);
-    this.skeletonGroup.updateMatrixWorld(true);
-    this.markSkinDirty();
-    this.updateBoneVisuals();
+    this.redoStack.push(this.captureSnapshot());
+    this.restoreSnapshot(previous);
     this.patch({ undoCount: this.undoStack.length, redoCount: this.redoStack.length });
   }
 
   redo(): void {
+    this.stopPreview();
     const next = this.redoStack.pop();
     if (!next) return;
-    this.undoStack.push(snapshotBones(this.bones));
-    restoreBones(this.bones, next);
-    this.skeletonGroup.updateMatrixWorld(true);
-    this.markSkinDirty();
-    this.updateBoneVisuals();
+    this.undoStack.push(this.captureSnapshot());
+    this.restoreSnapshot(next);
     this.patch({ undoCount: this.undoStack.length, redoCount: this.redoStack.length });
   }
 
@@ -1045,15 +1099,72 @@ export class ManualRigEngine {
     return gltf.animations;
   }
 
+  private rootBoneName(): string | null {
+    const root = this.bones.find((bone) => !bone.parent || !(bone.parent as THREE.Bone).isBone);
+    return root?.name ?? this.bones[0]?.name ?? null;
+  }
+
+  /**
+   * Adapts a catalog clip (authored on the original preset skeleton) to the
+   * current fitted/edited skeleton: keeps rotations, keeps the position track
+   * of the rig's position bone (and the root for root-motion clips) rescaled to
+   * the current rest pose, and drops the remaining translation/scale tracks that
+   * would otherwise snap the skeleton back to the original size.
+   */
+  private adaptClip(clip: THREE.AnimationClip, meta?: CatalogClip): THREE.AnimationClip {
+    const positionBone = this.positionBoneName;
+    const rootBone = this.rootBoneName();
+    const keepRootPosition = Boolean(meta?.rootMotion);
+    const scale = this.state.skeletonScale || 1;
+    const tracks: THREE.KeyframeTrack[] = [];
+    for (const track of clip.tracks) {
+      const dot = track.name.lastIndexOf(".");
+      if (dot < 0) continue;
+      const nodeName = track.name.slice(0, dot);
+      const property = track.name.slice(dot + 1);
+      const bone = this.findBone(nodeName);
+      if (!bone) continue;
+      if (property === "quaternion") {
+        tracks.push(track.clone());
+        continue;
+      }
+      if (property !== "position") continue;
+      const keep = nodeName === positionBone || (keepRootPosition && nodeName === rootBone);
+      if (!keep) continue;
+      const base = this.baseTransforms.get(bone.uuid);
+      const adapted = track.clone() as THREE.VectorKeyframeTrack;
+      const values = adapted.values;
+      const sx = base?.position.x ?? 0;
+      const sy = base?.position.y ?? 0;
+      const sz = base?.position.z ?? 0;
+      const tx = bone.position.x;
+      const ty = bone.position.y;
+      const tz = bone.position.z;
+      for (let i = 0; i < values.length; i += 3) {
+        values[i] = tx + (values[i] - sx) * scale;
+        values[i + 1] = ty + (values[i + 1] - sy) * scale;
+        values[i + 2] = tz + (values[i + 2] - sz) * scale;
+      }
+      tracks.push(adapted);
+    }
+    return new THREE.AnimationClip(clip.name, clip.duration, tracks);
+  }
+
   async previewClip(clipId: string): Promise<void> {
     if (!this.state.skeletonLoaded) return;
     try {
       const anyClips = await this.clipAnimations(clipId);
       if (anyClips.length === 0) return;
       this.stopPreview();
+      const adapted = this.adaptClip(
+        anyClips[0],
+        this.state.clips.find((item) => item.id === clipId)
+      );
+      if (adapted.tracks.length === 0) return;
+      this.previewSnapshot = snapshotBones(this.bones);
       const mixer = new THREE.AnimationMixer(this.skeletonGroup);
       this.mixer = mixer;
-      const action = mixer.clipAction(anyClips[0]);
+      const action = mixer.clipAction(adapted);
       action.setLoop(THREE.LoopRepeat, Infinity);
       action.play();
       this.patch({ previewClipId: clipId });
@@ -1070,6 +1181,12 @@ export class ManualRigEngine {
     if (this.mixer) {
       this.mixer.stopAllAction();
       this.mixer = null;
+    }
+    if (this.previewSnapshot) {
+      restoreBones(this.bones, this.previewSnapshot);
+      this.previewSnapshot = null;
+      this.skeletonGroup.updateMatrixWorld(true);
+      this.updateBoneVisuals();
     }
     if (this.state.previewClipId) this.patch({ previewClipId: null });
   }
@@ -1233,7 +1350,11 @@ export class ManualRigEngine {
       const animations: THREE.AnimationClip[] = [];
       for (const clipId of this.state.selectedClipIds) {
         const clips = await this.clipAnimations(clipId);
-        animations.push(...clips.map((clip) => clip.clone()));
+        const meta = this.state.clips.find((item) => item.id === clipId);
+        for (const clip of clips) {
+          const adapted = this.adaptClip(clip, meta);
+          if (adapted.tracks.length > 0) animations.push(adapted);
+        }
       }
       const exportRoot = new THREE.Group();
       const wasSkeletonInScene = this.skeletonGroup.parent === this.scene;

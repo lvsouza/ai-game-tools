@@ -498,6 +498,23 @@ def target_quaternion(source_delta: Quaternion, source_rest: Quaternion, target_
     return result.normalized()
 
 
+def rig_body_scale(rig: Rig) -> float:
+    """Distance hips -> head, used to compare the size of two rigs."""
+    hips = rig.hips()
+    head = rig.head()
+    if not hips or not head or hips == head:
+        return 0.0
+    return (rig.bones[hips]["world"] - rig.bones[head]["world"]).length
+
+
+def rig_location_scale(source: Rig, target: Rig) -> float:
+    source_scale = rig_body_scale(source)
+    target_scale = rig_body_scale(target)
+    if source_scale <= 1e-6 or target_scale <= 1e-6:
+        return 1.0
+    return target_scale / source_scale
+
+
 def create_action(
     armature: bpy.types.Object,
     source_rig: Rig,
@@ -509,6 +526,8 @@ def create_action(
     mode: str,
     root_motion: bool,
     clip_name: str,
+    track_position_bone: bool = False,
+    position_bone_name: str | None = None,
 ) -> tuple[bpy.types.Action, int]:
     source_is_armature = source_armature is not None
     assign_action(source_objects_list, source_armature, action)
@@ -520,6 +539,18 @@ def create_action(
     samples: dict[str, list[tuple[float, Quaternion, Vector | None]]] = {}
     source_root = source_rig.root()
     target_root = mapping.get(source_root) if source_root else None
+    source_tracking = None
+    target_tracking = None
+    if track_position_bone:
+        source_tracking = position_bone_name or source_rig.hips()
+        if source_tracking:
+            target_tracking = mapping.get(source_tracking)
+            if target_tracking is None and source_tracking in target.bones:
+                target_tracking = source_tracking
+            if target_tracking is None:
+                target_tracking = target.hips()
+    # clip positions are authored at the source size; rescale them to the target
+    location_scale = rig_location_scale(source_rig, target) if track_position_bone else 1.0
     for frame in range(start_i, end_i + 1):
         bpy.context.scene.frame_set(frame)
         for source_name, target_name in mapping.items():
@@ -542,8 +573,10 @@ def create_action(
             target_rest = target.bones[target_name]["rest_quat"]
             result = target_quaternion(delta, source_bone["rest_quat"], target_rest, mode)
             loc = None
-            if root_motion and target_root and source_name == source_root and target_name == target_root:
-                loc = source_loc_delta.copy()
+            if source_tracking and target_tracking and source_name == source_tracking and target_name == target_tracking:
+                loc = source_loc_delta * location_scale
+            elif root_motion and target_root and source_name == source_root and target_name == target_root:
+                loc = source_loc_delta * location_scale
             samples.setdefault(target_name, []).append((float(frame - start_i), result, loc))
     count = 0
     for target_name, rows in samples.items():

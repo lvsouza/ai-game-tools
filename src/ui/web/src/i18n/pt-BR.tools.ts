@@ -78,6 +78,8 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Drag": "Arrastar",
   "Drag on the mesh": "Arrastar na malha",
   "Move model": "Mover modelo",
+  "Undo (Ctrl+Z)": "Desfazer (Ctrl+Z)",
+  "Redo (Ctrl+Shift+Z)": "Refazer (Ctrl+Shift+Z)",
   "Add": "Adicionar",
   "Subtract": "Subtrair",
   "Smooth": "Suavizar",

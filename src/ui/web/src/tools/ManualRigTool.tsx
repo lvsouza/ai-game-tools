@@ -259,7 +259,7 @@ export function ManualRigTool() {
                 <button
                   type="button"
                   className="btn subtle small"
-                  onClick={() => manualRigEngine.autoFitSkeleton()}
+                  onClick={() => manualRigEngine.alignSkeleton()}
                 >
                   {t("Fit to model")}
                 </button>
@@ -310,6 +310,7 @@ export function ManualRigTool() {
                     type="button"
                     className="btn subtle small"
                     disabled={state.undoCount === 0}
+                    title={t("Undo (Ctrl+Z)")}
                     onClick={() => manualRigEngine.undo()}
                   >
                     Undo
@@ -318,6 +319,7 @@ export function ManualRigTool() {
                     type="button"
                     className="btn subtle small"
                     disabled={state.redoCount === 0}
+                    title={t("Redo (Ctrl+Shift+Z)")}
                     onClick={() => manualRigEngine.redo()}
                   >
                     Redo
@@ -325,7 +327,7 @@ export function ManualRigTool() {
                   <button
                     type="button"
                     className="btn subtle small"
-                    onClick={() => manualRigEngine.autoFitSkeleton()}
+                    onClick={() => manualRigEngine.alignSkeleton()}
                   >
                     {t("Align")}
                   </button>

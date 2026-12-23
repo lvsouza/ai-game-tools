@@ -115,6 +115,7 @@ export function ManualRigWorkspace() {
     const raycaster = new THREE.Raycaster();
     let dragBoneName: string | null = null;
     let painting = false;
+    let pointerDown: { x: number; y: number; hitBone: boolean } | null = null;
     const normalized = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       return new THREE.Vector2(
@@ -168,8 +169,10 @@ export function ManualRigWorkspace() {
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return;
       const current = stateRef.current;
+      pointerDown = null;
       if (current.step === "joints" && current.editMode === "drag") {
         const bone = pickBone(event);
+        pointerDown = { x: event.clientX, y: event.clientY, hitBone: Boolean(bone) };
         if (!bone) return;
         event.preventDefault();
         event.stopPropagation();
@@ -184,6 +187,7 @@ export function ManualRigWorkspace() {
       if (current.step === "joints" && current.editMode === "gizmo") {
         if (transformRef.current?.axis) return;
         const bone = pickBone(event);
+        pointerDown = { x: event.clientX, y: event.clientY, hitBone: Boolean(bone) };
         if (bone) {
           event.stopPropagation();
           manualRigEngine.selectBone(bone);
@@ -227,7 +231,7 @@ export function ManualRigWorkspace() {
         manualRigEngine.updateBrushCursor(hit?.point ?? null, camera);
       }
     };
-    const finishPointer = () => {
+    const finishPointer = (event: PointerEvent) => {
       if (dragBoneName) {
         manualRigEngine.endBoneDrag();
         dragBoneName = null;
@@ -238,6 +242,11 @@ export function ManualRigWorkspace() {
         manualRigEngine.endWeightStroke();
         controls.enabled = true;
       }
+      const down = pointerDown;
+      pointerDown = null;
+      if (!down || down.hitBone || transformRef.current?.dragging) return;
+      const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y);
+      if (moved <= 4) manualRigEngine.selectBone(null);
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown, true);
@@ -272,6 +281,37 @@ export function ManualRigWorkspace() {
       cameraRef.current = null;
       controlsRef.current = null;
     };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+      ) {
+        return;
+      }
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const key = event.key.toLowerCase();
+      if (key !== "z" && key !== "y") return;
+      event.preventDefault();
+      const redo = key === "y" || event.shiftKey;
+      manualRigEngine.stopPreview();
+      const current = manualRigEngine.getState();
+      const weightAvailable =
+        current.step === "weights" &&
+        (redo ? current.weightRedoCount : current.weightUndoCount) > 0;
+      if (weightAvailable) {
+        if (redo) manualRigEngine.redoWeightStroke();
+        else manualRigEngine.undoWeightStroke();
+        return;
+      }
+      if (redo) manualRigEngine.redo();
+      else manualRigEngine.undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   useEffect(() => {
@@ -334,7 +374,9 @@ export function ManualRigWorkspace() {
     const helper = control.getHelper();
     manualRigEngine.scene.add(helper);
     const onDragging = (event: { value?: unknown }) => {
-      if (controlsRef.current) controlsRef.current.enabled = !Boolean(event.value);
+      const dragging = Boolean(event.value);
+      if (controlsRef.current) controlsRef.current.enabled = !dragging;
+      if (dragging) manualRigEngine.pushUndo();
     };
     const onChange = () => manualRigEngine.refreshAfterModelTransform();
     control.addEventListener("dragging-changed", onDragging);
