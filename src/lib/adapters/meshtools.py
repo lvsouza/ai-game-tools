@@ -22,6 +22,8 @@ SCRIPT_BY_COMMAND = {
     "inspect": "inspect.py",
     "info": "inspect.py",
     "metadata": "inspect.py",
+    "transfer": "transfer.py",
+    "reattach": "transfer.py",
 }
 
 

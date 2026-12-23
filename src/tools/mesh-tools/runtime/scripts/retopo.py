@@ -78,6 +78,31 @@ def build_parser() -> argparse.ArgumentParser:
         default="obj,fbx,blend",
         help="comma list of extra quad-preserving exports: obj,fbx,blend (none = only GLB)",
     )
+    ap.add_argument(
+        "--keep-rig",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="transfer the original skin weights and rebind to the original armature",
+    )
+    ap.add_argument(
+        "--keep-texture",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="rebake the original texture into the new UVs",
+    )
+    ap.add_argument(
+        "--keep-animation",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="export the original animation clips on the resulting rig (needs --keep-rig)",
+    )
+    ap.add_argument(
+        "--transfer-resolution",
+        type=int,
+        default=2048,
+        choices=[512, 1024, 2048, 4096],
+        help="rebake texture resolution",
+    )
     ap.add_argument("--json", action="store_true", help="print the report as JSON")
     return ap
 
@@ -194,7 +219,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if report["rig_before"]:
         mt.drop_rig()
-        report["warnings"].append("retopo removed the armature: quad output does not keep skin")
+        if args.keep_rig:
+            report["warnings"].append(
+                "retopo rebuilds the topology; rig/texture/animation are transferred back after the remesh"
+            )
+        else:
+            report["warnings"].append("retopo removed the armature: quad output does not keep skin")
 
     targets = mt.filter_objects(mt.mesh_objects(), args.object)
     if not targets:
@@ -364,8 +394,29 @@ def main(argv: list[str] | None = None) -> int:
         output = (out_dir / f"{mt.output_stem(None, args.input)}_retopo.glb").resolve()
     report_path = output.with_suffix(".report.json")
 
+    if args.keep_animation and not args.keep_rig:
+        report["warnings"].append(
+            "keep animation without keep rig: the clips are exported but the new mesh is not skinned"
+        )
+    if args.keep_rig or args.keep_texture or args.keep_animation:
+        import transfer as tx
+
+        mt.report_progress(0.88, "reattaching original data")
+        report["reattach"] = tx.attach(
+            args.input,
+            [joined],
+            weights=bool(args.keep_rig),
+            texture=bool(args.keep_texture),
+            animation=bool(args.keep_animation),
+            resolution=args.transfer_resolution,
+            out_dir=out_dir,
+            stem=f"{mt.output_stem(None, args.input)}_retopo",
+        )
+        for warning in report["reattach"].get("warnings", []):
+            report["warnings"].append(f"reattach: {warning}")
+
     mt.report_progress(0.9, "exporting")
-    mt.export_glb(output, objects=[joined], animations=False)
+    mt.export_glb(output, objects=[joined], animations=bool(args.keep_animation))
 
     after = mt.mesh_stats(joined)
     quads = sum(1 for poly in joined.data.polygons if len(poly.vertices) == 4)
@@ -398,8 +449,11 @@ def main(argv: list[str] | None = None) -> int:
         quad_files.append(str(path))
     if "blend" in formats:
         path = output.with_suffix(".blend")
+        keep = {joined}
+        if args.keep_rig:
+            keep |= set(mt.armatures())
         for obj in list(bpy.data.objects):
-            if obj is not joined:
+            if obj not in keep:
                 bpy.data.objects.remove(obj, do_unlink=True)
         bpy.ops.wm.save_as_mainfile(filepath=str(path), copy=True)
         quad_files.append(str(path))

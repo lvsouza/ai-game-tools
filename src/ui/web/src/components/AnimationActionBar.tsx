@@ -29,20 +29,25 @@ export function AnimationActionBar() {
       const base = (state.targetName || "model").replace(/\.(glb|gltf|fbx)$/i, "");
       const targetFile = getFile("animation.create", "target");
       const sourceFile = getFile("animation.create", "animation_source");
-      const job = await api.importArtifact(blob, `${base}-animado.glb`, {
-        target: targetFile?.path,
-        target_name: state.targetName || targetFile?.name,
-        animation_source: sourceFile?.path,
-        animation_source_name: sourceFile?.name,
-        source_name: state.sourceName,
-        source_kind: state.sourceKind,
-        source_rig: state.sourceRig,
-        catalog_key: state.catalogKey,
-        mode: state.mode,
-        root_motion: state.rootMotion,
-        mapping: state.mapping,
-        clips: state.clips.filter((clip) => clip.selected).map((clip) => clip.name),
-      });
+      const job = await api.importArtifact(
+        blob,
+        `${base}-animado.glb`,
+        {
+          target: targetFile?.path,
+          target_name: state.targetName || targetFile?.name,
+          animation_source: sourceFile?.path,
+          animation_source_name: sourceFile?.name,
+          source_name: state.sourceName,
+          source_kind: state.sourceKind,
+          source_rig: state.sourceRig,
+          catalog_key: state.catalogKey,
+          mode: state.mode,
+          root_motion: state.rootMotion,
+          mapping: state.mapping,
+          clips: state.clips.filter((clip) => clip.selected).map((clip) => clip.name),
+        },
+        "animation.create"
+      );
       await refreshJobs();
       selectJob(job.id);
       toast(t("Animation exported and saved to history/assets."), "ok");

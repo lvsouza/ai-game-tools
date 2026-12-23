@@ -387,6 +387,25 @@ def decimate_to_ratio(obj: bpy.types.Object, ratio: float, min_faces: int = 8) -
     return True
 
 
+def normalize_weights(obj: bpy.types.Object, max_influences: int = 4) -> None:
+    """Normalize and cap the bone influences (game engines usually allow 4)."""
+    if not obj.vertex_groups:
+        return
+    activate(obj)
+    try:
+        bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    except RuntimeError as exc:
+        warn(f"weight normalize skipped on {obj.name}: {exc}")
+    try:
+        bpy.ops.object.vertex_group_limit_total(limit=max(1, int(max_influences)))
+    except RuntimeError as exc:
+        warn(f"weight limit skipped on {obj.name}: {exc}")
+    try:
+        bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    except RuntimeError:
+        pass
+
+
 def join_meshes(objects: list[bpy.types.Object] | None = None) -> bpy.types.Object | None:
     objects = list(objects) if objects is not None else mesh_objects()
     if not objects:
@@ -586,13 +605,28 @@ def export_glb(
         export_apply=True,
         export_yup=True,
         export_animations=bool(animations),
+        export_animation_mode="ACTIONS",
+        export_anim_single_armature=True,
+        export_optimize_animation_size=False,
         export_skins=True,
         export_morph=True,
         export_materials="EXPORT",
+        export_image_format="AUTO",
         export_texcoords=True,
         export_normals=True,
+        export_tangents=True,
+        export_cameras=False,
+        export_lights=False,
+        export_extras=False,
     )
-    bpy.ops.export_scene.gltf(**kwargs)
+    try:
+        bpy.ops.export_scene.gltf(**kwargs)
+    except TypeError:
+        for key in ("export_animation_mode", "export_anim_single_armature",
+                    "export_optimize_animation_size", "export_extras",
+                    "export_cameras", "export_lights", "export_tangents"):
+            kwargs.pop(key, None)
+        bpy.ops.export_scene.gltf(**kwargs)
 
 
 def write_json(path: Path, data: dict) -> None:

@@ -16,7 +16,7 @@ if LIB_DIR not in sys.path:
     sys.path.insert(0, LIB_DIR)
 
 from adapters import native_adapter_for  # noqa: E402
-from adapters.base import AdapterContext  # noqa: E402
+from adapters.base import AdapterContext, field_args  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
 
 with open(os.path.join(LIB_DIR, "tools.json"), encoding="utf-8") as _handle:
@@ -69,7 +69,7 @@ class AdapterTestCase(unittest.TestCase):
             output=output or os.path.join(job_dir, f"output.{ext}"),
         )
 
-    def run_adapter(self, runtime_tool: str, tool_id: str, values: dict, spec_args=None):
+    def run_adapter(self, runtime_tool: str, tool_id: str, values: dict, spec_args=None, args=None):
         adapter = native_adapter_for(runtime_tool)
         self.assertIsNotNone(adapter)
         self.last_context = self.context(tool_id, values)
@@ -77,7 +77,7 @@ class AdapterTestCase(unittest.TestCase):
             self.last_context,
             {"tool": runtime_tool, "args": spec_args or ["generate"]},
             {},
-            [],
+            list(args or []),
         )
 
     def test_every_runtime_tool_has_an_adapter(self) -> None:
@@ -219,6 +219,34 @@ class AdapterTestCase(unittest.TestCase):
         )
         self.assertIn("inspect.py", " ".join(inspect_cmd[0].argv))
         self.assertNotIn("-o", inspect_cmd[0].argv)
+
+    def test_meshtools_transfer_script(self) -> None:
+        payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(payload, "blender", "blender"))
+        touch(os.path.join(payload, "scripts", "transfer.py"))
+        values = {
+            "source": "/tmp/source.glb",
+            "target": "/tmp/target.glb",
+            "weights": True,
+            "texture": True,
+            "animation": True,
+            "resolution": "2048",
+            "max_influences": 4,
+        }
+        commands = self.run_adapter(
+            "meshtools",
+            "mesh.reattach",
+            values,
+            spec_args=["transfer"],
+            args=field_args(TOOLS["mesh.reattach"], values),
+        )
+        argv = commands[0].argv
+        self.assertIn("transfer.py", " ".join(argv))
+        self.assertLess(argv.index("/tmp/source.glb"), argv.index("/tmp/target.glb"))
+        self.assertIn("--weights", argv)
+        self.assertIn("--texture", argv)
+        self.assertIn("--animation", argv)
+        self.assertNotIn("-o", argv)
 
 
 if __name__ == "__main__":

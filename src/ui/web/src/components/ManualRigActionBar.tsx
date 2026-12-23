@@ -35,17 +35,22 @@ export function ManualRigActionBar() {
       const model = getFile("rig.manual", "model");
       const base = (model?.name || "model").replace(/\.(glb|gltf|fbx)$/i, "");
       const current = manualRigEngine.getState();
-      const job = await api.importArtifact(blob, `${base}-rigged.glb`, {
-        model: model?.path,
-        model_name: model?.name,
-        preset: current.presetId,
-        hand_type: current.handType,
-        skeleton_scale: current.skeletonScale,
-        head_correction: current.headCorrection,
-        head_plane_height: current.headPlaneHeight,
-        weight_painted_vertices: current.weightPaintedCount,
-        clips: current.selectedClipIds,
-      });
+      const job = await api.importArtifact(
+        blob,
+        `${base}-rigged.glb`,
+        {
+          model: model?.path,
+          model_name: model?.name,
+          preset: current.presetId,
+          hand_type: current.handType,
+          skeleton_scale: current.skeletonScale,
+          head_correction: current.headCorrection,
+          head_plane_height: current.headPlaneHeight,
+          weight_painted_vertices: current.weightPaintedCount,
+          clips: current.selectedClipIds,
+        },
+        "rig.manual"
+      );
       await refreshJobs();
       selectJob(job.id);
       toast(t("Rigged model exported to Assets."), "ok");

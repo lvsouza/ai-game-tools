@@ -209,10 +209,11 @@ export const api = {
   importArtifact: async (
     blob: Blob,
     filename: string,
-    meta: Record<string, unknown> = {}
+    meta: Record<string, unknown> = {},
+    toolId = "animation.create"
   ): Promise<JobSnapshot> => {
     const response = await fetch(
-      `/api/artifacts?tool=${encodeURIComponent("animation.create")}`,
+      `/api/artifacts?tool=${encodeURIComponent(toolId)}`,
       {
         method: "POST",
         headers: {

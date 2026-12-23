@@ -95,6 +95,12 @@ pub const COMMANDS: &[CommandSpec] = &[
         aliases: &["levels"],
     },
     CommandSpec {
+        group: "mesh",
+        action: "reattach",
+        tool: "mesh.reattach",
+        aliases: &["transfer", "rebind"],
+    },
+    CommandSpec {
         group: "rig",
         action: "create",
         tool: "rig.create",

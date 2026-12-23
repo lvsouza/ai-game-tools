@@ -9,6 +9,8 @@ import { Model3DTool } from "./Model3DTool";
 import { Model3DShapeTool } from "./Model3DShapeTool";
 import { Model3DTextureTool } from "./Model3DTextureTool";
 import { MeshCleanupTool } from "./MeshCleanupTool";
+import { MeshPostprocessTool } from "./MeshPostprocessTool";
+import { ReattachTool } from "./ReattachTool";
 import { RetopoTool } from "./RetopoTool";
 import { InspectTool } from "./InspectTool";
 import { MeshLodTool } from "./MeshLodTool";
@@ -29,6 +31,8 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "model3d.shape": Model3DShapeTool,
   "model3d.texture": Model3DTextureTool,
   "mesh.cleanup": MeshCleanupTool,
+  "mesh.postprocess": MeshPostprocessTool,
+  "mesh.reattach": ReattachTool,
   "mesh.retopo": RetopoTool,
   "mesh.inspect": InspectTool,
   "mesh.lod": MeshLodTool,

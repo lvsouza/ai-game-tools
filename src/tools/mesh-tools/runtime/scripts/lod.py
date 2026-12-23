@@ -136,7 +136,10 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     mt.export_glb(lod0_path, objects=high, animations=True)
-    manifest["levels"][0]["glb"] = mt.glb_summary(lod0_path)
+    lod0_summary = mt.glb_summary(lod0_path)
+    manifest["levels"][0]["glb"] = lod0_summary
+    if base_stats.get("animations") and not lod0_summary.get("animations"):
+        manifest["warnings"].append("LOD0: source has animations but the GLB has none")
     manifest["lods"].append(rel(lod0_path))
     mt.report_progress(1.0 / total_levels, "LOD0")
 
@@ -151,6 +154,10 @@ def main(argv: list[str] | None = None) -> int:
                 decimated.append(obj.name)
             else:
                 manifest["warnings"].append(f"LOD{index}: {obj.name} not decimated")
+        if has_rig:
+            for obj in low:
+                if obj.name in decimated and obj.vertex_groups:
+                    mt.normalize_weights(obj)
 
         normal_map = False
         normal_maps = []
@@ -177,6 +184,12 @@ def main(argv: list[str] | None = None) -> int:
             manifest["warnings"].append(
                 f"LOD{index}: normal map was baked but is missing from the exported GLB"
             )
+        if base_stats.get("animations") and not summary.get("animations"):
+            manifest["warnings"].append(
+                f"LOD{index}: source has {base_stats['animations']} animations but the GLB has none"
+            )
+        if has_rig and not summary.get("skins"):
+            manifest["warnings"].append(f"LOD{index}: skin was lost from the exported GLB")
         manifest["levels"].append(
             {
                 "index": index,
@@ -185,6 +198,8 @@ def main(argv: list[str] | None = None) -> int:
                 "normal_map": normal_map,
                 "normal_maps": normal_maps,
                 "rig": has_rig,
+                "animations": summary.get("animations", 0),
+                "skins": summary.get("skins", 0),
                 "faces": stats["faces"],
                 "vertices": stats["vertices"],
                 "triangles": stats["triangles"],

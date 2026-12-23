@@ -246,7 +246,7 @@
  },
  "mesh.retopo": {
   "label": "Retopologia",
-  "description": "Reconstrói a malha com topologia limpa em quads usando QuadriFlow. Descarta rig/UV/animação.",
+  "description": "Reconstrói a malha com topologia limpa em quads usando QuadriFlow. Pode transferir de volta rig, textura e animação do original.",
   "tagline": "Reconstrói a topologia em quads limpos.",
   "fieldLabels": {
    "0": "Malha (.glb/.obj/.fbx)",
@@ -260,7 +260,25 @@
    "8": "Preservar bordas",
    "9": "Tamanho do voxel",
    "10": "Suavização pré-remesh",
-   "11": "Exportações quad extras"
+   "11": "Exportações quad extras",
+   "12": "Manter rig (transferir pesos)",
+   "13": "Manter textura (rebake)",
+   "14": "Manter animação",
+   "15": "Resolução do rebake"
+  }
+ },
+ "mesh.reattach": {
+  "label": "Reanexar dados",
+  "description": "Transfere textura, pesos de skin e animação de um asset de origem para uma malha de nova topologia (após retopologia, reparo ou retextura).",
+  "tagline": "Reanexa textura, rig e animação a uma nova malha.",
+  "fieldLabels": {
+   "0": "Origem (com dados)",
+   "1": "Destino (nova topologia)",
+   "2": "Transferir pesos de skin",
+   "3": "Rebake da textura",
+   "4": "Manter animação",
+   "5": "Resolução da textura",
+   "6": "Máximo de ossos por vértice"
   }
  },
  "mesh.postprocess": {

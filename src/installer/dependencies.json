@@ -232,7 +232,8 @@
         "model3d.create",
         "model3d.shape",
         "model3d.texture",
-        "model3d.background"
+        "model3d.background",
+        "mesh.postprocess"
       ],
       "requires": [
         "qwen3"
@@ -364,6 +365,9 @@
       },
       "ui_tools": [
         "mesh.cleanup",
+        "mesh.retopo",
+        "mesh.inspect",
+        "mesh.reattach",
         "mesh.lod",
         "rig.manual",
         "animation.retarget"

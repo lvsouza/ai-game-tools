@@ -2917,7 +2917,7 @@
   "label": "Retopology",
   "category": "mesh",
   "stage": "mesh",
-  "description": "Rebuilds the mesh with clean quad topology using QuadriFlow. Drops rig/UV/animation.",
+  "description": "Rebuilds the mesh with clean quad topology using QuadriFlow. Can transfer rig, texture and animation back from the original.",
   "command": [
    "mesh",
    "retopo"
@@ -3092,6 +3092,50 @@
     "default": "obj,fbx,blend",
     "group": "advanced",
     "tooltip": "Comma list of quad-preserving formats written next to the GLB: obj, fbx, blend. The GLB itself is triangulated (glTF stores triangles). Use `none` for GLB only."
+   },
+   {
+    "name": "keep_rig",
+    "label": "Keep rig (transfer weights)",
+    "type": "checkbox",
+    "arg": "--keep-rig",
+    "false_arg": "--no-keep-rig",
+    "default": false,
+    "group": "advanced",
+    "tooltip": "Transfers the skin weights of the original mesh to the retopologized result and rebinds it to the original armature. Slower, but the rig keeps working."
+   },
+   {
+    "name": "keep_texture",
+    "label": "Keep texture (rebake)",
+    "type": "checkbox",
+    "arg": "--keep-texture",
+    "false_arg": "--no-keep-texture",
+    "default": false,
+    "group": "advanced",
+    "tooltip": "Rebakes the original base color, normal and roughness into the new UVs. Needs a textured source."
+   },
+   {
+    "name": "keep_animation",
+    "label": "Keep animation",
+    "type": "checkbox",
+    "arg": "--keep-animation",
+    "false_arg": "--no-keep-animation",
+    "default": false,
+    "group": "advanced",
+    "tooltip": "Exports the original animation clips on the resulting rig (requires keep rig)."
+   },
+   {
+    "name": "transfer_resolution",
+    "label": "Rebake resolution",
+    "type": "select",
+    "arg": "--transfer-resolution",
+    "options": [
+     "1024",
+     "2048",
+     "4096"
+    ],
+    "default": "2048",
+    "group": "advanced",
+    "tooltip": "Texture size used when rebaking the original material."
    }
   ],
   "ui": {
@@ -3157,6 +3201,131 @@
   "ui": {
    "icon": "inspect",
    "tagline": "Inspects mesh quality and rig data.",
+   "generateAgain": "another",
+   "source": {
+    "label": "Blender",
+    "url": "https://www.blender.org"
+   }
+  }
+ },
+ "mesh.reattach": {
+  "label": "Reattach data",
+  "category": "mesh",
+  "stage": "mesh",
+  "description": "Transfers texture, skin weights and animation from a source asset to a new-topology mesh (after retopo, repair or retexture).",
+  "command": [
+   "mesh",
+   "reattach"
+  ],
+  "exec": {
+   "tool": "meshtools",
+   "args": [
+    "transfer"
+   ]
+  },
+  "job_arg": "--job",
+  "keep_job_dir": true,
+  "output": {
+   "ext": "glb",
+   "none": true,
+   "glob": "*_reattach.glb"
+  },
+  "artifacts": [
+   {
+    "type": "model",
+    "glob": "*_reattach.glb"
+   },
+   {
+    "type": "image",
+    "glob": "*_basecolor.png"
+   },
+   {
+    "type": "image",
+    "glob": "*_normal.png"
+   },
+   {
+    "type": "image",
+    "glob": "*_roughness.png"
+   },
+   {
+    "type": "file",
+    "glob": "*.report.json",
+    "internal": true
+   }
+  ],
+  "fields": [
+   {
+    "name": "source",
+    "label": "Source (with data)",
+    "type": "file",
+    "positional": true,
+    "accept": ".glb,.gltf,.obj,.fbx",
+    "required": true,
+    "group": "primary"
+   },
+   {
+    "name": "target",
+    "label": "Target (new topology)",
+    "type": "file",
+    "positional": true,
+    "accept": ".glb,.gltf,.obj,.fbx",
+    "required": true,
+    "group": "primary"
+   },
+   {
+    "name": "weights",
+    "label": "Transfer skin weights",
+    "type": "checkbox",
+    "arg": "--weights",
+    "false_arg": "--no-weights",
+    "default": true,
+    "group": "primary"
+   },
+   {
+    "name": "texture",
+    "label": "Rebake texture",
+    "type": "checkbox",
+    "arg": "--texture",
+    "false_arg": "--no-texture",
+    "default": true,
+    "group": "primary"
+   },
+   {
+    "name": "animation",
+    "label": "Keep animation",
+    "type": "checkbox",
+    "arg": "--animation",
+    "false_arg": "--no-animation",
+    "default": true,
+    "group": "primary"
+   },
+   {
+    "name": "resolution",
+    "label": "Texture resolution",
+    "type": "select",
+    "arg": "--resolution",
+    "options": [
+     "1024",
+     "2048",
+     "4096"
+    ],
+    "default": "2048",
+    "group": "advanced"
+   },
+   {
+    "name": "max_influences",
+    "label": "Max bone influences",
+    "type": "integer",
+    "arg": "--max-influences",
+    "default": 4,
+    "min": 1,
+    "max": 8,
+    "group": "advanced"
+   }
+  ],
+  "ui": {
+   "icon": "reattach",
+   "tagline": "Reattaches texture, rig and animation to a new mesh.",
    "generateAgain": "another",
    "source": {
     "label": "Blender",
@@ -4030,9 +4199,10 @@
    "mesh.cleanup",
    "mesh.retopo",
    "mesh.postprocess",
-   "mesh.lod",
-   "mesh.inspect"
-  ]
+    "mesh.lod",
+    "mesh.inspect",
+    "mesh.reattach"
+   ]
   },
   {
    "id": "animation",

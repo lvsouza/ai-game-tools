@@ -49,8 +49,9 @@ ANIMATED = "cow_05_rigged_idle_animation.glb"
 LOD0 = "cow_06_final_lod0_hero.glb"
 LOD1 = "cow_06_final_lod1_desktop.glb"
 LOD2 = "cow_06_final_lod2_mobile.glb"
+REATTACHED = "cow_07_reattach_animated_to_retopo.glb"
 
-ALL_STAGES = ["raw", "alt", "clean", "retopo", "post", "texture", "texture_ai", "rig", "anim", "lod"]
+ALL_STAGES = ["raw", "alt", "clean", "retopo", "post", "texture", "texture_ai", "rig", "anim", "lod", "reattach"]
 
 
 def free_port() -> int:
@@ -734,6 +735,48 @@ class Pipeline:
             self.fail("lod", LOD0, exc)
 
     # ----------------------------------------------------------------- output
+    def stage_reattach(self) -> None:
+        if not self.wants("reattach") or self.reuse("reattach", REATTACHED):
+            return
+        try:
+            job = self.jobs / "reattach"
+            job.mkdir(parents=True, exist_ok=True)
+            self.blender_script(
+                SCRIPTS / "transfer.py",
+                self.glb(ANIMATED),
+                self.glb(RETOPO),
+                "--job",
+                job,
+                "--weights",
+                "--texture",
+                "--animation",
+                "--resolution",
+                str(self.args.texture_size),
+                label="reattach",
+                timeout=3600,
+            )
+            produced = sorted(job.glob("*_reattach.glb"), key=lambda p: p.stat().st_mtime)[-1]
+            out = self.glb(REATTACHED)
+            shutil.copy2(produced, out)
+            report = produced.with_suffix(".report.json")
+            if report.is_file():
+                shutil.copy2(report, self.reports / f"{Path(REATTACHED).stem}.reattach.json")
+                data = json.loads(report.read_text())
+                for warning in data.get("warnings") or []:
+                    self.gate(f"reattach warning: {warning}", None, warning)
+            summary = glb_summary(out)
+            self.gate(
+                "reattach keeps skin, animation and texture",
+                summary.get("skins", 0) >= 1
+                and summary.get("animations", 0) >= 1
+                and summary.get("images", 0) >= 1,
+                f"skins={summary.get('skins')} animations={summary.get('animations')} "
+                f"images={summary.get('images')} materials={summary.get('materials')}",
+            )
+            self.record("reattach", REATTACHED, out)
+        except Exception as exc:
+            self.fail("reattach", REATTACHED, exc)
+
     def manifest(self) -> None:
         lines = [
             "# Cow 3D production validation",
@@ -782,6 +825,7 @@ class Pipeline:
             ("rig", self.stage_rig),
             ("anim", self.stage_anim),
             ("lod", self.stage_lod),
+            ("reattach", self.stage_reattach),
         ]
         for name, step in steps:
             if not self.wants(name):
