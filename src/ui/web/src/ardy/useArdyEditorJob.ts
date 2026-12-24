@@ -80,7 +80,7 @@ export function useArdyEditorJob(jobId: string | null): void {
                 ardyStore.setFinalExportReady(exportReady);
                 if (live) {
                   ardyStore.setJobProgress(null);
-                  ardyStore.setViewResultForJobId(jobId);
+                  ardyStore.setViewMode("preview");
                   void refreshJobs();
                   toast(t("Export ready."), "ok");
                   selectJob(jobId, { preserveForm: true });

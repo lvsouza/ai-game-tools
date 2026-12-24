@@ -56,6 +56,31 @@ export function viewportArtifacts(job: {
   return job.artifacts.filter((artifact) => !isInternalArtifact(artifact));
 }
 
+/** Artifacts shown in the main canvas; ARDY editor jobs fall back to their latest draft GLB. */
+export function canvasArtifacts(job: {
+  id?: string;
+  tool: string;
+  ardy_editor?: boolean;
+  variation_count?: number;
+  artifacts: Artifact[];
+}): Artifact[] {
+  const media = viewportArtifacts(job);
+  if (media.length > 0) return media;
+  if (
+    job.tool === "animation.ardy" &&
+    (job.ardy_editor || (job.variation_count || 0) > 0)
+  ) {
+    return job.artifacts
+      .filter((artifact) => artifact.type === "model" && artifact.internal)
+      .sort((a, b) => {
+        const av = typeof a.variation === "number" ? a.variation : Number(a.variation) || 0;
+        const bv = typeof b.variation === "number" ? b.variation : Number(b.variation) || 0;
+        return bv - av;
+      });
+  }
+  return media;
+}
+
 export function jobTitle(job: {
   title?: string | null;
   label?: string | null;

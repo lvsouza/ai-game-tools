@@ -12,8 +12,6 @@ import {
   type GeneratedClipInfo,
 } from "./types";
 
-const STORAGE_PREFIX_V2 = "aigametools.ardy.editor.v2:";
-const STORAGE_PREFIX_V1 = "aigametools.ardy.timeline.v1:";
 const MIN_PROMPT_SECONDS = 0.5;
 const MAX_PROMPT_SECONDS = 10;
 let seq = 0;
@@ -65,25 +63,14 @@ function emptySnapshot(): ArdySnapshot {
     jobProgress: null,
     viewResultForJobId: null,
     finalExportReady: false,
+    viewMode: "preview",
+    hydrated: false,
   };
-}
-
-interface PersistedV2 {
-  editorOpen?: boolean;
-  fps?: number;
-  animations?: ArdyAnimation[];
-  activeAnimationId?: string | null;
-  editorJobId?: string | null;
-}
-
-function storageKey(targetPath: string): string {
-  return `${STORAGE_PREFIX_V2}${targetPath}`;
 }
 
 class ArdyStore {
   private state: ArdySnapshot = emptySnapshot();
   private listeners = new Set<() => void>();
-  private saveTimer: number | null = null;
 
   getSnapshot = (): ArdySnapshot => this.state;
 
@@ -92,83 +79,79 @@ class ArdyStore {
     return () => this.listeners.delete(listener);
   };
 
-  private emit(next: ArdySnapshot, persist = true): void {
+  private emit(next: ArdySnapshot, _persist = true): void {
     this.state = next;
-    if (persist) this.schedulePersist();
     for (const listener of this.listeners) listener();
   }
 
-  private schedulePersist(): void {
-    if (typeof window === "undefined") return;
-    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => {
-      this.saveTimer = null;
-      this.persistNow();
-    }, 150);
-  }
-
-  private persistNow(): void {
-    if (typeof window === "undefined") return;
-    const targetPath = this.state.targetPath;
-    if (!targetPath) return;
-    const payload: PersistedV2 = {
-      editorOpen: this.state.editorOpen,
-      fps: this.state.fps,
-      animations: this.state.animations.map((animation) => ({
-        ...animation,
-        playing: false,
+  private normalizeAnimations(
+    animations: ArdyEditorState["animations"] | undefined,
+    fps: number
+  ): ArdyAnimation[] {
+    return (animations || []).map((animation) => ({
+      id: animation.id || uid("anim"),
+      name: animation.name || "Animation",
+      prompts: (animation.prompts || []).map((prompt, promptIndex) => ({
+        id: prompt.id || uid("prompt"),
+        startFrame: Number(prompt.startFrame) || 0,
+        endFrame: Number(prompt.endFrame) || Math.round(fps * 5),
+        text: String(prompt.text || ""),
+        color: prompt.color || promptColor(promptIndex),
       })),
-      activeAnimationId: this.state.activeAnimationId,
-      editorJobId: this.state.editorJobId,
-    };
-    try {
-      window.localStorage.setItem(storageKey(targetPath), JSON.stringify(payload));
-    } catch {
-      /* storage may be unavailable */
-    }
+      constraints: Array.isArray(animation.constraints) ? animation.constraints : [],
+      clip: animation.clip || null,
+      playheadFrame: Number(animation.playheadFrame) || 0,
+      zoom: Number(animation.zoom) || 1.15,
+      pan: Number(animation.pan) || 0,
+      playing: false,
+      status: (animation.status as AnimationStatus) || (animation.clip ? "ready" : "draft"),
+      dirty: Boolean(animation.dirty),
+      error: animation.error ?? null,
+      pendingVariationSeq: animation.pendingVariationSeq ?? null,
+    }));
   }
 
-  private loadPersisted(targetPath: string): PersistedV2 | null {
-    if (typeof window === "undefined") return null;
-    try {
-      const raw = window.localStorage.getItem(storageKey(targetPath));
-      if (raw) return JSON.parse(raw) as PersistedV2;
-      const legacy = window.localStorage.getItem(`${STORAGE_PREFIX_V1}${targetPath}`);
-      if (legacy) {
-        const old = JSON.parse(legacy) as {
-          prompts?: ArdyPrompt[];
-          constraints?: ArdyConstraint[];
-          fps?: number;
-          editorOpen?: boolean;
-        };
-        return {
-          editorOpen: Boolean(old.editorOpen),
-          fps: Number(old.fps) || 30,
-          animations: old.prompts?.length
-            ? [
-                {
-                  ...newAnimation("Animation 1", Number(old.fps) || 30, 5),
-                  prompts: old.prompts.map((prompt) => ({
-                    id: prompt.id || uid("prompt"),
-                    startFrame: Number(prompt.startFrame) || 0,
-                    endFrame: Number(prompt.endFrame) || 150,
-                    text: String(prompt.text || ""),
-                    color: prompt.color || promptColor(0),
-                  })),
-                  constraints: Array.isArray(old.constraints) ? old.constraints : [],
-                  dirty: true,
-                  status: "dirty" as AnimationStatus,
-                },
-              ]
-            : [],
-          activeAnimationId: null,
-          editorJobId: null,
-        };
-      }
-    } catch {
-      return null;
-    }
-    return null;
+  setHydrated(hydrated: boolean): void {
+    if (this.state.hydrated === hydrated) return;
+    this.emit({ ...this.state, hydrated }, false);
+  }
+
+  setViewMode(viewMode: "editor" | "preview"): void {
+    if (this.state.viewMode === viewMode) return;
+    if (viewMode === "preview") this.pauseAll();
+    this.emit({ ...this.state, viewMode }, false);
+  }
+
+  hydrateSession(session: {
+    targetPath: string;
+    editorJobId: string | null;
+    fps: number;
+    viewMode: "editor" | "preview";
+    editorOpen?: boolean;
+    activeAnimationId?: string | null;
+    animations: ArdyEditorState["animations"];
+    finalExportReady?: boolean;
+  }): void {
+    const fps = Number(session.fps) || this.state.fps || 30;
+    const animations = this.normalizeAnimations(session.animations, fps);
+    const activeId =
+      session.activeAnimationId &&
+      animations.some((item) => item.id === session.activeAnimationId)
+        ? session.activeAnimationId
+        : animations[0]?.id || null;
+    const next: ArdySnapshot = {
+      ...emptySnapshot(),
+      targetPath: session.targetPath,
+      editorOpen: session.editorOpen ?? true,
+      fps,
+      animations,
+      activeAnimationId: activeId,
+      editorJobId: session.editorJobId,
+      viewMode: session.viewMode,
+      finalExportReady: Boolean(session.finalExportReady),
+      hydrated: true,
+    };
+    this.emit(next, false);
   }
 
   setTarget(targetPath: string | null, fpsHint?: number): void {
@@ -178,43 +161,23 @@ class ArdyStore {
         this.state.animations.length === 0 &&
         fpsHint !== this.state.fps
       ) {
-        this.emit({ ...this.state, fps: fpsHint });
+        this.emit({ ...this.state, fps: fpsHint }, false);
       }
       return;
     }
-    if (this.state.targetPath) this.persistNow();
     if (!targetPath) {
-      this.emit(emptySnapshot(), false);
+      this.emit({ ...emptySnapshot(), hydrated: this.state.hydrated }, false);
       return;
     }
-    const loaded = this.loadPersisted(targetPath);
-    const base = emptySnapshot();
-    const animations = Array.isArray(loaded?.animations)
-      ? loaded!.animations!.map((animation) => ({
-          ...animation,
-          prompts: Array.isArray(animation.prompts) ? animation.prompts : [],
-          constraints: Array.isArray(animation.constraints) ? animation.constraints : [],
-          clip: animation.clip || null,
-          playing: false,
-        }))
-      : [];
-    const activeId =
-      (loaded?.activeAnimationId &&
-        animations.some((item) => item.id === loaded.activeAnimationId)
-        ? loaded.activeAnimationId
-        : animations[0]?.id) || null;
-    const next: ArdySnapshot = {
-      ...base,
-      targetPath,
-      editorOpen: Boolean(loaded?.editorOpen) || animations.length > 0,
-      fps: Number(loaded?.fps) || fpsHint || 30,
-      animations,
-      activeAnimationId: activeId,
-      editorJobId: typeof loaded?.editorJobId === "string" ? loaded.editorJobId : null,
-      viewResultForJobId: null,
-      finalExportReady: false,
-    };
-    this.emit(next, false);
+    this.emit(
+      {
+        ...emptySnapshot(),
+        targetPath,
+        fps: fpsHint || 30,
+        hydrated: this.state.hydrated,
+      },
+      false
+    );
   }
 
   setFps(fps: number): void {
@@ -223,11 +186,15 @@ class ArdyStore {
   }
 
   setEditorOpen(open: boolean): void {
-    if (this.state.editorOpen === open) return;
-    if (!open) {
-      this.pauseAll();
-    }
-    this.emit({ ...this.state, editorOpen: open });
+    if (!open) this.pauseAll();
+    this.emit(
+      {
+        ...this.state,
+        editorOpen: open,
+        viewMode: open ? "editor" : this.state.viewMode,
+      },
+      false
+    );
   }
 
   // -------------------------------------------------------------- animations
@@ -659,49 +626,20 @@ class ArdyStore {
     jobId: string,
     editorState: ArdyEditorState,
     fps?: number,
-    finalExportReady = false
+    finalExportReady = false,
+    viewMode: "editor" | "preview" = "editor"
   ): void {
-    if (this.state.targetPath && this.state.targetPath !== targetPath) {
-      this.persistNow();
-    }
-    const animations: ArdyAnimation[] = (editorState.animations || []).map((animation) => ({
-      id: animation.id,
-      name: animation.name || "Animation",
-      prompts: (animation.prompts || []).map((prompt, index) => ({
-        id: prompt.id || uid("prompt"),
-        startFrame: Number(prompt.startFrame) || 0,
-        endFrame: Number(prompt.endFrame) || 150,
-        text: String(prompt.text || ""),
-        color: prompt.color || promptColor(index),
-      })),
-      constraints: Array.isArray(animation.constraints) ? animation.constraints : [],
-      clip: null,
-      playheadFrame: 0,
-      zoom: 1.15,
-      pan: 0,
-      playing: false,
-      status: "draft" as AnimationStatus,
-      dirty: false,
-      error: null,
-      pendingVariationSeq: null,
-    }));
-    const activeId =
-      editorState.activeAnimationId &&
-      animations.some((item) => item.id === editorState.activeAnimationId)
-        ? editorState.activeAnimationId
-        : animations[0]?.id || null;
-    const next: ArdySnapshot = {
-      ...emptySnapshot(),
+    const resolvedFps = Number(editorState.fps) || Number(fps) || this.state.fps || 30;
+    this.hydrateSession({
       targetPath,
-      editorOpen: true,
-      fps: Number(editorState.fps) || Number(fps) || this.state.fps || 30,
-      animations,
-      activeAnimationId: activeId,
       editorJobId: jobId,
-      viewResultForJobId: null,
+      fps: resolvedFps,
+      viewMode,
+      editorOpen: true,
+      activeAnimationId: editorState.activeAnimationId || null,
+      animations: editorState.animations || [],
       finalExportReady,
-    };
-    this.emit(next, true);
+    });
   }
 
   queueVariation(animationId: string, seq: number, jobId: string): void {

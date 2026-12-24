@@ -136,7 +136,8 @@ export function useArtifactActions(
   sourceJob?: JobSnapshot | null
 ): ArtifactAction[] {
   const sendAsReference = useArtifactAsReference();
-  const { toolId, setToolId, setValue, setFile, toast, isToolReady, t } = useWorkspace();
+  const { toolId, setToolId, setValue, setFile, toast, isToolReady, t, openArdyEditorJob } =
+    useWorkspace();
 
   return useMemo(() => {
     if (!artifact) return [];
@@ -250,13 +251,26 @@ export function useArtifactActions(
         chain("animation.ardy", "target", t("Animate with ARDY"), Footprints, "toArdy");
       }
       if (sourceToolId === "animation.ardy") {
-        chain(
-          "animation.ardy",
-          "target",
-          t("Continue with this model"),
-          Footprints,
-          "moreArdy"
+        const isEditorJob = Boolean(
+          sourceJob &&
+            (sourceJob.ardy_editor || (sourceJob.variation_count || 0) > 0)
         );
+        if (isEditorJob && sourceJob && isToolReady("animation.ardy")) {
+          actions.push({
+            id: "openArdyEditor",
+            label: t("Abrir no editor"),
+            icon: Footprints,
+            run: () => void openArdyEditorJob(sourceJob.id),
+          });
+        } else {
+          chain(
+            "animation.ardy",
+            "target",
+            t("Continue with this model"),
+            Footprints,
+            "moreArdy"
+          );
+        }
       }
       if (sourceToolId === "animation.create") {
         chain(
@@ -273,7 +287,7 @@ export function useArtifactActions(
       chain("audio.music", "reference_audio", t("Use as music reference"), Music, "toMusic");
     }
     return actions;
-  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t]);
+  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t, openArdyEditorJob]);
 }
 
 interface ReferenceAction {

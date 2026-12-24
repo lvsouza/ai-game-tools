@@ -88,6 +88,8 @@ export interface ArdySnapshot {
   jobProgress: string | null;
   viewResultForJobId: string | null;
   finalExportReady: boolean;
+  viewMode: "editor" | "preview";
+  hydrated: boolean;
 }
 
 export interface ArdyEditorAnimationState {
@@ -95,6 +97,14 @@ export interface ArdyEditorAnimationState {
   name: string;
   prompts: ArdyPrompt[];
   constraints: ArdyConstraint[];
+  clip?: ArdyClip | null;
+  status?: AnimationStatus;
+  dirty?: boolean;
+  error?: string | null;
+  pendingVariationSeq?: number | null;
+  playheadFrame?: number;
+  zoom?: number;
+  pan?: number;
 }
 
 export interface ArdyEditorState {

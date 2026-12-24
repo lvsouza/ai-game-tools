@@ -7,11 +7,10 @@ import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ArdyEditor } from "./ardy/ArdyEditor";
 import { useArdyStore } from "../ardy/useArdy";
-import { ardyStore } from "../ardy/ardyStore";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
-import { assetName, jobTitle, pickArtifact, viewportArtifacts } from "../tools/shared";
+import { assetName, canvasArtifacts, jobTitle, pickArtifact } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
 import { ElapsedTime } from "./ElapsedTime";
 import { CanvasWorkbench } from "./canvas/CanvasWorkbench";
@@ -27,7 +26,7 @@ export function Viewport() {
     useWorkspace();
   const ardy = useArdyStore();
   const { job, missing: jobMissing } = useJobDetail(selectedJobId);
-  const visible = useMemo(() => (job ? viewportArtifacts(job) : []), [job]);
+  const visible = useMemo(() => (job ? canvasArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
     () => pickArtifact(job, selectedAssetKey, visible),
     [job, selectedAssetKey, visible]
@@ -49,43 +48,18 @@ export function Viewport() {
     return <AnimationWorkspace />;
   }
 
-  const editorJob = Boolean(
-    job &&
-      job.tool === "animation.ardy" &&
-      (job.ardy_editor || (job.variation_count || 0) > 0)
-  );
   if (
     toolId === "animation.ardy" &&
+    ardy.hydrated &&
+    ardy.viewMode === "editor" &&
     ardy.editorOpen &&
-    (!selectedJobId ||
-      (editorJob &&
-        ardy.editorJobId === selectedJobId &&
-        ardy.viewResultForJobId !== selectedJobId))
+    (!selectedJobId || ardy.editorJobId === selectedJobId)
   ) {
     return <ArdyEditor />;
   }
 
   return (
     <section className="viewport">
-      {job && job.tool === "animation.ardy" && ardy.editorOpen && (
-        <button
-          type="button"
-          className="viewport-back-studio"
-          onClick={() => {
-            if (ardy.viewResultForJobId === job.id) {
-              ardyStore.setViewResultForJobId(null);
-            } else if (ardy.editorJobId === job.id) {
-              ardyStore.setViewResultForJobId(null);
-            } else {
-              selectJob(null);
-            }
-          }}
-        >
-          <ChevronLeft size={14} />
-          {t("Back to editor")}
-        </button>
-      )}
-
       {job && clientToolActive && (
         <button
           type="button"
@@ -323,7 +297,7 @@ function FloatingActions({
   selectedArtifact: Artifact | null;
 }) {
   const { openLightbox, t } = useWorkspace();
-  const artifacts = viewportArtifacts(job);
+  const artifacts = canvasArtifacts(job);
   const primary =
     selectedArtifact ||
     artifacts.find((item) => item.primary) ||

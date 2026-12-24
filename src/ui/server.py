@@ -2166,6 +2166,52 @@ class JobManager:
             self.condition.notify_all()
         return self.snapshot(job_id) or {}
 
+    def save_ardy_editor_state(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError(tr("Invalid editor state"))
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            if str(job.get("tool") or "") != "animation.ardy":
+                raise ValueError(tr("Job is not an ARDY editor job"))
+            job_dir = str(job.get("job_dir") or "")
+        editor_state = payload.get("editorState")
+        if not isinstance(editor_state, dict):
+            raise ValueError(tr("Invalid editor state"))
+        settings = payload.get("settings")
+        target_meta = payload.get("targetMeta")
+        view_mode = str(payload.get("viewMode") or "preview")
+        if view_mode not in ("editor", "preview"):
+            view_mode = "preview"
+        stored = {
+            "version": 1,
+            "jobId": job_id,
+            "editorState": editor_state,
+            "settings": settings if isinstance(settings, dict) else {},
+            "targetPath": str(payload.get("targetPath") or ""),
+            "targetMeta": target_meta if isinstance(target_meta, dict) else {},
+            "viewMode": view_mode,
+            "editorOpen": bool(payload.get("editorOpen", True)),
+            "updatedAt": int(payload.get("updatedAt") or int(time.time() * 1000)),
+            "savedAt": now_iso(),
+        }
+        encoded = json.dumps(stored, ensure_ascii=False)
+        if len(encoded) > 8 * 1024 * 1024:
+            raise ValueError(tr("Editor state is too large"))
+        os.makedirs(job_dir, exist_ok=True)
+        path = os.path.join(job_dir, "editor-session.json")
+        tmp = f"{path}.{uuid.uuid4().hex}.tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            handle.write(encoded)
+        os.replace(tmp, path)
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job:
+                job["editor_updated"] = stored["savedAt"]
+                job["updated"] = now_iso()
+        return {"ok": True, "updatedAt": stored["updatedAt"], "savedAt": stored["savedAt"]}
+
     def ardy_editor_state(self, job_id: str) -> dict[str, Any]:
         with self.lock:
             job = self.jobs.get(job_id)
@@ -2181,74 +2227,113 @@ class JobManager:
             job_values = dict(job.get("values") or {})
             job_status = job.get("status")
             job_dir = str(job.get("job_dir") or "")
-        editor_state = None
-        fps = None
-        for variation in reversed(variations):
-            var_dir = str(variation.get("dir") or "")
-            manifest_path = os.path.join(var_dir, "variation.json")
-            if not os.path.isfile(manifest_path):
-                continue
+        saved: dict[str, Any] | None = None
+        saved_path = os.path.join(job_dir, "editor-session.json")
+        if os.path.isfile(saved_path):
             try:
-                with open(manifest_path, encoding="utf-8") as handle:
-                    manifest = json.load(handle)
+                with open(saved_path, encoding="utf-8") as handle:
+                    loaded = json.load(handle)
+                if isinstance(loaded, dict) and isinstance(loaded.get("editorState"), dict):
+                    saved = loaded
             except Exception:
-                continue
-            if not isinstance(manifest, dict):
-                continue
-            state = manifest.get("editorState")
-            if isinstance(state, dict):
-                editor_state = state
-                fps = state.get("fps") or manifest.get("fps")
-                break
-            # Fallback for manifests saved before editorState existed.
-            animations = manifest.get("animations")
-            if isinstance(animations, list) and animations:
-                converted = []
-                for index, item in enumerate(animations):
-                    if not isinstance(item, dict):
-                        continue
-                    prompts = []
-                    for prompt in item.get("prompts") or []:
-                        if not isinstance(prompt, dict):
+                saved = None
+        editor_state = saved.get("editorState") if saved else None
+        fps = None
+        if isinstance(editor_state, dict):
+            fps = editor_state.get("fps")
+        if editor_state is None:
+            for variation in reversed(variations):
+                var_dir = str(variation.get("dir") or "")
+                manifest_path = os.path.join(var_dir, "variation.json")
+                if not os.path.isfile(manifest_path):
+                    continue
+                try:
+                    with open(manifest_path, encoding="utf-8") as handle:
+                        manifest = json.load(handle)
+                except Exception:
+                    continue
+                if not isinstance(manifest, dict):
+                    continue
+                state = manifest.get("editorState")
+                if isinstance(state, dict):
+                    editor_state = state
+                    fps = state.get("fps") or manifest.get("fps")
+                    break
+                animations = manifest.get("animations")
+                if isinstance(animations, list) and animations:
+                    converted = []
+                    for index, item in enumerate(animations):
+                        if not isinstance(item, dict):
                             continue
-                        prompts.append(
+                        prompts = []
+                        for prompt in item.get("prompts") or []:
+                            if not isinstance(prompt, dict):
+                                continue
+                            prompts.append(
+                                {
+                                    "id": f"prompt-{index}-{len(prompts)}",
+                                    "startFrame": int(round(float(prompt.get("startFrame", 0)))),
+                                    "endFrame": int(round(float(prompt.get("endFrame", 0)))),
+                                    "text": str(prompt.get("text") or ""),
+                                    "color": "#2f9e44",
+                                }
+                            )
+                        converted.append(
                             {
-                                "id": f"prompt-{index}-{len(prompts)}",
-                                "startFrame": int(round(float(prompt.get("startFrame", 0)))),
-                                "endFrame": int(round(float(prompt.get("endFrame", 0)))),
-                                "text": str(prompt.get("text") or ""),
-                                "color": "#2f9e44",
+                                "id": str(item.get("id") or f"anim-{index + 1}"),
+                                "name": str(item.get("name") or f"Animation {index + 1}"),
+                                "prompts": prompts,
+                                "constraints": item.get("constraints") or [],
                             }
                         )
-                    converted.append(
-                        {
-                            "id": str(item.get("id") or f"anim-{index + 1}"),
-                            "name": str(item.get("name") or f"Animation {index + 1}"),
-                            "prompts": prompts,
-                            "constraints": item.get("constraints") or [],
+                    if converted:
+                        editor_state = {
+                            "activeAnimationId": converted[0]["id"],
+                            "fps": manifest.get("fps"),
+                            "animations": converted,
                         }
-                    )
-                if converted:
-                    editor_state = {
-                        "activeAnimationId": converted[0]["id"],
-                        "fps": manifest.get("fps"),
-                        "animations": converted,
-                    }
-                    fps = manifest.get("fps")
-                    break
+                        fps = manifest.get("fps")
+                        break
         if editor_state is None:
             raise ValueError(tr("Job has no editor state"))
-        target = str(job_values.get("target") or "")
+        target_path = str((saved or {}).get("targetPath") or job_values.get("target") or "")
+        target_meta = (saved or {}).get("targetMeta") if isinstance((saved or {}).get("targetMeta"), dict) else {}
+        if target_path and not target_meta:
+            target_meta = {
+                "path": target_path,
+                "name": os.path.basename(target_path),
+                "size": file_size(target_path) if os.path.isfile(target_path) else 0,
+            }
         return {
             "jobId": job_id,
-            "targetPath": target,
+            "targetPath": target_path,
+            "targetMeta": target_meta,
             "fps": fps or 30,
             "editorState": editor_state,
+            "settings": (saved or {}).get("settings") or {},
+            "viewMode": (saved or {}).get("viewMode") or "preview",
+            "editorOpen": bool((saved or {}).get("editorOpen", True)),
+            "updatedAt": int((saved or {}).get("updatedAt") or 0),
             "variations": public_variations,
             "artifacts": public_artifacts,
             "status": job_status,
             "values": job_values,
         }
+
+    def workspace_file(self, raw_path: str) -> str | None:
+        if not raw_path:
+            return None
+        path = os.path.abspath(raw_path)
+        roots = [self.uploads_dir, self.outputs_dir]
+        workspace = self.workspace_dir
+        if workspace:
+            roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "uploads"))
+            roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs"))
+        if not any(is_within(root, path) for root in roots):
+            return None
+        if not os.path.isfile(path):
+            return None
+        return path
 
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
@@ -5373,6 +5458,14 @@ class UIHandler(BaseHTTPRequestHandler):
                 self._send_error_json(tr("File not found"), 404)
                 return
             if path.startswith("/api/"):
+                if path == "/api/workspace/file":
+                    raw = query.get("path", [""])[0]
+                    resolved = self.manager.workspace_file(raw)
+                    if not resolved:
+                        self._send_error_json(tr("File not found"), 404)
+                        return
+                    self._send_file(resolved)
+                    return
                 if path == "/api/health":
                     try:
                         disk = shutil.disk_usage(self.manager.data_dir)
@@ -5707,6 +5800,23 @@ class UIHandler(BaseHTTPRequestHandler):
             if match:
                 tool_id = urllib.parse.unquote(match.group(1))
                 self._send_json(self.manager.dependencies.cancel(tool_id), 202)
+                return
+            self._send_error_json(tr("Route not found"), 404)
+        except ValueError as exc:
+            self._send_error_json(str(exc), 400)
+        except Exception as exc:
+            self._send_error_json(tr("Internal error: {exc}", exc=exc), 500)
+
+    def do_PUT(self) -> None:  # noqa: N802
+        set_request_lang(parse_accept_language(self.headers.get("Accept-Language")))
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        try:
+            match = re.fullmatch(r"/api/jobs/([^/]+)/ardy-editor", path)
+            if match:
+                job_id = urllib.parse.unquote(match.group(1))
+                payload = self._read_json()
+                self._send_json(self.manager.save_ardy_editor_state(job_id, payload))
                 return
             self._send_error_json(tr("Route not found"), 404)
         except ValueError as exc:

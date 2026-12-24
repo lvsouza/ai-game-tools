@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatSize } from "../../api/client";
 import { useWorkspace } from "../../state/store";
-import { assetName, isJsonArtifact, viewportArtifacts } from "../../tools/shared";
+import { assetName, canvasArtifacts, isJsonArtifact } from "../../tools/shared";
 import type { Artifact, JobSnapshot } from "../../types";
 import { CompareSlider } from "../CompareSlider";
 import { ImageArtifact } from "../ImageViewer";
@@ -20,7 +20,7 @@ interface CanvasWorkbenchProps {
 
 export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
   const { selectJob, getFile, config, jobs, t } = useWorkspace();
-  const artifacts = useMemo(() => viewportArtifacts(job), [job]);
+  const artifacts = useMemo(() => canvasArtifacts(job), [job]);
   const selected = artifact || artifacts.find((item) => item.primary) || artifacts[0] || null;
   const [compareOn, setCompareOn] = useState(false);
 

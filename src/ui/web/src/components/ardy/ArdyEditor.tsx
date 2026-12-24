@@ -13,6 +13,7 @@ import {
   uploadJsonFile,
 } from "../../ardy/timeline";
 import { modelFps } from "../../ardy/types";
+import { flushArdySession } from "../../ardy/session";
 import { ArdyViewport } from "./ArdyViewport";
 import { ArdyTimeline } from "./ArdyTimeline";
 import { ArdyTimelineTabs } from "./ArdyTimelineTabs";
@@ -43,7 +44,7 @@ export function ArdyEditor() {
   const model = tool ? String(getValue(tool.id, "model") || "soma") : "soma";
 
   useEffect(() => {
-    if (!tool || formRestoring) return;
+    if (!tool || formRestoring || !snapshot.hydrated) return;
     const nextFps = modelFps(model);
     ardyStore.setTarget(targetPath || null, nextFps);
     if (targetPath && ardyStore.getSnapshot().animations.length === 0) {
@@ -61,7 +62,7 @@ export function ArdyEditor() {
       ardyStore.setFps(nextFps);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetPath, tool?.id, model, snapshot.animations.length, formRestoring]);
+  }, [targetPath, tool?.id, model, snapshot.animations.length, formRestoring, snapshot.hydrated]);
 
   // Playback clock for the active animation tab.
   useEffect(() => {
@@ -232,6 +233,17 @@ export function ArdyEditor() {
     }
   };
 
+  const leaveEditor = () => {
+    const state = ardyStore.getSnapshot();
+    ardyStore.setViewMode("preview");
+    if (state.editorJobId) {
+      selectJob(state.editorJobId, { preserveForm: true });
+    } else {
+      selectJob(null);
+    }
+    flushArdySession();
+  };
+
   return (
     <section
       className="ardy-studio"
@@ -251,6 +263,14 @@ export function ArdyEditor() {
         </div>
         <div className="ardy-editor-legend">
           <span>{t("Each tab is one named animation with its own prompts and constraints.")}</span>
+          <button
+            type="button"
+            className="btn subtle small"
+            onClick={leaveEditor}
+            title={t("Leave the editor and return to the preview")}
+          >
+            {t("Voltar ao preview")}
+          </button>
         </div>
       </header>
 
@@ -325,8 +345,9 @@ export function ArdyEditor() {
               }
               onClick={() => {
                 if (!snapshot.editorJobId) return;
-                ardyStore.setViewResultForJobId(snapshot.editorJobId);
+                ardyStore.setViewMode("preview");
                 selectJob(snapshot.editorJobId, { preserveForm: true });
+                flushArdySession();
               }}
             >
               {t("View final GLB")}

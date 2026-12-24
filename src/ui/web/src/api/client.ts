@@ -173,12 +173,43 @@ export const api = {
     request<{
       jobId: string;
       targetPath: string;
+      targetMeta?: { path?: string; name?: string; size?: number };
       fps: number;
       editorState: import("../ardy/types").ArdyEditorState;
+      settings?: Record<string, unknown>;
+      viewMode?: "editor" | "preview";
+      editorOpen?: boolean;
+      updatedAt?: number;
       variations: import("../ardy/types").ArdyJobVariation[];
       artifacts: import("../types").Artifact[];
       status: string;
     }>(`/api/jobs/${encodeURIComponent(id)}/ardy-editor`),
+
+  saveArdyEditor: (
+    id: string,
+    payload: Record<string, unknown>,
+    keepalive = false
+  ): Promise<{ ok: boolean; updatedAt?: number }> => {
+    if (keepalive) {
+      return fetch(`/api/jobs/${encodeURIComponent(id)}/ardy-editor`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept-Language": acceptLanguage(),
+        },
+        body: JSON.stringify(payload),
+        keepalive: true,
+      }).then(() => ({ ok: true })).catch(() => ({ ok: false }));
+    }
+    return request<{ ok: boolean; updatedAt?: number }>(
+      `/api/jobs/${encodeURIComponent(id)}/ardy-editor`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+  },
 
   createJob: (payload: { tool: string; values: Record<string, unknown>; advanced: string }) =>
     post<JobSnapshot>("/api/jobs", payload),

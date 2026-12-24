@@ -27,6 +27,7 @@ import {
 import { TypeSwitch } from "./TypeSwitch";
 import { HardwareStatus } from "./HardwareStatus";
 import { ardyStore } from "../ardy/ardyStore";
+import { flushArdySession } from "../ardy/session";
 
 /** Top bar: brand, workspace, queue+history (single popover), assets, settings. */
 export function Topbar() {
@@ -295,14 +296,13 @@ export function HistoryPopover() {
                 key={job.id}
                 job={job}
                 onSelect={(jobId) => {
-                  const isArdyEditor =
+                  if (
                     job.tool === "animation.ardy" &&
-                    Boolean(job.ardy_editor || (job.variation_count || 0) > 0);
-                  if (isArdyEditor) {
-                    ardyStore.setViewResultForJobId(null);
-                    selectJob(jobId, { switchTool: true });
-                    return;
+                    ardyStore.getSnapshot().editorJobId === jobId
+                  ) {
+                    ardyStore.setViewMode("preview");
                   }
+                  flushArdySession();
                   selectJob(jobId, { switchTool: false });
                 }}
                 onCancel={cancel}
@@ -313,14 +313,13 @@ export function HistoryPopover() {
                 key={job.id}
                 job={job}
                 onSelect={(jobId) => {
-                  const isArdyEditor =
+                  if (
                     job.tool === "animation.ardy" &&
-                    Boolean(job.ardy_editor || (job.variation_count || 0) > 0);
-                  if (isArdyEditor) {
-                    ardyStore.setViewResultForJobId(null);
-                    selectJob(jobId, { switchTool: true });
-                    return;
+                    ardyStore.getSnapshot().editorJobId === jobId
+                  ) {
+                    ardyStore.setViewMode("preview");
                   }
+                  flushArdySession();
                   selectJob(jobId, { switchTool: false });
                 }}
                 onCancel={cancel}
@@ -335,14 +334,13 @@ export function HistoryPopover() {
             key={job.id}
             job={job}
             onSelect={(jobId) => {
-              const isArdyEditor =
+              if (
                 job.tool === "animation.ardy" &&
-                Boolean(job.ardy_editor || (job.variation_count || 0) > 0);
-              if (isArdyEditor) {
-                ardyStore.setViewResultForJobId(null);
-                selectJob(jobId, { switchTool: true });
-                return;
+                ardyStore.getSnapshot().editorJobId === jobId
+              ) {
+                ardyStore.setViewMode("preview");
               }
+              flushArdySession();
               // history: restores the asset form and locks the fields
               selectJob(jobId, { switchTool: false });
             }}

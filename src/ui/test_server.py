@@ -3128,6 +3128,57 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(editor["targetPath"], target)
         self.assertEqual(editor["editorState"]["animations"][0]["name"], "Walk")
         self.assertEqual(snapshot["ardy_editor"], True)
+        saved_payload = {
+            "editorState": {
+                "version": 1,
+                "activeAnimationId": "anim-1",
+                "fps": 30,
+                "animations": [
+                    {
+                        "id": "anim-1",
+                        "name": "Walk edited",
+                        "prompts": [
+                            {
+                                "id": "prompt-1",
+                                "startFrame": 0,
+                                "endFrame": 60,
+                                "text": "Edited prompt",
+                                "color": "#2f9e44",
+                            }
+                        ],
+                        "constraints": [],
+                        "clip": None,
+                        "status": "dirty",
+                        "dirty": True,
+                    }
+                ],
+            },
+            "settings": {"model": "core", "duration": 4},
+            "targetPath": target,
+            "targetMeta": {"path": target, "name": "hero.glb", "size": 4},
+            "viewMode": "editor",
+            "editorOpen": True,
+            "updatedAt": 123456789,
+        }
+        status, saved = self.request_json(
+            "PUT", f"/api/jobs/{job_id}/ardy-editor", payload=saved_payload
+        )
+        self.assertEqual(status, 200, saved)
+        self.assertTrue(saved["ok"])
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        self.assertEqual(editor["editorState"]["animations"][0]["name"], "Walk edited")
+        self.assertEqual(editor["settings"].get("model"), "core")
+        self.assertEqual(editor["viewMode"], "editor")
+        self.assertEqual(editor["updatedAt"], 123456789)
+        encoded_target = urllib.parse.quote(target)
+        status, body, _ = self.request("GET", f"/api/workspace/file?path={encoded_target}")
+        self.assertEqual(status, 200)
+        self.assertTrue(body)
+        status, _ = self.request_json(
+            "GET", "/api/workspace/file?path=/etc/passwd"
+        )
+        self.assertIn(status, (400, 403, 404))
 
         manifest_two = upload(
             "variation-two.json",

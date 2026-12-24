@@ -10,6 +10,17 @@ import {
 } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
+import { ardyStore } from "../ardy/ardyStore";
+import {
+  flushArdySession,
+  jobSessionKey,
+  readActivePointer,
+  readLocalSession,
+  saveLocalSession,
+  sessionFromServer,
+  writeActivePointer,
+  type ArdyStoredSession,
+} from "../ardy/session";
 import {
   DEFAULT_LOCALE,
   detectBrowserLocale,
@@ -72,6 +83,7 @@ interface WorkspaceContextValue {
     jobId: string | null,
     opts?: { switchTool?: boolean; assetKey?: string; preserveForm?: boolean }
   ) => void;
+  openArdyEditorJob: (jobId: string) => Promise<void>;
 
   formJobId: string | null;
   formLocked: boolean;
@@ -868,7 +880,17 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         return;
       }
       const tool = job ? config?.tools?.[job.tool] : null;
-      if (job && tool && !tool.ui?.client) {
+      const isArdyEditorJob = Boolean(
+        job &&
+          job.tool === "animation.ardy" &&
+          (job.ardy_editor || (job.variation_count || 0) > 0)
+      );
+      if (isArdyEditorJob) {
+        // Editor jobs open as a preview; the editor restores its own session on demand.
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+      } else if (job && tool && !tool.ui?.client) {
         if (toolId !== job.tool) setToolId(job.tool);
         void restoreFormFromJob(job.id, tool);
       } else {
@@ -878,6 +900,119 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       }
     },
     [config, jobs, restoreFormFromJob, setToolId, toolId]
+  );
+
+  const openArdyEditorJob = useCallback(
+    async (jobId: string) => {
+      const tool = config?.tools?.["animation.ardy"];
+      if (!tool) {
+        toast(t("ARDY tool is not ready."), "error");
+        return;
+      }
+      flushArdySession();
+      try {
+        const [data] = await Promise.all([
+          api.getArdyEditor(jobId),
+          api.getJob(jobId).catch(() => null),
+        ]);
+        const local = readLocalSession(jobSessionKey(jobId));
+        let session: ArdyStoredSession | null = null;
+        if (
+          local &&
+          (!data.updatedAt || Number(local.updatedAt) >= Number(data.updatedAt))
+        ) {
+          session = local;
+        }
+        if (!session) {
+          session = sessionFromServer(jobId, data, "editor");
+        }
+        if (!session) throw new Error(t("Job has no editor state"));
+        const excluded = new Set([
+          "prompt",
+          "batch",
+          "variation",
+          "animation",
+          "editor_manifest",
+          "append_job",
+        ]);
+        for (const field of tool.fields || []) {
+          if (field.type === "file" || field.hidden || excluded.has(field.name)) continue;
+          if (
+            session.settings &&
+            Object.prototype.hasOwnProperty.call(session.settings, field.name)
+          ) {
+            setValue("animation.ardy", field.name, session.settings[field.name]);
+          }
+        }
+        const targetPath = session.targetPath || data.targetPath || "";
+        const meta = session.targetMeta || data.targetMeta || {
+          path: targetPath,
+          name: targetPath.split("/").pop() || "model.glb",
+          size: 0,
+        };
+        if (meta.path) {
+          setFile("animation.ardy", "target", {
+            path: meta.path,
+            name: meta.name || meta.path.split("/").pop() || "model.glb",
+            size: Number(meta.size) || 0,
+            blobUrl: `/api/jobs/${encodeURIComponent(jobId)}/inputs/target`,
+          });
+        }
+        setToolId("animation.ardy", { preserveSelection: true });
+        setSelectedJobId(jobId);
+        setSelectedAssetKey(null);
+        setHistoryOpen(false);
+        formSeqRef.current += 1;
+        setFormJobId(null);
+        setFormRestoring(false);
+        const exportReady = (data.artifacts || []).some(
+          (item) => item.type === "model" && !item.internal
+        );
+        ardyStore.loadJobSession(
+          targetPath,
+          jobId,
+          {
+            version: 1,
+            activeAnimationId: session.activeAnimationId,
+            fps: session.fps,
+            animations: session.animations,
+          },
+          session.fps,
+          exportReady,
+          "editor"
+        );
+        const resolvedMeta = {
+          path: meta.path || targetPath,
+          name: meta.name || meta.path?.split("/").pop() || "model.glb",
+          size: Number(meta.size) || 0,
+        };
+        const storedSession: ArdyStoredSession = {
+          version: 3,
+          key: jobSessionKey(jobId),
+          jobId,
+          targetPath,
+          targetMeta: resolvedMeta,
+          settings: session.settings || {},
+          fps: session.fps,
+          viewMode: "editor",
+          editorOpen: true,
+          activeAnimationId: session.activeAnimationId,
+          animations: session.animations.map((animation) => ({ ...animation, playing: false })),
+          updatedAt: Date.now(),
+        };
+        saveLocalSession(storedSession);
+        writeActivePointer({
+          key: jobSessionKey(jobId),
+          jobId,
+          targetPath,
+          viewMode: "editor",
+          updatedAt: storedSession.updatedAt,
+        });
+      } catch (error) {
+        toast(error instanceof Error ? error.message : String(error), "error");
+      }
+    },
+    [config, setFile, setToolId, setValue, t, toast]
   );
 
   const openLightbox = useCallback((url: string, name: string) => setLightbox({ url, name }), []);
@@ -955,6 +1090,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const tool = config?.tools?.[snapshot.tool];
         if (!tool) return;
         if (routeToolId === snapshot.tool && !tool.ui?.client) {
+          if (snapshot.tool === "animation.ardy") {
+            const active = readActivePointer();
+            if (active?.jobId === jobId && readLocalSession(active.key)) {
+              return;
+            }
+          }
           void restoreFormFromJob(jobId, tool);
         }
       } catch {
@@ -1122,6 +1263,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       selectedJobId,
       selectedAssetKey,
       selectJob,
+      openArdyEditorJob,
       formJobId,
       formLocked: formJobId !== null || formRestoring,
       formRestoring,
@@ -1191,6 +1333,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       selectedJobId,
       selectedAssetKey,
       selectJob,
+      openArdyEditorJob,
       formJobId,
       formRestoring,
       clearToolForm,

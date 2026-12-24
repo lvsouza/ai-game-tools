@@ -421,4 +421,9 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Na fila…": "Na fila…",
   "View final GLB": "Ver GLB final",
   "Export the model first to view the final GLB": "Exporte o modelo primeiro para ver o GLB final",
+  "Abrir no editor": "Abrir no editor",
+  "Voltar ao preview": "Voltar ao preview",
+  "Leave the editor and return to the preview": "Sair do editor e voltar para o preview",
+  "ARDY tool is not ready.": "A ferramenta ARDY não está pronta.",
+  "Job has no editor state": "O job não possui estado do editor.",
 };
