@@ -39,4 +39,6 @@ An ARDY constraint list (JSON) can pin poses in time. Each entry has a `type`:
 - `left-hand`/`right-hand`/`left-foot`/`right-foot`: end-effector targets.
 
 The web timeline writes these files for you; they can also be authored by hand
-or exported from the upstream demo.
+or exported from the upstream demo. Editor pose markers may add a `position`
+(model-local Y-up) and `rotation` (world quaternion delta) to override the
+captured hand/foot/full-body target used for the next generation.

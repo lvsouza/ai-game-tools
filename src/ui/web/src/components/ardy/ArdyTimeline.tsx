@@ -29,12 +29,13 @@ function clamp(value: number, min: number, max: number) {
 
 export function ArdyTimeline() {
   const snapshot = useArdyStore();
+  const { t } = useWorkspace();
   const animation = activeAnimation(snapshot);
   if (!animation) {
     return (
       <div className="ardy-timeline empty">
         <div className="ardy-tl-empty">
-          Use + para criar uma aba de animação.
+          {t("Use + to create an animation tab.")}
         </div>
       </div>
     );
@@ -762,11 +763,76 @@ function ArdyTimelineContent({ animation }: { animation: ArdyAnimation }) {
               )}
             </>
           ) : (
-            <span className="ardy-prop-status">
-              {selectedConstraint.clipFrame !== undefined
-                ? `${t("captured from clip")} · #${selectedConstraint.clipFrame}`
-                : t("No source clip")}
-            </span>
+            <>
+              {selectedConstraint.position && (
+                <>
+                  <NumField
+                    label="X"
+                    value={selectedConstraint.position[0]}
+                    step={0.1}
+                    disabled={busy}
+                    onChange={(value) =>
+                      ardyStore.updateConstraint(
+                        selectedConstraint.id,
+                        {
+                          position: [
+                            value,
+                            selectedConstraint.position?.[1] ?? 0,
+                            selectedConstraint.position?.[2] ?? 0,
+                          ],
+                        },
+                        animation.id
+                      )
+                    }
+                  />
+                  <NumField
+                    label="Y"
+                    value={selectedConstraint.position[1]}
+                    step={0.1}
+                    disabled={busy}
+                    onChange={(value) =>
+                      ardyStore.updateConstraint(
+                        selectedConstraint.id,
+                        {
+                          position: [
+                            selectedConstraint.position?.[0] ?? 0,
+                            value,
+                            selectedConstraint.position?.[2] ?? 0,
+                          ],
+                        },
+                        animation.id
+                      )
+                    }
+                  />
+                  <NumField
+                    label="Z"
+                    value={selectedConstraint.position[2]}
+                    step={0.1}
+                    disabled={busy}
+                    onChange={(value) =>
+                      ardyStore.updateConstraint(
+                        selectedConstraint.id,
+                        {
+                          position: [
+                            selectedConstraint.position?.[0] ?? 0,
+                            selectedConstraint.position?.[1] ?? 0,
+                            value,
+                          ],
+                        },
+                        animation.id
+                      )
+                    }
+                  />
+                </>
+              )}
+              <span className="ardy-prop-status">
+                {selectedConstraint.position
+                  ? t("Edited in 3D")
+                  : selectedConstraint.clipFrame !== undefined
+                    ? `${t("captured from clip")} · #${selectedConstraint.clipFrame}`
+                    : t("No source clip")}
+              </span>
+            </>
           )}
           <button
             type="button"

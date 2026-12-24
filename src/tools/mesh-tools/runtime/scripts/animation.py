@@ -633,7 +633,12 @@ def create_action(
     return target_action, count
 
 
-def export_animation(path: Path, armature: bpy.types.Object, actions: list[bpy.types.Action]) -> None:
+def export_animation(
+    path: Path,
+    armature: bpy.types.Object,
+    actions: list[bpy.types.Action],
+    extra_objects: list[bpy.types.Object] | None = None,
+) -> None:
     if actions:
         armature.animation_data_create()
         for action in actions:
@@ -650,6 +655,11 @@ def export_animation(path: Path, armature: bpy.types.Object, actions: list[bpy.t
     for obj in objects:
         obj.select_set(True)
         obj.hide_set(False)
+    for obj in extra_objects or []:
+        if obj is None:
+            continue
+        obj.hide_set(False)
+        obj.select_set(True)
     bpy.context.view_layer.objects.active = armature
     path.parent.mkdir(parents=True, exist_ok=True)
     kwargs = dict(

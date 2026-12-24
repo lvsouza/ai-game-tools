@@ -186,6 +186,10 @@ class ArdyAdapter(ToolAdapter):
             argv.append("--no-root-motion")
         if ctx.values.get("loop") is True:
             argv.append("--loop")
+        if ctx.values.get("in_place") is True:
+            argv.append("--in-place")
+        if ctx.values.get("align_ground") is True:
+            argv.append("--align-ground")
         return argv
 
     def _retarget(

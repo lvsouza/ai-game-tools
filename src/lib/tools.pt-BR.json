@@ -407,7 +407,9 @@
     "22": "Modo de retarget",
     "23": "Mapeamento de ossos",
     "24": "Aplicar root motion",
-    "25": "Loop (um ciclo de marcha, no lugar)"
+    "25": "Loop (um ciclo de marcha, no lugar)",
+    "26": "Fixo no local (remover root motion horizontal)",
+    "27": "Alinhar ao chão"
    }
   }
  }

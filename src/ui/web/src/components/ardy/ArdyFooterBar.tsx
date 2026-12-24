@@ -141,6 +141,7 @@ export function ArdyFooterBar() {
             targetUrl,
             targetName,
             animations,
+            alignGround: state.groundAlignment.enabled,
             onProgress: (message) => setExportStatus(t(message)),
           });
           const base = targetName.replace(/\.(glb|gltf|fbx)$/i, "") || "model";

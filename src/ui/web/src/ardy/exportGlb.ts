@@ -69,9 +69,10 @@ export async function exportArdyGlb(options: {
   targetUrl: string;
   targetName: string;
   animations: ArdyAnimation[];
+  alignGround?: boolean;
   onProgress?: (message: string) => void;
 }): Promise<Blob> {
-  const { targetUrl, targetName, animations, onProgress } = options;
+  const { targetUrl, targetName, animations, alignGround = false, onProgress } = options;
   if (!targetUrl) throw new Error("Missing target model URL");
   const ready = animations.filter((animation) => Boolean(animation.clip));
   if (ready.length === 0) throw new Error("No generated animations to export");
@@ -86,6 +87,19 @@ export async function exportArdyGlb(options: {
   } else {
     const gltf = await gltfLoader.loadAsync(targetUrl);
     baseScene = gltf.scene;
+  }
+
+  if (alignGround) {
+    baseScene.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(baseScene);
+    if (!bounds.isEmpty()) {
+      baseScene.position.y -= bounds.min.y;
+      baseScene.updateMatrixWorld(true);
+      const grounded = new THREE.Group();
+      grounded.name = "ARDY_GroundedModel";
+      grounded.add(baseScene);
+      baseScene = grounded;
+    }
   }
 
   const cache = new Map<string, THREE.AnimationClip[]>();

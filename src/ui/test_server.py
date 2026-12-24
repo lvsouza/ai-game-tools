@@ -3423,6 +3423,258 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertFalse(primary.get("internal"))
         self.assertTrue(primary["name"].endswith(".glb"))
 
+    def test_ardy_editor_delete_animation_removes_assets_and_keeps_job(self) -> None:
+        def upload(name: str, data: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=data, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(body["path"])
+
+        def manifest(animation_id: str, name: str) -> str:
+            return upload(
+                f"variation-{animation_id}.json",
+                json.dumps(
+                    {
+                        "version": 2,
+                        "kind": "generate",
+                        "animationId": animation_id,
+                        "requested": [animation_id],
+                        "fps": 30,
+                        "animations": [
+                            {
+                                "id": animation_id,
+                                "name": name,
+                                "fps": 30,
+                                "frames": 60,
+                                "prompts": [
+                                    {
+                                        "startFrame": 0,
+                                        "endFrame": 60,
+                                        "text": "A person walks.",
+                                    }
+                                ],
+                                "markers": [],
+                            }
+                        ],
+                    }
+                ).encode(),
+            )
+
+        def editor_payload(target: str) -> dict[str, Any]:
+            return {
+                "editorState": {
+                    "version": 1,
+                    "activeAnimationId": "anim-1",
+                    "fps": 30,
+                    "groundAlignment": {"enabled": True, "offsetY": 0.25},
+                    "animations": [
+                        {
+                            "id": "anim-1",
+                            "name": "Walk",
+                            "inPlace": True,
+                            "prompts": [],
+                            "constraints": [
+                                {
+                                    "id": "constraint-1",
+                                    "track": "left-hand",
+                                    "kind": "keyframe",
+                                    "startFrame": 12,
+                                    "x": 0,
+                                    "z": 0,
+                                    "heading": 0,
+                                    "position": [0.2, 1.1, 0.3],
+                                    "rotation": [0, 0, 0, 1],
+                                }
+                            ],
+                        },
+                        {
+                            "id": "anim-2",
+                            "name": "Run",
+                            "inPlace": False,
+                            "prompts": [],
+                            "constraints": [],
+                        },
+                    ],
+                },
+                "settings": {"model": "soma"},
+                "targetPath": target,
+                "targetMeta": {"path": target, "name": "hero.glb", "size": 4},
+                "viewMode": "editor",
+                "editorOpen": True,
+                "updatedAt": 123456789,
+            }
+
+        target = upload("hero-delete.glb", RIGGED_GLB_BYTES)
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": target,
+                    "variation": manifest("anim-1", "Walk"),
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        self.wait_status(job_id, {"done", "error", "canceled"})
+        status, _ = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "variation": manifest("anim-2", "Run"),
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(len(snapshot["variations"]), 2)
+        status, _ = self.request_json(
+            "PUT",
+            f"/api/jobs/{job_id}/ardy-editor",
+            payload=editor_payload(target),
+        )
+        self.assertEqual(status, 200)
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        self.assertEqual(editor["editorState"]["groundAlignment"]["offsetY"], 0.25)
+        self.assertTrue(editor["editorState"]["animations"][0]["inPlace"])
+        status, _ = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/export-artifact",
+            raw=ANIMATED_GLB_BYTES,
+            headers={"X-Filename": "hero-animations.glb"},
+        )
+        self.assertEqual(status, 201)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        first_artifacts = [
+            item for item in snapshot["artifacts"] if item.get("variation") == 0
+        ]
+        self.assertTrue(first_artifacts)
+        first_paths = [item["path"] for item in first_artifacts]
+        self.assertTrue(any(item.get("variation") == "export-client" for item in snapshot["artifacts"]))
+
+        status, deleted = self.request_json(
+            "DELETE", f"/api/jobs/{job_id}/ardy-animations/anim-1"
+        )
+        self.assertEqual(status, 200, deleted)
+        self.assertEqual(
+            [item["animation_id"] for item in deleted["variations"]], ["anim-2"]
+        )
+        self.assertFalse(
+            any(item.get("variation") == 0 for item in deleted["artifacts"])
+        )
+        self.assertFalse(
+            any(item.get("variation") == "export-client" for item in deleted["artifacts"])
+        )
+        for path in first_paths:
+            self.assertFalse(os.path.exists(path), path)
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        self.assertEqual(
+            [item["id"] for item in editor["editorState"]["animations"]], ["anim-2"]
+        )
+        status, job_still_there = self.request_json("GET", f"/api/jobs/{job_id}")
+        self.assertEqual(status, 200, job_still_there)
+        self.assertEqual(job_still_there["id"], job_id)
+
+        status, deleted_last = self.request_json(
+            "DELETE", f"/api/jobs/{job_id}/ardy-animations/anim-2"
+        )
+        self.assertEqual(status, 200, deleted_last)
+        self.assertEqual(deleted_last["variations"], [])
+        self.assertEqual(deleted_last["artifacts"], [])
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        self.assertEqual(editor["editorState"]["animations"], [])
+
+        status, appended = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "variation": manifest("anim-3", "Jump"),
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, appended)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(snapshot["variations"][0]["animation_id"], "anim-3")
+
+    def test_ardy_editor_delete_rejects_running_animation(self) -> None:
+        target = os.path.join(self.manager.uploads_dir, "hero-running.glb")
+        os.makedirs(self.manager.uploads_dir, exist_ok=True)
+        with open(target, "wb") as handle:
+            handle.write(RIGGED_GLB_BYTES)
+        manifest_path = os.path.join(self.manager.uploads_dir, "running-variation.json")
+        with open(manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "version": 2,
+                    "kind": "generate",
+                    "animationId": "anim-run",
+                    "requested": ["anim-run"],
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": "anim-run",
+                            "name": "Run",
+                            "fps": 30,
+                            "frames": 30,
+                            "prompts": [
+                                {"startFrame": 0, "endFrame": 30, "text": "Run."}
+                            ],
+                            "markers": [],
+                        }
+                    ],
+                },
+                handle,
+            )
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": target,
+                    "variation": manifest_path,
+                    "model": "soma",
+                    "mock_sleep": 1.5,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            status, snapshot = self.request_json("GET", f"/api/jobs/{job_id}")
+            if snapshot.get("status") == "running":
+                break
+            time.sleep(0.05)
+        status, error = self.request_json(
+            "DELETE", f"/api/jobs/{job_id}/ardy-animations/anim-run"
+        )
+        self.assertEqual(status, 409, error)
+        self.request_json(
+            "POST", f"/api/jobs/{job_id}/cancel", payload={}
+        )
+        self.wait_status(job_id, {"canceled", "done", "error"})
+
     def test_ardy_runtime_asset_sync_updates_stale_scripts(self) -> None:
         runtime_root = os.path.join(self.manager.runtime.runtimes_dir, "ardy", "usr", "share", "ardy")
         scripts = os.path.join(runtime_root, "scripts")

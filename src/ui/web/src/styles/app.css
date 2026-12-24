@@ -8580,3 +8580,65 @@ img {
 .ardy-editor-legend .btn {
   flex: none;
 }
+
+/* ARDY direct editing and destructive action modal */
+.ardy-edit-toolbar {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 16;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 18, 0.82);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-2);
+}
+.ardy-edit-toolbar .btn.active {
+  color: var(--text);
+  border-color: var(--accent);
+  background: rgba(124, 108, 255, 0.22);
+}
+.ardy-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(4, 6, 11, 0.68);
+  backdrop-filter: blur(3px);
+}
+.ardy-modal {
+  width: min(440px, 100%);
+  padding: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface, #121722);
+  box-shadow: var(--shadow-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.ardy-modal h3 {
+  margin: 0 0 10px;
+  color: var(--text);
+  font-size: 15px;
+}
+.ardy-modal p {
+  margin: 0 0 8px;
+}
+.ardy-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+.ardy-modal-actions .btn.danger {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}

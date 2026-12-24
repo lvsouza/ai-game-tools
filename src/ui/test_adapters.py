@@ -144,6 +144,51 @@ class AdapterTestCase(unittest.TestCase):
         )
         self.assertIn("--loop", commands[-1].argv)
 
+    def test_ardy_in_place_and_ground_flags(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "prompt": "A person walks.",
+                "in_place": True,
+                "align_ground": True,
+            },
+        )
+        retarget = commands[-1]
+        self.assertIn("--in-place", retarget.argv)
+        self.assertIn("--align-ground", retarget.argv)
+
+    def test_ardy_cli_animation_in_place_manifest(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "animation": ["Walk=A person walks."],
+                "duration": 2,
+                "model": "soma",
+                "in_place": True,
+            },
+        )
+        generate = commands[0]
+        manifest_path = generate.argv[generate.argv.index("--variation") + 1]
+        with open(manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        self.assertTrue(manifest["animations"][0]["inPlace"])
+
     def test_ardy_timeline_only_runs_blender(self) -> None:
         ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
         touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))

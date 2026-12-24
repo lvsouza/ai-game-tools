@@ -8,6 +8,7 @@ import {
   type ArdyPrompt,
   type ArdySelection,
   type ArdyEditorState,
+  type ArdyGroundAlignment,
   type ArdySnapshot,
   type GeneratedClipInfo,
 } from "./types";
@@ -40,6 +41,7 @@ function newAnimation(name: string, fps: number, durationSec: number): ArdyAnima
     prompts: [prompt],
     constraints: [],
     clip: null,
+    inPlace: false,
     playheadFrame: 0,
     zoom: 1.15,
     pan: 0,
@@ -59,6 +61,7 @@ function emptySnapshot(): ArdySnapshot {
     animations: [],
     activeAnimationId: null,
     selection: null,
+    groundAlignment: { enabled: false, offsetY: 0 },
     editorJobId: null,
     jobProgress: null,
     viewResultForJobId: null,
@@ -100,6 +103,7 @@ class ArdyStore {
       })),
       constraints: Array.isArray(animation.constraints) ? animation.constraints : [],
       clip: animation.clip || null,
+      inPlace: Boolean(animation.inPlace),
       playheadFrame: Number(animation.playheadFrame) || 0,
       zoom: Number(animation.zoom) || 1.15,
       pan: Number(animation.pan) || 0,
@@ -130,6 +134,7 @@ class ArdyStore {
     editorOpen?: boolean;
     activeAnimationId?: string | null;
     animations: ArdyEditorState["animations"];
+    groundAlignment?: Partial<ArdyGroundAlignment>;
     finalExportReady?: boolean;
   }): void {
     const fps = Number(session.fps) || this.state.fps || 30;
@@ -148,6 +153,10 @@ class ArdyStore {
       activeAnimationId: activeId,
       editorJobId: session.editorJobId,
       viewMode: session.viewMode,
+      groundAlignment: {
+        enabled: Boolean(session.groundAlignment?.enabled),
+        offsetY: Number(session.groundAlignment?.offsetY) || 0,
+      },
       finalExportReady: Boolean(session.finalExportReady),
       hydrated: true,
     };
@@ -197,6 +206,39 @@ class ArdyStore {
     );
   }
 
+  setGroundAlignment(enabled: boolean, offsetY?: number): void {
+    const nextOffset =
+      offsetY !== undefined
+        ? Number(offsetY) || 0
+        : Number(this.state.groundAlignment.offsetY) || 0;
+    if (
+      this.state.groundAlignment.enabled === enabled &&
+      this.state.groundAlignment.offsetY === nextOffset
+    ) {
+      return;
+    }
+    this.emit(
+      {
+        ...this.state,
+        groundAlignment: { enabled, offsetY: nextOffset },
+        finalExportReady: false,
+      },
+      true
+    );
+  }
+
+  setGroundOffsetY(offsetY: number): void {
+    const nextOffset = Number(offsetY) || 0;
+    if (Math.abs(this.state.groundAlignment.offsetY - nextOffset) < 1e-6) return;
+    this.emit(
+      {
+        ...this.state,
+        groundAlignment: { ...this.state.groundAlignment, offsetY: nextOffset },
+      },
+      false
+    );
+  }
+
   // -------------------------------------------------------------- animations
   get activeAnimation(): ArdyAnimation | null {
     return (
@@ -234,21 +276,51 @@ class ArdyStore {
     this.emit({ ...this.state, animations });
   }
 
-  removeAnimation(id: string): void {
-    if (this.state.animations.length <= 1) return;
+  setInPlace(animationId: string, inPlace: boolean): void {
+    this.updateAnimation(animationId, (animation) => {
+      if (Boolean(animation.inPlace) === inPlace) return animation;
+      return this.markDirty({ ...animation, inPlace });
+    });
+  }
+
+  removeAnimation(id: string, fallbackDurationSec = 5): ArdyAnimation | null {
     const remaining = this.state.animations.filter((animation) => animation.id !== id);
-    let activeId = this.state.activeAnimationId;
-    let selection = this.state.selection;
-    if (activeId === id) {
-      activeId = remaining[remaining.length - 1]?.id || null;
-      selection = null;
+    if (remaining.length > 0) {
+      let activeId = this.state.activeAnimationId;
+      let selection = this.state.selection;
+      if (activeId === id) {
+        const removedIndex = this.state.animations.findIndex((animation) => animation.id === id);
+        activeId =
+          remaining[Math.min(removedIndex, remaining.length - 1)]?.id ||
+          remaining[remaining.length - 1]?.id ||
+          null;
+        selection = null;
+      } else if (
+        selection?.kind === "constraint" &&
+        !remaining.some((animation) =>
+          animation.constraints.some((item) => item.id === selection?.id)
+        )
+      ) {
+        selection = null;
+      }
+      this.emit({
+        ...this.state,
+        animations: remaining,
+        activeAnimationId: activeId,
+        selection,
+        finalExportReady: false,
+      });
+      return null;
     }
+    const blank = newAnimation("Animation 1", this.state.fps, fallbackDurationSec);
     this.emit({
       ...this.state,
-      animations: remaining,
-      activeAnimationId: activeId,
-      selection,
+      animations: [blank],
+      activeAnimationId: blank.id,
+      selection: null,
+      finalExportReady: false,
     });
+    return blank;
   }
 
   selectAnimation(id: string): void {
@@ -273,14 +345,25 @@ class ArdyStore {
     const targetId = id || this.state.activeAnimationId;
     if (!targetId) return;
     let changed = false;
+    let invalidateExport = false;
     const animations = this.state.animations.map((animation) => {
       if (animation.id !== targetId) return animation;
       const next = updater(animation);
-      if (next !== animation) changed = true;
+      if (next !== animation) {
+        changed = true;
+        if (next.dirty && !animation.dirty) invalidateExport = true;
+      }
       return next;
     });
     if (!changed) return;
-    this.emit({ ...this.state, animations }, persist);
+    this.emit(
+      {
+        ...this.state,
+        animations,
+        ...(invalidateExport ? { finalExportReady: false } : {}),
+      },
+      persist
+    );
   }
 
   markDirty(animation: ArdyAnimation): ArdyAnimation {
@@ -337,6 +420,7 @@ class ArdyStore {
       ...this.state,
       animations,
       selection: { kind: "prompt", id: prompt.id },
+      finalExportReady: false,
     });
     return prompt;
   }
@@ -401,7 +485,7 @@ class ArdyStore {
       this.state.selection?.kind === "prompt" && this.state.selection.id === id
         ? null
         : this.state.selection;
-    this.emit({ ...this.state, animations, selection });
+    this.emit({ ...this.state, animations, selection, finalExportReady: false });
   }
 
   splitPrompt(id: string, frame: number, animationId?: string): void {
@@ -489,7 +573,7 @@ class ArdyStore {
       this.state.selection?.kind === "constraint" && this.state.selection.id === id
         ? null
         : this.state.selection;
-    this.emit({ ...this.state, animations, selection });
+    this.emit({ ...this.state, animations, selection, finalExportReady: false });
   }
 
   // ------------------------------------------------------------------- clip
@@ -627,7 +711,8 @@ class ArdyStore {
     editorState: ArdyEditorState,
     fps?: number,
     finalExportReady = false,
-    viewMode: "editor" | "preview" = "editor"
+    viewMode: "editor" | "preview" = "editor",
+    groundAlignment?: Partial<ArdyGroundAlignment>
   ): void {
     const resolvedFps = Number(editorState.fps) || Number(fps) || this.state.fps || 30;
     this.hydrateSession({
@@ -638,6 +723,7 @@ class ArdyStore {
       editorOpen: true,
       activeAnimationId: editorState.activeAnimationId || null,
       animations: editorState.animations || [],
+      groundAlignment: groundAlignment || editorState.groundAlignment,
       finalExportReady,
     });
   }
@@ -717,6 +803,7 @@ class ArdyStore {
         npzPath: info.npzPath || null,
         sourceDurationFrames: Math.max(1, info.sourceDurationFrames),
         fps: info.fps || this.state.fps,
+        boneMap: info.boneMap,
         trimInFrame: previous && previous.variationId === seq ? previous.trimInFrame : 0,
         trimOutFrame: previous && previous.variationId === seq ? previous.trimOutFrame : Math.max(1, info.sourceDurationFrames),
       };

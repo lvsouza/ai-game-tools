@@ -23,6 +23,110 @@ import numpy as np
 NF4_REPO = "Aero-Ex/KIMODO-Meta3_llm2vec_NF4"
 
 POSE_TYPES = ("fullbody", "left-hand", "right-hand", "left-foot", "right-foot")
+POSE_JOINT_NAMES = {
+    "left-hand": "LeftHand",
+    "right-hand": "RightHand",
+    "left-foot": "LeftFoot",
+    "right-foot": "RightFoot",
+}
+
+
+def _quat_to_rotation(values) -> np.ndarray:
+    x, y, z, w = (float(value) for value in values)
+    return np.asarray(
+        [
+            [1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y - z * w), 2.0 * (x * z + y * w)],
+            [2.0 * (x * y + z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z - x * w)],
+            [2.0 * (x * z - y * w), 2.0 * (y * z + x * w), 1.0 - 2.0 * (x * x + y * y)],
+        ],
+        dtype=np.float32,
+    )
+
+
+def _joint_index(skeleton, name: str):
+    mapping = getattr(skeleton, "bone_index", None)
+    if isinstance(mapping, dict):
+        return mapping.get(name)
+    if isinstance(mapping, (list, tuple)) and name in mapping:
+        return mapping.index(name)
+    for attr in ("joint_names", "names"):
+        names = getattr(skeleton, attr, None)
+        if isinstance(names, (list, tuple)) and name in names:
+            return names.index(name)
+    return None
+
+
+def _apply_direct_targets(constraint_lst, entries: list[dict]) -> None:
+    """Apply direct 3D target transforms to loaded ARDY constraint sets.
+
+    ARDY constraint files encode end-effectors/full-body poses through their
+    global joint positions and rotations. The editor stores absolute target
+    positions plus rotation deltas relative to the captured pose, so the
+    override is applied to those tensors before conditioning generation.
+    """
+    import torch
+
+    for entry, constraint in zip(entries, constraint_lst):
+        target = entry.get("_target") if isinstance(entry, dict) else None
+        if not isinstance(target, dict):
+            continue
+        raw_pos = target.get("position")
+        raw_rot = target.get("rotation")
+        if not raw_pos and not raw_rot:
+            continue
+        positions = getattr(constraint, "global_joints_positions", None)
+        rotations = getattr(constraint, "global_joints_rots", None)
+        if positions is None or rotations is None:
+            continue
+        skeleton = getattr(constraint, "skeleton", None)
+        root_idx = int(getattr(skeleton, "root_idx", 0))
+        device = positions.device
+        dtype = positions.dtype
+        delta = torch.eye(3, device=device, dtype=dtype)
+        if isinstance(raw_rot, (list, tuple)) and len(raw_rot) == 4:
+            delta = torch.tensor(_quat_to_rotation(raw_rot), device=device, dtype=dtype)
+        kind = str(entry.get("type") or "")
+        if kind == "fullbody":
+            base_root = positions[0, root_idx].clone()
+            target_pos = base_root
+            if isinstance(raw_pos, (list, tuple)) and len(raw_pos) == 3:
+                target_pos = torch.tensor(raw_pos, device=device, dtype=dtype)
+            offset = target_pos - base_root
+            centered = positions - base_root.view(1, 1, 3)
+            positions = (
+                torch.einsum("ij,tkj->tki", delta, centered)
+                + base_root.view(1, 1, 3)
+                + offset.view(1, 1, 3)
+            )
+            rotations = torch.einsum("ij,tkjl->tkil", delta, rotations)
+        else:
+            joint_name = POSE_JOINT_NAMES.get(kind)
+            joint_idx = _joint_index(skeleton, joint_name) if joint_name else None
+            if joint_idx is None:
+                continue
+            positions = positions.clone()
+            rotations = rotations.clone()
+            if isinstance(raw_pos, (list, tuple)) and len(raw_pos) == 3:
+                positions[0, joint_idx] = torch.tensor(
+                    raw_pos, device=device, dtype=dtype
+                )
+            if isinstance(raw_rot, (list, tuple)) and len(raw_rot) == 4:
+                rotations[0, joint_idx] = delta @ rotations[0, joint_idx]
+        constraint.global_joints_positions = positions
+        constraint.global_joints_rots = rotations
+        if hasattr(constraint, "root_2d"):
+            constraint.root_2d = positions[:, root_idx][:, [0, 2]]
+        if hasattr(constraint, "root_y_pos"):
+            constraint.root_y_pos = positions[:, root_idx, 1]
+        if hasattr(constraint, "global_root_heading"):
+            try:
+                from ardy.constraints import compute_global_heading
+
+                constraint.global_root_heading = compute_global_heading(
+                    positions, constraint.skeleton
+                )
+            except Exception:
+                pass
 
 
 def mark(progress: float, text: str) -> None:
@@ -226,11 +330,25 @@ def marker_entries(
                     "increase the prompt duration"
                 )
             clip_frame = int(marker.get("frame", 0))
-            entries.append(
-                pose_entry_from_clip(
-                    str(marker["clip"]), clip_frame, kind, frame, cache
-                )
+            entry = pose_entry_from_clip(
+                str(marker["clip"]), clip_frame, kind, frame, cache
             )
+            target = {}
+            raw_position = marker.get("position")
+            raw_rotation = marker.get("rotation")
+            if (
+                isinstance(raw_position, (list, tuple))
+                and len(raw_position) == 3
+            ):
+                target["position"] = [float(value) for value in raw_position]
+            if (
+                isinstance(raw_rotation, (list, tuple))
+                and len(raw_rotation) == 4
+            ):
+                target["rotation"] = [float(value) for value in raw_rotation]
+            if target:
+                entry["_target"] = target
+            entries.append(entry)
             continue
         if kind == "root2d" or kind == "root2d_path":
             points = marker.get("points")
@@ -331,6 +449,7 @@ def generate_arrays(
         from ardy.constraints import load_constraints_lst
 
         constraint_lst = load_constraints_lst(entries, model.skeleton)
+        _apply_direct_targets(constraint_lst, entries)
         # Root2DConstraintSet.from_dict keeps global_root_heading on the CPU while
         # full-body/end-effector constraints create it on the model device; align
         # them to avoid mixed-device concatenation during condition building.
@@ -426,6 +545,7 @@ def _load_constraints(entries: list[dict], model, device: str, num_frames: int):
     from ardy.constraints import load_constraints_lst
 
     constraint_lst = load_constraints_lst(entries, model.skeleton)
+    _apply_direct_targets(constraint_lst, entries)
     for constraint in constraint_lst:
         heading = getattr(constraint, "global_root_heading", None)
         if heading is not None and hasattr(heading, "to"):
@@ -758,6 +878,7 @@ def run_variation(args: argparse.Namespace, runtime: dict) -> int:
                 "frames": frames,
                 "fps": fps,
                 "seed": int(seed) if seed is not None else None,
+                "in_place": bool(animation.get("inPlace") or animation.get("in_place")),
                 "npz": str(npz_path),
             }
         )

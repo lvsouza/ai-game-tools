@@ -1,4 +1,4 @@
-import type { ArdyAnimation, ArdyEditorState } from "./types";
+import type { ArdyAnimation, ArdyEditorState, ArdyGroundAlignment } from "./types";
 
 export const ARDY_SESSION_VERSION = 3;
 const SESSION_PREFIX = "aigametools.ardy.session.v3:";
@@ -16,6 +16,7 @@ export interface ArdyStoredSession {
   editorOpen: boolean;
   activeAnimationId: string | null;
   animations: ArdyAnimation[];
+  groundAlignment: ArdyGroundAlignment;
   updatedAt: number;
 }
 
@@ -118,6 +119,10 @@ export function sessionFromServer(
     editorOpen: true,
     activeAnimationId: data.editorState.activeAnimationId || null,
     animations: (data.editorState.animations || []) as ArdyAnimation[],
+    groundAlignment: {
+      enabled: Boolean(data.editorState.groundAlignment?.enabled),
+      offsetY: Number(data.editorState.groundAlignment?.offsetY) || 0,
+    },
     updatedAt: Number(data.updatedAt) || 0,
   };
 }

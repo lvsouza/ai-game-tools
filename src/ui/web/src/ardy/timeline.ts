@@ -156,12 +156,19 @@ function animationMarkers(
       continue;
     }
     if (!animation.clip?.npzPath) continue;
-    markers.push({
+    const marker: Record<string, unknown> = {
       type: item.track,
       time: item.startFrame / fps,
       clip: animation.clip.npzPath,
       frame: Math.max(0, Math.round(item.clipFrame ?? 0)),
-    });
+    };
+    if (item.position && item.position.length === 3) {
+      marker.position = [...item.position];
+    }
+    if (item.rotation && item.rotation.length === 4) {
+      marker.rotation = [...item.rotation];
+    }
+    markers.push(marker);
   }
   return markers.sort((a, b) => Number(a.time || 0) - Number(b.time || 0));
 }
@@ -177,6 +184,7 @@ export interface VariationManifest {
     name: string;
     fps: number;
     frames: number;
+    inPlace: boolean;
     prompts: { startFrame: number; endFrame: number; text: string }[];
     markers: Record<string, unknown>[];
   }[];
@@ -187,9 +195,11 @@ export interface VariationManifest {
     animations: {
       id: string;
       name: string;
+      inPlace: boolean;
       prompts: ArdyPrompt[];
       constraints: ArdyConstraint[];
     }[];
+    groundAlignment?: { enabled: boolean; offsetY: number };
   };
 }
 
@@ -209,6 +219,7 @@ export function buildVariationManifest(
       name: animation.name.trim() || "Animation",
       fps,
       frames: animationDurationFrames(animation),
+      inPlace: Boolean(animation.inPlace),
       prompts: animation.prompts.map((prompt) => ({
         startFrame: prompt.startFrame,
         endFrame: prompt.endFrame,
@@ -223,9 +234,14 @@ export function buildVariationManifest(
       animations: snapshot.animations.map((animation) => ({
         id: animation.id,
         name: animation.name,
+        inPlace: Boolean(animation.inPlace),
         prompts: animation.prompts.map((prompt) => ({ ...prompt })),
         constraints: animation.constraints.map((item) => ({ ...item })),
       })),
+      groundAlignment: {
+        enabled: Boolean(snapshot.groundAlignment.enabled),
+        offsetY: Number(snapshot.groundAlignment.offsetY) || 0,
+      },
     },
   };
 }
@@ -233,6 +249,7 @@ export function buildVariationManifest(
 export interface FinalTimelineManifest {
   version: number;
   fps: number;
+  ground_align: boolean;
   clips: {
     name: string;
     path: string;
@@ -249,6 +266,7 @@ export function buildFinalTimeline(snapshot: ArdySnapshot): FinalTimelineManifes
   return {
     version: 2,
     fps,
+    ground_align: Boolean(snapshot.groundAlignment.enabled),
     clips: snapshot.animations
       .filter((animation) => Boolean(animation.clip))
       .map((animation) => {

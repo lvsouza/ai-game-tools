@@ -90,6 +90,7 @@ export function ArdySessionBridge() {
             editorOpen: session.editorOpen,
             activeAnimationId: session.activeAnimationId,
             animations: session.animations,
+            groundAlignment: session.groundAlignment,
           });
           restored = true;
           if (session.jobId) {
@@ -119,6 +120,7 @@ export function ArdySessionBridge() {
                   editorOpen: fresh.editorOpen,
                   activeAnimationId: fresh.activeAnimationId,
                   animations: fresh.animations,
+                  groundAlignment: fresh.groundAlignment,
                 });
               })
               .catch(() => undefined);
@@ -145,6 +147,7 @@ export function ArdySessionBridge() {
                   editorOpen: fresh.editorOpen,
                   activeAnimationId: fresh.activeAnimationId,
                   animations: fresh.animations,
+                  groundAlignment: fresh.groundAlignment,
                 });
                 restored = true;
               }
@@ -185,6 +188,7 @@ export function ArdySessionBridge() {
       editorOpen: draft.editorOpen,
       activeAnimationId: draft.activeAnimationId,
       animations: draft.animations,
+      groundAlignment: draft.groundAlignment,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [booted, snapshot.hydrated, snapshot.targetPath, snapshot.editorJobId, snapshot.animations.length, selectedJobId]);
@@ -218,6 +222,7 @@ export function ArdySessionBridge() {
       editorOpen: current.editorOpen,
       activeAnimationId: current.activeAnimationId,
       animations: current.animations.map((animation) => ({ ...animation, playing: false })),
+      groundAlignment: { ...current.groundAlignment },
       updatedAt: Date.now(),
     };
   };
@@ -241,6 +246,7 @@ export function ArdySessionBridge() {
           activeAnimationId: session.activeAnimationId,
           fps: session.fps,
           animations: session.animations,
+          groundAlignment: session.groundAlignment,
         },
         settings: session.settings,
         targetPath: session.targetPath,

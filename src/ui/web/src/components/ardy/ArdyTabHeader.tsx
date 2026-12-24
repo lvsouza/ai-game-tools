@@ -3,6 +3,7 @@ import {
   ChevronRight,
   LoaderCircle,
   Pause,
+  Pin,
   Play,
   Plus,
   Sparkles,
@@ -107,6 +108,16 @@ export function ArdyTabHeader({
       <div className="ardy-toolbar-actions">
         <button
           type="button"
+          className={`btn subtle small ardy-tool-btn${animation.inPlace ? " active" : ""}`}
+          title={t("In place: remove horizontal root motion; keep height and rotations")}
+          disabled={busy}
+          aria-pressed={Boolean(animation.inPlace)}
+          onClick={() => ardyStore.setInPlace(animation.id, !animation.inPlace)}
+        >
+          <Pin size={14} /> {t("In place")}
+        </button>
+        <button
+          type="button"
           className={`btn subtle small ardy-tool-btn${waypointMode ? " active" : ""}`}
           title={t("Waypoint mode: click the ground to add a 2D Root waypoint")}
           disabled={busy}
@@ -168,12 +179,12 @@ export function ArdyTabHeader({
           {busy ? (
             <>
               <LoaderCircle size={14} className="spinner" />
-              {animation.status === "queued" ? t("Na fila…") : t("Gerando…")}
+              {animation.status === "queued" ? t("Queued…") : t("Generating…")}
             </>
           ) : (
             <>
               <Sparkles size={14} />
-              {t("Gerar animações")}
+              {t("Generate animations")}
             </>
           )}
         </button>

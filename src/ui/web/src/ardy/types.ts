@@ -23,6 +23,9 @@ export interface ArdyPrompt {
   color: string;
 }
 
+export type ArdyVec3 = [number, number, number];
+export type ArdyQuat = [number, number, number, number];
+
 export interface ArdyConstraint {
   id: string;
   track: ArdyTrack;
@@ -38,6 +41,15 @@ export interface ArdyConstraint {
   dense?: boolean;
   clipId?: string | null;
   clipFrame?: number;
+  /** Absolute model-local target position (Y-up) for pose constraints. */
+  position?: ArdyVec3;
+  /** World-space rotation delta relative to the captured pose. */
+  rotation?: ArdyQuat;
+}
+
+export interface ArdyGroundAlignment {
+  enabled: boolean;
+  offsetY: number;
 }
 
 export interface ArdyClip {
@@ -53,6 +65,7 @@ export interface ArdyClip {
   fps: number;
   trimInFrame: number;
   trimOutFrame: number;
+  boneMap?: Record<string, string>;
 }
 
 export interface ArdyAnimation {
@@ -61,6 +74,7 @@ export interface ArdyAnimation {
   prompts: ArdyPrompt[];
   constraints: ArdyConstraint[];
   clip: ArdyClip | null;
+  inPlace: boolean;
   playheadFrame: number;
   zoom: number;
   pan: number;
@@ -74,7 +88,7 @@ export interface ArdyAnimation {
 export type ArdySelection =
   | { kind: "prompt"; id: string }
   | { kind: "clip"; id: string }
-  | { kind: "constraint"; id: string }
+  | { kind: "constraint"; id: string; handle?: "start" | "end" }
   | null;
 
 export interface ArdySnapshot {
@@ -84,6 +98,7 @@ export interface ArdySnapshot {
   animations: ArdyAnimation[];
   activeAnimationId: string | null;
   selection: ArdySelection;
+  groundAlignment: ArdyGroundAlignment;
   editorJobId: string | null;
   jobProgress: string | null;
   viewResultForJobId: string | null;
@@ -98,6 +113,7 @@ export interface ArdyEditorAnimationState {
   prompts: ArdyPrompt[];
   constraints: ArdyConstraint[];
   clip?: ArdyClip | null;
+  inPlace?: boolean;
   status?: AnimationStatus;
   dirty?: boolean;
   error?: string | null;
@@ -112,6 +128,7 @@ export interface ArdyEditorState {
   activeAnimationId?: string | null;
   fps?: number;
   animations: ArdyEditorAnimationState[];
+  groundAlignment?: Partial<ArdyGroundAlignment>;
 }
 
 export interface ArdyJobVariation {
@@ -140,6 +157,7 @@ export interface GeneratedClipInfo {
   npzPath?: string | null;
   sourceDurationFrames: number;
   fps: number;
+  boneMap?: Record<string, string>;
 }
 
 export const ARDY_TRACKS: { id: ArdyTrack; label: string; color: string }[] = [

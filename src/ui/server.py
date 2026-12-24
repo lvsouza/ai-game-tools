@@ -2646,8 +2646,6 @@ class JobManager:
             if str(job.get("tool") or "") != "animation.ardy":
                 raise ValueError(tr("Job is not an ARDY editor job"))
             variations = [item for item in (job.get("variations") or []) if isinstance(item, dict)]
-            if not variations:
-                raise ValueError(tr("Job is not an ARDY editor job"))
             public_variations = self._public_variations(job)
             public_artifacts = self._public_artifacts(job)
             job_values = dict(job.get("values") or {})
@@ -2664,6 +2662,8 @@ class JobManager:
             except Exception:
                 saved = None
         editor_state = saved.get("editorState") if saved else None
+        if editor_state is None and not variations:
+            raise ValueError(tr("Job is not an ARDY editor job"))
         fps = None
         if isinstance(editor_state, dict):
             fps = editor_state.get("fps")
@@ -2955,6 +2955,149 @@ class JobManager:
         if proc is not None:
             self._terminate(proc)
         return self.snapshot(job_id)
+
+    def delete_ardy_animation(self, job_id: str, animation_id: str) -> dict[str, Any]:
+        """Delete one editor animation and all generated assets tied to it.
+
+        The editor job itself is kept so the tab can be replaced by a fresh empty
+        animation without invalidating the session or its target model.
+        """
+        animation_id = str(animation_id or "")
+        if not animation_id:
+            raise ValueError(tr("Animation id is required"))
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            if str(job.get("tool") or "") != "animation.ardy":
+                raise ValueError(tr("Job is not an ARDY editor job"))
+            variations = job.get("variations")
+            if not isinstance(variations, list):
+                raise ValueError(tr("Job is not an ARDY editor job"))
+            target_vars: list[dict[str, Any]] = []
+            export_vars: list[dict[str, Any]] = []
+            for item in variations:
+                if not isinstance(item, dict):
+                    continue
+                requested = item.get("requested") or []
+                if (
+                    str(item.get("animation_id") or "") == animation_id
+                    or animation_id in requested
+                ):
+                    target_vars.append(item)
+                elif str(item.get("kind") or "") == "export":
+                    export_vars.append(item)
+            removed_vars = [*target_vars, *export_vars]
+            if any(item.get("status") in ("queued", "running") for item in removed_vars):
+                raise ValueError(
+                    tr("Cannot delete an animation while its variation is generating")
+                )
+            removed_seqs = {
+                int(item["seq"])
+                for item in removed_vars
+                if isinstance(item.get("seq"), (int, float))
+            }
+            job_dir = os.path.abspath(str(job.get("job_dir") or ""))
+            roots = [self.jobs_dir, self.outputs_dir]
+            workspace = job.get("workspace")
+            if workspace:
+                roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs"))
+
+            kept_artifacts: list[dict[str, Any]] = []
+            for artifact in job.get("artifacts") or []:
+                if not isinstance(artifact, dict):
+                    continue
+                variation = artifact.get("variation")
+                remove = (
+                    (
+                        isinstance(variation, (int, float))
+                        and int(variation) in removed_seqs
+                    )
+                    or variation == "export-client"
+                    or (variation is None and artifact.get("primary") and not artifact.get("internal"))
+                )
+                if not remove:
+                    kept_artifacts.append(artifact)
+                    continue
+                path = artifact.get("path")
+                if path:
+                    path = os.path.abspath(str(path))
+                    if os.path.isfile(path) and any(
+                        is_within(root, path) for root in roots
+                    ):
+                        try:
+                            os.unlink(path)
+                        except OSError:
+                            pass
+            job["artifacts"] = kept_artifacts
+
+            for item in removed_vars:
+                var_dir = str(item.get("dir") or "")
+                if not var_dir:
+                    continue
+                var_dir = os.path.abspath(var_dir)
+                if (
+                    var_dir != job_dir
+                    and os.path.isdir(var_dir)
+                    and (is_within(self.jobs_dir, var_dir) or is_within(job_dir, var_dir))
+                ):
+                    shutil.rmtree(var_dir, ignore_errors=True)
+
+            job["variations"] = [
+                item
+                for item in variations
+                if not (
+                    isinstance(item, dict)
+                    and isinstance(item.get("seq"), (int, float))
+                    and int(item["seq"]) in removed_seqs
+                )
+            ]
+            self.pending_tokens = [
+                token
+                for token in self.pending_tokens
+                if not (
+                    isinstance(token, tuple)
+                    and len(token) >= 2
+                    and token[0] == job_id
+                    and isinstance(token[1], (int, float))
+                    and int(token[1]) in removed_seqs
+                )
+            ]
+            self._refresh_variation_job_status(job)
+            job["updated"] = now_iso()
+
+            session_path = os.path.join(job_dir, "editor-session.json")
+            if os.path.isfile(session_path):
+                try:
+                    with open(session_path, encoding="utf-8") as handle:
+                        saved = json.load(handle)
+                    state = saved.get("editorState") if isinstance(saved, dict) else None
+                    if isinstance(state, dict) and isinstance(state.get("animations"), list):
+                        remaining = [
+                            item
+                            for item in state["animations"]
+                            if not (
+                                isinstance(item, dict)
+                                and str(item.get("id") or "") == animation_id
+                            )
+                        ]
+                        state["animations"] = remaining
+                        if str(state.get("activeAnimationId") or "") == animation_id:
+                            state["activeAnimationId"] = (
+                                str(remaining[0].get("id"))
+                                if remaining and isinstance(remaining[0], dict)
+                                else None
+                            )
+                        tmp = f"{session_path}.{uuid.uuid4().hex}.tmp"
+                        with open(tmp, "w", encoding="utf-8") as handle:
+                            json.dump(saved, handle, ensure_ascii=False)
+                        os.replace(tmp, session_path)
+                except Exception:
+                    pass
+
+            self._save_meta(job)
+            snapshot = self.snapshot(job_id) or {}
+        return snapshot
 
     def delete_job(self, job_id: str, delete_files: bool = True) -> bool:
         """Remove a terminal job from history/assets.
@@ -6274,6 +6417,21 @@ class UIHandler(BaseHTTPRequestHandler):
                     self._send_json({"ok": True})
                 else:
                     self._send_error_json(tr("Preset not found"), 404)
+                return
+            match = re.fullmatch(
+                r"/api/jobs/([^/]+)/ardy-animations/([^/]+)", path
+            )
+            if match:
+                job_id = urllib.parse.unquote(match.group(1))
+                animation_id = urllib.parse.unquote(match.group(2))
+                try:
+                    snapshot = self.manager.delete_ardy_animation(
+                        job_id, animation_id
+                    )
+                except ValueError as exc:
+                    self._send_error_json(str(exc), 409)
+                    return
+                self._send_json(snapshot)
                 return
             match = re.fullmatch(r"/api/jobs/([^/]+)", path)
             if match:

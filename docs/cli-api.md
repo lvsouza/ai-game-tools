@@ -182,6 +182,18 @@ The client prints `log` lines, and on `done` downloads the artifacts.
 
 Requests cancellation (running jobs are terminated; queued jobs are canceled).
 
+### `POST /api/jobs/{id}/variations`
+
+Appends a variation to an existing ARDY editor job (the same FIFO job queue).
+
+### `DELETE /api/jobs/{id}/ardy-animations/{animationId}`
+
+Removes one ARDY editor animation together with its variations, clips, reports
+and published artifacts. Any final exported GLB is also invalidated/removed.
+Returns `409` while the animation variation is queued or running. The editor
+job and target model are kept, so a new empty tab can immediately continue in
+the same job.
+
 ### `DELETE /api/jobs/{id}?delete_files=1`
 
 Removes the job record. With `delete_files=1` (default) it also deletes the job

@@ -977,10 +977,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             activeAnimationId: session.activeAnimationId,
             fps: session.fps,
             animations: session.animations,
+            groundAlignment: session.groundAlignment,
           },
           session.fps,
           exportReady,
-          "editor"
+          "editor",
+          session.groundAlignment
         );
         const resolvedMeta = {
           path: meta.path || targetPath,
@@ -999,6 +1001,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           editorOpen: true,
           activeAnimationId: session.activeAnimationId,
           animations: session.animations.map((animation) => ({ ...animation, playing: false })),
+          groundAlignment: {
+            enabled: Boolean(session.groundAlignment?.enabled),
+            offsetY: Number(session.groundAlignment?.offsetY) || 0,
+          },
           updatedAt: Date.now(),
         };
         saveLocalSession(storedSession);

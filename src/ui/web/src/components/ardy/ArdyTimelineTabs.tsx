@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
+import { api } from "../../api/client";
 import { useWorkspace } from "../../state/store";
 import { ardyStore } from "../../ardy/ardyStore";
 import { useArdyStore } from "../../ardy/useArdy";
 import { animationIsBusy } from "../../ardy/timeline";
+import { flushArdySession } from "../../ardy/session";
 import type { ArdyAnimation } from "../../ardy/types";
 
 function statusLabel(animation: ArdyAnimation, t: (key: string) => string): string {
@@ -18,9 +20,11 @@ function statusLabel(animation: ArdyAnimation, t: (key: string) => string): stri
 
 export function ArdyTimelineTabs() {
   const snapshot = useArdyStore();
-  const { getValue, t } = useWorkspace();
+  const { getValue, refreshJobs, toast, t } = useWorkspace();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<ArdyAnimation | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -55,7 +59,56 @@ export function ArdyTimelineTabs() {
     ardyStore.addAnimation(duration);
   };
 
+  const confirmDelete = async () => {
+    if (!pendingDelete || deletingId) return;
+    const target = pendingDelete;
+    setPendingDelete(null);
+    setDeletingId(target.id);
+    try {
+      const state = ardyStore.getSnapshot();
+      if (!state.editorJobId) {
+        const duration = Math.max(
+          0.5,
+          Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+        );
+        const wasLast = state.animations.length <= 1;
+        ardyStore.removeAnimation(target.id, duration);
+        flushArdySession();
+        toast(
+          wasLast
+            ? t("Animation deleted. A new empty tab was created.")
+            : t("Animation and its assets were deleted."),
+          "ok"
+        );
+        return;
+      }
+      await api.deleteArdyAnimation(state.editorJobId, target.id);
+      const duration = Math.max(
+        0.5,
+        Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+      );
+      const wasLast = state.animations.length <= 1;
+      ardyStore.removeAnimation(target.id, duration);
+      ardyStore.setFinalExportReady(false);
+      flushArdySession();
+      void refreshJobs();
+      toast(
+        wasLast
+          ? t("Animation deleted. A new empty tab was created.")
+          : t("Animation and its assets were deleted."),
+        "ok"
+      );
+    } catch (error) {
+      toast(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const isLastTab = snapshot.animations.length <= 1;
+
   return (
+    <>
     <div className="ardy-tabs" role="tablist" aria-label={t("Animations")}>
       <button
         type="button"
@@ -68,7 +121,7 @@ export function ArdyTimelineTabs() {
       </button>
       {snapshot.animations.map((animation) => {
         const active = animation.id === snapshot.activeAnimationId;
-        const busy = animationIsBusy(animation);
+        const busy = animationIsBusy(animation) || deletingId === animation.id;
         const editing = editingId === animation.id;
         return (
           <div
@@ -110,24 +163,72 @@ export function ArdyTimelineTabs() {
             ) : (
               <span className="ardy-tab-name">{animation.name}</span>
             )}
-            {snapshot.animations.length > 1 && (
-              <button
-                type="button"
-                className="ardy-tab-close"
-                disabled={busy}
-                title={t("Remove animation")}
-                aria-label={t("Remove animation")}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  ardyStore.removeAnimation(animation.id);
-                }}
-              >
-                <X size={11} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="ardy-tab-close"
+              disabled={busy}
+              title={t("Delete animation")}
+              aria-label={t("Delete animation")}
+              onClick={(event) => {
+                event.stopPropagation();
+                setPendingDelete(animation);
+              }}
+            >
+              <Trash2 size={12} />
+            </button>
           </div>
         );
       })}
     </div>
+    {pendingDelete && (
+      <div
+        className="ardy-modal-backdrop"
+        role="presentation"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) setPendingDelete(null);
+        }}
+      >
+        <div
+          className="ardy-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={t("Delete animation")}
+        >
+          <h3>{t("Delete animation?")}</h3>
+          <p>
+            {t(
+              "This permanently removes \"{name}\" and all of its generated assets. It cannot be undone.",
+              { name: pendingDelete.name }
+            )}
+          </p>
+          <p>{t("The final exported GLB becomes outdated and is removed as well.")}</p>
+          {isLastTab && (
+            <p>
+              {t(
+                "The target model and editor job are kept; a new empty animation tab will be created automatically."
+              )}
+            </p>
+          )}
+          <div className="ardy-modal-actions">
+            <button
+              type="button"
+              className="btn subtle small"
+              onClick={() => setPendingDelete(null)}
+            >
+              {t("Cancel")}
+            </button>
+            <button
+              type="button"
+              className="btn primary small danger"
+              onClick={() => void confirmDelete()}
+              disabled={Boolean(deletingId)}
+            >
+              <Trash2 size={13} /> {t("Delete")}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

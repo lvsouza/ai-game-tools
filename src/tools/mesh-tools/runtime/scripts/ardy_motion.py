@@ -50,6 +50,16 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--bone-map", action="append", default=[])
     ap.add_argument("--root-motion", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--loop", action="store_true", help="trim to one gait cycle and keep the root in place")
+    ap.add_argument(
+        "--in-place",
+        action="store_true",
+        help="remove horizontal root translation while preserving vertical motion and rotations",
+    )
+    ap.add_argument(
+        "--align-ground",
+        action="store_true",
+        help="align the model with the lowest mesh point on the ground plane",
+    )
     ap.add_argument("--fps", type=float, default=0.0, help="Timeline fps (default: target/timeline)")
     ap.add_argument("--up-axis", choices=["y", "z"], default="y", help="ARDY world up axis")
     ap.add_argument("--output", required=True)
@@ -228,6 +238,7 @@ def apply_motion(
     arrays: dict,
     report: dict,
     clip_name: str | None = None,
+    in_place: bool | None = None,
 ) -> list:
     names, _parents = array_names(arrays)
     name_index = {name: index for index, name in enumerate(names)}
@@ -268,6 +279,7 @@ def apply_motion(
     root_rest = rest_global.get(target_root) if target_root else None
     root_base = convert_point(posed[0, root_idx], up)
     location_scale = anim.rig_location_scale(source, target_world)
+    strip_horizontal = bool(ns.in_place if in_place is None else in_place)
 
     for frame in range(frames):
         desired: dict[str, Quaternion] = {}
@@ -310,8 +322,12 @@ def apply_motion(
             samples[name].append(quaternion)
 
         if root_rest is not None:
-            delta = convert_point(posed[frame, root_idx], up) - root_base
-            delta_arm = (arm_inv @ delta) * location_scale
+            world_delta = convert_point(posed[frame, root_idx], up) - root_base
+            if strip_horizontal:
+                # Blender world is Z-up; drop ground-plane drift and keep height.
+                world_delta.x = 0.0
+                world_delta.y = 0.0
+            delta_arm = (arm_inv @ world_delta) * location_scale
             root_samples.append(root_rest.inverted() @ delta_arm)
 
     action = bpy.data.actions.new(clip_name or "ARDY-motion")
@@ -414,6 +430,9 @@ def merge_timeline(ns, target_armature, report: dict) -> list:
     if not entries:
         return []
     version = int(timeline.get("version") or 1)
+    report["ground_align"] = bool(
+        timeline.get("ground_align") or timeline.get("groundAlign")
+    )
     named = version >= 2 or any(
         isinstance(entry, dict) and (entry.get("name") or entry.get("action") or entry.get("action_index") is not None)
         for entry in entries
@@ -489,6 +508,45 @@ def merge_timeline(ns, target_armature, report: dict) -> list:
     return [merged]
 
 
+def align_model_to_ground(target_objects: list, report: dict):
+    """Align the imported model under an origin-anchored ground wrapper.
+
+    The glTF exporter converts Blender Z-up to Y-up, so the lowest bind-pose
+    point becomes minY=0 in the exported GLB while the wrapper node/pivot stays
+    at (0, 0, 0). Returns the wrapper object so the exporter can select it.
+    """
+    meshes = [obj for obj in target_objects if obj.type == "MESH"]
+    if not meshes:
+        return None
+    min_z = None
+    for obj in meshes:
+        for corner in obj.bound_box:
+            world = obj.matrix_world @ Vector(corner)
+            min_z = float(world.z) if min_z is None else min(min_z, float(world.z))
+    if min_z is None:
+        return None
+    offset = -min_z
+    roots = [obj for obj in target_objects if obj.parent not in target_objects]
+    wrapper = bpy.data.objects.new("ARDY_GroundedModel", None)
+    bpy.context.scene.collection.objects.link(wrapper)
+    wrapper.location = (0.0, 0.0, 0.0)
+    bpy.context.view_layer.update()
+    for obj in roots:
+        matrix = obj.matrix_world.copy()
+        matrix.translation.z += offset
+        obj.parent = wrapper
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.matrix_world = matrix
+    bpy.context.view_layer.update()
+    report["ground_alignment"] = {
+        "enabled": True,
+        "offset_z": offset,
+        "min_z": min_z,
+        "pivot": [0.0, 0.0, 0.0],
+    }
+    return wrapper
+
+
 def main() -> int:
     ns = parse_args()
     mt.reset_scene()
@@ -497,6 +555,8 @@ def main() -> int:
         "mode": ns.mode,
         "mapping_mode": ns.map,
         "root_motion": bool(ns.root_motion),
+        "in_place": bool(ns.in_place),
+        "ground_align": bool(ns.align_ground),
         "clips": [],
         "warnings": [],
     }
@@ -535,6 +595,7 @@ def main() -> int:
                 arrays,
                 report,
                 clip_name=action_name,
+                in_place=bool(ns.in_place or entry.get("in_place")),
             )
             actions.extend(produced)
             frames = int(_unbatch(arrays["posed_joints"]).shape[0])
@@ -548,6 +609,8 @@ def main() -> int:
                     "npz": str(Path(npz_path).resolve()),
                     "frames": frames,
                     "fps": float(entry.get("fps") or manifest.get("fps") or arrays.get("fps", 30.0)),
+                    "in_place": bool(ns.in_place or entry.get("in_place")),
+                    "mapping": mapping,
                 }
             )
 
@@ -578,6 +641,12 @@ def main() -> int:
     if not actions:
         raise mt.MeshToolsError("nothing to do: provide --motion, --batch and/or --timeline")
 
+    extra_export_objects: list = []
+    if ns.align_ground or report.get("ground_align"):
+        wrapper = align_model_to_ground(target_objects, report)
+        if wrapper is not None:
+            extra_export_objects.append(wrapper)
+
     # The glTF exporter (ACTIONS mode) also exports leftover source actions
     # (imported timeline clips), so keep only the final ones.
     for action in list(bpy.data.actions):
@@ -590,7 +659,9 @@ def main() -> int:
 
     output = Path(ns.output).resolve()
     mt.report_progress(0.9, "exporting")
-    anim.export_animation(output, target_armature, actions)
+    anim.export_animation(
+        output, target_armature, actions, extra_objects=extra_export_objects
+    )
     report["output"] = str(output)
     report["glb"] = anim.report_glb(output)
     gltf_names = (report.get("glb") or {}).get("animations") or []

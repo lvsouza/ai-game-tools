@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Footprints } from "lucide-react";
+import { ArrowDownToLine, Footprints } from "lucide-react";
 import { api, ApiError } from "../../api/client";
 import { useWorkspace, useTool } from "../../state/store";
 import { ardyStore } from "../../ardy/ardyStore";
@@ -265,6 +265,22 @@ export function ArdyEditor() {
           <span>{t("Each tab is one named animation with its own prompts and constraints.")}</span>
           <button
             type="button"
+            className={`btn subtle small ardy-tool-btn${
+              snapshot.groundAlignment.enabled ? " active" : ""
+            }`}
+            aria-pressed={snapshot.groundAlignment.enabled}
+            title={t(
+              "Align to ground (manual, per session): Y up, origin at (0, 0, 0), lowest mesh point at y = 0"
+            )}
+            onClick={() => {
+              ardyStore.setGroundAlignment(!snapshot.groundAlignment.enabled);
+              flushArdySession();
+            }}
+          >
+            <ArrowDownToLine size={14} /> {t("Align to ground")}
+          </button>
+          <button
+            type="button"
             className="btn subtle small"
             onClick={leaveEditor}
             title={t("Leave the editor and return to the preview")}
@@ -297,7 +313,9 @@ export function ArdyEditor() {
         )}
         {!activeBusy && active && !active.clip && (
           <div className="ardy-stage-hint">
-            {t("Edit the prompts inline in the timeline and click \"Gerar animações\" in this tab.")}
+            {t(
+              "Edit the prompts inline in the timeline and click \"Generate animations\" in this tab."
+            )}
           </div>
         )}
       </div>

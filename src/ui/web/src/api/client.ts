@@ -260,6 +260,17 @@ export const api = {
   cancelJob: (id: string) =>
     post<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
 
+  deleteArdyAnimation: async (
+    jobId: string,
+    animationId: string
+  ): Promise<JobSnapshot> =>
+    request<JobSnapshot>(
+      `/api/jobs/${encodeURIComponent(jobId)}/ardy-animations/${encodeURIComponent(
+        animationId
+      )}`,
+      { method: "DELETE" }
+    ),
+
   deleteJob: async (id: string, deleteFiles = true): Promise<void> => {
     await request<{ ok: boolean }>(
       `/api/jobs/${encodeURIComponent(id)}?delete_files=${deleteFiles ? 1 : 0}`,

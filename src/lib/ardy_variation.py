@@ -124,6 +124,7 @@ def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
                 "name": str(item.get("name") or f"Animation {index + 1}"),
                 "fps": int(item.get("fps") or fps),
                 "frames": max(1, frames),
+                "inPlace": bool(item.get("inPlace") or item.get("in_place")),
                 "prompts": prompts,
                 "markers": item.get("markers") or [],
             }
@@ -171,6 +172,9 @@ def build_cli_variation(
         )
         duration = float(values.get("duration") or 5.0)
         animations = parse_animation_specs(specs, duration, fps)
+        in_place = bool(values.get("in_place") or values.get("inPlace"))
+        for animation in animations:
+            animation["inPlace"] = in_place
         requested = [item["id"] for item in animations]
         manifest = {
             "version": 2,
@@ -186,6 +190,10 @@ def build_cli_variation(
             raise ValueError("--append-job accepts one animation per variation")
     if manifest.get("kind") == "generate":
         manifest["final"] = bool(final)
+        if values.get("in_place") or values.get("inPlace"):
+            for animation in manifest.get("animations") or []:
+                if isinstance(animation, dict):
+                    animation["inPlace"] = True
     os.makedirs(folder, exist_ok=True)
     manifest_path = os.path.join(folder, "cli-variation.json")
     Path(manifest_path).write_text(json.dumps(manifest, indent=1), encoding="utf-8")

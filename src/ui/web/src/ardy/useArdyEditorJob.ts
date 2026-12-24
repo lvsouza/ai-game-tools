@@ -15,11 +15,13 @@ interface ReportClip {
   frames?: number;
   fps?: number;
   duration?: number;
+  mapping?: Record<string, string>;
 }
 
 interface DraftReport {
   fps?: number;
   clips?: ReportClip[];
+  mapping?: Record<string, string>;
 }
 
 function reportMessage(job: JobSnapshot): string {
@@ -245,6 +247,12 @@ export function useArdyEditorJob(jobId: string | null): void {
               npzPath: clip.npz || null,
               sourceDurationFrames,
               fps,
+              boneMap:
+                clip.mapping && typeof clip.mapping === "object"
+                  ? clip.mapping
+                  : report.mapping && typeof report.mapping === "object"
+                    ? report.mapping
+                    : undefined,
             });
             if (live) {
               void refreshJobs();

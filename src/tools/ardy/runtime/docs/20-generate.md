@@ -24,6 +24,8 @@
 | Bone mapping | `--map` | `auto` | `auto`/`names`/`position` |
 | Root motion | `--root-motion` | on | `--no-root-motion` disables |
 | Loop | `--loop` | off | trims one gait cycle and keeps the root in place |
+| In place | `--in-place` | off | removes horizontal root translation while keeping height and rotations |
+| Align to ground | `--align-ground` | off | Y-up, origin at (0,0,0), lowest mesh point on y=0 |
 | Postprocess | `--no-postprocess` | off | skips foot-skating correction |
 
 ## Memory behavior

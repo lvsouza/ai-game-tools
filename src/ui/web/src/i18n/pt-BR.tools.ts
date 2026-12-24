@@ -429,4 +429,41 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "ARDY tool is not ready.": "A ferramenta ARDY não está pronta.",
   "Job has no editor state": "O job não possui estado do editor.",
   "The variation report does not contain this animation.": "O relatório da variação não contém esta animação.",
+  "Generate animations": "Gerar animações",
+  "Queued…": "Na fila…",
+  "Use + to create an animation tab.": "Use + para criar uma aba de animação.",
+  "Edit the prompts inline in the timeline and click \"Generate animations\" in this tab.":
+    "Edite os prompts inline na timeline e clique em \"Gerar animações\" nesta aba.",
+  "In place": "Fixo no local",
+  "In place: remove horizontal root motion; keep height and rotations":
+    "Fixo no local: remove a translação horizontal da raiz; mantém altura e rotações",
+  "Align to ground": "Alinhar ao chão",
+  "Align to ground (manual, per session): Y up, origin at (0, 0, 0), lowest mesh point at y = 0":
+    "Alinhar ao chão (manual, por sessão): Y para cima, origem em (0, 0, 0), ponto mais baixo da malha em y = 0",
+  "Delete animation": "Excluir animação",
+  "Delete animation?": "Excluir animação?",
+  "Delete": "Excluir",
+  "This permanently removes \"{name}\" and all of its generated assets. It cannot be undone.":
+    "Isso remove permanentemente \"{name}\" e todos os assets gerados dela. Não é possível desfazer.",
+  "The final exported GLB becomes outdated and is removed as well.":
+    "O GLB final exportado fica desatualizado e também é removido.",
+  "The target model and editor job are kept; a new empty animation tab will be created automatically.":
+    "O modelo alvo e o job do editor são mantidos; uma nova aba de animação vazia será criada automaticamente.",
+  "Animation deleted. A new empty tab was created.":
+    "Animação excluída. Uma nova aba vazia foi criada.",
+  "Animation and its assets were deleted.":
+    "A animação e seus assets foram excluídos.",
+  "Edit constraint": "Editar constraint",
+  "Move": "Mover",
+  "Rotate": "Girar",
+  "Snap": "Snap",
+  "Move marker": "Mover marcador",
+  "Rotate marker": "Girar marcador",
+  "Snap to 0.1 m and 15°": "Snap em 0,1 m e 15°",
+  "Edited in 3D": "Editado em 3D",
+  "Constraint": "Constraint",
+  "draft": "rascunho",
+  "canceled": "cancelado",
+  "Click to add a pose target from the generated animation · right-click to delete":
+    "Clique para adicionar um alvo de pose a partir da animação gerada · clique direito para excluir",
 };

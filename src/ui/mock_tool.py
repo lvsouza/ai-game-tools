@@ -338,6 +338,13 @@ def main(argv: list[str]) -> int:
             report_clips = []
             animations_out = []
             manifest_clips = []
+            mock_mapping = {
+                "Hips": "joint",
+                "LeftHand": "joint",
+                "RightHand": "joint",
+                "LeftFoot": "joint",
+                "RightFoot": "joint",
+            }
             for order, animation_id in enumerate(wanted):
                 animation = by_id.get(animation_id) or {}
                 name = str(animation.get("name") or animation_id or f"animation-{order + 1}")
@@ -358,6 +365,7 @@ def main(argv: list[str]) -> int:
                     "frames": frames,
                     "fps": fps,
                     "keys": frames,
+                    "mapping": mock_mapping,
                 }
                 report_clips.append(clip)
                 manifest_clips.append(
@@ -368,6 +376,7 @@ def main(argv: list[str]) -> int:
             report = {
                 "fps": fps,
                 "clips": report_clips,
+                "mapping": mock_mapping,
                 "glb": {"animations": animations_out},
                 "output": os.path.join(drafts_dir, "preview.glb"),
             }
