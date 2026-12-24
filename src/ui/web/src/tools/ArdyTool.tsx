@@ -28,7 +28,7 @@ export function ArdyTool() {
       <CanvasSourceButton toolId={tool.id} field={fields.target} types={["model"]} />
       <p className="hint">
         {t(
-          "Load a rigged model, click \"Abrir editor\" and create animation tabs. Each tab can hold several prompts in sequence and is generated as one named animation inside the same editor job."
+          "Load a rigged model, click \"Open editor\" and create animation tabs. Each tab can hold several prompts in sequence and is generated as one named animation inside the same editor job."
         )}
       </p>
       <p className="hint">

@@ -270,7 +270,8 @@ fn artifact_target(
         None => PathBuf::from(".").join(name),
         Some(text) => {
             let path = PathBuf::from(text);
-            if text.ends_with('/') || path.is_dir() {
+            let trailing_separator = text.ends_with('/') || text.ends_with(std::path::MAIN_SEPARATOR);
+            if trailing_separator || path.is_dir() {
                 path.join(name)
             } else if primary {
                 path

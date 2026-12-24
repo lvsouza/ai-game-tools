@@ -258,7 +258,7 @@ export function useArtifactActions(
         if (isEditorJob && sourceJob && isToolReady("animation.ardy")) {
           actions.push({
             id: "openArdyEditor",
-            label: t("Abrir no editor"),
+            label: t("Open in editor"),
             icon: Footprints,
             run: () => void openArdyEditorJob(sourceJob.id),
           });

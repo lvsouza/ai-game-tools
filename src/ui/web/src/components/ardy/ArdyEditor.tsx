@@ -269,7 +269,7 @@ export function ArdyEditor() {
             onClick={leaveEditor}
             title={t("Leave the editor and return to the preview")}
           >
-            {t("Voltar ao preview")}
+            {t("Back to preview")}
           </button>
         </div>
       </header>

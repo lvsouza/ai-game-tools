@@ -282,7 +282,7 @@ function emptyHint(toolId: string | null): string {
     case "audio.effect":
       return "Describe the sound effect and click Generate — the result can become a music reference.";
     case "animation.ardy":
-      return "Upload a rigged model and click \"Abrir editor\" to create animation tabs with prompts, constraints and timeline editing.";
+      return "Upload a rigged model and click \"Open editor\" to create animation tabs with prompts, constraints and timeline editing.";
     default:
       return "Configure the tool on the left and click Generate.";
   }

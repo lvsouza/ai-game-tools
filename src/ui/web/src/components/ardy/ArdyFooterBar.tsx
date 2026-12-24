@@ -18,7 +18,7 @@ import { flushArdySession } from "../../ardy/session";
 
 /**
  * Footer action for ARDY:
- * - target missing / no clips: "Abrir editor"
+ * - target missing / no clips: "Open editor"
  * - with generated animations: final export (client-side GLB; heavy/failure
  *   cases append an export variation to the same editor job).
  */
@@ -196,7 +196,7 @@ export function ArdyFooterBar() {
             </>
           ) : (
             <>
-              <Sparkles size={17} /> {t("Abrir editor")}
+              <Sparkles size={17} /> {t("Open editor")}
             </>
           )}
         </button>

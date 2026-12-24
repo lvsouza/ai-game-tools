@@ -2,124 +2,316 @@
 
 [![Build](https://github.com/lvsouza/ai-game-tools/actions/workflows/build.yml/badge.svg)](https://github.com/lvsouza/ai-game-tools/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/lvsouza/ai-game-tools?include_prereleases&sort=semver)](https://github.com/lvsouza/ai-game-tools/releases)
+[![Container](https://img.shields.io/badge/ghcr.io-ai--game--tools-2496ED?logo=docker&logoColor=white)](https://github.com/lvsouza/ai-game-tools/pkgs/container/ai-game-tools)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Local media generation suite with seven AI tools, a single web interface and a
-container that does all the work.
+**A local-first AI asset pipeline for games.** AIGameTools brings image
+generation, image-to-3D, game-ready mesh processing, rigging, animation and
+audio into one workspace — with a browser UI, an automation-friendly CLI and a
+single container that does the heavy work.
 
-There are two artifacts:
+Instead of juggling disconnected notebooks, model downloads and export scripts,
+you move an asset through the whole pipeline from one place:
 
-- **AppImage (CLI shell)**: a small Rust binary (`aigametools`) plus `AppRun`.
-  It has no UI, no Python and no runtimes. It talks to the container API, sends
-  generation jobs and downloads the results.
-- **Container**: one Docker service with the web UI, the API, the dependency
-  installer and the tool runtimes. State lives in `/data/state` and generated
-  files in `/data/workspace`, both bind-mounted from `~/.aigametools`.
+**concept / reference → 2D image → 3D model → repair & cleanup → retopology &
+LODs → rig → animation → audio → export**.
 
-The AppImage is meant to be used by people and by AI agents in a terminal;
-the browser UI is always available while the container runs.
+Everything runs on your own machine. Models and runtimes are downloaded only
+when you choose a tool, results stay in your workspace, and the same queue is
+shared by the web UI, the `aigametools` CLI and AI agents.
+
+<p align="center">
+  <img src="docs/assets/screenshots/studio-3d.webp" alt="AIGameTools 3D studio with a generated character model" width="100%">
+</p>
+<p align="center"><sub><b>One studio, every stage</b> — generated model in the 3D workspace, ready to clean up, retopologize, rig or animate.</sub></p>
+
+## Screenshots
+
+| Image generation | Game-ready mesh pipeline |
+|:---:|:---:|
+| [![Image creation](docs/assets/screenshots/image-generation.webp)](docs/assets/screenshots/image-generation.webp) | [![Mesh retopology](docs/assets/screenshots/mesh-pipeline.webp)](docs/assets/screenshots/mesh-pipeline.webp) |
+| *Prompt-driven image creation with automatic asset naming and history.* | *Mesh repair, retopology, LODs and inspection reports in the 3D workspace.* |
+
+| Rigging | ARDY text-to-motion |
+|:---:|:---:|
+| [![Manual rigging](docs/assets/screenshots/rigging.webp)](docs/assets/screenshots/rigging.webp) | [![ARDY motion](docs/assets/screenshots/ardy-motion.webp)](docs/assets/screenshots/ardy-motion.webp) |
+| *Automatic rigging with SkinTokens and manual skeleton/weight editing in the browser.* | *Text-driven humanoid motion with the ARDY editor, previews and batch variations.* |
+
+<p align="center">
+  <img src="docs/assets/screenshots/settings-dependencies.webp" alt="Settings and on-demand dependencies" width="86%">
+</p>
+<p align="center"><sub><b>Only download what you use</b> — runtimes, weights and catalogs are installed on demand from Settings → Tools.</sub></p>
+
+## The game asset pipeline
+
+```mermaid
+flowchart LR
+    A[Prompt / reference image] --> B[Image create / edit]
+    B --> C[Image to 3D]
+    C --> D[Repair & cleanup]
+    D --> E[Retopology]
+    E --> F[Rigging]
+    F --> G[Animation retargeting]
+    F --> H[ARDY text-to-motion]
+    E --> I[LODs & mesh inspection]
+    A --> J[Voice, music & SFX]
+```
+
+| Stage | Tools | Runtime |
+|---|---|---|
+| Speech, music, sound effects | Piper TTS, ACE-Step 1.5, MOSS SoundEffect v2 | CPU / GPU |
+| Concept art, image editing, background removal | FLUX.2 Klein 4B | Vulkan / RDNA3 |
+| Image → 3D and texturing | TRELLIS.2 | GPU |
+| Mesh repair and simplification | CuMesh (TRELLIS runtime) | GPU |
+| Cleanup, retopology, LODs and inspection | Blender headless | CPU |
+| Automatic and manual rigging | SkinTokens + browser rig workspace | GPU / browser |
+| Animation retargeting and text-to-motion | Mesh2Motion catalog, Blender, ARDY (NVIDIA) | CPU / GPU |
+
+`rig manual` and `animation create` (the Animation tab) are client-side tools:
+they run in the browser using the Mesh2Motion presets and animation catalog.
+
+## Installation
+
+AIGameTools ships two parts:
+
+- **Container**: the web UI, API, dependency installer and tool engines in one
+  Docker image (`ghcr.io/lvsouza/ai-game-tools`). All generation and state live
+  inside the container.
+- **CLI (`aigametools`)**: a small native client that manages the container
+  (`setup`, `update`, `unsetup`) and sends jobs/downloads results. Linux also
+  ships it inside an AppImage shell.
+
+### Supported platforms
+
+| Host | Native CLI | Container | GPU acceleration |
+|---|---|---|---|
+| **Linux x86_64** | AppImage or standalone tarball | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
+| **macOS Intel / Apple Silicon** | Universal tarball | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
+| **Windows x64** | `.zip` with `aigametools.exe` | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
+
+> The container image is Linux x86_64. Native CLI builds exist for Linux,
+> macOS and Windows, so you can drive the same container from any host Docker
+> supports. GPU passthrough is a Linux-host feature.
+
+### Release artifacts
+
+Download from the [Releases](https://github.com/lvsouza/ai-game-tools/releases)
+page. Every release includes SHA-256 checksum files:
+
+| Artifact | Platform | Purpose |
+|---|---|---|
+| `AIGameTools-x86_64.AppImage` | Linux x86_64 | CLI shell + `AppRun` (recommended on Linux) |
+| `aigametools-<version>-x86_64-unknown-linux-musl.tar.gz` | Linux x86_64 | Standalone static CLI binary |
+| `aigametools-<version>-macos-universal.tar.gz` | macOS Intel + Apple Silicon | Universal CLI binary |
+| `aigametools-<version>-x86_64-pc-windows-msvc.zip` | Windows x64 | `aigametools.exe` + license |
+
+Releases are currently published on the **alpha** channel
+(`v1.0.0-alpha.N`), marked as pre-releases on GitHub. Verify downloads with
+`sha256sum -c <file>.sha256` (Linux), `shasum -a 256 -c <file>.sha256` (macOS)
+or `Get-FileHash` (Windows).
+
+### Requirements
+
+- **Docker** with the Compose plugin (Docker Engine on Linux; Docker Desktop on
+  macOS/Windows).
+- **~2 GB** for the base container image; runtimes/weights are downloaded on
+  demand and can exceed **80 GB** depending on the tools you install.
+- **Optional GPU**: AMD ROCm (supported focus) or NVIDIA CUDA 12.8+
+  (best-effort). CPU-only works for Piper, ACE-Step, Blender mesh/animation
+  tools and ARDY with `--device cpu` / low-VRAM flags.
+- An optional `HF_TOKEN` for gated Hugging Face repositories; it is requested
+  by the UI/CLI and never persisted.
+
+<details>
+<summary><b>Linux (AppImage — recommended)</b></summary>
+
+```bash
+# Download the AppImage and its checksum from the Releases page
+sha256sum -c AIGameTools-x86_64.AppImage.sha256
+chmod +x AIGameTools-x86_64.AppImage
+
+# Create ~/.aigametools, pull the matching container image,
+# start it, and link the CLI on PATH
+./AIGameTools-x86_64.AppImage setup
+
+# Open the web UI
+aigametools ui --open
+```
+
+For GPU containers on Linux, `setup` detects `/dev/kfd` + `/dev/dri` (AMD) or
+NVIDIA device files and writes the device configuration automatically. Use
+`--image IMAGE` to override the container image or `--port N` to change the
+local port.
+
+</details>
+
+<details>
+<summary><b>macOS (Intel and Apple Silicon)</b></summary>
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Download and extract the universal CLI:
+
+```bash
+tar -xzf aigametools-<version>-macos-universal.tar.gz
+xattr -d com.apple.quarantine aigametools 2>/dev/null || true
+./aigametools setup
+aigametools ui --open
+```
+
+The CLI runs natively on both architectures and manages the Linux container
+through Docker Desktop. Apple Silicon runs the amd64 container via emulation;
+GPU runtimes are not available inside Docker Desktop, so generation tools are
+CPU-only/slower. For GPU workflows, run the container on a Linux host.
+
+</details>
+
+<details>
+<summary><b>Windows (Docker Desktop / WSL2)</b></summary>
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+   with the WSL2 backend.
+2. Download the `.zip` from Releases and extract it, then run in PowerShell:
+
+```powershell
+Expand-Archive .\aigametools-<version>-x86_64-pc-windows-msvc.zip -DestinationPath $HOME\.local\bin\aigametools
+$env:Path += ";$HOME\.local\bin"
+& "$HOME\.local\bin\aigametools\aigametools.exe" setup
+aigametools ui --open
+```
+
+`setup` writes an `aigametools.cmd` shim to `%USERPROFILE%\.local\bin` and
+starts the container through Docker Desktop. Windows may show a SmartScreen
+prompt for unsigned binaries (`More info → Run anyway`). For better Linux
+parity and GPU access, use WSL2 with a Linux host-compatible GPU setup.
+
+</details>
+
+<details>
+<summary><b>Container only (any OS with Docker)</b></summary>
+
+You can run the web UI without the CLI on Linux, macOS or Windows:
+
+```bash
+docker run --rm --name aigametools \
+  -p 127.0.0.1:7860:7860 \
+  -v aigametools-data:/data \
+  ghcr.io/lvsouza/ai-game-tools:latest
+```
+
+Open <http://127.0.0.1:7860>. On Linux with an AMD GPU, add the device flags:
+
+```bash
+docker run --rm --name aigametools \
+  -p 127.0.0.1:7860:7860 \
+  --device=/dev/kfd --device=/dev/dri \
+  --group-add video --group-add render \
+  -v aigametools-data:/data \
+  ghcr.io/lvsouza/ai-game-tools:latest
+```
+
+</details>
+
+### What `setup` does
+
+`setup` is idempotent:
+
+1. creates `~/.aigametools/` with `docker-compose.yml`, `.env`, `state/` and
+   `workspace/`;
+2. selects the container image matching the CLI version
+   (`ghcr.io/lvsouza/ai-game-tools:<version>`) unless `--image` or
+   `AIGAMETOOLS_IMAGE` is provided, and pulls it;
+3. starts the container and waits for `/api/health`;
+4. links the AppImage/binary as `aigametools` on `PATH` (warns if the bin
+   directory is not on `PATH`).
+
+Useful commands:
+
+```bash
+aigametools update              # pull the image matching this CLI and recreate the container
+aigametools unsetup             # stop the container and remove the PATH link
+aigametools unsetup --purge     # also delete ~/.aigametools (state, weights, workspace)
+aigametools version             # CLI version + build commit
+aigametools info                # client and container versions, API, disk and GPU
+```
+
+## Quick start
+
+```bash
+# Open the browser UI (install tools on demand from Settings → Tools)
+aigametools ui --open
+
+# Or install just what you need from the CLI
+aigametools deps install pipertts
+
+# Generate speech
+aigametools audio speak --text "Hello from AIGameTools" --language en -o speech.wav
+```
+
+Inside the UI, after a result is ready, use the action bar to send it to the
+next stage — for example **Edit this image**, **Image to 3D**, **Clean mesh**,
+**Retopologize**, **Rig this mesh**, **Animate this model** or **Animate with
+ARDY**.
+
+### End-to-end CLI example
+
+```bash
+# 1. Concept image
+aigametools image create \
+  --prompt "Stylized fantasy warrior, full body, neutral T-pose, plain background" \
+  -o warrior.png
+
+# 2. Image → textured 3D model
+aigametools model3d create warrior.png -o warrior.glb
+
+# 3. Repair and simplify the mesh
+aigametools mesh cleanup warrior.glb \
+  --target-faces 50000 -o warrior_clean.glb
+
+# 4. Quad retopology
+aigametools mesh retopo warrior_clean.glb \
+  --target-faces 5000 -o warrior_retopo.glb
+
+# 5. Automatic rigging
+aigametools rig create warrior_retopo.glb -o warrior_rigged.glb
+
+# 6. Text-to-motion animation with ARDY
+aigametools animation ardy warrior_rigged.glb \
+  --animation "Walk=A warrior walks forward confidently@3" \
+  -o warrior_walk.glb
+
+# 7. Voice-over
+aigametools audio speak --text "The journey begins." --language en -o voice.wav
+```
+
+Every job is shared with the web UI and stored in the workspace. `-o file.ext`
+writes the primary artifact at that path; `-o DIR/` writes every artifact by
+name; `--no-download` keeps results in the container; `--json` prints
+machine-readable output; `--detach` returns immediately after queueing.
 
 ## Tools
 
 | Command | Tool | Task |
 |---|---|---|
-| `aigametools audio speak` | Piper TTS | speech (CPU) |
-| `aigametools audio music` | ACE-Step 1.5 | music (CPU) |
+| `aigametools audio speak` | Piper TTS | speech synthesis (CPU) |
+| `aigametools audio music` | ACE-Step 1.5 | music generation (CPU) |
 | `aigametools audio effect` | MOSS SoundEffect v2 | sound effects (GPU) |
-| `aigametools image create/edit` | FLUX.2 Klein 4B | images (Vulkan/RDNA3) |
-| `aigametools rig create` | SkinTokens | automatic mesh rigging (GPU) |
-| `aigametools model3d create` | TRELLIS.2 | image → 3D (GPU) |
-| `aigametools mesh cleanup/retopo/lod` | Blender headless | cleanup, quad retopology and LODs (CPU) |
-| `aigametools mesh postprocess` | CuMesh (TRELLIS runtime) | mesh repair, hole filling and simplification (GPU) |
-| `aigametools mesh inspect` | Blender headless | mesh quality and rig report |
-| `aigametools animation create` | Blender headless | animation retargeting (CPU) |
+| `aigametools image create/edit` | FLUX.2 Klein 4B | image creation, editing and background removal (Vulkan/RDNA3) |
+| `aigametools model3d create/shape/texture` | TRELLIS.2 | image → 3D, shape-only and texturing (GPU) |
+| `aigametools mesh cleanup` | Blender headless | cleanup, hole filling and validation (CPU) |
+| `aigametools mesh postprocess` | CuMesh | mesh repair, hole filling and simplification (GPU) |
+| `aigametools mesh retopo` | Blender QuadriFlow | quad retopology (CPU) |
+| `aigametools mesh lod` | Blender headless | LOD generation (CPU) |
+| `aigametools mesh inspect` | Blender headless | mesh quality and rig report (CPU) |
+| `aigametools mesh reattach` | Blender headless | reattach data after reprocessing (CPU) |
+| `aigametools rig create` | SkinTokens | automatic skeleton + skinning (GPU) |
+| `aigametools animation retarget` | Blender + Mesh2Motion | animation retargeting (CPU) |
 | `aigametools animation ardy` | ARDY (NVIDIA) | text-to-motion animation (GPU/CPU) |
 
-`rig manual` and `animation.create` (browser animation tab) are client-side
-tools: they run only in the web UI, using the Mesh2Motion presets/animations.
+Use `aigametools help <group>` and `aigametools <group> <action> --help` for
+every option — the CLI help is generated from `src/lib/tools.json`, 1:1 with
+the UI. Unknown engine flags can be forwarded with `--advanced "..."`.
 
-## Quick start
-
-```bash
-chmod +x AIGameTools-x86_64.AppImage
-./AIGameTools-x86_64.AppImage setup     # ~/.aigametools + container + PATH link
-aigametools deps install pipertts       # install what you need (or use the UI)
-aigametools audio speak --text "Hello" --language en -o speech.wav
-```
-
-`setup` is idempotent and does:
-
-1. creates `~/.aigametools/` with `docker-compose.yml`, `.env`, `state/` and
-   `workspace/`;
-2. selects the container image matching this CLI version
-   (`ghcr.io/lvsouza/ai-game-tools:<version>`) unless `--image` or
-   `AIGAMETOOLS_IMAGE` is given, and pulls it from GHCR if not present;
-3. starts the container and waits for `/api/health`;
-4. links the AppImage as `~/.local/bin/aigametools` (warns if the directory is
-   not on PATH).
-
-`aigametools update` pulls the image matching the current CLI version and
-recreates the container (`--image` overrides it). Update the AppImage to move
-the CLI to a newer release. `aigametools unsetup` stops the container and
-removes the link; `--purge` also deletes `~/.aigametools` (runtimes, weights and
-workspace).
-
-The web UI is served by the same container:
-`aigametools ui` prints its URL, `aigametools ui --open` opens the browser.
-`aigametools version` prints the CLI version and build commit;
-`aigametools info` shows both client and container versions and warns when they
-differ.
-
-## Versioning and releases
-
-AIGameTools follows [Semantic Versioning](https://semver.org/) and is currently
-in the **alpha** channel (`v1.0.0-alpha.N`).
-
-- Releases are automated by [Semantic Release](https://semantic-release.gitbook.io/)
-  on every push to `main` using
-  [Conventional Commits](https://www.conventionalcommits.org/).
-- Each release updates `VERSION`, `CHANGELOG.md`, the CLI/web manifests, creates
-  a GitHub pre-release with generated notes, attaches
-  `AIGameTools-x86_64.AppImage` and its SHA-256 checksum, and publishes the
-  container image to GHCR with tags for the exact version, `latest`, `alpha`
-  and the short commit SHA.
-- Release artifacts are built and smoke-tested before the tag/release is
-  published.
-- While in alpha, every release stays in the `1.0.0-alpha.N` line; to move to
-  `beta` or a stable `1.0.0`, change the prerelease channel and restore the
-  normal minor/major release rules in `.releaserc.json`; the next release will
-  follow the new channel.
-- See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions, PR rules and
-  the release process.
-
-## CLI
-
-```
-aigametools <group> <action> [options]
-
-groups: audio, image, model3d, mesh, rig, animation
-other:  jobs, deps, schema, info, devices, ui, setup, update, unsetup, help, version
-```
-
-- `aigametools help <group>` lists the actions; `aigametools <group> <action> --help`
-  lists every field with its flag (generated from `tools.json`, 1:1 with the UI).
-- Flags the API does not model are forwarded verbatim through `--advanced "..."`.
-- Input files are uploaded to the container before the job starts.
-
-### Output (`-o`)
-
-The artifact is always generated inside the container workspace and then
-downloaded by the CLI:
-
-- no `-o`: same as `-o ./` (each artifact by its published name in the cwd);
-- `-o DIR/` (or an existing directory): each artifact inside `DIR` by name;
-- `-o file.ext`: the primary artifact at that exact path, the others beside it.
-
-`--no-download` keeps the result only in the workspace, `--force` overwrites an
-existing file, `--json` prints a machine-readable result (logs go to stderr)
-and `--detach` returns right after creating the job.
-
-### Jobs and dependencies
+## Jobs and dependencies
 
 ```bash
 aigametools jobs list [--limit N] [--terminal]
@@ -135,8 +327,8 @@ aigametools deps remove TOOL [--parts runtime,models] [--purge]
 aigametools deps cancel|pause|resume TOOL
 ```
 
-`jobs delete` removes the job assets from the container workspace only; files
-already downloaded by the user are left untouched.
+`jobs delete` removes job assets from the container workspace only; files
+already downloaded to your host are not touched.
 
 ## How it works
 
@@ -156,174 +348,101 @@ Host                                      Container (aigametools)
 - Every generation becomes a job in a single serialized queue, shared by the
   CLI and the UI.
 - The server resolves the tool runtime (binary, models, GPU environment) and
-  runs the engine directly; there is no CLI layer inside the container.
-- Uploads, outputs, history and presets live in the workspace, so the CLI and
-  the UI see the same files.
-- The API is documented in [docs/cli-api.md](docs/cli-api.md).
+  runs the engine directly; no CLI layer inside the container.
+- Uploads, outputs, history and presets live in the workspace, so CLI and UI
+  see the same files.
+- State (queue, metadata, logs, caches, runtimes, weights) lives in
+  `~/.aigametools/state`; content lives in `~/.aigametools/workspace`.
+- The HTTP contract is documented in [docs/cli-api.md](docs/cli-api.md).
 
-## Layout
-
-```
-.
-├── .github/             # build/release + PR title workflows and PR template
-├── .releaserc.json      # Semantic Release configuration (alpha channel)
-├── CHANGELOG.md         # release history generated from Conventional Commits
-├── CONTRIBUTING.md      # commit conventions, tests and release process
-├── VERSION              # current application version (source of truth)
-├── appimage/            # AppRun, .desktop and icon of the CLI shell
-├── build/               # manifest, tests and build utilities
-├── build-appimage.sh    # builds the Rust CLI and the AppImage
-├── build-container.sh   # builds the container image
-├── scripts/             # version sync, release prepare/publish and smoke tests
-├── src/cli/             # Rust CLI (Cargo project)
-├── src/lib/             # shared contract: tools.json, arg parsing, runtime adapters
-├── src/installer/       # installer.py, dependencies.json and shell recipes
-├── src/ui/              # Python backend (server.py) + compiled dist
-├── src/ui/web/          # React/Vite SPA (compiles to src/ui/dist)
-└── src/tools/<tool>/    # engines, patches, schemas and docs
-```
-
-Weights, build stages, `node_modules`, Rust `target/` and artifacts are ignored
-by git. What is versioned is what's needed to rebuild everything from scratch.
-
-## Requirements
-
-- Linux x86_64 (the CLI is designed to be portable; Linux is what ships today).
-- **Docker** with the compose plugin for the container.
-- **No Python on the host**: the CLI is a static Rust binary.
-- **Node.js 20+ / npm** only to build the frontend (container image).
-- **Rust (cargo)** only to build the CLI/AppImage.
-- **AMD GPU (ROCm) or CPU** is the supported focus; NVIDIA (CUDA 12.8+) is
-  best-effort. FLUX uses Vulkan (AMD or NVIDIA driver); Piper, ACE-Step and
-  Blender run on CPU. ARDY runs on ROCm/CUDA/CPU with the NF4 text encoder
-  (~5 GB) on the GPU next to the denoiser, or on CPU with `--offload` /
-  `--device cpu`.
-- Space: the AppImage is ~1.5 MB; runtimes and weights live in
-  `~/.aigametools/state` (everything can exceed ~80 GB - install only what you
-  use).
-- Optional `HF_TOKEN` for gated repositories (requested by the UI/CLI and not
-  persisted).
-
-## Build from source
+## Development
 
 ```bash
-# container (needs the frontend)
+# Development container: Vite HMR on :7860, backend reload on :7861
+./build-container.sh --dev
+./build-container.sh --dev-logs
+./build-container.sh --dev-down
+
+# Frontend build (needed for the production container)
 (cd src/ui/web && npm ci && npm run build)
-./build-container.sh                 # aigametools:slim
 
-# CLI + AppImage (needs Rust)
-./build-appimage.sh                  # cargo build --release + appimagetool
-./build-appimage.sh --prepare        # validate dependencies and show the plan
-./build-appimage.sh --skip-cli       # repackage an existing binary
-./build-appimage.sh --cpu-limit 16   # limit mksquashfs to 16 cores
+# Container image
+./build-container.sh --tag aigametools:slim
 
-# validate the built artifacts
-bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage aigametools:slim "$(tr -d '[:space:]' < VERSION)"
+# CLI + AppImage (needs Rust + musl target)
+./build-appimage.sh
+./build-appimage.sh --prepare
+./build-appimage.sh --skip-cli
+./build-appimage.sh --cpu-limit 16
+
+# Validate built artifacts
+bash scripts/smoke-test.sh \
+  ./AIGameTools-x86_64.AppImage aigametools:slim \
+  "$(tr -d '[:space:]' < VERSION)"
 ```
 
-`build-appimage.sh` writes `AIGameTools-x86_64.AppImage` to the root and all
-intermediates to `.build-aigametools/` (ignored by git). Use
+`build-appimage.sh` writes `AIGameTools-x86_64.AppImage` to the repository root
+and intermediates to `.build-aigametools/` (ignored by git). Use
 `./build-appimage.sh --clean` to remove them.
 
-## Tests
+### Tests
 
 ```bash
-python3 src/ui/test_server.py        # server/API unit tests
-(cd src/cli && cargo test)           # CLI unit tests
+python3 src/ui/test_server.py          # server/API unit tests
+python3 src/ui/test_adapters.py        # tool adapter tests
+(cd src/cli && cargo test)             # CLI unit tests
 ./build/test_appimage.sh --shell-only  # setup + info/deps/jobs through the container
-./build/test_appimage.sh --deps-only   # install the CPU runtimes used by the tests
+./build/test_appimage.sh --deps-only   # install CPU runtimes used by the tests
 ./build/test_appimage.sh               # piper + mesh + optional GPU
-python3 build/compare_retopo.py         # retopo comparison: voxel baseline vs QuadriFlow vs AutoRemesher
-python3 build/validate_cow.py           # cow.glb end-to-end production validation (needs local runtimes)
+python3 build/compare_retopo.py        # retopology comparison (needs local runtimes)
+python3 build/validate_cow.py          # cow.glb end-to-end production validation
 ```
 
-`compare_retopo.py` generates a small corpus when the input folder is empty,
-runs every engine to the same face budget, renders shaded/wireframe previews and
-writes `report.json`/`report.md` under `.build-aigametools/retopo-compare/`.
-AutoRemesher is used when `AUTOREMESHER_BIN` (or `--autoremesher`) points to a
-binary; otherwise that engine is skipped.
+Interface standards and design rules live in
+[docs/ui-standards.md](docs/ui-standards.md).
 
-`build/test_appimage.sh` starts the container from a local image
-(`--image`, default `aigametools:test`), runs the real commands through the
-AppImage CLI and writes logs/outputs to `.build-aigametools/tests/`.
+## Versioning and releases
 
-## Container and GPU notes
+AIGameTools follows [Semantic Versioning](https://semver.org/) and is currently
+released on the **alpha** channel (`v1.0.0-alpha.N`).
 
-- One service only (`docker compose` in `~/.aigametools`), running as the host
-  UID/GID so files are never owned by root.
-- AMD: `/dev/kfd` and `/dev/dri` plus the host `video`/`render` GIDs (generated by
-  `setup`). CPU-only works without any device.
-- NVIDIA: requires `nvidia-container-toolkit`; `setup` writes the device
-  reservation when it detects an NVIDIA GPU.
-- The tools' HF/Triton caches grow inside `~/.aigametools/state`.
-- On 8 GB cards use the low-VRAM profile (`--profile low-vram`) and one job at a
-  time (the queue already serializes).
+- [Semantic Release](https://semantic-release.gitbook.io/) runs on every push
+  to `main` from [Conventional Commits](https://www.conventionalcommits.org/).
+- Each release updates `VERSION`, `CHANGELOG.md` and the CLI/web manifests,
+  creates a GitHub pre-release with generated notes, builds and smoke-tests the
+  AppImage/container **before** tagging, attaches the AppImage, checksum and
+  native Linux/macOS/Windows CLI archives, and publishes the container image to
+  GHCR with tags for the exact version, `latest`, `alpha` and the commit SHA.
+- While in alpha, releases stay in the `1.0.0-alpha.N` line; see
+  [CONTRIBUTING.md](CONTRIBUTING.md) for the release process and how to move to
+  `beta` or stable `1.0.0`.
+- Release history: [CHANGELOG.md](CHANGELOG.md).
 
-## UI development (dev container)
+## Contributing
 
-Interface standards: [docs/ui-standards.md](docs/ui-standards.md).
+Contributions are welcome — bug reports, tool recipes, UI/UX improvements,
+docs, screenshots and new pipeline integrations.
 
-```bash
-./build-container.sh --dev        # build + start
-./build-container.sh --dev-logs   # follow logs
-./build-container.sh --dev-down   # tear down
-```
+- Open an issue with the output of `aigametools version` and
+  `aigametools info` for bugs or setup problems.
+- Fork the repository, create a branch and open a pull request.
+- PR titles and commits follow Conventional Commits (`feat:`, `fix:`,
+  `docs:`, `refactor:`, `test:`, ...). The `semantic-pr` workflow validates PR
+  titles.
+- Run the relevant tests before opening a PR. New tools should include their
+  `tools.json` contract, adapter/recipes and tests.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for commit scopes, local checks, the
+  release flow and artifact details.
 
-- **Frontend**: Vite with HMR at <http://localhost:7860>
-- **Backend**: `server.py` at <http://localhost:7861>, reloading on changes
-  (`watchfiles`)
-- **Runtimes and weights**: downloaded by the UI in **Settings → Tools** (or
-  `deps install`), written to `/data/state`
-- **Workspace**: `./.dev-workspace/.aigametools/`
-- **GPU**: `/dev/kfd` + `/dev/dri` with the host GIDs; runtimes are compiled for
-  native gfx1102 - do not set `HSA_OVERRIDE_GFX_VERSION`
+## License and credits
 
-## Data and cleanup
+Copyright 2026 Lucas Souza. The code of this project is licensed under the
+**Apache License 2.0** (see [LICENSE](LICENSE)).
 
-- **Execution state** (queue, metadata, logs, caches, runtimes, weights):
-  `~/.aigametools/state` (in the container: `/data/state`).
-- **UI/CLI content** (uploads, results, presets): `~/.aigametools/workspace`
-  (in the container: `/data/workspace`), with `.aigametools/{uploads,outputs}`.
-- **Install files**: `~/.aigametools/docker-compose.yml` and `.env`.
-- **Build**: `.build-aigametools/`.
-
-To remove everything:
-
-```bash
-aigametools unsetup --purge
-./build-appimage.sh --clean
-```
-
-## Credits and licenses
-
-This project integrates and packages third-party software. Authors, repositories,
-pinned commits and licenses are listed in [NOTICE.md](NOTICE.md). The license
-files of vendored components are kept alongside the corresponding code.
-
-## License
-
-Copyright 2026 Lucas Souza.
-
-The code of this project is licensed under the **Apache License 2.0**
-(see [LICENSE](LICENSE)). Generated outputs (music, images, 3D models, rigs,
-audio) may be used commercially, subject to the license of the model that
-produced them; the commercial-use status of every component is listed in
-[NOTICE.md](NOTICE.md).
-
-Exceptions, which keep their own upstream licenses and are not covered by the
-Apache-2.0 grant:
-
-- `src/tools/skin-tokens/app/src/model/michelangelo/**` - GPL-3.0-or-later
-  (Michelangelo subtree from the upstream SkinTokens/UniRig lineage).
-- `src/tools/mesh-tools/runtime/scripts/**` - GPL-3.0-or-later (runs inside
-  Blender's `bpy`, which is GPL-3.0).
-- `src/tools/skin-tokens/app/**` - MIT (VAST-AI-Research).
-- `src/tools/moss-soundeffect/**` - Apache-2.0/MIT/BSD components, see its
-  `LICENSES/` and `THIRD_PARTY_NOTICES.md`.
-- `src/tools/local-llm/licenses/**` - Apache-2.0 notices of the shared text
-  model.
-- `src/ui/web/public/animation-catalog/**` - CC0-1.0 (Mesh2Motion), adapted
-  Mesh2Motion code in `src/ui/web/src/rig/**` is MIT.
-
-Third-party models and runtimes are not distributed in this repository; they are
-downloaded from their upstream projects by the installer.
+AIGameTools integrates and packages third-party software. Authors,
+repositories, pinned commits and licenses are listed in
+[NOTICE.md](NOTICE.md); licenses of vendored components are kept alongside their
+code. Third-party models and runtimes are not distributed in this repository —
+they are downloaded from their upstream projects by the installer. Generated
+outputs may be used commercially, subject to the license of the model that
+produced them.

@@ -28,6 +28,10 @@ jobs:
        !contains(github.event.head_commit.message, '[skip actions]'))
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    outputs:
+      published: ${{ steps.release_meta.outputs.published || steps.semantic.outputs.new_release_published }}
+      version: ${{ steps.release_meta.outputs.version || steps.semantic.outputs.new_release_version }}
+      tag: ${{ steps.release_meta.outputs.tag || steps.semantic.outputs.new_release_git_tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -103,6 +107,7 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Bootstrap first alpha release
+        id: release_meta
         if: >-
           steps.release_context.outputs.publish == 'true' &&
           steps.release_context.outputs.has_tag != 'true'
@@ -112,6 +117,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           bash scripts/release-prepare.sh "$VERSION"
           bash scripts/release-publish.sh "$VERSION"
           notes_file="$(mktemp)"
@@ -120,7 +128,8 @@ jobs:
 
           This release starts the automated alpha channel. Every subsequent
           push to \`main\` publishes a new \`v1.0.0-alpha.N\` release with the
-          AppImage, checksum, container image and generated release notes.
+          AppImage, native Linux/macOS/Windows CLI archives, checksums,
+          container image and generated release notes.
 
           Download the AppImage from the assets below and verify it with
           \`sha256sum -c AIGameTools-x86_64.AppImage.sha256\`.
@@ -157,3 +166,66 @@ jobs:
           docker logs --tail 200 aigametools 2>&1 || true
           df -h || true
           free -h || true
+
+  native:
+    needs: build
+    if: >-
+      always() &&
+      needs.build.result == 'success' &&
+      (needs.build.outputs.published == 'true' || github.event_name == 'pull_request')
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: macos-latest
+            target: universal-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.tag || github.sha }}
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Add Rust targets (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.target }}" = "universal-apple-darwin" ]; then
+            rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          else
+            rustup target add "${{ matrix.target }}"
+          fi
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/cli
+          key: ${{ matrix.target }}
+
+      - name: Build and package native CLI (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: bash scripts/package-native-cli.sh "${{ matrix.target }}"
+
+      - name: Build and package native CLI (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-native-cli.ps1 -Target "${{ matrix.target }}"
+
+      - name: Upload native CLI to release
+        if: needs.build.outputs.published == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release upload "${{ needs.build.outputs.tag }}" dist/* --clobber
