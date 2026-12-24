@@ -207,6 +207,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Generating": "Gerando",
   "Generating…": "Gerando…",
   "Gizmo snap (0.1 / 15° / 10%)": "Snap do gizmo (0.1 / 15° / 10%)",
+  "GitHub repository": "Repositório no GitHub",
   "GPU architecture": "Arquitetura GPU",
   "Grid": "Grade",
   "Hardware": "Hardware",
@@ -512,6 +513,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Write the text, choose the voice and click Generate to listen here with the waveform. The speech can become a music reference.":
     "Escreva o texto, escolha a voz e clique em Gerar para ouvir aqui com a forma de onda. A fala pode virar referência musical.",
   "Yes": "Sim",
+  "YouTube channel": "Canal no YouTube",
   "Choose a finished shape or upload a mesh and a reference to generate new textures. You can rig the result afterwards.":
     "Escolha um shape concluído ou envie uma malha e uma referência para gerar novas texturas. Depois é possível rigar o resultado.",
   "— don't use —": "— não usar —",
