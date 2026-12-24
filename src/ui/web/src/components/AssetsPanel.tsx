@@ -15,6 +15,7 @@ import {
 import { CircleStop, File, Star, Trash2, X } from "lucide-react";
 import { JobProgressBar } from "./JobProgressBar";
 import type { Artifact, JobSummary } from "../types";
+import { ardyStore } from "../ardy/ardyStore";
 
 const FILTERS: { value: AssetFilter; label: string }[] = [
   { value: "", label: "All" },
@@ -229,6 +230,17 @@ function AssetsGrid() {
             active={selectedJobId === entry.job.id}
             favorite={!!favorites[entry.job.id]}
             onSelect={() => {
+              const isArdyEditor =
+                entry.job.tool === "animation.ardy" &&
+                Boolean(entry.job.ardy_editor || (entry.job.variation_count || 0) > 0);
+              if (isArdyEditor) {
+                ardyStore.setViewResultForJobId(null);
+                selectJob(entry.job.id, {
+                  switchTool: true,
+                  assetKey: entry.artifact ? `${entry.job.id}:${entry.artifact.url}` : undefined,
+                });
+                return;
+              }
               selectJob(entry.job.id, {
                 switchTool: false,
                 assetKey: entry.artifact ? `${entry.job.id}:${entry.artifact.url}` : undefined,

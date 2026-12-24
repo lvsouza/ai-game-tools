@@ -55,6 +55,14 @@ pub fn generate(api: &Api, group: &str, rest: &[String], opts: &RunOptions) -> R
         }
     }
 
+    let append_job = match values.remove("append_job") {
+        Some(Value::String(value)) if !value.trim().is_empty() => Some(value),
+        Some(Value::Array(items)) => items
+            .into_iter()
+            .find_map(|item| item.as_str().map(str::to_string))
+            .filter(|value| !value.trim().is_empty()),
+        _ => None,
+    };
     let mut advanced = parsed.advanced.join(" ");
     if let Some(extra) = &opts.advanced {
         if !extra.trim().is_empty() {
@@ -71,9 +79,19 @@ pub fn generate(api: &Api, group: &str, rest: &[String], opts: &RunOptions) -> R
         "values": Value::Object(values),
         "advanced": advanced,
     });
-    let snapshot = api
-        .post_json("/api/jobs", &payload)
-        .context("creating the job")?;
+    let snapshot = if let Some(job_id) = &append_job {
+        api.post_json(
+            &format!("/api/jobs/{job_id}/variations"),
+            &json!({
+                "values": payload.get("values").cloned().unwrap_or(Value::Null),
+                "advanced": payload.get("advanced").cloned().unwrap_or(Value::Null),
+            }),
+        )
+        .context("appending the variation to the job")?
+    } else {
+        api.post_json("/api/jobs", &payload)
+            .context("creating the job")?
+    };
     let id = snapshot
         .get("id")
         .and_then(Value::as_str)

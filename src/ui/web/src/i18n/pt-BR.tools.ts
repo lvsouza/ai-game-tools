@@ -419,4 +419,6 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Loading target model…": "Carregando modelo alvo…",
   "Loading animation {index}/{count}…": "Carregando animação {index}/{count}…",
   "Na fila…": "Na fila…",
+  "View final GLB": "Ver GLB final",
+  "Export the model first to view the final GLB": "Exporte o modelo primeiro para ver o GLB final",
 };

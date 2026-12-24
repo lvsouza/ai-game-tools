@@ -379,6 +379,8 @@ export interface JobSummary {
   values?: Record<string, unknown>;
   workspace?: string | null;
   outputs_dir?: string | null;
+  variation_count?: number;
+  ardy_editor?: boolean;
 }
 
 export interface LogEntry {

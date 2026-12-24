@@ -98,10 +98,15 @@ fn print_field(field: &Field) {
         .arg
         .clone()
         .unwrap_or_else(|| format!("--{}", field.name.replace('_', "-")));
-    if kind.is_empty() {
-        println!("  {:<24} {}{}", flag, label, suffix);
+    let repeat = if field.repeat.unwrap_or(false) {
+        " [repeatable]"
     } else {
-        println!("  {:<24} {:<8} {}{}", flag, kind, label, suffix);
+        ""
+    };
+    if kind.is_empty() {
+        println!("  {:<24} {}{}{}", flag, label, repeat, suffix);
+    } else {
+        println!("  {:<24} {:<8} {}{}{}", flag, kind, label, repeat, suffix);
     }
 }
 

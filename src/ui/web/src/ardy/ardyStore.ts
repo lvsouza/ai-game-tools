@@ -7,6 +7,7 @@ import {
   type ArdyConstraint,
   type ArdyPrompt,
   type ArdySelection,
+  type ArdyEditorState,
   type ArdySnapshot,
   type GeneratedClipInfo,
 } from "./types";
@@ -62,6 +63,8 @@ function emptySnapshot(): ArdySnapshot {
     selection: null,
     editorJobId: null,
     jobProgress: null,
+    viewResultForJobId: null,
+    finalExportReady: false,
   };
 }
 
@@ -208,6 +211,8 @@ class ArdyStore {
       animations,
       activeAnimationId: activeId,
       editorJobId: typeof loaded?.editorJobId === "string" ? loaded.editorJobId : null,
+      viewResultForJobId: null,
+      finalExportReady: false,
     };
     this.emit(next, false);
   }
@@ -637,6 +642,66 @@ class ArdyStore {
   setJobProgress(progress: string | null): void {
     if (this.state.jobProgress === progress) return;
     this.emit({ ...this.state, jobProgress: progress }, false);
+  }
+
+  setViewResultForJobId(jobId: string | null): void {
+    if (this.state.viewResultForJobId === jobId) return;
+    this.emit({ ...this.state, viewResultForJobId: jobId }, false);
+  }
+
+  setFinalExportReady(ready: boolean): void {
+    if (this.state.finalExportReady === ready) return;
+    this.emit({ ...this.state, finalExportReady: ready }, false);
+  }
+
+  loadJobSession(
+    targetPath: string,
+    jobId: string,
+    editorState: ArdyEditorState,
+    fps?: number,
+    finalExportReady = false
+  ): void {
+    if (this.state.targetPath && this.state.targetPath !== targetPath) {
+      this.persistNow();
+    }
+    const animations: ArdyAnimation[] = (editorState.animations || []).map((animation) => ({
+      id: animation.id,
+      name: animation.name || "Animation",
+      prompts: (animation.prompts || []).map((prompt, index) => ({
+        id: prompt.id || uid("prompt"),
+        startFrame: Number(prompt.startFrame) || 0,
+        endFrame: Number(prompt.endFrame) || 150,
+        text: String(prompt.text || ""),
+        color: prompt.color || promptColor(index),
+      })),
+      constraints: Array.isArray(animation.constraints) ? animation.constraints : [],
+      clip: null,
+      playheadFrame: 0,
+      zoom: 1.15,
+      pan: 0,
+      playing: false,
+      status: "draft" as AnimationStatus,
+      dirty: false,
+      error: null,
+      pendingVariationSeq: null,
+    }));
+    const activeId =
+      editorState.activeAnimationId &&
+      animations.some((item) => item.id === editorState.activeAnimationId)
+        ? editorState.activeAnimationId
+        : animations[0]?.id || null;
+    const next: ArdySnapshot = {
+      ...emptySnapshot(),
+      targetPath,
+      editorOpen: true,
+      fps: Number(editorState.fps) || Number(fps) || this.state.fps || 30,
+      animations,
+      activeAnimationId: activeId,
+      editorJobId: jobId,
+      viewResultForJobId: null,
+      finalExportReady,
+    };
+    this.emit(next, true);
   }
 
   queueVariation(animationId: string, seq: number, jobId: string): void {

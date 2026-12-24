@@ -40,6 +40,8 @@ pub struct Field {
     pub required: Option<bool>,
     #[serde(default)]
     pub label: Option<String>,
+    #[serde(default)]
+    pub repeat: Option<bool>,
 }
 
 fn default_kind() -> String {
@@ -252,6 +254,24 @@ mod tests {
         let parsed = parse_str("image.create", &["--prompt=x", "--vae-tiling"]);
         assert_eq!(parsed.values.get("prompt").unwrap(), "x");
         assert_eq!(parsed.values.get("vae_tiling").unwrap(), true);
+    }
+
+    #[test]
+    fn repeatable_animation_flags_accumulate() {
+        let parsed = parse_str(
+            "animation.ardy",
+            &[
+                "hero.glb",
+                "--animation",
+                "Idle=A person stands.",
+                "--animation",
+                "Walk=A person walks.|A person turns.",
+            ],
+        );
+        let values = parsed.values.get("animation").unwrap().as_array().unwrap();
+        assert_eq!(values.len(), 2);
+        assert_eq!(values[0], "Idle=A person stands.");
+        assert_eq!(values[1], "Walk=A person walks.|A person turns.");
     }
 
     #[test]

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import register
 from .base import AdapterContext, ToolAdapter, ToolCommand, find_python
+from ardy_variation import build_cli_variation
 
 
 @register("ardy")
@@ -225,9 +226,39 @@ class ArdyAdapter(ToolAdapter):
                 return [self._retarget(ctx, None, timeline=timeline_path)]
             clips_dir = os.path.join(ctx.job_dir, "clips")
             manifest_path = os.path.join(clips_dir, "manifest.json")
+            if isinstance(manifest, dict) and manifest.get("final"):
+                argv = self._retarget_argv(ctx, ctx.output, batch=manifest_path)
+                assert argv is not None
+                return [
+                    self._generate_variation(ctx, str(variation)),
+                    ToolCommand(argv),
+                ]
             return [
                 self._generate_variation(ctx, str(variation)),
                 self._retarget_batch(ctx, manifest_path),
+            ]
+
+        cli_built = build_cli_variation(
+            ctx.values, ctx.job_dir, final=True, single_animation=False
+        )
+        if cli_built is not None:
+            cli_values, manifest = cli_built
+            variation = str(cli_values.get("variation") or "")
+            kind = str(manifest.get("kind") or "generate")
+            if kind == "export":
+                timeline = manifest.get("timeline") if isinstance(manifest, dict) else None
+                if not isinstance(timeline, dict):
+                    raise ValueError("ARDY export variation has no timeline")
+                timeline_path = os.path.join(ctx.job_dir, "cli-timeline.json")
+                Path(timeline_path).write_text(json.dumps(timeline), encoding="utf-8")
+                return [self._retarget(ctx, None, timeline=timeline_path)]
+            clips_dir = os.path.join(ctx.job_dir, "clips")
+            manifest_path = os.path.join(clips_dir, "manifest.json")
+            argv = self._retarget_argv(ctx, ctx.output, batch=manifest_path)
+            assert argv is not None
+            return [
+                self._generate_variation(ctx, variation),
+                ToolCommand(argv),
             ]
 
         batch = ctx.value("batch")

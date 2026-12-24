@@ -169,6 +169,17 @@ export const api = {
   getJob: (id: string, since = 0) =>
     request<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}?since=${since}`),
 
+  getArdyEditor: (id: string) =>
+    request<{
+      jobId: string;
+      targetPath: string;
+      fps: number;
+      editorState: import("../ardy/types").ArdyEditorState;
+      variations: import("../ardy/types").ArdyJobVariation[];
+      artifacts: import("../types").Artifact[];
+      status: string;
+    }>(`/api/jobs/${encodeURIComponent(id)}/ardy-editor`),
+
   createJob: (payload: { tool: string; values: Record<string, unknown>; advanced: string }) =>
     post<JobSnapshot>("/api/jobs", payload),
 

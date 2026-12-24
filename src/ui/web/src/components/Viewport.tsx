@@ -7,6 +7,7 @@ import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ArdyEditor } from "./ardy/ArdyEditor";
 import { useArdyStore } from "../ardy/useArdy";
+import { ardyStore } from "../ardy/ardyStore";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
@@ -48,7 +49,19 @@ export function Viewport() {
     return <AnimationWorkspace />;
   }
 
-  if (toolId === "animation.ardy" && !selectedJobId && ardy.editorOpen) {
+  const editorJob = Boolean(
+    job &&
+      job.tool === "animation.ardy" &&
+      (job.ardy_editor || (job.variation_count || 0) > 0)
+  );
+  if (
+    toolId === "animation.ardy" &&
+    ardy.editorOpen &&
+    (!selectedJobId ||
+      (editorJob &&
+        ardy.editorJobId === selectedJobId &&
+        ardy.viewResultForJobId !== selectedJobId))
+  ) {
     return <ArdyEditor />;
   }
 
@@ -58,7 +71,15 @@ export function Viewport() {
         <button
           type="button"
           className="viewport-back-studio"
-          onClick={() => selectJob(null)}
+          onClick={() => {
+            if (ardy.viewResultForJobId === job.id) {
+              ardyStore.setViewResultForJobId(null);
+            } else if (ardy.editorJobId === job.id) {
+              ardyStore.setViewResultForJobId(null);
+            } else {
+              selectJob(null);
+            }
+          }}
         >
           <ChevronLeft size={14} />
           {t("Back to editor")}

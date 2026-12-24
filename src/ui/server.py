@@ -42,6 +42,7 @@ if _LIB_DIR not in sys.path:
     sys.path.insert(0, _LIB_DIR)
 
 from adapters import AdapterContext, ToolCommand, native_adapter_for  # noqa: E402
+from ardy_variation import build_cli_variation  # noqa: E402
 from adapters.base import field_args  # noqa: E402
 from progress import ProgressUpdate, parse_line, parse_phase, strip_ansi  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
@@ -1333,6 +1334,8 @@ class JobManager:
                 "outputs_dir": job.get("outputs_dir"),
                 "artifacts": self._public_artifacts(job),
                 "variations": self._public_variations(job),
+                "variation_count": len(job.get("variations") or []),
+                "ardy_editor": isinstance(job.get("variations"), list),
                 "log": log,
                 "log_version": job.get("log_version", 0),
             }
@@ -1360,6 +1363,7 @@ class JobManager:
             "artifacts": self._public_artifacts(job),
             "variations": self._public_variations(job),
             "variation_count": len(job.get("variations") or []),
+            "ardy_editor": isinstance(job.get("variations"), list),
             "error": job.get("error"),
         }
 
@@ -1889,6 +1893,88 @@ class JobManager:
                     animation_id = requested[0]
         return kind, animation_id, requested
 
+    _RUNTIME_ASSET_TOOLS = {
+        "animation.ardy": ("ardy", "meshtools"),
+        "animation.retarget": ("meshtools",),
+        "mesh.cleanup": ("meshtools",),
+        "mesh.retopo": ("meshtools",),
+        "mesh.postprocess": ("meshtools",),
+        "mesh.lod": ("meshtools",),
+        "mesh.inspect": ("meshtools",),
+        "mesh.reattach": ("meshtools",),
+    }
+
+    def _sync_runtime_assets(self, tool_id: str) -> None:
+        if self.mock:
+            return
+        runtime_tools = self._RUNTIME_ASSET_TOOLS.get(tool_id)
+        if not runtime_tools:
+            return
+        deps = getattr(self, "dependencies", None)
+        assets_dir = (
+            getattr(deps, "assets_dir", None)
+            or os.environ.get("AIGAMETOOLS_INSTALL_ASSETS")
+            or os.path.join(self.lib_dir, "..", "installer", "installers")
+        )
+        if not assets_dir or not os.path.isdir(assets_dir):
+            return
+        for runtime_tool in runtime_tools:
+            if not self.runtime.installed(runtime_tool):
+                continue
+            payload = self.runtime.payload(runtime_tool)
+            if not payload or not os.path.isdir(payload):
+                continue
+            sources = [
+                (
+                    os.path.join(assets_dir, runtime_tool, "scripts"),
+                    os.path.join(payload, "scripts"),
+                    True,
+                ),
+                (
+                    os.path.join(assets_dir, runtime_tool, "schema.json"),
+                    os.path.join(payload, "schema.json"),
+                    False,
+                ),
+            ]
+            for source, destination, is_dir in sources:
+                if is_dir:
+                    if not os.path.isdir(source):
+                        continue
+                    os.makedirs(destination, exist_ok=True)
+                    try:
+                        names = sorted(os.listdir(source))
+                    except OSError:
+                        continue
+                    for name in names:
+                        if name == "__pycache__" or name.endswith((".pyc", ".pyo")):
+                            continue
+                        src_path = os.path.join(source, name)
+                        if not os.path.isfile(src_path):
+                            continue
+                        dst_path = os.path.join(destination, name)
+                        self._sync_file(src_path, dst_path)
+                else:
+                    if not os.path.isfile(source):
+                        continue
+                    self._sync_file(source, destination)
+
+    @staticmethod
+    def _sync_file(source: str, destination: str) -> None:
+        try:
+            with open(source, "rb") as handle:
+                data = handle.read()
+            if os.path.isfile(destination):
+                with open(destination, "rb") as handle:
+                    if handle.read() == data:
+                        return
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            tmp = f"{destination}.{uuid.uuid4().hex}.tmp"
+            with open(tmp, "wb") as handle:
+                handle.write(data)
+            os.replace(tmp, destination)
+        except OSError:
+            pass
+
     def _make_variation(
         self,
         tool_cfg: dict[str, Any],
@@ -1899,6 +1985,16 @@ class JobManager:
     ) -> dict[str, Any]:
         var_dir = os.path.join(job_dir, "variations", str(seq))
         os.makedirs(var_dir, exist_ok=True)
+        local_values = dict(values)
+        if not local_values.get("variation") and (
+            local_values.get("animation") or local_values.get("editor_manifest")
+        ):
+            built_cli = build_cli_variation(
+                local_values, var_dir, final=False, single_animation=True
+            )
+            if built_cli is not None:
+                local_values, _manifest = built_cli
+        values = local_values
         variation_path = values.get("variation")
         if isinstance(variation_path, str) and os.path.isfile(variation_path):
             try:
@@ -1980,6 +2076,7 @@ class JobManager:
             raise ValueError(tr("values must be an object"))
         advanced = str(payload.get("advanced") or "")
         self._validate_values(tool_cfg, values)
+        self._sync_runtime_assets(str(job.get("tool") or ""))
         with self.lock:
             job = self.jobs.get(job_id)
             if not job:
@@ -2069,6 +2166,90 @@ class JobManager:
             self.condition.notify_all()
         return self.snapshot(job_id) or {}
 
+    def ardy_editor_state(self, job_id: str) -> dict[str, Any]:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            if str(job.get("tool") or "") != "animation.ardy":
+                raise ValueError(tr("Job is not an ARDY editor job"))
+            variations = [item for item in (job.get("variations") or []) if isinstance(item, dict)]
+            if not variations:
+                raise ValueError(tr("Job is not an ARDY editor job"))
+            public_variations = self._public_variations(job)
+            public_artifacts = self._public_artifacts(job)
+            job_values = dict(job.get("values") or {})
+            job_status = job.get("status")
+            job_dir = str(job.get("job_dir") or "")
+        editor_state = None
+        fps = None
+        for variation in reversed(variations):
+            var_dir = str(variation.get("dir") or "")
+            manifest_path = os.path.join(var_dir, "variation.json")
+            if not os.path.isfile(manifest_path):
+                continue
+            try:
+                with open(manifest_path, encoding="utf-8") as handle:
+                    manifest = json.load(handle)
+            except Exception:
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            state = manifest.get("editorState")
+            if isinstance(state, dict):
+                editor_state = state
+                fps = state.get("fps") or manifest.get("fps")
+                break
+            # Fallback for manifests saved before editorState existed.
+            animations = manifest.get("animations")
+            if isinstance(animations, list) and animations:
+                converted = []
+                for index, item in enumerate(animations):
+                    if not isinstance(item, dict):
+                        continue
+                    prompts = []
+                    for prompt in item.get("prompts") or []:
+                        if not isinstance(prompt, dict):
+                            continue
+                        prompts.append(
+                            {
+                                "id": f"prompt-{index}-{len(prompts)}",
+                                "startFrame": int(round(float(prompt.get("startFrame", 0)))),
+                                "endFrame": int(round(float(prompt.get("endFrame", 0)))),
+                                "text": str(prompt.get("text") or ""),
+                                "color": "#2f9e44",
+                            }
+                        )
+                    converted.append(
+                        {
+                            "id": str(item.get("id") or f"anim-{index + 1}"),
+                            "name": str(item.get("name") or f"Animation {index + 1}"),
+                            "prompts": prompts,
+                            "constraints": item.get("constraints") or [],
+                        }
+                    )
+                if converted:
+                    editor_state = {
+                        "activeAnimationId": converted[0]["id"],
+                        "fps": manifest.get("fps"),
+                        "animations": converted,
+                    }
+                    fps = manifest.get("fps")
+                    break
+        if editor_state is None:
+            raise ValueError(tr("Job has no editor state"))
+        target = str(job_values.get("target") or "")
+        return {
+            "jobId": job_id,
+            "targetPath": target,
+            "fps": fps or 30,
+            "editorState": editor_state,
+            "variations": public_variations,
+            "artifacts": public_artifacts,
+            "status": job_status,
+            "values": job_values,
+        }
+
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
         tool_cfg = self.tools.get(tool_id)
@@ -2081,6 +2262,7 @@ class JobManager:
             raise ValueError(tr("values must be an object"))
         advanced = str(payload.get("advanced") or "")
         self._validate_values(tool_cfg, values)
+        self._sync_runtime_assets(tool_id)
 
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         job_dir = os.path.join(self.jobs_dir, job_id)
@@ -5295,6 +5477,11 @@ class UIHandler(BaseHTTPRequestHandler):
                         terminal=bool(query.get("terminal", ["0"])[0] not in ("0", "", "false")),
                     )
                     self._send_json(payload)
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/ardy-editor", path)
+                if match:
+                    job_id = urllib.parse.unquote(match.group(1))
+                    self._send_json(self.manager.ardy_editor_state(job_id))
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)", path)
                 if match:

@@ -219,6 +219,38 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("--timeline", commands[0].argv)
         self.assertTrue(commands[0].argv[commands[0].argv.index("--output") + 1].endswith("output.glb"))
 
+    def test_ardy_cli_animation_fields_generate_final_glb(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "animation": [
+                    "Idle=A person stands idle.",
+                    "Walk=A person walks.|A person turns.@2",
+                ],
+                "duration": 3,
+                "model": "soma",
+            },
+        )
+        self.assertEqual(len(commands), 2)
+        generate, retarget = commands
+        manifest_path = generate.argv[generate.argv.index("--variation") + 1]
+        self.assertTrue(manifest_path.endswith("cli-variation.json"))
+        with open(manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        self.assertEqual([item["name"] for item in manifest["animations"]], ["Idle", "Walk"])
+        self.assertEqual(len(manifest["animations"][1]["prompts"]), 2)
+        self.assertEqual(manifest["animations"][1]["prompts"][1]["endFrame"] - manifest["animations"][1]["prompts"][1]["startFrame"], 60)
+        self.assertIn("--batch", retarget.argv)
+        self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith("output.glb"))
+
     def test_pipertts_uses_voice_and_stdin(self) -> None:
         prefix = os.path.join(self.runtimes, "pipertts")
         touch_executable(os.path.join(prefix, "usr", "python", "bin", "python3"))

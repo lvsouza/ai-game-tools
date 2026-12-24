@@ -27,6 +27,8 @@ export function ArdyEditor() {
     getRandomSeed,
     setValue,
     refreshJobs,
+    selectJob,
+    formRestoring,
     toast,
     t,
   } = useWorkspace();
@@ -41,7 +43,7 @@ export function ArdyEditor() {
   const model = tool ? String(getValue(tool.id, "model") || "soma") : "soma";
 
   useEffect(() => {
-    if (!tool) return;
+    if (!tool || formRestoring) return;
     const nextFps = modelFps(model);
     ardyStore.setTarget(targetPath || null, nextFps);
     if (targetPath && ardyStore.getSnapshot().animations.length === 0) {
@@ -59,7 +61,7 @@ export function ArdyEditor() {
       ardyStore.setFps(nextFps);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetPath, tool?.id, model, snapshot.animations.length]);
+  }, [targetPath, tool?.id, model, snapshot.animations.length, formRestoring]);
 
   // Playback clock for the active animation tab.
   useEffect(() => {
@@ -310,6 +312,25 @@ export function ArdyEditor() {
             <span>
               {t("Editor job")}: {snapshot.editorJobId}
             </span>
+          )}
+          {snapshot.editorJobId && (
+            <button
+              type="button"
+              className="btn subtle small"
+              disabled={!snapshot.finalExportReady}
+              title={
+                snapshot.finalExportReady
+                  ? t("View final GLB")
+                  : t("Export the model first to view the final GLB")
+              }
+              onClick={() => {
+                if (!snapshot.editorJobId) return;
+                ardyStore.setViewResultForJobId(snapshot.editorJobId);
+                selectJob(snapshot.editorJobId, { preserveForm: true });
+              }}
+            >
+              {t("View final GLB")}
+            </button>
           )}
         </span>
       </footer>

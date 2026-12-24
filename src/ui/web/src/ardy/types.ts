@@ -86,6 +86,22 @@ export interface ArdySnapshot {
   selection: ArdySelection;
   editorJobId: string | null;
   jobProgress: string | null;
+  viewResultForJobId: string | null;
+  finalExportReady: boolean;
+}
+
+export interface ArdyEditorAnimationState {
+  id: string;
+  name: string;
+  prompts: ArdyPrompt[];
+  constraints: ArdyConstraint[];
+}
+
+export interface ArdyEditorState {
+  version?: number;
+  activeAnimationId?: string | null;
+  fps?: number;
+  animations: ArdyEditorAnimationState[];
 }
 
 export interface ArdyJobVariation {

@@ -3075,6 +3075,27 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                             "markers": [],
                         }
                     ],
+                    "editorState": {
+                        "version": 1,
+                        "activeAnimationId": "anim-1",
+                        "fps": 30,
+                        "animations": [
+                            {
+                                "id": "anim-1",
+                                "name": "Walk",
+                                "prompts": [
+                                    {
+                                        "id": "prompt-1",
+                                        "startFrame": 0,
+                                        "endFrame": 60,
+                                        "text": "A person walks.",
+                                        "color": "#2f9e44",
+                                    }
+                                ],
+                                "constraints": [],
+                            }
+                        ],
+                    },
                 }
             ).encode(),
         )
@@ -3102,6 +3123,11 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(snapshot["variations"][0]["animation_id"], "anim-1")
         self.assertTrue(all(a.get("internal") for a in snapshot["artifacts"]), snapshot["artifacts"])
         self.assertTrue(any(a.get("variation") == 0 for a in snapshot["artifacts"]))
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        self.assertEqual(editor["targetPath"], target)
+        self.assertEqual(editor["editorState"]["animations"][0]["name"], "Walk")
+        self.assertEqual(snapshot["ardy_editor"], True)
 
         manifest_two = upload(
             "variation-two.json",
@@ -3190,6 +3216,97 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(primary["type"], "model")
         self.assertFalse(primary.get("internal"))
         self.assertTrue(primary["name"].endswith(".glb"))
+
+    def test_ardy_runtime_asset_sync_updates_stale_scripts(self) -> None:
+        runtime_root = os.path.join(self.manager.runtime.runtimes_dir, "ardy", "usr", "share", "ardy")
+        scripts = os.path.join(runtime_root, "scripts")
+        os.makedirs(scripts, exist_ok=True)
+        target = os.path.join(scripts, "ardy_generate.py")
+        with open(target, "w", encoding="utf-8") as handle:
+            handle.write("old script")
+        assets_root = tempfile.mkdtemp(prefix="ardy-assets-", dir=BASE_TMP)
+        asset_scripts = os.path.join(assets_root, "ardy", "scripts")
+        os.makedirs(asset_scripts, exist_ok=True)
+        with open(os.path.join(asset_scripts, "ardy_generate.py"), "w", encoding="utf-8") as handle:
+            handle.write("new script with --variation")
+        old_assets = getattr(self.manager.dependencies, "assets_dir", "")
+        try:
+            self.manager.mock = False
+            self.manager.dependencies.assets_dir = assets_root
+            self.manager._sync_runtime_assets("animation.ardy")
+            with open(target, encoding="utf-8") as handle:
+                self.assertIn("--variation", handle.read())
+        finally:
+            self.manager.mock = True
+            self.manager.dependencies.assets_dir = old_assets
+            shutil.rmtree(assets_root, ignore_errors=True)
+            shutil.rmtree(os.path.join(self.manager.runtime.runtimes_dir, "ardy"), ignore_errors=True)
+
+    def test_ardy_append_job_accepts_cli_animation_fields(self) -> None:
+        def upload(name: str, data: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=data, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(body["path"])
+
+        target = upload("hero-cli.glb", b"gltf")
+        manifest = upload(
+            "variation-cli.json",
+            json.dumps(
+                {
+                    "version": 2,
+                    "kind": "generate",
+                    "animationId": "anim-1",
+                    "requested": ["anim-1"],
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": "anim-1",
+                            "name": "Idle",
+                            "fps": 30,
+                            "frames": 30,
+                            "prompts": [{"startFrame": 0, "endFrame": 30, "text": "Idle."}],
+                            "markers": [],
+                        }
+                    ],
+                }
+            ).encode(),
+        )
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {"target": target, "variation": manifest, "mock_sleep": 0.02},
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        self.wait_status(job_id, {"done", "error", "canceled"})
+        status, appended = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "animation": ["Walk=A person walks.|A person turns right."],
+                    "duration": 2,
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, appended)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(snapshot["status"], "done", snapshot)
+        self.assertEqual(snapshot["variations"][1]["status"], "done")
+        self.assertEqual(snapshot["variations"][1]["animation_id"], "anim-1")
+        self.assertTrue(any(a.get("variation") == 1 for a in snapshot["artifacts"]))
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
 
     def test_ardy_draft_artifacts_are_internal_without_primary(self) -> None:
         job_dir = os.path.join(self.workspace_dir, "draft-job")

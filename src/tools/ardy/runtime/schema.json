@@ -22,6 +22,9 @@
         "prompt": "text describing the motion; optional when --timeline is used",
         "constraints": "optional ARDY constraint list (JSON)",
         "timeline": "optional timeline JSON from the web editor (named clips or legacy merge)",
+        "animation": "repeatable animation tab spec NAME=prompt1[@sec]|prompt2[@sec]",
+        "editor_manifest": "editor manifest JSON (tabs/prompts/constraints) for CLI generation",
+        "append_job": "existing ARDY editor job id to append the variation to",
         "variation": "editor variation manifest (multi-prompt animation generation or backend export fallback)"
       },
       "options": {
@@ -42,7 +45,10 @@
         "loop": {"type": "boolean", "default": false, "description": "trim to one gait cycle and keep the root in place (seamless loop)"},
         "history-frames": {"type": "integer", "description": "history context per autoregressive step"},
         "no-postprocess": {"type": "boolean", "default": false, "description": "skip foot-skating correction"},
-        "variation": {"type": "file", "description": "editor variation manifest (animations with multiple prompts or an export timeline)"}
+        "variation": {"type": "file", "description": "editor variation manifest (animations with multiple prompts or an export timeline)"},
+        "animation": {"type": "string", "repeatable": true, "description": "animation tab NAME=prompt1[@sec]|prompt2[@sec]"},
+        "editor-manifest": {"type": "file", "description": "editor manifest JSON with animation tabs"},
+        "append-job": {"type": "string", "description": "append the variation to an existing ARDY editor job"}
       }
     }
   },

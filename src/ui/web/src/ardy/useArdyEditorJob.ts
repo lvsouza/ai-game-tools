@@ -39,9 +39,12 @@ function reportMessage(job: JobSnapshot): string {
 export function useArdyEditorJob(jobId: string | null): void {
   const { refreshJobs, toast, t, selectJob } = useWorkspace();
   const processedRef = useRef<Set<string>>(new Set());
+  const activeSeenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!jobId) return;
+    processedRef.current.clear();
+    activeSeenRef.current.clear();
     let stopped = false;
     let timer: number | undefined;
 
@@ -62,27 +65,42 @@ export function useArdyEditorJob(jobId: string | null): void {
           const key = `${jobId}:${variation.seq}`;
           const animationId = variation.animation_id;
           if (!animationId) {
+            if (variation.status === "queued" || variation.status === "running") {
+              activeSeenRef.current.add(key);
+            }
             if (variation.kind === "export" && !processedRef.current.has(key)) {
+              const live =
+                activeSeenRef.current.has(key) ||
+                Boolean(ardyStore.getSnapshot().jobProgress);
               if (variation.status === "done") {
                 processedRef.current.add(key);
-                ardyStore.setJobProgress(null);
-                void refreshJobs();
-                toast(t("Export ready."), "ok");
-                selectJob(jobId, { preserveForm: true });
+                const exportReady = job.artifacts.some(
+                  (item) => item.type === "model" && !item.internal
+                );
+                ardyStore.setFinalExportReady(exportReady);
+                if (live) {
+                  ardyStore.setJobProgress(null);
+                  ardyStore.setViewResultForJobId(jobId);
+                  void refreshJobs();
+                  toast(t("Export ready."), "ok");
+                  selectJob(jobId, { preserveForm: true });
+                }
               } else if (
                 variation.status === "error" ||
                 variation.status === "canceled" ||
                 variation.status === "interrupted"
               ) {
                 processedRef.current.add(key);
-                ardyStore.setJobProgress(null);
-                void refreshJobs();
-                toast(
-                  variation.error ||
-                    reportMessage(job) ||
-                    t("Export variation failed."),
-                  "error"
-                );
+                if (live) {
+                  ardyStore.setJobProgress(null);
+                  void refreshJobs();
+                  toast(
+                    variation.error ||
+                      reportMessage(job) ||
+                      t("Export variation failed."),
+                    "error"
+                  );
+                }
               }
             }
             continue;
@@ -91,6 +109,7 @@ export function useArdyEditorJob(jobId: string | null): void {
           const animation = snapshot.animations.find((item) => item.id === animationId);
           if (!animation) continue;
           if (variation.status === "queued" || variation.status === "running") {
+            activeSeenRef.current.add(key);
             const nextStatus: AnimationStatus =
               variation.status === "running" ? "generating" : "queued";
             if (
@@ -102,18 +121,18 @@ export function useArdyEditorJob(jobId: string | null): void {
             continue;
           }
           if (variation.status === "done") {
-            if (processedRef.current.has(key)) continue;
             if (animation.clip && animation.clip.variationId >= variation.seq) {
               processedRef.current.add(key);
               if (animation.pendingVariationSeq === variation.seq) {
-                ardyStore.applyVariationStatus(
-                  animationId,
-                  variation.seq,
-                  animation.clip ? "ready" : "queued"
-                );
+                ardyStore.applyVariationStatus(animationId, variation.seq, "ready");
               }
               continue;
             }
+            if (processedRef.current.has(key)) continue;
+            const live =
+              animation.pendingVariationSeq === variation.seq ||
+              animation.status === "queued" ||
+              animation.status === "generating";
             const reportArtifact = job.artifacts.find(
               (item) =>
                 item.variation === variation.seq &&
@@ -196,15 +215,17 @@ export function useArdyEditorJob(jobId: string | null): void {
               sourceDurationFrames,
               fps,
             });
-            void refreshJobs();
-            toast(
-              t("Animation \"{name}\" generated.", {
-                name:
-                  ardyStore.getSnapshot().animations.find((item) => item.id === animationId)
-                    ?.name || animation.name,
-              }),
-              "ok"
-            );
+            if (live) {
+              void refreshJobs();
+              toast(
+                t("Animation \"{name}\" generated.", {
+                  name:
+                    ardyStore.getSnapshot().animations.find((item) => item.id === animationId)
+                      ?.name || animation.name,
+                }),
+                "ok"
+              );
+            }
             continue;
           }
           if (
@@ -214,6 +235,10 @@ export function useArdyEditorJob(jobId: string | null): void {
           ) {
             if (processedRef.current.has(key)) continue;
             processedRef.current.add(key);
+            const live =
+              animation.pendingVariationSeq === variation.seq ||
+              animation.status === "queued" ||
+              animation.status === "generating";
             ardyStore.applyVariationStatus(
               animationId,
               variation.seq,
@@ -222,11 +247,13 @@ export function useArdyEditorJob(jobId: string | null): void {
                 reportMessage(job) ||
                 t("Animation generation failed.")
             );
-            void refreshJobs();
-            toast(
-              variation.error || reportMessage(job) || t("Animation generation failed."),
-              "error"
-            );
+            if (live) {
+              void refreshJobs();
+              toast(
+                variation.error || reportMessage(job) || t("Animation generation failed."),
+                "error"
+              );
+            }
           }
         }
 

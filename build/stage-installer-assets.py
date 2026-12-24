@@ -32,8 +32,16 @@ def copy_asset(source: Path, dest: Path) -> None:
 def main(argv: list[str]) -> int:
     dest_root = Path(argv[1]).resolve() if len(argv) > 1 else ROOT / ".build-aigametools" / "installers"
     if dest_root.exists():
-        shutil.rmtree(dest_root)
-    dest_root.mkdir(parents=True)
+        # Clear the contents in place: deleting the directory itself would
+        # invalidate Docker bind mounts pointing to it while the dev container
+        # is running.
+        for child in dest_root.iterdir():
+            if child.is_dir() and not child.is_symlink():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    else:
+        dest_root.mkdir(parents=True)
     data = json.loads(MANIFEST.read_text(encoding="utf-8"))
     missing: list[str] = []
     for tool, cfg in data.get("tools", {}).items():

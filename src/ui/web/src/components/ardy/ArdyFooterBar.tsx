@@ -33,6 +33,9 @@ export function ArdyFooterBar() {
     refreshJobs,
     toast,
     t,
+    jobs,
+    selectedJobId,
+    formRestoring,
   } = useWorkspace();
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export function ArdyFooterBar() {
   useArdyEditorJob(snapshot.editorJobId);
 
   useEffect(() => {
-    if (!tool) return;
+    if (!tool || formRestoring) return;
     ardyStore.setTarget(targetPath || null, fps);
     if (
       targetPath &&
@@ -56,7 +59,53 @@ export function ArdyFooterBar() {
       ardyStore.setFps(fps);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetPath, fps, tool?.id, snapshot.animations.length]);
+  }, [targetPath, fps, tool?.id, snapshot.animations.length, formRestoring]);
+
+  // Selecting an ARDY editor job in Assets/History restores that job's tabs.
+  useEffect(() => {
+    if (!tool || formRestoring || !selectedJobId) return;
+    const selectedJob = jobs.find((item) => item.id === selectedJobId);
+    if (
+      !selectedJob ||
+      selectedJob.tool !== "animation.ardy" ||
+      !(selectedJob.ardy_editor || (selectedJob.variation_count || 0) > 0)
+    ) {
+      return;
+    }
+    const current = ardyStore.getSnapshot();
+    if (
+      current.editorJobId === selectedJobId &&
+      current.editorOpen &&
+      current.targetPath
+    ) {
+      return;
+    }
+    let cancelled = false;
+    api
+      .getArdyEditor(selectedJobId)
+      .then((data) => {
+        if (cancelled) return;
+        const exportReady = (data.artifacts || []).some(
+          (item) => item.type === "model" && !item.internal
+        );
+        ardyStore.loadJobSession(
+          data.targetPath || targetPath || "",
+          selectedJobId,
+          data.editorState,
+          data.fps,
+          exportReady
+        );
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          toast(error instanceof Error ? error.message : String(error), "error");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedJobId, jobs, tool?.id, formRestoring]);
 
   if (!tool) return null;
 
@@ -149,6 +198,8 @@ export function ArdyFooterBar() {
               animations: animations.map((item) => item.name),
             }
           );
+          ardyStore.setFinalExportReady(true);
+          ardyStore.setViewResultForJobId(job.id);
           await refreshJobs();
           selectJob(job.id, { preserveForm: true });
           toast(t("Final GLB exported."), "ok");

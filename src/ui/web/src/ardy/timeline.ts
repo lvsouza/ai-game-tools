@@ -180,6 +180,17 @@ export interface VariationManifest {
     prompts: { startFrame: number; endFrame: number; text: string }[];
     markers: Record<string, unknown>[];
   }[];
+  editorState: {
+    version: number;
+    activeAnimationId: string | null;
+    fps: number;
+    animations: {
+      id: string;
+      name: string;
+      prompts: ArdyPrompt[];
+      constraints: ArdyConstraint[];
+    }[];
+  };
 }
 
 export function buildVariationManifest(
@@ -205,6 +216,17 @@ export function buildVariationManifest(
       })),
       markers: animationMarkers(animation, fps),
     })),
+    editorState: {
+      version: 1,
+      activeAnimationId: snapshot.activeAnimationId,
+      fps,
+      animations: snapshot.animations.map((animation) => ({
+        id: animation.id,
+        name: animation.name,
+        prompts: animation.prompts.map((prompt) => ({ ...prompt })),
+        constraints: animation.constraints.map((item) => ({ ...item })),
+      })),
+    },
   };
 }
 

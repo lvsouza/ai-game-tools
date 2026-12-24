@@ -4335,6 +4335,35 @@
      "tooltip": "Timeline exported from the web editor: merges the referenced clips."
     },
     {
+     "name": "animation",
+     "label": "Animation tabs (NAME=prompt|prompt@seconds, repeatable)",
+     "type": "text",
+     "arg": "--animation",
+     "repeat": true,
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Use --animation varias vezes para gerar abas de animação nomeadas, cada uma com um ou mais prompts em sequência (ex.: Walk=A person walks.|A person turns right.@2)."
+    },
+    {
+     "name": "editor_manifest",
+     "label": "Editor manifest JSON",
+     "type": "file",
+     "arg": "--editor-manifest",
+     "accept": ".json",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Manifesto do editor ARDY (abas, prompts e constraints) para gerar todas as animações de uma vez."
+    },
+    {
+     "name": "append_job",
+     "label": "Append variation to existing editor job ID",
+     "type": "text",
+     "arg": "--append-job",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Adiciona a geração como variação em um job de editor ARDY existente."
+    },
+    {
      "name": "variation",
      "label": "Editor variation manifest",
      "type": "file",
