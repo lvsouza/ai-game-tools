@@ -8,6 +8,7 @@ import type {
   SystemMetrics,
   ToolsConfig,
   UiState,
+  UpdateInfo,
   UploadResult,
 } from "../types";
 
@@ -86,6 +87,8 @@ export const api = {
   getHealth: () => request<HealthInfo>("/api/health"),
 
   getSystemMetrics: () => request<SystemMetrics>("/api/system"),
+
+  getUpdate: () => request<UpdateInfo>("/api/update"),
 
   listDependencies: (since?: number) =>
     request<DependenciesStatus>(

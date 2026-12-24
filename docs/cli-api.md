@@ -44,6 +44,35 @@ device (`gpu`, `vendor`, `arch`, `kfd`, `dri`, `nvidia`) and a dependency
 summary. The CLI compares its own version with the container `version` and
 warns when they differ.
 
+### `GET /api/update`
+
+Checks GitHub for a release newer than the running application version. The
+server queries the GitHub Releases API at most once every 24 hours (including
+pre-releases, since the alpha channel uses them), caches the result in
+`<data_dir>/cache/update-check.json`, and silently falls back to the last
+cached value when offline.
+
+```json
+{
+  "current": "1.0.0-alpha.0",
+  "latest": "1.0.0-alpha.1",
+  "latest_tag": "v1.0.0-alpha.1",
+  "update_available": true,
+  "release_name": "AIGameTools v1.0.0-alpha.1",
+  "release_url": "https://github.com/lvsouza/ai-game-tools/releases/tag/v1.0.0-alpha.1",
+  "releases_url": "https://github.com/lvsouza/ai-game-tools/releases",
+  "repo_url": "https://github.com/lvsouza/ai-game-tools",
+  "published_at": "2026-12-24T12:00:00Z",
+  "prerelease": true,
+  "checked_at": 1790000000,
+  "source": "github"
+}
+```
+
+`source` is `github`, `cache`, `unavailable` or `disabled`
+(`AIGAMETOOLS_DISABLE_UPDATE_CHECK=1`). `AIGAMETOOLS_UPDATE_REPO` overrides the
+GitHub repository (`owner/name`) checked by the server.
+
 ### `GET /api/tools`
 
 The whole `tools.json` contract (`version`, `categories`, `types`, `tools`).

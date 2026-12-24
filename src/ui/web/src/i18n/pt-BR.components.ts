@@ -554,4 +554,21 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Saved.": "Salvo.",
   "Failed to save prompts: {error}": "Falha ao salvar os prompts: {error}",
   "Loading prompts…": "Carregando prompts…",
+  "New version": "Nova versão",
+  "New version available: {version}": "Nova versão disponível: {version}",
+  "Update available": "Atualização disponível",
+  "A newer version of AIGameTools is available.":
+    "Há uma versão mais recente do AIGameTools disponível.",
+  "Current version": "Versão atual",
+  "Released {date}": "Publicada em {date}",
+  "View release on GitHub": "Ver release no GitHub",
+  "All releases on GitHub": "Todas as releases no GitHub",
+  "AppImage / CLI (recommended)": "AppImage / CLI (recomendado)",
+  "Download the new AppImage and checksum from the release page, verify it, then run setup again:":
+    "Baixe o novo AppImage e o checksum na página da release, valide o checksum e rode o setup novamente:",
+  "This updates the CLI and pulls the container image matching the new version. Your data, workspace and installed tools are preserved.":
+    "Isso atualiza o CLI e baixa a imagem do container correspondente à nova versão. Seus dados, workspace e ferramentas instaladas são preservados.",
+  "Container only": "Somente container",
+  "If you run the container without the CLI, pull the new image and recreate the container with the same volume:":
+    "Se você roda o container sem o CLI, baixe a nova imagem e recrie o container com o mesmo volume:",
 };

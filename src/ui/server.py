@@ -29,6 +29,7 @@ import threading
 import time
 import traceback
 import urllib.parse
+import urllib.request
 import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -82,6 +83,221 @@ def app_version() -> str:
 
 APP_VERSION = app_version()
 APP_COMMIT = os.environ.get("AIGAMETOOLS_COMMIT", "").strip() or "unknown"
+
+GITHUB_REPOSITORY = (
+    os.environ.get("AIGAMETOOLS_UPDATE_REPO", "").strip()
+    or "lvsouza/ai-game-tools"
+)
+UPDATE_CHECK_TTL = 24 * 60 * 60
+UPDATE_FETCH_TIMEOUT = 5
+UPDATE_FAILURE_TTL = 15 * 60
+SEMVER_RE = re.compile(
+    r"^[vV]?(\d+)\.(\d+)\.(\d+)"
+    r"(?:-([0-9A-Za-z.-]+))?"
+    r"(?:\+[0-9A-Za-z.-]+)?$"
+)
+
+
+def parse_semver(value: str) -> tuple[tuple[int, int, int], tuple[tuple[int, Any], ...]] | None:
+    match = SEMVER_RE.match(str(value or "").strip())
+    if not match:
+        return None
+    core = (int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    raw_pre = match.group(4)
+    if not raw_pre:
+        return core, ()
+    pre: list[tuple[int, Any]] = []
+    for identifier in raw_pre.split("."):
+        if identifier.isdigit():
+            pre.append((0, int(identifier)))
+        else:
+            pre.append((1, identifier))
+    return core, tuple(pre)
+
+
+def compare_semver(left: str, right: str) -> int | None:
+    """Compare two SemVer strings; returns -1/0/1 or None when invalid."""
+    parsed_left = parse_semver(left)
+    parsed_right = parse_semver(right)
+    if parsed_left is None or parsed_right is None:
+        return None
+    (core_left, pre_left), (core_right, pre_right) = parsed_left, parsed_right
+    if core_left != core_right:
+        return 1 if core_left > core_right else -1
+    if not pre_left and not pre_right:
+        return 0
+    if not pre_left:
+        return 1
+    if not pre_right:
+        return -1
+    for item_left, item_right in zip(pre_left, pre_right):
+        if item_left != item_right:
+            return 1 if item_left > item_right else -1
+    if len(pre_left) != len(pre_right):
+        return 1 if len(pre_left) > len(pre_right) else -1
+    return 0
+
+
+class UpdateChecker:
+    """Checks the latest GitHub release at most once per day."""
+
+    def __init__(
+        self,
+        cache_dir: str,
+        current_version: str,
+        repo: str | None = None,
+        ttl: int = UPDATE_CHECK_TTL,
+        timeout: float = UPDATE_FETCH_TIMEOUT,
+    ) -> None:
+        self.cache_dir = cache_dir
+        self.cache_path = os.path.join(cache_dir, "update-check.json")
+        self.current_version = current_version
+        self.repo = (repo or GITHUB_REPOSITORY).strip("/")
+        self.ttl = ttl
+        self.timeout = timeout
+        disabled = os.environ.get("AIGAMETOOLS_DISABLE_UPDATE_CHECK", "").strip().lower()
+        self.disabled = disabled in ("1", "true", "yes", "on")
+        self._lock = threading.Lock()
+        self._last_error_at = 0.0
+
+    @property
+    def repo_url(self) -> str:
+        return f"https://github.com/{self.repo}"
+
+    @property
+    def releases_url(self) -> str:
+        return f"https://github.com/{self.repo}/releases"
+
+    def _read_cache(self) -> tuple[float | None, dict[str, Any] | None]:
+        try:
+            with open(self.cache_path, encoding="utf-8") as handle:
+                data = json.load(handle)
+        except (OSError, ValueError):
+            return None, None
+        if not isinstance(data, dict) or data.get("repo") != self.repo:
+            return None, None
+        checked_at = data.get("checked_at")
+        latest = data.get("latest")
+        if not isinstance(checked_at, (int, float)):
+            return None, None
+        if latest is not None and not isinstance(latest, dict):
+            return None, None
+        return float(checked_at), latest
+
+    def _write_cache(self, checked_at: float, latest: dict[str, Any] | None) -> None:
+        payload = {
+            "repo": self.repo,
+            "checked_at": checked_at,
+            "latest": latest,
+        }
+        try:
+            os.makedirs(self.cache_dir, exist_ok=True)
+            tmp = f"{self.cache_path}.{os.getpid()}.{threading.get_ident()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, indent=1, ensure_ascii=False)
+            os.replace(tmp, self.cache_path)
+        except OSError:
+            pass
+
+    def _fetch_latest(self) -> dict[str, Any] | None:
+        url = f"https://api.github.com/repos/{self.repo}/releases?per_page=100"
+        request = urllib.request.Request(
+            url,
+            headers={
+                "Accept": "application/vnd.github+json",
+                "User-Agent": f"AIGameTools/{self.current_version}",
+                "X-GitHub-Api-Version": "2022-11-28",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            raw = response.read(2 * 1024 * 1024)
+        releases = json.loads(raw.decode("utf-8"))
+        if not isinstance(releases, list):
+            return None
+        best: dict[str, Any] | None = None
+        best_version = ""
+        for release in releases:
+            if not isinstance(release, dict) or release.get("draft"):
+                continue
+            tag = str(release.get("tag_name") or "").strip()
+            version = tag[1:] if tag[:1].lower() == "v" else tag
+            if parse_semver(version) is None:
+                continue
+            if best is None:
+                best, best_version = release, version
+                continue
+            comparison = compare_semver(version, best_version)
+            if comparison is not None and comparison > 0:
+                best, best_version = release, version
+        if best is None:
+            return None
+        release_url = str(best.get("html_url") or "").strip()
+        tag = str(best.get("tag_name") or f"v{best_version}")
+        return {
+            "version": best_version,
+            "tag": tag,
+            "name": str(best.get("name") or tag),
+            "url": release_url or f"{self.releases_url}/tag/{tag}",
+            "published_at": best.get("published_at"),
+            "prerelease": bool(best.get("prerelease")),
+        }
+
+    def _payload(
+        self,
+        checked_at: float | None,
+        latest: dict[str, Any] | None,
+        source: str,
+    ) -> dict[str, Any]:
+        latest_version = str(latest.get("version") or "") if latest else ""
+        comparison = (
+            compare_semver(latest_version, self.current_version)
+            if latest_version
+            else None
+        )
+        return {
+            "current": self.current_version,
+            "latest": latest_version or None,
+            "latest_tag": latest.get("tag") if latest else None,
+            "update_available": comparison == 1,
+            "release_name": latest.get("name") if latest else None,
+            "release_url": (latest.get("url") if latest else None) or self.releases_url,
+            "releases_url": self.releases_url,
+            "repo_url": self.repo_url,
+            "published_at": latest.get("published_at") if latest else None,
+            "prerelease": bool(latest.get("prerelease")) if latest else False,
+            "checked_at": int(checked_at) if checked_at is not None else None,
+            "source": source,
+        }
+
+    def status(self) -> dict[str, Any]:
+        if self.disabled:
+            return self._payload(None, None, "disabled")
+        with self._lock:
+            checked_at, cached_latest = self._read_cache()
+            now = time.time()
+            if checked_at is not None and now - checked_at < self.ttl:
+                return self._payload(checked_at, cached_latest, "cache")
+            if self._last_error_at and now - self._last_error_at < UPDATE_FAILURE_TTL:
+                return self._payload(
+                    checked_at,
+                    cached_latest,
+                    "cache" if cached_latest is not None else "unavailable",
+                )
+            try:
+                latest = self._fetch_latest()
+            except Exception:
+                self._last_error_at = now
+                return self._payload(
+                    checked_at,
+                    cached_latest,
+                    "cache" if cached_latest is not None else "unavailable",
+                )
+            checked_at = time.time()
+            self._write_cache(checked_at, latest)
+            self._last_error_at = 0.0
+            return self._payload(checked_at, latest, "github")
+
+
 MAX_UPLOAD = 512 * 1024 * 1024
 MAX_LOG_LINES = 6000
 MAX_JSON_BODY = 1 * 1024 * 1024
@@ -688,6 +904,7 @@ class JobManager:
         self.heartbeat.start()
         self.prompt_lock = threading.Lock()
         self.dependencies = DependencyManager(self)
+        self.update_checker = UpdateChecker(self.cache_dir, APP_VERSION)
 
     def _seed_tools(self) -> list[str]:
         tools: list[str] = []
@@ -5710,6 +5927,9 @@ class UIHandler(BaseHTTPRequestHandler):
                             "device": gpu_device_info(),
                         }
                     )
+                    return
+                if path == "/api/update":
+                    self._send_json(self.manager.update_checker.status())
                     return
                 if path == "/api/system":
                     self._send_json(system_metrics())

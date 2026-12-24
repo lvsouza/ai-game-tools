@@ -26,6 +26,7 @@ import {
 } from "../types";
 import { TypeSwitch } from "./TypeSwitch";
 import { HardwareStatus } from "./HardwareStatus";
+import { UpdateIndicator } from "./UpdateIndicator";
 import { ardyStore } from "../ardy/ardyStore";
 import { flushArdySession } from "../ardy/session";
 
@@ -133,6 +134,8 @@ export function Topbar() {
       <TypeSwitch />
 
       <div className="topbar-actions">
+        <UpdateIndicator />
+
         <a
           className="topbar-btn"
           href="https://github.com/lvsouza/ai-game-tools"

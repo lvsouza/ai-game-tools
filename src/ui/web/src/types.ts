@@ -306,6 +306,21 @@ export interface HealthInfo {
   };
 }
 
+export interface UpdateInfo {
+  current: string;
+  latest: string | null;
+  latest_tag: string | null;
+  update_available: boolean;
+  release_name: string | null;
+  release_url: string;
+  releases_url: string;
+  repo_url: string;
+  published_at: string | null;
+  prerelease: boolean;
+  checked_at: number | null;
+  source: "github" | "cache" | "unavailable" | "disabled";
+}
+
 export interface SystemMetrics {
   time?: string;
   cpu?: { usage: number | null; cores?: number; name?: string; temperature?: number | null };

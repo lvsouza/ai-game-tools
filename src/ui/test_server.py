@@ -150,6 +150,122 @@ class UITestCase(unittest.TestCase):
         version_file = Path(UI_DIR).parent.parent / "VERSION"
         self.assertEqual(server.APP_VERSION, version_file.read_text(encoding="utf-8").strip())
 
+    def test_semver_comparison(self) -> None:
+        self.assertEqual(server.compare_semver("1.0.0-alpha.10", "1.0.0-alpha.9"), 1)
+        self.assertEqual(server.compare_semver("1.0.0-alpha.9", "1.0.0-alpha.10"), -1)
+        self.assertEqual(server.compare_semver("v1.0.0-alpha.1", "1.0.0-alpha.1"), 0)
+        self.assertEqual(server.compare_semver("1.0.0-alpha.1", "1.0.0-alpha"), 1)
+        self.assertEqual(server.compare_semver("1.0.0", "1.0.0-alpha.99"), 1)
+        self.assertEqual(server.compare_semver("1.0.0-alpha.1", "1.0.0-beta.1"), -1)
+        self.assertEqual(server.compare_semver("1.0.1-alpha.0", "1.0.0"), 1)
+        self.assertIsNone(server.compare_semver("dev", "1.0.0"))
+
+    def test_update_check_selects_latest_prerelease_and_caches(self) -> None:
+        class FakeResponse:
+            def __init__(self, payload: Any) -> None:
+                self.data = json.dumps(payload).encode("utf-8")
+
+            def __enter__(self) -> "FakeResponse":
+                return self
+
+            def __exit__(self, *args: Any) -> bool:
+                return False
+
+            def read(self, limit: int = -1) -> bytes:
+                return self.data if limit < 0 else self.data[:limit]
+
+        cache_dir = tempfile.mkdtemp(prefix="ui-update-", dir=BASE_TMP)
+        checker = server.UpdateChecker(
+            cache_dir=cache_dir,
+            current_version="1.0.0-alpha.0",
+            repo="lvsouza/ai-game-tools",
+        )
+        releases = [
+            {
+                "tag_name": "v1.0.0-alpha.1",
+                "name": "AIGameTools v1.0.0-alpha.1",
+                "draft": False,
+                "prerelease": True,
+                "html_url": "https://github.com/lvsouza/ai-game-tools/releases/tag/v1.0.0-alpha.1",
+                "published_at": "2026-12-24T12:00:00Z",
+            },
+            {
+                "tag_name": "v1.0.0-alpha.9",
+                "name": "Draft release",
+                "draft": True,
+                "prerelease": True,
+                "html_url": "https://github.com/lvsouza/ai-game-tools/releases/tag/v1.0.0-alpha.9",
+            },
+            {
+                "tag_name": "v0.9.0",
+                "name": "Older release",
+                "draft": False,
+                "prerelease": False,
+                "html_url": "https://github.com/lvsouza/ai-game-tools/releases/tag/v0.9.0",
+            },
+        ]
+        previous_checker = self.manager.update_checker
+        self.manager.update_checker = checker
+        github_calls: list[str] = []
+        real_urlopen = urllib.request.urlopen
+
+        def fake_urlopen(target: Any, *args: Any, **kwargs: Any) -> Any:
+            url = getattr(target, "full_url", str(target))
+            if "api.github.com" in url:
+                github_calls.append(url)
+                return FakeResponse(releases)
+            return real_urlopen(target, *args, **kwargs)
+
+        try:
+            with mock.patch.object(
+                server.urllib.request,
+                "urlopen",
+                side_effect=fake_urlopen,
+            ):
+                status, first = self.request_json("GET", "/api/update")
+                self.assertEqual(status, 200, first)
+                self.assertEqual(first["source"], "github")
+                self.assertTrue(first["update_available"])
+                self.assertEqual(first["current"], "1.0.0-alpha.0")
+                self.assertEqual(first["latest"], "1.0.0-alpha.1")
+                self.assertEqual(first["latest_tag"], "v1.0.0-alpha.1")
+                self.assertTrue(first["release_url"].endswith("/releases/tag/v1.0.0-alpha.1"))
+                self.assertEqual(first["releases_url"], "https://github.com/lvsouza/ai-game-tools/releases")
+                self.assertEqual(len(github_calls), 1)
+
+                status, second = self.request_json("GET", "/api/update")
+                self.assertEqual(status, 200, second)
+                self.assertEqual(second["source"], "cache")
+                self.assertTrue(second["update_available"])
+                self.assertEqual(len(github_calls), 1)
+
+            checker_current = server.UpdateChecker(
+                cache_dir=cache_dir,
+                current_version="1.0.0-alpha.1",
+                repo="lvsouza/ai-game-tools",
+            )
+            self.assertFalse(checker_current.status()["update_available"])
+
+            offline_dir = tempfile.mkdtemp(prefix="ui-update-offline-", dir=BASE_TMP)
+            try:
+                offline = server.UpdateChecker(
+                    cache_dir=offline_dir,
+                    current_version="1.0.0-alpha.0",
+                    repo="lvsouza/ai-game-tools",
+                )
+                with mock.patch.object(
+                    server.urllib.request, "urlopen", side_effect=OSError("offline")
+                ):
+                    result = offline.status()
+                self.assertFalse(result["update_available"])
+                self.assertIsNone(result["latest"])
+                self.assertEqual(result["source"], "unavailable")
+            finally:
+                shutil.rmtree(offline_dir, ignore_errors=True)
+        finally:
+            self.manager.update_checker = previous_checker
+            shutil.rmtree(cache_dir, ignore_errors=True)
+
     def test_system_metrics_parsers(self) -> None:
         self.assertEqual(
             server.parse_proc_stat("cpu  10 0 5 85 0 0 0 0 0 0\ncpu0 1 2 3 4\n"),
