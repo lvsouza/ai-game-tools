@@ -5,7 +5,10 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { SkeletonKind } from "./kinds";
+import { parseTrackName, retargetWorldClip, skeletonHeightRatio } from "./retarget";
 import { readStoredLocale, translate } from "../i18n";
+
+export { parseTrackName } from "./retarget";
 
 const t = (key: string, params?: Record<string, string | number>) =>
   translate(readStoredLocale() ?? "en", key, params);
@@ -51,9 +54,12 @@ export interface LoadedModel {
   bones: THREE.Bone[];
   restQuat: Map<string, THREE.Quaternion>;
   restPos: Map<string, THREE.Vector3>;
+  restScale: Map<string, THREE.Vector3>;
   restWorld: Map<string, THREE.Vector3>;
   parentOf: Map<string, string | null>;
   rootBone: string | null;
+  rootParentMatrix: THREE.Matrix4;
+  rootParentQuat: THREE.Quaternion;
   kind: SkeletonKind;
   trackNodes: string[];
 }
@@ -213,17 +219,6 @@ export function autoMapBones(
     if (target && !mapping[bone]) mapping[bone] = target;
   }
   return mapping;
-}
-
-const TRACK_PROPERTY_RE = /^(.*)\.(quaternion|position|scale|morphTargetInfluences|morphTargetDictionary)$/;
-
-/** Splits node name and property; preserves dots in the bone name (e.g.: Bone.001). */
-export function parseTrackName(trackName: string): { node: string; property: string } {
-  const match = TRACK_PROPERTY_RE.exec(trackName);
-  if (match) return { node: match[1], property: match[2] };
-  const dot = trackName.lastIndexOf(".");
-  if (dot <= 0) return { node: trackName, property: "" };
-  return { node: trackName.slice(0, dot), property: trackName.slice(dot + 1) };
 }
 
 export function validateMapping(
@@ -702,6 +697,7 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
 
   const restQuat = new Map<string, THREE.Quaternion>();
   const restPos = new Map<string, THREE.Vector3>();
+  const restScale = new Map<string, THREE.Vector3>();
   const restWorld = new Map<string, THREE.Vector3>();
   const parentOf = new Map<string, string | null>();
   root.updateMatrixWorld(true);
@@ -717,6 +713,7 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
   for (const bone of bones) {
     restQuat.set(bone.name, bone.quaternion.clone());
     restPos.set(bone.name, bone.position.clone());
+    restScale.set(bone.name, bone.scale.clone());
     let parent = bone.parent;
     while (parent && !(parent as THREE.Bone).isBone) parent = parent.parent;
     parentOf.set(bone.name, parent ? parent.name : null);
@@ -736,6 +733,14 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
     bones.find((bone) => !bone.parent || !(bone.parent as THREE.Bone).isBone)?.name ??
     bones[0]?.name ??
     null;
+  const rootBoneObject = rootBone ? bones.find((bone) => bone.name === rootBone) ?? null : null;
+  const rootParent = rootBoneObject?.parent ?? null;
+  const rootParentMatrix = rootParent
+    ? rootParent.matrixWorld.clone()
+    : new THREE.Matrix4();
+  const rootParentQuat = new THREE.Quaternion();
+  if (rootParent) rootParent.getWorldQuaternion(rootParentQuat);
+  else rootParentQuat.identity();
 
   const model: LoadedModel = {
     root,
@@ -743,9 +748,12 @@ async function loadModel(url: string, filename: string): Promise<LoadedModel> {
     bones,
     restQuat,
     restPos,
+    restScale,
     restWorld,
     parentOf,
     rootBone,
+    rootParentMatrix,
+    rootParentQuat,
     kind: "other",
     trackNodes: Array.from(trackNodeSet),
   };
@@ -1429,6 +1437,15 @@ class AnimationEngine {
 
   private retargetClip(sourceClip: THREE.AnimationClip): THREE.AnimationClip {
     if (!this.sourceModel || !this.targetModel) return sourceClip;
+    if (this.state.mode !== "simple") {
+      return retargetWorldClip(
+        this.sourceModel,
+        this.targetModel,
+        this.state.mapping,
+        sourceClip,
+        this.state.rootMotion
+      );
+    }
     const tracks: THREE.KeyframeTrack[] = [];
     const used = new Set<string>();
     const motionScale = this.rootMotionScale();
@@ -1476,26 +1493,9 @@ class AnimationEngine {
     return new THREE.AnimationClip(sourceClip.name, sourceClip.duration, tracks);
   }
 
-  private modelSkeletonHeight(model: LoadedModel): number | null {
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const bone of model.bones) {
-      const point = model.restWorld.get(bone.name);
-      if (!point) continue;
-      minY = Math.min(minY, point.y);
-      maxY = Math.max(maxY, point.y);
-    }
-    if (!Number.isFinite(minY) || !Number.isFinite(maxY)) return null;
-    const height = maxY - minY;
-    return height > 1e-6 ? height : null;
-  }
-
   private rootMotionScale(): number {
     if (!this.sourceModel || !this.targetModel) return 1;
-    const sourceHeight = this.modelSkeletonHeight(this.sourceModel);
-    const targetHeight = this.modelSkeletonHeight(this.targetModel);
-    if (!sourceHeight || !targetHeight) return 1;
-    return targetHeight / sourceHeight;
+    return skeletonHeightRatio(this.sourceModel, this.targetModel);
   }
 
   private rebuildClips() {
