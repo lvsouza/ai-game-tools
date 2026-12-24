@@ -44,6 +44,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /opt/aigametools
 
+COPY VERSION /opt/aigametools/VERSION
+
 RUN mkdir -p /opt/aigametools/tools /data/state /data/workspace /app
 
 VOLUME ["/data"]

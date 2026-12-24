@@ -2,6 +2,8 @@
 .build-aigametools/
 dist/
 *.AppImage
+*.AppImage.sha256
+squashfs-root/
 .cache/
 .venv/
 venv/

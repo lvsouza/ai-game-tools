@@ -1,5 +1,9 @@
 # AIGameTools
 
+[![Build](https://github.com/lvsouza/ai-game-tools/actions/workflows/build.yml/badge.svg)](https://github.com/lvsouza/ai-game-tools/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/lvsouza/ai-game-tools?include_prereleases&sort=semver)](https://github.com/lvsouza/ai-game-tools/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
 Local media generation suite with seven AI tools, a single web interface and a
 container that does all the work.
 
@@ -47,17 +51,46 @@ aigametools audio speak --text "Hello" --language en -o speech.wav
 
 1. creates `~/.aigametools/` with `docker-compose.yml`, `.env`, `state/` and
    `workspace/`;
-2. pulls the container image from GHCR (unless already present);
+2. selects the container image matching this CLI version
+   (`ghcr.io/lvsouza/ai-game-tools:<version>`) unless `--image` or
+   `AIGAMETOOLS_IMAGE` is given, and pulls it from GHCR if not present;
 3. starts the container and waits for `/api/health`;
 4. links the AppImage as `~/.local/bin/aigametools` (warns if the directory is
    not on PATH).
 
-`aigametools update` pulls a newer image and recreates the container.
-`aigametools unsetup` stops it and removes the link; `--purge` also deletes
-`~/.aigametools` (runtimes, weights and workspace).
+`aigametools update` pulls the image matching the current CLI version and
+recreates the container (`--image` overrides it). Update the AppImage to move
+the CLI to a newer release. `aigametools unsetup` stops the container and
+removes the link; `--purge` also deletes `~/.aigametools` (runtimes, weights and
+workspace).
 
 The web UI is served by the same container:
 `aigametools ui` prints its URL, `aigametools ui --open` opens the browser.
+`aigametools version` prints the CLI version and build commit;
+`aigametools info` shows both client and container versions and warns when they
+differ.
+
+## Versioning and releases
+
+AIGameTools follows [Semantic Versioning](https://semver.org/) and is currently
+in the **alpha** channel (`v1.0.0-alpha.N`).
+
+- Releases are automated by [Semantic Release](https://semantic-release.gitbook.io/)
+  on every push to `main` using
+  [Conventional Commits](https://www.conventionalcommits.org/).
+- Each release updates `VERSION`, `CHANGELOG.md`, the CLI/web manifests, creates
+  a GitHub pre-release with generated notes, attaches
+  `AIGameTools-x86_64.AppImage` and its SHA-256 checksum, and publishes the
+  container image to GHCR with tags for the exact version, `latest`, `alpha`
+  and the short commit SHA.
+- Release artifacts are built and smoke-tested before the tag/release is
+  published.
+- While in alpha, every release stays in the `1.0.0-alpha.N` line; to move to
+  `beta` or a stable `1.0.0`, change the prerelease channel and restore the
+  normal minor/major release rules in `.releaserc.json`; the next release will
+  follow the new channel.
+- See [CONTRIBUTING.md](CONTRIBUTING.md) for commit conventions, PR rules and
+  the release process.
 
 ## CLI
 
@@ -132,11 +165,16 @@ Host                                      Container (aigametools)
 
 ```
 .
-├── .github/             # build workflow (AppImage + container)
+├── .github/             # build/release + PR title workflows and PR template
+├── .releaserc.json      # Semantic Release configuration (alpha channel)
+├── CHANGELOG.md         # release history generated from Conventional Commits
+├── CONTRIBUTING.md      # commit conventions, tests and release process
+├── VERSION              # current application version (source of truth)
 ├── appimage/            # AppRun, .desktop and icon of the CLI shell
 ├── build/               # manifest, tests and build utilities
 ├── build-appimage.sh    # builds the Rust CLI and the AppImage
 ├── build-container.sh   # builds the container image
+├── scripts/             # version sync, release prepare/publish and smoke tests
 ├── src/cli/             # Rust CLI (Cargo project)
 ├── src/lib/             # shared contract: tools.json, arg parsing, runtime adapters
 ├── src/installer/       # installer.py, dependencies.json and shell recipes
@@ -178,6 +216,9 @@ by git. What is versioned is what's needed to rebuild everything from scratch.
 ./build-appimage.sh --prepare        # validate dependencies and show the plan
 ./build-appimage.sh --skip-cli       # repackage an existing binary
 ./build-appimage.sh --cpu-limit 16   # limit mksquashfs to 16 cores
+
+# validate the built artifacts
+bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage aigametools:slim "$(tr -d '[:space:]' < VERSION)"
 ```
 
 `build-appimage.sh` writes `AIGameTools-x86_64.AppImage` to the root and all

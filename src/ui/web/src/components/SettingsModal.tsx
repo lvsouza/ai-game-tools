@@ -336,8 +336,14 @@ export function SettingsModal() {
                 </h3>
                 <dl className="settings-kv">
                   <div>
+                    <dt>{t("Application version")}</dt>
+                    <dd title={health?.commit ? `commit ${health.commit}` : undefined}>
+                      {health?.version || "—"}
+                    </dd>
+                  </div>
+                  <div>
                     <dt>{t("Catalog version")}</dt>
-                    <dd>{config?.version || health?.version || "—"}</dd>
+                    <dd>{config?.version || health?.tools_version || "—"}</dd>
                   </div>
                   <div>
                     <dt>{t("Mode")}</dt>

@@ -3,31 +3,41 @@ name: build
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: write
   packages: write
+  issues: write
+  pull-requests: write
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'push' ||
+      (!contains(github.event.head_commit.message, '[skip ci]') &&
+       !contains(github.event.head_commit.message, '[skip actions]'))
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Node 20
+      - name: Node 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: src/ui/web/package-lock.json
 
@@ -56,47 +66,89 @@ jobs:
         working-directory: src/cli
         run: cargo test
 
-      - name: AppImage (CLI shell)
-        run: ./build-appimage.sh
-
-      - name: AppImage smoke test
+      - name: Detect release context
+        id: release_context
+        shell: bash
         run: |
-          ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
-          test -x squashfs-root/usr/bin/aigametools
-          test ! -e squashfs-root/usr/share/aigametools/ui
-          ./squashfs-root/AppRun version
-          ./squashfs-root/AppRun help >/dev/null
-          echo "appimage CLI shell OK"
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          if git tag -l 'v[0-9]*' | grep -q .; then
+            echo "has_tag=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tag=false" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: AppImage artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: AIGameTools-x86_64.AppImage
-          path: AIGameTools-x86_64.AppImage
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Slim container
-        run: ./build-container.sh --tag "${IMAGE,,}:${GITHUB_SHA::12}"
-
-      - name: Container import smoke test
-        run: |
-          docker run --rm --entrypoint python3 "${IMAGE,,}:${GITHUB_SHA::12}" \
-            -c "import sys; sys.path.insert(0, '/opt/aigametools/ui'); import server; print('server imports OK')"
-
-      - name: Container + CLI integration
-        env:
-          AIGAMETOOLS_DIR: ${{ runner.temp }}/aigametools-home/.aigametools
-          AIGAMETOOLS_BIN_DIR: ${{ runner.temp }}/aigametools-home/bin
+      - name: Build and smoke test artifacts (PR/manual)
+        if: steps.release_context.outputs.publish != 'true'
+        shell: bash
         run: |
           set -euo pipefail
-          ./AIGameTools-x86_64.AppImage --appimage-extract >/dev/null
-          export APPIMAGE="$PWD/squashfs-root/AppRun"
-          ./squashfs-root/AppRun setup --image "${IMAGE,,}:${GITHUB_SHA::12}" --port 17899
-          ./squashfs-root/AppRun info --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["mode"]=="container", d'
-          ./squashfs-root/AppRun deps status
-          ./squashfs-root/AppRun jobs list
-          ./squashfs-root/AppRun unsetup
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          IMAGE_TAG="aigametools:ci-${GITHUB_SHA::12}"
+          ./build-appimage.sh
+          ./build-container.sh --tag "$IMAGE_TAG" --version "$VERSION"
+          bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage "$IMAGE_TAG" "$VERSION"
+
+      - name: Configure git identity
+        if: steps.release_context.outputs.publish == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Login to GHCR
+        if: steps.release_context.outputs.publish == 'true'
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Bootstrap first alpha release
+        if: >-
+          steps.release_context.outputs.publish == 'true' &&
+          steps.release_context.outputs.has_tag != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          bash scripts/release-prepare.sh "$VERSION"
+          bash scripts/release-publish.sh "$VERSION"
+          notes_file="$(mktemp)"
+          cat > "$notes_file" <<EOF
+          Initial alpha baseline for AIGameTools.
+
+          This release starts the automated alpha channel. Every subsequent
+          push to \`main\` publishes a new \`v1.0.0-alpha.N\` release with the
+          AppImage, checksum, container image and generated release notes.
+
+          Download the AppImage from the assets below and verify it with
+          \`sha256sum -c AIGameTools-x86_64.AppImage.sha256\`.
+          EOF
+          gh release create "v${VERSION}" \
+            AIGameTools-x86_64.AppImage \
+            AIGameTools-x86_64.AppImage.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "AIGameTools v${VERSION}" \
+            --notes-file "$notes_file" \
+            --prerelease
+          rm -f "$notes_file"
+
+      - name: Semantic Release
+        id: semantic
+        if: >-
+          steps.release_context.outputs.publish == 'true' &&
+          steps.release_context.outputs.has_tag == 'true'
+        uses: cycjimmy/semantic-release-action@v8
+        with:
+          semantic_version: 25
+          extra_plugins: |
+            @semantic-release/changelog@7.0.0
+            @semantic-release/exec@7.1.0
+            @semantic-release/git@11.0.0
+            conventional-changelog-conventionalcommits@8.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Container diagnostics
         if: failure()
@@ -105,30 +157,3 @@ jobs:
           docker logs --tail 200 aigametools 2>&1 || true
           df -h || true
           free -h || true
-
-      - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-
-      - name: Push to GHCR
-        run: |
-          set -euo pipefail
-          image="${IMAGE,,}"
-          digest_tag="${GITHUB_SHA::12}"
-          docker push "$image:$digest_tag"
-          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            docker tag "$image:$digest_tag" "$image:latest"
-            docker push "$image:latest"
-          fi
-
-      - name: Rolling release (main)
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh release delete rolling --yes --cleanup-tag 2>/dev/null || true
-          gh release create rolling AIGameTools-x86_64.AppImage \
-            --target "$GITHUB_SHA" \
-            --title "Rolling build (main)" \
-            --notes "Automatic build of main at $GITHUB_SHA." \
-            --latest

@@ -131,8 +131,19 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200, data)
         data = cast(dict[str, Any], data)
         self.assertEqual(data["api_version"], 1)
+        self.assertEqual(data["server_version"], server.APP_VERSION)
         self.assertEqual(data["outputs"], self.manager.outputs_dir)
         self.assertEqual(data["uploads"], self.manager.uploads_dir)
+
+    def test_health_reports_app_version(self) -> None:
+        status, data = self.request_json("GET", "/api/health")
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["version"], server.APP_VERSION)
+        self.assertEqual(data["commit"], server.APP_COMMIT)
+        self.assertEqual(data["tools_version"], self.manager.config.get("version"))
+        version_file = Path(UI_DIR).parent.parent / "VERSION"
+        self.assertEqual(server.APP_VERSION, version_file.read_text(encoding="utf-8").strip())
 
     def test_system_metrics_parsers(self) -> None:
         self.assertEqual(

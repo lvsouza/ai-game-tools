@@ -40,9 +40,9 @@ OTHER
   aigametools devices               GPU visible to the container
   aigametools ui [--open]           open the web interface in the browser
   aigametools setup [--image IMG] [--port N]
-  aigametools update                pull the latest image and recreate the container
+  aigametools update [--image IMG]  pull the matching image and recreate the container
   aigametools unsetup [--purge]
-  aigametools version
+  aigametools version              client version and build commit
 
 EXAMPLES
   aigametools audio speak --text "Hello there" --language en -o speech.wav

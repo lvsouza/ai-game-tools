@@ -16,6 +16,8 @@ container server (`src/ui/server.py`). The web UI uses the same API.
 ```json
 {
   "api_version": 1,
+  "server_version": "1.0.0-alpha.0",
+  "server_commit": "4c9094f12345",
   "mode": "container",
   "tools_version": "1.0.0",
   "workspace": "/data/workspace",
@@ -25,6 +27,10 @@ container server (`src/ui/server.py`). The web UI uses the same API.
 }
 ```
 
+`server_version` is the AIGameTools release version embedded in the container
+image (from `VERSION` / `AIGAMETOOLS_VERSION`), `server_commit` is the build
+revision and `tools_version` is the `tools.json` contract version.
+
 The client refuses to run when `api_version` is newer than it understands and
 asks the user to run `aigametools update`.
 
@@ -32,9 +38,11 @@ asks the user to run `aigametools update`.
 
 ### `GET /api/health`
 
-Container information: version, mode, workspace, uploads/outputs, data and
-runtimes directories, disk usage, GPU device (`gpu`, `vendor`, `arch`, `kfd`,
-`dri`, `nvidia`) and a dependency summary.
+Container information: application `version`, `commit`, `tools_version`, mode,
+workspace, uploads/outputs, data and runtimes directories, disk usage, GPU
+device (`gpu`, `vendor`, `arch`, `kfd`, `dri`, `nvidia`) and a dependency
+summary. The CLI compares its own version with the container `version` and
+warns when they differ.
 
 ### `GET /api/tools`
 

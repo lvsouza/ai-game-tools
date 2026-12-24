@@ -34,6 +34,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Animation studio": "Estúdio de animação",
   "AppImage (on-demand downloads)": "AppImage (downloads sob demanda)",
   "Application": "Aplicação",
+  "Application version": "Versão da aplicação",
   "Asset details": "Detalhes do asset",
   "Asset name": "Nome do asset",
   "Audio": "Áudio",

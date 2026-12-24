@@ -1,0 +1,125 @@
+# Contributing to AIGameTools
+
+Thanks for helping improve AIGameTools! This project uses Conventional Commits
+and Semantic Release to keep a precise, automated history of every change.
+
+## Commit convention
+
+Every commit on `main` and every pull request title must follow
+[Conventional Commits](https://www.conventionalcommits.org/):
+
+```
+<type>(<optional scope>): <short lowercase summary>
+
+<body: what changed and why>
+
+BREAKING CHANGE: <details, when applicable>
+```
+
+Allowed types:
+
+| Type | Use for |
+|---|---|
+| `feat` | A new user-facing capability |
+| `fix` | A bug fix |
+| `perf` | Performance improvements |
+| `refactor` | Code restructuring without behavior change |
+| `docs` | Documentation only |
+| `style` | Formatting/whitespace only |
+| `test` | Tests only |
+| `build` | Build system, dependencies, packaging |
+| `ci` | GitHub Actions and CI configuration |
+| `chore` | Maintenance that does not fit the other types |
+| `revert` | Reverting a previous commit |
+
+Useful scopes: `cli`, `container`, `ui`, `installer`, `mesh`, `rig`, `animation`,
+`audio`, `image`, `model3d`, `release`, `deps`. Scopes are optional.
+
+Examples:
+
+```
+feat(ui): add animation retargeting preview
+fix(cli): preserve file permissions when downloading artifacts
+docs: document the alpha release channel
+chore(release): 1.0.0-alpha.1 [skip ci]
+```
+
+A breaking change uses `!` after the type/scope (`feat(cli)!: ...`) or a
+`BREAKING CHANGE:` footer.
+
+## Pull requests
+
+1. Fork or create a feature branch from `main`.
+2. Keep the PR focused on one change and add/update tests when relevant.
+3. Write the PR title in Conventional Commits format; it is validated by the
+   `semantic-pr` workflow. On squash merge, the PR title becomes the commit.
+4. Make sure CI passes (`build` workflow).
+
+Direct pushes to `main` are allowed for maintainers, but commit messages still
+need to follow Conventional Commits so Semantic Release can version them.
+
+## Local checks
+
+```bash
+python3 src/ui/test_server.py
+python3 src/ui/test_adapters.py
+(cd src/cli && cargo test)
+(cd src/ui/web && npm ci && npm run build)
+
+./build-appimage.sh
+./build-container.sh --tag aigametools:local
+bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage aigametools:local "$(tr -d '[:space:]' < VERSION)"
+```
+
+`./build/test_appimage.sh --shell-only` runs the full setup/info/deps/jobs flow
+against a local container image.
+
+## Versioning and releases
+
+- Versions follow [Semantic Versioning 2.0.0](https://semver.org/).
+- While the project is in alpha, every push to `main` releases the next
+  `v1.0.0-alpha.N` pre-release automatically through Semantic Release. During
+  this alpha phase all release rules advance the alpha counter while keeping
+  the `1.0.0` base, so even features and breaking changes stay inside
+  `1.0.0-alpha.N`; restore normal minor/major rules and change the
+  `.releaserc.json` channel when the project leaves alpha.
+- `VERSION` is the human-readable source of truth; `scripts/set-version.py`
+  synchronizes `src/cli/Cargo.toml`, `src/cli/Cargo.lock`,
+  `src/ui/web/package.json` and `src/ui/web/package-lock.json`. Do not edit
+  those versions by hand.
+- Semantic Release updates `CHANGELOG.md`, creates the GitHub pre-release with
+  generated notes, attaches the versioned AppImage and its SHA-256 checksum,
+  and pushes the container image to GHCR with the version tag, `latest`, the
+  `alpha` channel tag and a short commit tag.
+- Release commits are created as
+  `chore(release): <version> [skip ci]`; the `[skip ci]` marker prevents a
+  release loop.
+- To leave the alpha channel later, change the branch configuration in
+  `.releaserc.json` (for example remove `"prerelease": "alpha"` for stable
+  releases). The next release will then be the corresponding `beta` or
+  `1.0.0` version.
+
+### How releases are built and published
+
+`.github/workflows/build.yml` runs on pull requests and on pushes to `main`:
+
+1. Runs frontend build, backend tests and CLI tests.
+2. On pull requests it builds the AppImage and container and runs smoke tests
+   without publishing anything.
+3. On the first push to a repository without a semver tag, it bootstraps
+   `v1.0.0-alpha.0` (from `VERSION`) and publishes the first pre-release.
+4. On later pushes to `main`, Semantic Release computes the next version,
+   runs `scripts/release-prepare.sh` (sync version, build AppImage/container,
+   checksum, smoke tests), commits `CHANGELOG.md` and version files, creates the
+   GitHub pre-release, attaches assets and runs `scripts/release-publish.sh`
+   to push the container tags.
+
+Container images are published to
+`ghcr.io/lvsouza/ai-game-tools`. `aigametools setup` and `aigametools update`
+pull the image matching the CLI version by default; use `--image IMAGE` to
+override it.
+
+## Reporting issues
+
+Include the output of `aigametools version` and `aigametools info` when relevant,
+plus the container version and the command/logs that reproduced the problem.

@@ -275,6 +275,8 @@ export interface HealthInfo {
   embedded?: boolean;
   installable?: boolean;
   version?: string;
+  commit?: string;
+  tools_version?: string;
   workspace?: string;
   uploads_dir?: string;
   outputs_dir?: string;

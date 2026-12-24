@@ -47,6 +47,39 @@ from progress import ProgressUpdate, parse_line, parse_phase, strip_ansi  # noqa
 from runtime import ToolRuntime  # noqa: E402
 
 API_VERSION = 1
+
+
+def _read_text_version(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            value = handle.read().strip()
+    except OSError:
+        return ""
+    return value.splitlines()[0].strip() if value else ""
+
+
+def app_version() -> str:
+    value = os.environ.get("AIGAMETOOLS_VERSION", "").strip()
+    if value:
+        return value
+    ui_dir = os.path.dirname(os.path.abspath(__file__))
+    candidates = [
+        os.path.join(os.environ.get("AIGAMETOOLS_HOME", ""), "VERSION"),
+        os.path.join(ui_dir, "VERSION"),
+        os.path.join(ui_dir, "..", "VERSION"),
+        os.path.join(ui_dir, "..", "..", "VERSION"),
+    ]
+    for path in candidates:
+        if not path.startswith(os.sep):
+            continue
+        value = _read_text_version(path)
+        if value:
+            return value
+    return "dev"
+
+
+APP_VERSION = app_version()
+APP_COMMIT = os.environ.get("AIGAMETOOLS_COMMIT", "").strip() or "unknown"
 MAX_UPLOAD = 512 * 1024 * 1024
 MAX_LOG_LINES = 6000
 MAX_JSON_BODY = 1 * 1024 * 1024
@@ -4293,7 +4326,7 @@ class DependencyManager:
 
 
 class UIHandler(BaseHTTPRequestHandler):
-    server_version = "aigametools-ui/1.0"
+    server_version = f"aigametools-ui/{APP_VERSION}"
     protocol_version = "HTTP/1.1"
 
     @property
@@ -4514,6 +4547,8 @@ class UIHandler(BaseHTTPRequestHandler):
         manager = self.manager
         return {
             "api_version": API_VERSION,
+            "server_version": APP_VERSION,
+            "server_commit": APP_COMMIT,
             "mode": manager.mode or "container",
             "tools_version": manager.config.get("version"),
             "workspace": manager.workspace_dir,
@@ -4642,7 +4677,9 @@ class UIHandler(BaseHTTPRequestHandler):
                             "mode": self.manager.mode or "container",
                             "embedded": self.manager.embedded,
                             "installable": not self.manager.embedded,
-                            "version": self.manager.config.get("version"),
+                            "version": APP_VERSION,
+                            "commit": APP_COMMIT,
+                            "tools_version": self.manager.config.get("version"),
                             "workspace": self.manager.workspace_dir,
                             "uploads_dir": self.manager.uploads_dir,
                             "outputs_dir": self.manager.outputs_dir,

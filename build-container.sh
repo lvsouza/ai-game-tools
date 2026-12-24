@@ -11,6 +11,11 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TAG="${AIGAMETOOLS_CONTAINER_TAG:-aigametools:slim}"
+VERSION="${AIGAMETOOLS_VERSION:-$(tr -d '[:space:]' < "$ROOT_DIR/VERSION" 2>/dev/null || true)}"
+VERSION="${VERSION:-dev}"
+REVISION="${AIGAMETOOLS_REVISION:-$(git -C "$ROOT_DIR" rev-parse --short=12 HEAD 2>/dev/null || true)}"
+REVISION="${REVISION:-unknown}"
+SOURCE_URL="${AIGAMETOOLS_SOURCE:-https://github.com/lvsouza/ai-game-tools}"
 NO_CACHE=0
 SKIP_CHECK=0
 DEV_MODE=""
@@ -22,6 +27,9 @@ Usage: ./build-container.sh [options]
 
 Options:
   --tag TAG       image name:tag (default: aigametools:slim)
+  --version VER   release version embedded in the image (default: ./VERSION)
+  --revision REV  source revision embedded in the image (default: git HEAD)
+  --source URL    source repository embedded in the image labels
   --no-cache      docker build --no-cache
   --skip-check    do not validate Docker before building
   --dev           start the development environment (build + up -d)
@@ -46,6 +54,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --tag) [ $# -ge 2 ] || { echo "error: --tag requires a value" >&2; exit 2; }; TAG="$2"; shift 2 ;;
     --tag=*) TAG="${1#*=}"; shift ;;
+    --version) [ $# -ge 2 ] || { echo "error: --version requires a value" >&2; exit 2; }; VERSION="$2"; shift 2 ;;
+    --version=*) VERSION="${1#*=}"; shift ;;
+    --revision) [ $# -ge 2 ] || { echo "error: --revision requires a value" >&2; exit 2; }; REVISION="$2"; shift 2 ;;
+    --revision=*) REVISION="${1#*=}"; shift ;;
+    --source) [ $# -ge 2 ] || { echo "error: --source requires a value" >&2; exit 2; }; SOURCE_URL="$2"; shift 2 ;;
+    --source=*) SOURCE_URL="${1#*=}"; shift ;;
     --no-cache) NO_CACHE=1; shift ;;
     --skip-check) SKIP_CHECK=1; shift ;;
     --dev) DEV_MODE="up"; shift ;;
@@ -101,7 +115,9 @@ if [ -n "$DEV_MODE" ]; then
 fi
 
 printf '\n==> container slim (server + interface)\n'
-printf '  image: %s\n' "$TAG"
+printf '  image:    %s\n' "$TAG"
+printf '  version:  %s\n' "$VERSION"
+printf '  revision: %s\n' "$REVISION"
 
 if [ ! -f "$ROOT_DIR/src/ui/dist/index.html" ]; then
   echo "error: src/ui/dist not found; build the frontend first:" >&2
@@ -112,6 +128,7 @@ fi
 printf '\n==> preparando contexto em %s\n' "$CONTEXT_DIR"
 rm -rf "$CONTEXT_DIR"
 mkdir -p "$CONTEXT_DIR/lib" "$CONTEXT_DIR/ui" "$CONTEXT_DIR/installer" "$CONTEXT_DIR/installers"
+printf '%s\n' "$VERSION" > "$CONTEXT_DIR/VERSION"
 cp -a "$ROOT_DIR/src/lib/." "$CONTEXT_DIR/lib/"
 find "$ROOT_DIR/src/ui" -maxdepth 1 -name '*.py' ! -name 'test_*.py' -exec cp {} "$CONTEXT_DIR/ui/" \;
 cp -a "$ROOT_DIR/src/ui/dist" "$CONTEXT_DIR/ui/dist"
@@ -130,7 +147,13 @@ printf '  ui/dist:      %s\n' "$(du -sh "$CONTEXT_DIR/ui/dist" | awk '{print $1}
 printf '  installers:   %s\n' "$(du -sh "$CONTEXT_DIR/installers" | awk '{print $1}')"
 printf '\n==> docker build\n'
 
-args=(-f "$ROOT_DIR/Dockerfile" -t "$TAG")
+args=(
+  -f "$ROOT_DIR/Dockerfile"
+  -t "$TAG"
+  --build-arg "AIGAMETOOLS_VERSION=$VERSION"
+  --build-arg "AIGAMETOOLS_REVISION=$REVISION"
+  --build-arg "AIGAMETOOLS_SOURCE=$SOURCE_URL"
+)
 [ "$NO_CACHE" = "1" ] && args+=(--no-cache)
 docker build "${args[@]}" "$CONTEXT_DIR"
 

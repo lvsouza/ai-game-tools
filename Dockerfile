@@ -6,6 +6,18 @@
 # installers/); this Dockerfile must not be built directly from the root.
 FROM ubuntu:24.04
 
+ARG AIGAMETOOLS_VERSION=dev
+ARG AIGAMETOOLS_REVISION=unknown
+ARG AIGAMETOOLS_SOURCE=https://github.com/lvsouza/ai-game-tools
+
+LABEL org.opencontainers.image.title="AIGameTools" \
+      org.opencontainers.image.description="Local AI generation suite: audio, image, 3D, rigging and animation" \
+      org.opencontainers.image.url="https://github.com/lvsouza/ai-game-tools" \
+      org.opencontainers.image.source="${AIGAMETOOLS_SOURCE}" \
+      org.opencontainers.image.version="${AIGAMETOOLS_VERSION}" \
+      org.opencontainers.image.revision="${AIGAMETOOLS_REVISION}" \
+      org.opencontainers.image.licenses="Apache-2.0"
+
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -17,6 +29,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     AIGAMETOOLS_DATA_DIR=/data/state \
     AIGAMETOOLS_WORKSPACE=/data/workspace \
     AIGAMETOOLS_MODE=container \
+    AIGAMETOOLS_VERSION=${AIGAMETOOLS_VERSION} \
+    AIGAMETOOLS_COMMIT=${AIGAMETOOLS_REVISION} \
     AIGAMETOOLS_UI_PYTHON=/usr/bin/python3 \
     AIGAMETOOLS_FETCH_ON_JOB=0
 
@@ -36,6 +50,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /opt/aigametools
 
+COPY VERSION /opt/aigametools/VERSION
 COPY lib/ /opt/aigametools/lib/
 COPY ui/ /opt/aigametools/ui/
 COPY installer/ /opt/aigametools/installer/

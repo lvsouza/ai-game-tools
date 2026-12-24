@@ -20,10 +20,12 @@ fn human_size(value: u64) -> String {
 }
 
 pub fn info(api: &Api, opts: &RunOptions) -> Result<i32> {
+    let client_version = env!("CARGO_PKG_VERSION");
+    let client_commit = env!("AIGAMETOOLS_GIT_SHA");
     let health = match api.get_json("/api/health") {
         Ok(health) => health,
         Err(error) => {
-            println!("aigametools {} (client)", env!("CARGO_PKG_VERSION"));
+            println!("aigametools {client_version} (client, {client_commit})");
             println!("container: not reachable");
             println!("  {error}");
             return Ok(1);
@@ -33,10 +35,11 @@ pub fn info(api: &Api, opts: &RunOptions) -> Result<i32> {
         println!("{}", serde_json::to_string_pretty(&health)?);
         return Ok(0);
     }
-    println!("aigametools {} (client)", env!("CARGO_PKG_VERSION"));
+    println!("aigametools {client_version} (client, {client_commit})");
     println!("api:        {}", api.base());
     for key in [
         "version",
+        "commit",
         "mode",
         "workspace",
         "uploads_dir",
@@ -46,6 +49,13 @@ pub fn info(api: &Api, opts: &RunOptions) -> Result<i32> {
     ] {
         if let Some(value) = health.get(key).and_then(Value::as_str) {
             println!("{:<11} {}", format!("{key}:"), value);
+        }
+    }
+    if let Some(container_version) = health.get("version").and_then(Value::as_str) {
+        if container_version != client_version {
+            eprintln!(
+                "warning: client {client_version} and container {container_version} differ; update the AppImage or run `aigametools update`"
+            );
         }
     }
     if let Some(disk) = health.get("disk").filter(|value| !value.is_null()) {

@@ -12,7 +12,31 @@ use crate::api::Api;
 use crate::config::{self, Config};
 use crate::platform;
 
-pub const DEFAULT_IMAGE: &str = "ghcr.io/lvsouza/ai-game-tools:latest";
+pub const IMAGE_REPOSITORY: &str = "ghcr.io/lvsouza/ai-game-tools";
+pub const CLIENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+pub fn image_for_version(version: &str) -> String {
+    if version == "0.0.0" || version.contains("-dev") || version.contains("+dev") {
+        format!("{IMAGE_REPOSITORY}:latest")
+    } else {
+        format!("{IMAGE_REPOSITORY}:{version}")
+    }
+}
+
+pub fn default_image() -> String {
+    image_for_version(CLIENT_VERSION)
+}
+
+fn resolve_image(explicit: Option<&str>) -> String {
+    explicit
+        .map(str::to_string)
+        .or_else(|| {
+            std::env::var("AIGAMETOOLS_IMAGE")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+        })
+        .unwrap_or_else(default_image)
+}
 
 fn run(command: &mut Command) -> Result<()> {
     let printable = format!("{command:?}");
@@ -120,13 +144,13 @@ fn gpu_block() -> String {
     String::new()
 }
 
-fn compose_yaml() -> String {
+fn compose_yaml(default_image: &str) -> String {
     format!(
         r#"name: aigametools
 
 services:
   app:
-    image: ${{AIGAMETOOLS_IMAGE:-{DEFAULT_IMAGE}}}
+    image: ${{AIGAMETOOLS_IMAGE:-{default_image}}}
     container_name: aigametools
     restart: unless-stopped
     user: "${{AIGAMETOOLS_UID:-1000}}:${{AIGAMETOOLS_GID:-1000}}"
@@ -176,11 +200,7 @@ pub fn setup(options: &SetupOptions) -> Result<()> {
     let compose_path = config::compose_path(&install);
     let mut env = config::read_env(&env_path);
 
-    let image = options
-        .image
-        .clone()
-        .or_else(|| env.get("AIGAMETOOLS_IMAGE").cloned())
-        .unwrap_or_else(|| DEFAULT_IMAGE.to_string());
+    let image = resolve_image(options.image.as_deref());
     let port = options
         .port
         .or_else(|| {
@@ -195,7 +215,7 @@ pub fn setup(options: &SetupOptions) -> Result<()> {
     env.insert("AIGAMETOOLS_UID".to_string(), uid.to_string());
     env.insert("AIGAMETOOLS_GID".to_string(), gid.to_string());
     write_env(&env_path, &env)?;
-    std::fs::write(&compose_path, compose_yaml())
+    std::fs::write(&compose_path, compose_yaml(&image))
         .with_context(|| format!("writing {}", compose_path.display()))?;
 
     if !image_present(&image) {
@@ -276,15 +296,52 @@ fn wait_health(port: u16) -> Result<()> {
     )
 }
 
-pub fn update() -> Result<()> {
+pub fn update(image_override: Option<&str>) -> Result<()> {
     docker_ready()?;
     let install = config::install_dir();
     let compose_path = config::compose_path(&install);
     if !compose_path.is_file() {
         bail!("not installed; run `aigametools setup` first");
     }
+    let env_path = config::env_path(&install);
+    let mut env = config::read_env(&env_path);
+    let image = resolve_image(image_override);
+    env.insert("AIGAMETOOLS_IMAGE".to_string(), image.clone());
+    write_env(&env_path, &env)?;
+    std::fs::write(&compose_path, compose_yaml(&image))
+        .with_context(|| format!("writing {}", compose_path.display()))?;
+    println!("==> pulling {image}");
     compose(&install, &compose_path, &["pull"])?;
     compose(&install, &compose_path, &["up", "-d", "--wait"])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn image_for_release_is_pinned_to_version() {
+        assert_eq!(
+            image_for_version("1.0.0-alpha.3"),
+            "ghcr.io/lvsouza/ai-game-tools:1.0.0-alpha.3"
+        );
+        assert_eq!(
+            image_for_version("2.1.0"),
+            "ghcr.io/lvsouza/ai-game-tools:2.1.0"
+        );
+    }
+
+    #[test]
+    fn image_for_development_falls_back_to_latest() {
+        assert_eq!(
+            image_for_version("0.0.0"),
+            "ghcr.io/lvsouza/ai-game-tools:latest"
+        );
+        assert_eq!(
+            image_for_version("1.0.0-dev.1"),
+            "ghcr.io/lvsouza/ai-game-tools:latest"
+        );
+    }
 }
 
 pub fn unsetup(purge: bool) -> Result<()> {

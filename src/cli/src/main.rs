@@ -86,7 +86,11 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             Ok(0)
         }
         "version" | "-V" | "--version" => {
-            println!("{}", env!("CARGO_PKG_VERSION"));
+            println!(
+                "{} ({})",
+                env!("CARGO_PKG_VERSION"),
+                env!("AIGAMETOOLS_GIT_SHA")
+            );
             Ok(0)
         }
         "setup" | "install" => {
@@ -97,7 +101,7 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             Ok(0)
         }
         "update" | "upgrade" => {
-            setup::update()?;
+            setup::update(flag_value(rest, "--image").as_deref())?;
             Ok(0)
         }
         "unsetup" | "uninstall" => {
