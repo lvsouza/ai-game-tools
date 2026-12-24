@@ -159,6 +159,66 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("ardy_motion.py", " ".join(commands[0].argv))
         self.assertIn("--timeline", commands[0].argv)
 
+    def test_ardy_batch_generates_once_and_retargets_drafts(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "batch": "/tmp/ardy-batch.json",
+                "model": "soma",
+                "profile": "low-vram",
+            },
+        )
+        self.assertEqual(len(commands), 2)
+        generate, retarget = commands
+        self.assertEqual(generate.argv[generate.argv.index("--batch") + 1], "/tmp/ardy-batch.json")
+        self.assertTrue(generate.argv[generate.argv.index("--output-dir") + 1].endswith("clips"))
+        self.assertEqual(retarget.argv[retarget.argv.index("--batch") + 1], os.path.join(self.last_context.job_dir, "clips", "manifest.json"))
+        self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith(os.path.join("drafts", "preview.glb")))
+
+    def test_ardy_variation_generate_and_export(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        manifest = os.path.join(self.base, "variation.json")
+        with open(manifest, "w", encoding="utf-8") as handle:
+            json.dump({"kind": "generate", "animationId": "a1", "animations": [], "requested": ["a1"]}, handle)
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {"target": "/tmp/hero.glb", "variation": manifest, "model": "soma"},
+        )
+        self.assertEqual(len(commands), 2)
+        generate, retarget = commands
+        self.assertEqual(generate.argv[generate.argv.index("--variation") + 1], manifest)
+        self.assertIn("--batch", retarget.argv)
+        self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith(os.path.join("drafts", "preview.glb")))
+
+        export_manifest = os.path.join(self.base, "export-variation.json")
+        with open(export_manifest, "w", encoding="utf-8") as handle:
+            json.dump(
+                {"kind": "export", "timeline": {"version": 2, "fps": 30, "clips": []}},
+                handle,
+            )
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {"target": "/tmp/hero.glb", "variation": export_manifest},
+        )
+        self.assertEqual(len(commands), 1)
+        self.assertIn("--timeline", commands[0].argv)
+        self.assertTrue(commands[0].argv[commands[0].argv.index("--output") + 1].endswith("output.glb"))
+
     def test_pipertts_uses_voice_and_stdin(self) -> None:
         prefix = os.path.join(self.runtimes, "pipertts")
         touch_executable(os.path.join(prefix, "usr", "python", "bin", "python3"))

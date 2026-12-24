@@ -39,6 +39,8 @@ export interface ToolField {
   tooltip?: string;
   /** Friendly labels for select options (the submitted value stays the original). */
   optionLabels?: Record<string, string>;
+  /** Internal/CLI compatibility field: never rendered in the generic form. */
+  hidden?: boolean;
 }
 
 export interface ToolUI {
@@ -334,6 +336,8 @@ export interface Artifact {
   internal?: boolean;
   /** Semantic role of the artifact in the preview (model, preview, texture, normal-map...). */
   role?: string | null;
+  /** ARDY editor variation sequence that produced this artifact. */
+  variation?: number | string | null;
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";

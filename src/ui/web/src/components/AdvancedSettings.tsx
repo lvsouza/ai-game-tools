@@ -10,7 +10,9 @@ interface AdvancedSettingsProps {
 
 export function AdvancedSettings({ tool }: AdvancedSettingsProps) {
   const { getValue, setValue, t } = useWorkspace();
-  const advancedFields: ToolField[] = (tool.fields || []).filter((f) => f.group === "advanced");
+  const advancedFields: ToolField[] = (tool.fields || []).filter(
+    (f) => f.group === "advanced" && !f.hidden
+  );
   if (advancedFields.length === 0) return null;
 
   return (

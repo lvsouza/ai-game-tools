@@ -7395,3 +7395,988 @@ img {
 
 .download-item .qi-main { gap: 3px; }
 .download-progress { margin-top: 3px; }
+
+/* ============================================================= ARDY editor */
+.ardy-studio {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--viewport);
+  position: relative;
+  overflow: hidden;
+}
+.ardy-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  flex-wrap: wrap;
+  flex: none;
+}
+.ardy-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ardy-title-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--accent-2);
+}
+.ardy-title > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ardy-title strong {
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.ardy-title-sub {
+  font-size: 10.5px;
+  color: var(--text-3);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ardy-transport {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.ardy-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.ardy-tool-btn.primary {
+  background: var(--accent-soft);
+  color: var(--accent-2);
+}
+.ardy-tool-btn.active {
+  border-color: var(--accent);
+  color: var(--accent-2);
+  background: var(--accent-soft);
+}
+.ardy-time-readout {
+  font-size: 10.5px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 0 4px;
+}
+.ardy-fps-readout {
+  color: var(--text-3);
+}
+.ardy-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.ardy-zoom-group {
+  display: inline-flex;
+  gap: 2px;
+}
+.ardy-generate-btn {
+  min-width: 130px;
+  justify-content: center;
+}
+.ardy-properties {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.025);
+  flex: none;
+}
+.ardy-prop-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.ardy-prop-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.ardy-prop-status {
+  font-size: 10.5px;
+  color: var(--text-3);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+.ardy-prop-status.dirty {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.ardy-prop-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-2);
+}
+.ardy-prop-close {
+  margin-left: auto;
+}
+.ardy-text-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.ardy-text-field input {
+  height: 26px;
+  width: 130px;
+  padding: 0 7px;
+  font-size: 11.5px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+.ardy-text-field.grow {
+  flex: 1;
+  min-width: 160px;
+}
+.ardy-text-field.grow input {
+  width: 100%;
+}
+.ardy-num-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.ardy-num-field input {
+  width: 66px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ardy-stage {
+  position: relative;
+  flex: 1;
+  min-height: 180px;
+  min-width: 0;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #131828, #0a0d14 72%);
+}
+.ardy-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ardy-viewport.is-waypoint .ardy-canvas {
+  cursor: crosshair;
+}
+.ardy-canvas {
+  position: absolute;
+  inset: 0;
+}
+.ardy-canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ardy-stage-empty,
+.ardy-stage-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 24px;
+  color: var(--text-2);
+  background: rgba(10, 13, 20, 0.72);
+  backdrop-filter: blur(3px);
+  z-index: 15;
+  font-size: 12.5px;
+}
+.ardy-stage-overlay.error {
+  color: #ff9c9c;
+}
+.ardy-stage-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 18, 0.78);
+  color: var(--text-2);
+  font-size: 11px;
+  z-index: 12;
+  pointer-events: none;
+  max-width: calc(100% - 40px);
+  text-align: center;
+}
+.ardy-stage-hint,
+.ardy-no-clip-hint {
+  backdrop-filter: blur(6px);
+}
+.ardy-no-clip-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  transform: translateX(-50%);
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(10, 12, 18, 0.55);
+  color: var(--text-3);
+  font-size: 10px;
+  z-index: 11;
+  pointer-events: none;
+}
+.ardy-busy-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: rgba(8, 10, 16, 0.78);
+  backdrop-filter: blur(4px);
+  color: var(--text-2);
+}
+.ardy-busy-overlay strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.ardy-busy-overlay small {
+  color: var(--text-3);
+}
+.ardy-prompt-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 38px;
+  transform: translateX(-50%);
+  max-width: min(86%, 820px);
+  text-align: center;
+  font-size: clamp(16px, 2vw, 26px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 10;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ardy-viewport-status {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 18, 0.72);
+  backdrop-filter: blur(6px);
+  color: var(--text-2);
+  font-size: 10.5px;
+  pointer-events: none;
+  max-width: calc(100% - 24px);
+}
+.ardy-status-tip {
+  color: var(--accent-2);
+}
+.ardy-corner-cluster {
+  top: 8px;
+  right: 8px;
+}
+
+.ardy-timeline {
+  --ardy-label-w: 104px;
+  flex: none;
+  max-height: 320px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: #0c1018;
+  border-top: 1px solid var(--border);
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+.ardy-timeline.is-busy {
+  opacity: 0.65;
+}
+.ardy-timeline.is-busy .ardy-tl-lane {
+  pointer-events: none;
+}
+.ardy-tl-body {
+  position: relative;
+  min-width: 0;
+}
+.ardy-tl-row {
+  display: flex;
+  align-items: stretch;
+  height: 28px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.045);
+}
+.ardy-tl-headrow {
+  height: 25px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.ardy-tl-label {
+  width: var(--ardy-label-w);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  font-size: 10px;
+  color: var(--text-2);
+  background: rgba(255, 255, 255, 0.025);
+  border-right: 1px solid var(--border);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ardy-tl-corner {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-3);
+}
+.ardy-tl-lane {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.ardy-tl-ruler {
+  cursor: ew-resize;
+  background: rgba(255, 255, 255, 0.01);
+}
+.ardy-tl-tick {
+  position: absolute;
+  top: 4px;
+  transform: translateX(3px);
+  font-size: 9.5px;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ardy-tl-tick::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: 12px;
+  width: 1px;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.ardy-tl-prompts-lane {
+  background: rgba(255, 255, 255, 0.015);
+}
+.ardy-tl-clips-lane {
+  background: rgba(90, 160, 255, 0.02);
+}
+.ardy-tl-constraint-row .ardy-tl-lane {
+  background: rgba(255, 255, 255, 0.012);
+}
+.ardy-tl-empty-hint {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 9.5px;
+  color: var(--text-3);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.ardy-tl-empty-hint.small {
+  opacity: 0.55;
+  font-size: 9px;
+}
+.ardy-tl-prompt,
+.ardy-tl-clip {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  color: #fff;
+  overflow: hidden;
+  white-space: nowrap;
+  box-sizing: border-box;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  cursor: grab;
+  min-width: 8px;
+}
+.ardy-tl-prompt:hover,
+.ardy-tl-clip:hover {
+  filter: brightness(1.08);
+}
+.ardy-tl-prompt.selected,
+.ardy-tl-clip.selected {
+  z-index: 4;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 4px rgba(59, 130, 246, 0.4);
+}
+.ardy-tl-prompt.dirty {
+  border-style: dashed;
+}
+.ardy-tl-prompt.error {
+  border-color: #ef4444;
+}
+.ardy-tl-prompt-name {
+  font-weight: 700;
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ardy-tl-prompt-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0.86;
+}
+.ardy-tl-prompt-dur,
+.ardy-tl-clip-dur {
+  flex: none;
+  margin-left: auto;
+  font-size: 9px;
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+}
+.ardy-tl-flag {
+  flex: none;
+  font-size: 9px;
+  line-height: 1;
+}
+.ardy-tl-flag.dirty {
+  color: #fde68a;
+}
+.ardy-tl-flag.error {
+  color: #fecaca;
+  font-weight: 700;
+}
+.ardy-tl-clip {
+  background: linear-gradient(180deg, #1f5f8b, #17496b);
+  border-color: rgba(125, 211, 252, 0.45);
+}
+.ardy-tl-clip.selected {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.95), 0 0 0 4px rgba(56, 189, 248, 0.45);
+}
+.ardy-tl-clip-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 55%;
+}
+.ardy-tl-clip-action {
+  font-size: 9px;
+  opacity: 0.65;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.ardy-tl-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  background: rgba(255, 255, 255, 0.1);
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  z-index: 5;
+}
+.ardy-tl-handle.left {
+  left: 0;
+  border-radius: 4px 0 0 4px;
+}
+.ardy-tl-handle.right {
+  right: 0;
+  border-radius: 0 4px 4px 0;
+}
+.ardy-tl-prompt:hover .ardy-tl-handle,
+.ardy-tl-clip:hover .ardy-tl-handle,
+.ardy-tl-prompt.selected .ardy-tl-handle,
+.ardy-tl-clip.selected .ardy-tl-handle {
+  opacity: 1;
+}
+.ardy-tl-constraint-lane {
+  cursor: copy;
+}
+.ardy-tl-track-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: none;
+}
+.ardy-tl-marker {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  cursor: grab;
+  box-sizing: border-box;
+  z-index: 3;
+}
+.ardy-tl-marker.selected {
+  box-shadow: 0 0 0 2px #fff;
+  z-index: 5;
+}
+.ardy-tl-interval {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  border-radius: 4px;
+  border: 1px solid;
+  box-sizing: border-box;
+  cursor: grab;
+  min-width: 4px;
+  z-index: 2;
+}
+.ardy-tl-interval.selected {
+  box-shadow: 0 0 0 1.5px #fff;
+  z-index: 4;
+}
+.ardy-tl-interval-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: ew-resize;
+}
+.ardy-tl-interval-handle.left {
+  left: -2px;
+}
+.ardy-tl-interval-handle.right {
+  right: -2px;
+}
+.ardy-tl-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #3b82f6;
+  z-index: 9;
+  pointer-events: none;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.7);
+}
+.ardy-tl-playhead-tag {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: #3b82f6;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ardy-editor-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 12px;
+  background: var(--bg-elev);
+  border-top: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 10.5px;
+}
+.ardy-studio.is-busy .ardy-properties input,
+.ardy-studio.is-busy .ardy-properties button {
+  pointer-events: none;
+  opacity: 0.65;
+}
+.ardy-footer-bar .generate-btn {
+  flex: 1;
+}
+
+@media (max-width: 1100px) {
+  .ardy-title-sub {
+    max-width: 120px;
+  }
+  .ardy-time-readout {
+    font-size: 9.5px;
+  }
+  .ardy-properties {
+    gap: 5px;
+  }
+  .ardy-text-field.grow {
+    min-width: 110px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ardy-toolbar {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .ardy-toolbar-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .ardy-timeline {
+    max-height: 270px;
+  }
+  .ardy-text-field.grow {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ardy-tl-handle {
+    transition: none;
+  }
+}
+
+/* ============================================================= ARDY tabs editor */
+.ardy-editor-head {
+  justify-content: space-between;
+}
+.ardy-editor-legend {
+  font-size: 10.5px;
+  color: var(--text-3);
+  text-align: right;
+  max-width: 52%;
+}
+.ardy-timeline-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 430px;
+  border-top: 1px solid var(--border);
+  background: #0c1018;
+}
+.ardy-timeline-dock .ardy-timeline {
+  border-top: 1px solid var(--border);
+  max-height: none;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ardy-timeline.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+}
+.ardy-tl-empty {
+  color: var(--text-3);
+  font-size: 12px;
+}
+.ardy-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 8px 0;
+  background: #0a0e16;
+  overflow-x: auto;
+  flex: none;
+  scrollbar-width: thin;
+}
+.ardy-tab-add {
+  flex: none;
+  width: 28px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.ardy-tab-add:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+}
+.ardy-tab {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  cursor: pointer;
+  max-width: 200px;
+  user-select: none;
+}
+.ardy-tab:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+.ardy-tab.active {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  color: var(--text);
+  font-weight: 600;
+}
+.ardy-tab.editing {
+  background: var(--surface);
+  border-color: var(--accent);
+  padding-right: 4px;
+}
+.ardy-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ardy-tab-input {
+  height: 20px;
+  width: 120px;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 11px;
+  outline: none;
+}
+.ardy-tab-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.ardy-tab-dot.status-dirty,
+.ardy-tab.status-dirty .ardy-tab-dot {
+  background: #fbbf24;
+}
+.ardy-tab-dot.status-queued {
+  background: #60a5fa;
+}
+.ardy-tab-dot.status-generating {
+  background: #a78bfa;
+  box-shadow: 0 0 6px rgba(167, 139, 250, 0.8);
+  animation: pulse 1s ease-in-out infinite;
+}
+.ardy-tab-dot.status-ready {
+  background: #34d399;
+}
+.ardy-tab-dot.status-error,
+.ardy-tab-dot.status-canceled {
+  background: #f87171;
+}
+.ardy-tab-close {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  padding: 0;
+}
+.ardy-tab-close:hover {
+  color: #fff;
+  background: rgba(248, 113, 113, 0.35);
+}
+.ardy-tab-close:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.ardy-tab-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.025);
+  flex: none;
+}
+.ardy-tab-header .ardy-toolbar-actions {
+  margin-left: auto;
+}
+.ardy-tab-status {
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  white-space: nowrap;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ardy-tab-status.status-dirty,
+.ardy-tab-status.dirty {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.ardy-tab-status.status-queued,
+.ardy-tab-status.status-generating {
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.35);
+}
+.ardy-tab-status.status-ready {
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+.ardy-tab-status.status-error,
+.ardy-tab-status.status-canceled {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+.ardy-tab-meta {
+  font-size: 10px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.ardy-tl-prompt.editing {
+  overflow: visible;
+  z-index: 14;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.ardy-tl-prompt-inline {
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 240px;
+  width: max(100%, 240px);
+  height: 24px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: #141925;
+  color: #fff;
+  font-size: 11px;
+  line-height: 1.25;
+  outline: none;
+  resize: none;
+  overflow: hidden;
+  z-index: 20;
+  box-sizing: border-box;
+}
+.ardy-tl-result-lane {
+  background: rgba(56, 189, 248, 0.025);
+  cursor: default;
+}
+.ardy-tl-clip-base {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.035);
+  pointer-events: none;
+  box-sizing: border-box;
+}
+.ardy-tl-result-lane .ardy-tl-clip {
+  pointer-events: none;
+}
+.ardy-tl-trim-handle {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  width: 8px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  cursor: ew-resize;
+  z-index: 7;
+  box-sizing: border-box;
+}
+.ardy-tl-trim-handle:hover {
+  background: #fff;
+}
+.ardy-constraint-popover {
+  position: absolute;
+  right: 12px;
+  top: 6px;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  max-width: calc(100% - 24px);
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: rgba(15, 17, 23, 0.97);
+  box-shadow: var(--shadow-2);
+  backdrop-filter: blur(10px);
+}
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ardy-tab-dot.status-generating {
+    animation: none;
+  }
+}

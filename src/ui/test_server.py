@@ -3047,6 +3047,173 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(status, 400)
         self.assertFalse(data["ok"])
 
+    def test_ardy_editor_job_reuses_job_for_variations_and_export(self) -> None:
+        def upload(name: str, data: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=data, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(body["path"])
+
+        target = upload("hero.glb", b"gltf")
+        manifest_one = upload(
+            "variation-one.json",
+            json.dumps(
+                {
+                    "version": 2,
+                    "kind": "generate",
+                    "animationId": "anim-1",
+                    "requested": ["anim-1"],
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": "anim-1",
+                            "name": "Walk",
+                            "fps": 30,
+                            "frames": 60,
+                            "prompts": [{"startFrame": 0, "endFrame": 60, "text": "A person walks."}],
+                            "markers": [],
+                        }
+                    ],
+                }
+            ).encode(),
+        )
+        jobs_before = len(self.request_json("GET", "/api/jobs")[1]["jobs"])
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": target,
+                    "variation": manifest_one,
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(snapshot["status"], "done", snapshot)
+        self.assertEqual(len(snapshot["variations"]), 1)
+        self.assertEqual(snapshot["variations"][0]["status"], "done")
+        self.assertEqual(snapshot["variations"][0]["animation_id"], "anim-1")
+        self.assertTrue(all(a.get("internal") for a in snapshot["artifacts"]), snapshot["artifacts"])
+        self.assertTrue(any(a.get("variation") == 0 for a in snapshot["artifacts"]))
+
+        manifest_two = upload(
+            "variation-two.json",
+            json.dumps(
+                {
+                    "version": 2,
+                    "kind": "generate",
+                    "animationId": "anim-2",
+                    "requested": ["anim-2"],
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": "anim-2",
+                            "name": "Run",
+                            "fps": 30,
+                            "frames": 60,
+                            "prompts": [{"startFrame": 0, "endFrame": 60, "text": "A person runs."}],
+                            "markers": [],
+                        }
+                    ],
+                }
+            ).encode(),
+        )
+        status, appended = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "variation": manifest_two,
+                    "model": "soma",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, appended)
+        self.assertEqual(appended["id"], job_id)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(snapshot["status"], "done", snapshot)
+        self.assertEqual(len(snapshot["variations"]), 2)
+        self.assertEqual([v["status"] for v in snapshot["variations"]], ["done", "done"])
+        self.assertEqual(snapshot["variations"][1]["animation_id"], "anim-2")
+        self.assertTrue(any(a.get("variation") == 1 for a in snapshot["artifacts"]))
+        jobs_after = len(self.request_json("GET", "/api/jobs")[1]["jobs"])
+        self.assertEqual(jobs_after, jobs_before + 1)
+
+        export_manifest = upload(
+            "export-variation.json",
+            json.dumps(
+                {
+                    "version": 2,
+                    "kind": "export",
+                    "timeline": {"version": 2, "fps": 30, "clips": []},
+                }
+            ).encode(),
+        )
+        status, exported = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {"target": target, "variation": export_manifest, "mock_sleep": 0.02},
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, exported)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(snapshot["status"], "done", snapshot)
+        self.assertEqual(snapshot["variations"][2]["kind"], "export")
+        self.assertEqual(snapshot["variations"][2]["status"], "done")
+        exported_artifacts = [
+            a for a in snapshot["artifacts"]
+            if a.get("variation") == 2 and not a.get("internal")
+        ]
+        self.assertTrue(exported_artifacts, snapshot["artifacts"])
+        self.assertTrue(exported_artifacts[0]["primary"])
+
+        status, body = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/export-artifact",
+            raw=b"final-glb-bytes",
+            headers={"X-Filename": "hero-animations.glb"},
+        )
+        self.assertEqual(status, 201, body)
+        primary = next(a for a in body["artifacts"] if a.get("primary"))
+        self.assertEqual(primary["type"], "model")
+        self.assertFalse(primary.get("internal"))
+        self.assertTrue(primary["name"].endswith(".glb"))
+
+    def test_ardy_draft_artifacts_are_internal_without_primary(self) -> None:
+        job_dir = os.path.join(self.workspace_dir, "draft-job")
+        os.makedirs(os.path.join(job_dir, "drafts"), exist_ok=True)
+        os.makedirs(os.path.join(job_dir, "clips"), exist_ok=True)
+        for rel in (
+            os.path.join("drafts", "preview.glb"),
+            os.path.join("drafts", "preview.report.json"),
+            os.path.join("clips", "manifest.json"),
+            os.path.join("clips", "00-clip.npz"),
+        ):
+            with open(os.path.join(job_dir, rel), "wb") as handle:
+                handle.write(b"x")
+        job = {
+            "id": "draft-job",
+            "tool": "animation.ardy",
+            "job_dir": job_dir,
+            "output": os.path.join(job_dir, "output.glb"),
+        }
+        planned = self.manager._plan_artifacts(job, self.manager.tools["animation.ardy"])
+        self.assertTrue(planned, planned)
+        self.assertFalse(any(item.get("primary") for item in planned), planned)
+        self.assertTrue(all(item.get("internal") for item in planned), planned)
+
     def test_file_traversal_is_blocked(self) -> None:
         job = self.submit("audio.speak", {"text": "hi", "language": "pt", "mock_sleep": 0.1})
         job = self.wait_status(job, {"done", "error", "canceled"})

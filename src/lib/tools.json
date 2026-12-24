@@ -4187,12 +4187,33 @@
    "output": {
     "ext": "glb",
     "none": true,
-    "glob": "*.glb"
+    "glob": "output.glb"
    },
    "artifacts": [
     {
      "type": "model",
-     "glob": "*.glb"
+     "glob": "drafts/*.glb",
+     "internal": true,
+     "role": "preview"
+    },
+    {
+     "type": "file",
+     "glob": "drafts/*.json",
+     "internal": true
+    },
+    {
+     "type": "file",
+     "glob": "clips/*.json",
+     "internal": true
+    },
+    {
+     "type": "file",
+     "glob": "clips/*.npz",
+     "internal": true
+    },
+    {
+     "type": "model",
+     "glob": "output.glb"
     },
     {
      "type": "file",
@@ -4223,6 +4244,7 @@
      "type": "textarea",
      "required": false,
      "group": "primary",
+     "hidden": true,
      "placeholder": "A person walks in a circle.",
      "help": "Describe the motion in physical terms. Optional when a timeline is provided."
     },
@@ -4242,7 +4264,7 @@
       "g1": "Unitree G1 (robot, 25 fps)"
      },
      "default": "soma",
-     "group": "primary",
+     "group": "advanced",
      "tooltip": "Only installed checkpoints resolve; the default install provides SOMA."
     },
     {
@@ -4254,7 +4276,7 @@
      "min": 0.5,
      "max": 10,
      "step": 0.5,
-     "group": "primary"
+     "group": "advanced"
     },
     {
      "name": "seed",
@@ -4311,6 +4333,26 @@
      "accept": ".json",
      "group": "advanced",
      "tooltip": "Timeline exported from the web editor: merges the referenced clips."
+    },
+    {
+     "name": "variation",
+     "label": "Editor variation manifest",
+     "type": "file",
+     "arg": "--variation",
+     "accept": ".json",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Manifesto interno de variação do editor ARDY (geração multi-prompt ou exportação)."
+    },
+    {
+     "name": "batch",
+     "label": "Batch prompts manifest",
+     "type": "file",
+     "arg": "--batch",
+     "accept": ".json",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Manifesto de clipes gerado pelo editor ARDY (uso interno)."
     },
     {
      "name": "profile",

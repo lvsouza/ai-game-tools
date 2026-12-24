@@ -21,7 +21,8 @@
         "target": "rigged .glb/.gltf/.fbx (armature required)",
         "prompt": "text describing the motion; optional when --timeline is used",
         "constraints": "optional ARDY constraint list (JSON)",
-        "timeline": "optional timeline JSON from the web editor (clips to merge)"
+        "timeline": "optional timeline JSON from the web editor (named clips or legacy merge)",
+        "variation": "editor variation manifest (multi-prompt animation generation or backend export fallback)"
       },
       "options": {
         "model": {"type": "enum", "values": ["soma", "core", "g1"], "default": "soma", "description": "checkpoint nickname; only installed checkpoints resolve"},
@@ -40,7 +41,8 @@
         "root-motion": {"type": "boolean", "default": true},
         "loop": {"type": "boolean", "default": false, "description": "trim to one gait cycle and keep the root in place (seamless loop)"},
         "history-frames": {"type": "integer", "description": "history context per autoregressive step"},
-        "no-postprocess": {"type": "boolean", "default": false, "description": "skip foot-skating correction"}
+        "no-postprocess": {"type": "boolean", "default": false, "description": "skip foot-skating correction"},
+        "variation": {"type": "file", "description": "editor variation manifest (animations with multiple prompts or an export timeline)"}
       }
     }
   },

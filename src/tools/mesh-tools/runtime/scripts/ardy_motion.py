@@ -43,6 +43,7 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(prog="ardy_motion", description=__doc__)
     ap.add_argument("--motion", help="ARDY NPZ with the generated motion")
     ap.add_argument("--timeline", help="Timeline JSON with clips to merge")
+    ap.add_argument("--batch", help="Manifest JSON from batch generation (draft clips)")
     ap.add_argument("--target", required=True, help="Rigged target GLB/GLTF/FBX")
     ap.add_argument("--mode", choices=["retarget", "simple"], default="retarget")
     ap.add_argument("--map", choices=["auto", "names", "position"], default="auto")
@@ -226,6 +227,7 @@ def apply_motion(
     mapping: dict[str, str],
     arrays: dict,
     report: dict,
+    clip_name: str | None = None,
 ) -> list:
     names, _parents = array_names(arrays)
     name_index = {name: index for index, name in enumerate(names)}
@@ -312,7 +314,7 @@ def apply_motion(
             delta_arm = (arm_inv @ delta) * location_scale
             root_samples.append(root_rest.inverted() @ delta_arm)
 
-    action = bpy.data.actions.new("ARDY-motion")
+    action = bpy.data.actions.new(clip_name or "ARDY-motion")
     target_armature.animation_data_create()
     target_armature.animation_data.action = action
     keys = 0
@@ -342,11 +344,127 @@ def apply_motion(
     return [action]
 
 
+def unique_action_name(name: str | None, used: set[str]) -> str:
+    raw = "".join(
+        char if (char.isalnum() or char in "._-") else "_"
+        for char in str(name or "").strip()
+    ).strip(" ._-")
+    base = (raw or "clip")[:64]
+    candidate = base
+    suffix = 2
+    while candidate.lower() in used:
+        candidate = f"{base}_{suffix}"
+        suffix += 1
+    used.add(candidate.lower())
+    return candidate
+
+
+def _copy_action_curves(source, target, trim_in: float, trim_out: float | None, offset: float = 0.0) -> int:
+    copied = 0
+    for curve in source.fcurves:
+        target_curve = target.fcurves.find(curve.data_path, index=curve.array_index)
+        if target_curve is None:
+            target_curve = target.fcurves.new(curve.data_path, index=curve.array_index)
+        for point in curve.keyframe_points:
+            source_x = float(point.co.x)
+            if source_x < trim_in - 1e-6:
+                continue
+            if trim_out is not None and source_x > trim_out + 1e-6:
+                continue
+            target_curve.keyframe_points.insert(
+                offset + source_x - trim_in, point.co.y
+            )
+            copied += 1
+    return copied
+
+
+def _import_clip_action(path: str, wanted: str | None, index_hint: int | None):
+    before = set(bpy.data.actions)
+    imported = anim.import_any(path)
+    imported_actions = [action for action in bpy.data.actions if action not in before]
+    chosen = None
+    normalized = lambda value: str(value or "").strip().lower()
+    if wanted:
+        target = normalized(wanted)
+        chosen = next(
+            (action for action in imported_actions if normalized(action.name) == target),
+            None,
+        )
+        if chosen is None:
+            chosen = next(
+                (
+                    action
+                    for action in imported_actions
+                    if target in normalized(action.name)
+                    or normalized(action.name) in target
+                ),
+                None,
+            )
+    if chosen is None and isinstance(index_hint, int) and 0 <= index_hint < len(imported_actions):
+        chosen = imported_actions[index_hint]
+    if chosen is None and len(imported_actions) == 1:
+        chosen = imported_actions[0]
+    return imported, imported_actions, chosen
+
+
 def merge_timeline(ns, target_armature, report: dict) -> list:
     timeline = json.loads(Path(ns.timeline).read_text(encoding="utf-8"))
     fps = float(ns.fps or timeline.get("fps") or 30.0)
-    merged = bpy.data.actions.new("Timeline")
     entries = timeline.get("clips") or []
+    if not entries:
+        return []
+    version = int(timeline.get("version") or 1)
+    named = version >= 2 or any(
+        isinstance(entry, dict) and (entry.get("name") or entry.get("action") or entry.get("action_index") is not None)
+        for entry in entries
+    )
+    if named:
+        actions: list = []
+        used: set[str] = set()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            path = str(entry.get("path") or "")
+            if not path or not Path(path).is_file():
+                mt.warn(f"clip ignored (missing file): {path}")
+                continue
+            trim_in = float(entry.get("trim_in") or 0.0) * fps
+            trim_out_value = entry.get("trim_out")
+            trim_out_frames = (
+                float(trim_out_value) * fps if trim_out_value not in (None, "") else None
+            )
+            index_hint = entry.get("action_index")
+            imported, imported_actions, source = _import_clip_action(
+                path,
+                entry.get("action") or entry.get("gltf_animation"),
+                int(index_hint) if isinstance(index_hint, (int, float)) else None,
+            )
+            if source is None:
+                mt.warn(f"clip ignored (action not found): {path}")
+                anim.drop_objects(imported)
+                anim.drop_actions(imported_actions)
+                continue
+            name = unique_action_name(entry.get("name") or source.name, used)
+            source_action_name = source.name
+            final = bpy.data.actions.new(f"__ardy_final_{name}")
+            copied = _copy_action_curves(source, final, trim_in, trim_out_frames, 0.0)
+            anim.drop_objects(imported)
+            anim.drop_actions([action for action in imported_actions if action != final])
+            final.name = name
+            report["clips"].append(
+                {
+                    "name": final.name,
+                    "source": path,
+                    "action": source_action_name,
+                    "keys": copied,
+                }
+            )
+            actions.append(final)
+        return actions
+
+    # Legacy v1: one combined "Timeline" action with clips placed at `start`.
+    merged = bpy.data.actions.new("Timeline")
+    used = {"timeline"}
     for entry in entries:
         path = str(entry.get("path") or "")
         if not path or not Path(path).is_file():
@@ -358,29 +476,17 @@ def merge_timeline(ns, target_armature, report: dict) -> list:
         trim_out_frames = float(trim_out) * fps if trim_out not in (None, "") else None
         imported = anim.import_any(path)
         armature = next((obj for obj in imported if obj.type == "ARMATURE"), None)
-        actions = anim.action_list([obj for obj in imported if obj.type != "ARMATURE"], armature)
-        if not actions:
+        source_actions = anim.action_list([obj for obj in imported if obj.type != "ARMATURE"], armature)
+        if not source_actions:
             mt.warn(f"clip ignored (no action): {path}")
             anim.drop_objects(imported)
             continue
-        source = actions[0]
-        copied = 0
-        for curve in source.fcurves:
-            target = merged.fcurves.find(curve.data_path, index=curve.array_index)
-            if target is None:
-                target = merged.fcurves.new(curve.data_path, index=curve.array_index)
-            for point in curve.keyframe_points:
-                local = point.co.x - trim_in
-                if local < -1e-6:
-                    continue
-                if trim_out_frames is not None and point.co.x > trim_out_frames + 1e-6:
-                    continue
-                target.keyframe_points.insert(start + local, point.co.y)
-                copied += 1
+        source = source_actions[0]
+        copied = _copy_action_curves(source, merged, trim_in, trim_out_frames, start)
         report["clips"].append({"name": source.name, "source": path, "keys": copied})
         anim.drop_objects(imported)
-        anim.drop_actions(actions)
-    return [merged] if entries else []
+        anim.drop_actions(source_actions)
+    return [merged]
 
 
 def main() -> int:
@@ -403,6 +509,48 @@ def main() -> int:
     target_world = anim.target_rig(target_armature)
 
     actions: list = []
+    if ns.batch:
+        manifest_path = Path(ns.batch)
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        entries = manifest.get("clips") or []
+        report["fps"] = manifest.get("fps")
+        used_names: set[str] = set()
+        for index, entry in enumerate(entries):
+            npz_path = str(entry.get("npz") or "")
+            if not npz_path or not Path(npz_path).is_file():
+                raise mt.MeshToolsError(f"batch clip motion not found: {npz_path}")
+            mt.report_progress(0.1 + 0.55 * (index / max(1, len(entries))), f"retargeting clip {index + 1}/{len(entries)}")
+            data = np.load(npz_path, allow_pickle=False)
+            arrays = {key: data[key] for key in data.files}
+            source = source_rig(arrays, ns.up_axis)
+            mapping, _source_root, _target_root = build_mapping(ns, source, target_world)
+            display_name = str(entry.get("name") or entry.get("id") or f"clip-{index + 1}")
+            action_name = unique_action_name(display_name, used_names)
+            produced = apply_motion(
+                ns,
+                target_armature,
+                target_world,
+                source,
+                mapping,
+                arrays,
+                report,
+                clip_name=action_name,
+            )
+            actions.extend(produced)
+            frames = int(_unbatch(arrays["posed_joints"]).shape[0])
+            clip_report = report["clips"][-1]
+            clip_report.update(
+                {
+                    "id": entry.get("id"),
+                    "index": entry.get("index", index),
+                    "name": display_name,
+                    "action": produced[0].name,
+                    "npz": str(Path(npz_path).resolve()),
+                    "frames": frames,
+                    "fps": float(entry.get("fps") or manifest.get("fps") or arrays.get("fps", 30.0)),
+                }
+            )
+
     if ns.motion and Path(ns.motion).is_file():
         mt.report_progress(0.08, "reading ARDY motion")
         data = np.load(ns.motion, allow_pickle=False)
@@ -428,7 +576,7 @@ def main() -> int:
         actions.extend(merge_timeline(ns, target_armature, report))
 
     if not actions:
-        raise mt.MeshToolsError("nothing to do: provide --motion and/or --timeline")
+        raise mt.MeshToolsError("nothing to do: provide --motion, --batch and/or --timeline")
 
     # The glTF exporter (ACTIONS mode) also exports leftover source actions
     # (imported timeline clips), so keep only the final ones.
@@ -445,6 +593,10 @@ def main() -> int:
     anim.export_animation(output, target_armature, actions)
     report["output"] = str(output)
     report["glb"] = anim.report_glb(output)
+    gltf_names = (report.get("glb") or {}).get("animations") or []
+    if len(gltf_names) == len(report.get("clips") or []):
+        for clip_entry, gltf_name in zip(report["clips"], gltf_names):
+            clip_entry["gltf_animation"] = gltf_name
     report_path = output.with_suffix(".report.json")
     report["report"] = str(report_path)
     mt.write_json(report_path, report)

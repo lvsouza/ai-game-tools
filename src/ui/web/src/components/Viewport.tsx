@@ -5,7 +5,8 @@ import { formatDateTime } from "../api/client";
 import { iconFor } from "./ToolRail";
 import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
-import { ArdyWorkspace } from "./ArdyWorkspace";
+import { ArdyEditor } from "./ardy/ArdyEditor";
+import { useArdyStore } from "../ardy/useArdy";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
@@ -23,6 +24,7 @@ import { buildLoadingInputs } from "./canvas/jobContext";
 export function Viewport() {
   const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs, t } =
     useWorkspace();
+  const ardy = useArdyStore();
   const { job, missing: jobMissing } = useJobDetail(selectedJobId);
   const visible = useMemo(() => (job ? viewportArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
@@ -46,12 +48,23 @@ export function Viewport() {
     return <AnimationWorkspace />;
   }
 
-  if (toolId === "animation.ardy" && !selectedJobId) {
-    return <ArdyWorkspace />;
+  if (toolId === "animation.ardy" && !selectedJobId && ardy.editorOpen) {
+    return <ArdyEditor />;
   }
 
   return (
     <section className="viewport">
+      {job && job.tool === "animation.ardy" && ardy.editorOpen && (
+        <button
+          type="button"
+          className="viewport-back-studio"
+          onClick={() => selectJob(null)}
+        >
+          <ChevronLeft size={14} />
+          {t("Back to editor")}
+        </button>
+      )}
+
       {job && clientToolActive && (
         <button
           type="button"
@@ -273,6 +286,8 @@ function emptyHint(toolId: string | null): string {
       return "Describe the music (and the lyrics, if you want) — use a speech or effect as a music reference to guide the style.";
     case "audio.effect":
       return "Describe the sound effect and click Generate — the result can become a music reference.";
+    case "animation.ardy":
+      return "Upload a rigged model and click \"Abrir editor\" to create animation tabs with prompts, constraints and timeline editing.";
     default:
       return "Configure the tool on the left and click Generate.";
   }

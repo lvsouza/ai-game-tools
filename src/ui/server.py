@@ -664,8 +664,10 @@ class JobManager:
         self.upload_lock = threading.Lock()
         self.jobs: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
-        self.work: queue.Queue[str | None] = queue.Queue()
+        self.work: queue.Queue[Any] = queue.Queue()
+        self.pending_tokens: list[tuple[str, int | None]] = []
         self.current_id: str | None = None
+        self.current_variation: int | None = None
         self.current_proc: subprocess.Popen[str] | None = None
         self._load_history()
         self._load_history_new()
@@ -938,6 +940,15 @@ class JobManager:
             # nothing survives in this process to run an old queued job
             meta["status"] = "interrupted"
             meta["updated"] = now_iso()
+        if isinstance(meta.get("variations"), list):
+            for variation in meta["variations"]:
+                if isinstance(variation, dict) and variation.get("status") in ("queued", "running"):
+                    if variation.get("status") == "running":
+                        variation["status"] = "interrupted"
+                        variation["finished"] = variation.get("finished") or now_iso()
+                    elif meta.get("status") == "interrupted":
+                        variation["status"] = "interrupted"
+                        variation["finished"] = variation.get("finished") or now_iso()
         meta.setdefault("log", [])
         meta.setdefault("log_version", 0)
         meta.setdefault("log_start", 0)
@@ -1095,7 +1106,7 @@ class JobManager:
     def _public_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
         keys = (
             "name", "type", "size", "mime", "url", "path", "primary",
-            "internal", "title", "title_source", "role",
+            "internal", "title", "title_source", "role", "variation",
         )
         return {key: artifact.get(key) for key in keys}
 
@@ -1109,11 +1120,16 @@ class JobManager:
     def _queue_position(self, job_id: str) -> int:
         if self.jobs.get(job_id, {}).get("status") != "queued":
             return 0
+        tokens = list(getattr(self, "pending_tokens", []))
+        active_ahead = 1 if getattr(self, "current_id", None) else 0
+        for index, token in enumerate(tokens):
+            if token[0] == job_id:
+                return index + 1 + active_ahead
         position = 1
         for other_id in self.order:
             if other_id == job_id:
                 break
-            if self.jobs.get(other_id, {}).get("status") in ("running", "queued"):
+            if self.jobs.get(other_id, {}).get("status") in ("queued",):
                 position += 1
         return position
 
@@ -1316,6 +1332,7 @@ class JobManager:
                 "workspace": job.get("workspace"),
                 "outputs_dir": job.get("outputs_dir"),
                 "artifacts": self._public_artifacts(job),
+                "variations": self._public_variations(job),
                 "log": log,
                 "log_version": job.get("log_version", 0),
             }
@@ -1341,6 +1358,8 @@ class JobManager:
             "outputs_dir": job.get("outputs_dir"),
             "values": job.get("values", {}),
             "artifacts": self._public_artifacts(job),
+            "variations": self._public_variations(job),
+            "variation_count": len(job.get("variations") or []),
             "error": job.get("error"),
         }
 
@@ -1830,6 +1849,226 @@ class JobManager:
         built = self._build_commands(tool_cfg, values, advanced, job_dir)
         return (built.commands[0].argv if built.commands else []), built.output
 
+    @staticmethod
+    def _public_variations(job: dict[str, Any]) -> list[dict[str, Any]]:
+        variations = job.get("variations")
+        if not isinstance(variations, list):
+            return []
+        keys = (
+            "seq", "kind", "animation_id", "requested", "status", "error",
+            "created", "started", "finished", "returncode", "progress",
+        )
+        out: list[dict[str, Any]] = []
+        for variation in variations:
+            if not isinstance(variation, dict):
+                continue
+            out.append({key: variation.get(key) for key in keys if key in variation})
+        return out
+
+    @staticmethod
+    def _manifest_info(values: dict[str, Any]) -> tuple[str, str | None, list[str]]:
+        raw = values.get("variation")
+        kind = "generate"
+        animation_id: str | None = None
+        requested: list[str] = []
+        if isinstance(raw, str) and raw and os.path.isfile(raw):
+            try:
+                with open(raw, encoding="utf-8") as handle:
+                    data = json.load(handle)
+            except Exception:
+                data = None
+            if isinstance(data, dict):
+                kind = str(data.get("kind") or "generate")
+                value = data.get("animationId")
+                if isinstance(value, str) and value:
+                    animation_id = value
+                req = data.get("requested")
+                if isinstance(req, list):
+                    requested = [str(item) for item in req if isinstance(item, str)]
+                if not animation_id and requested:
+                    animation_id = requested[0]
+        return kind, animation_id, requested
+
+    def _make_variation(
+        self,
+        tool_cfg: dict[str, Any],
+        values: dict[str, Any],
+        advanced: str,
+        job_dir: str,
+        seq: int,
+    ) -> dict[str, Any]:
+        var_dir = os.path.join(job_dir, "variations", str(seq))
+        os.makedirs(var_dir, exist_ok=True)
+        variation_path = values.get("variation")
+        if isinstance(variation_path, str) and os.path.isfile(variation_path):
+            try:
+                shutil.copy2(variation_path, os.path.join(var_dir, "variation.json"))
+            except OSError:
+                pass
+        built = self._build_commands(tool_cfg, values, advanced, var_dir)
+        commands = [command.argv for command in built.commands]
+        kind, animation_id, requested = self._manifest_info(values)
+        stage = str(tool_cfg.get("stage") or tool_cfg.get("id") or "variation")
+        return {
+            "seq": seq,
+            "kind": kind,
+            "animation_id": animation_id,
+            "requested": requested,
+            "status": "queued",
+            "created": now_iso(),
+            "started": None,
+            "finished": None,
+            "error": None,
+            "returncode": None,
+            "progress": None,
+            "values": values,
+            "advanced": advanced,
+            "dir": var_dir,
+            "output": built.output,
+            "commands": commands,
+            "commands_env": [command.env for command in built.commands],
+            "commands_stdin": [command.stdin for command in built.commands],
+            "commands_cwd": [command.cwd for command in built.commands],
+            "exec_tools": built.exec_tools,
+            "phases": (
+                [{"label": "mock", "weight": 1.0}]
+                if self.mock
+                else [
+                    {"label": label, "weight": 1.0}
+                    for label in (built.labels or [stage])
+                ]
+            ),
+            "cancel_requested": False,
+        }
+
+    def _refresh_variation_job_status(self, job: dict[str, Any]) -> None:
+        variations = [item for item in (job.get("variations") or []) if isinstance(item, dict)]
+        pending = [item for item in variations if item.get("status") in ("queued", "running")]
+        if pending:
+            job["status"] = "running" if any(item.get("status") == "running" for item in pending) else "queued"
+            job["finished"] = None
+        elif any(item.get("status") == "done" for item in variations):
+            job["status"] = "done"
+            job["error"] = None
+            job["finished"] = now_iso()
+        elif any(item.get("status") == "error" for item in variations):
+            last = next((item for item in reversed(variations) if item.get("status") == "error"), {})
+            job["status"] = "error"
+            job["error"] = last.get("error") or "variation failed"
+            job["finished"] = now_iso()
+        elif variations:
+            job["status"] = "canceled"
+            job["finished"] = now_iso()
+        else:
+            job["status"] = "done"
+            job["finished"] = now_iso()
+        job["updated"] = now_iso()
+
+    def append_variation(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            if not isinstance(job.get("variations"), list):
+                raise ValueError(tr("Job does not accept variations"))
+            tool_id = str(job.get("tool") or "")
+            tool_cfg = self.tools.get(tool_id)
+            if not tool_cfg:
+                raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
+        values = payload.get("values") or {}
+        if not isinstance(values, dict):
+            raise ValueError(tr("values must be an object"))
+        advanced = str(payload.get("advanced") or "")
+        self._validate_values(tool_cfg, values)
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            variations = job.get("variations")
+            if not isinstance(variations, list):
+                raise ValueError(tr("Job does not accept variations"))
+            job_dir = str(job["job_dir"])
+            seq = int(job.get("next_variation") or len(variations))
+            variation = self._make_variation(tool_cfg, values, advanced, job_dir, seq)
+            job["next_variation"] = seq + 1
+            variations.append(variation)
+            job["status"] = (
+                "running"
+                if any(item.get("status") == "running" for item in variations if isinstance(item, dict))
+                else "queued"
+            )
+            job["finished"] = None
+            job["error"] = None
+            job["cancel_requested"] = False
+            job["updated"] = now_iso()
+            self._save_meta(job)
+            token = (job_id, seq)
+            self.pending_tokens.append(token)
+            self.work.put(token)
+            self.condition.notify_all()
+        return self.snapshot(job_id) or {}
+
+    def attach_export_artifact(
+        self,
+        job_id: str,
+        filename: str,
+        data: bytes,
+        meta: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            if str(job.get("tool") or "") != "animation.ardy":
+                raise ValueError(tr("Job does not accept ARDY exports"))
+            if job.get("status") in ("queued", "running"):
+                raise ValueError(tr("Wait for the ARDY job to finish before exporting"))
+        if not data:
+            raise ValueError(tr("Empty file"))
+        name = safe_name(filename or "ardy-model.glb")
+        if not name.lower().endswith(".glb"):
+            name = f"{name}.glb"
+        export_dir = os.path.join(str(job["job_dir"]), "exports")
+        os.makedirs(export_dir, exist_ok=True)
+        temp_path = os.path.join(export_dir, name)
+        with open(temp_path, "wb") as handle:
+            handle.write(data)
+        target = self._unique_output_path(name)
+        try:
+            shutil.copy2(temp_path, target)
+        except Exception:
+            target = temp_path
+        artifact: dict[str, Any] = {
+            "name": os.path.basename(target),
+            "path": os.path.abspath(target),
+            "type": "model",
+            "size": file_size(target),
+            "mime": mimetypes.guess_type(target)[0] or "model/gltf-binary",
+            "url": f"/api/jobs/{job_id}/files/{urllib.parse.quote(os.path.basename(target))}",
+            "primary": True,
+            "internal": False,
+            "role": "model",
+            "variation": "export-client",
+        }
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                raise ValueError(tr("Job not found"))
+            existing = [item for item in job.get("artifacts") or [] if isinstance(item, dict)]
+            for item in existing:
+                item["primary"] = False
+            existing.append(artifact)
+            existing.sort(key=lambda item: (not bool(item.get("primary")), str(item.get("name") or "")))
+            job["artifacts"] = existing
+            job["finished"] = job.get("finished") or now_iso()
+            job["updated"] = now_iso()
+            if job.get("status") not in ("queued", "running"):
+                job["status"] = "done"
+                job["error"] = None
+            self._save_meta(job)
+            self.condition.notify_all()
+        return self.snapshot(job_id) or {}
+
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
         tool_cfg = self.tools.get(tool_id)
@@ -1846,6 +2085,62 @@ class JobManager:
         job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
         job_dir = os.path.join(self.jobs_dir, job_id)
         os.makedirs(job_dir, exist_ok=True)
+
+        variation_file = values.get("variation")
+        if isinstance(variation_file, str) and variation_file:
+            stage = str(tool_cfg.get("stage") or "")
+            variation = self._make_variation(tool_cfg, values, advanced, job_dir, 0)
+            job = {
+                "id": job_id,
+                "tool": tool_id,
+                "label": tool_cfg.get("label", tool_id),
+                "title": self._derive_job_title(tool_id, values),
+                "stage": stage,
+                "pipeline_id": job_id,
+                "parent_job_id": None,
+                "status": "queued",
+                "created": now_iso(),
+                "updated": now_iso(),
+                "started": None,
+                "started_ts": None,
+                "finished": None,
+                "returncode": None,
+                "error": None,
+                "values": values,
+                "advanced": advanced,
+                "command": (variation.get("commands") or [[]])[0],
+                "commands": [],
+                "commands_env": [],
+                "commands_stdin": [],
+                "commands_cwd": [],
+                "exec_tools": variation.get("exec_tools") or [],
+                "phases": variation.get("phases") or [],
+                "command_index": 0,
+                "phase_started": None,
+                "progress": None,
+                "output": variation.get("output"),
+                "job_dir": job_dir,
+                "workspace": self.workspace_dir,
+                "outputs_dir": self.outputs_dir,
+                "artifacts": [],
+                "thumbnail": None,
+                "log": [],
+                "log_version": 0,
+                "log_start": 0,
+                "cancel_requested": False,
+                "variations": [variation],
+                "next_variation": 1,
+            }
+            token = (job_id, 0)
+            with self.lock:
+                self.jobs[job_id] = job
+                self.order.append(job_id)
+                self.pending_tokens.append(token)
+                self._save_meta(job)
+                self.condition.notify_all()
+            self.work.put(token)
+            return self.snapshot(job_id) or {}
+
         built = self._build_commands(tool_cfg, values, advanced, job_dir)
         commands = [command.argv for command in built.commands]
         output_path = built.output
@@ -1906,12 +2201,14 @@ class JobManager:
             "log_start": 0,
             "cancel_requested": False,
         }
+        token = (job_id, None)
         with self.lock:
             self.jobs[job_id] = job
             self.order.append(job_id)
+            self.pending_tokens.append(token)
             self._save_meta(job)
             self.condition.notify_all()
-        self.work.put(job_id)
+        self.work.put(token)
         return self.snapshot(job_id) or {}
 
     def cancel(self, job_id: str) -> dict[str, Any] | None:
@@ -1920,14 +2217,43 @@ class JobManager:
             job = self.jobs.get(job_id)
             if not job:
                 return None
-            if job.get("status") == "queued":
+            variations = job.get("variations")
+            if isinstance(variations, list):
+                if job.get("status") in ("done", "error", "canceled", "interrupted"):
+                    return self.snapshot(job_id)
+                job["cancel_requested"] = True
+                for variation in variations:
+                    if isinstance(variation, dict) and variation.get("status") == "queued":
+                        variation["status"] = "canceled"
+                        variation["finished"] = now_iso()
+                        variation["error"] = tr("Canceled")
+                        variation["cancel_requested"] = True
+                if job.get("status") == "queued":
+                    self.pending_tokens = [tok for tok in self.pending_tokens if tok[0] != job_id]
+                    self._refresh_variation_job_status(job)
+                    job["status"] = "canceled"
+                    job["finished"] = job.get("finished") or now_iso()
+                    self._save_meta(job)
+                    self.condition.notify_all()
+                    return self.snapshot(job_id)
+                self.pending_tokens = [tok for tok in self.pending_tokens if tok[0] != job_id]
+                job["updated"] = now_iso()
+                proc = self.current_proc if self.current_id == job_id else None
+                self._save_meta(job)
+                if proc is None:
+                    self._refresh_variation_job_status(job)
+                    self._save_meta(job)
+                    self.condition.notify_all()
+                    return self.snapshot(job_id)
+            elif job.get("status") == "queued":
                 job["status"] = "canceled"
                 job["updated"] = now_iso()
                 job["finished"] = job["updated"]
                 self._save_meta(job)
                 self.condition.notify_all()
+                self.pending_tokens = [tok for tok in self.pending_tokens if tok[0] != job_id]
                 return self.snapshot(job_id)
-            if job.get("status") == "running":
+            elif job.get("status") == "running":
                 job["cancel_requested"] = True
                 job["updated"] = now_iso()
                 proc = self.current_proc if self.current_id == job_id else None
@@ -2000,6 +2326,7 @@ class JobManager:
                         pass
             self.jobs.pop(job_id, None)
             self.order = [item for item in self.order if item != job_id]
+            self.pending_tokens = [tok for tok in self.pending_tokens if tok[0] != job_id]
             favorites = self.ui_state.setdefault("favorites", {})
             if job_id in favorites:
                 favorites.pop(job_id, None)
@@ -2446,9 +2773,15 @@ class JobManager:
             primary_globs.append(str(output_cfg["glob"]))
         primary_source = self._resolve_job_output(job)
         primary_rel = None
+
+        def explicit_internal(rel: str) -> bool:
+            spec = self._artifact_spec_for(rel, patterns) or {}
+            return bool(spec.get("internal"))
+
         # Respects the order of `output.globs`: the first matching pattern wins.
         # This prevents a raw shape (`shape/*/mesh.glb`) from shadowing the
         # textured model (`texture/*/model.glb`) merely by alphabetical order.
+        # Artifacts explicitly marked internal never become the primary output.
         for pattern in primary_globs:
             primary_rel = next(
                 (
@@ -2464,7 +2797,12 @@ class JobManager:
         if primary_rel is None:
             primary_rel = next(
                 (rel for rel, path in sources if os.path.abspath(path) == primary_source),
-                sources[0][0] if sources else None,
+                None,
+            )
+        if primary_rel is None:
+            primary_rel = next(
+                (rel for rel, _path in sources if not explicit_internal(rel)),
+                None,
             )
 
         module = self._naming_module()
@@ -2685,11 +3023,23 @@ class JobManager:
 
     def _worker(self) -> None:
         while True:
-            job_id = self.work.get()
-            if job_id is None:
+            item = self.work.get()
+            if item is None:
                 return
+            if isinstance(item, tuple):
+                job_id, variation_seq = item
+            else:
+                job_id, variation_seq = str(item), None
+            with self.lock:
+                self.pending_tokens = [
+                    token for token in self.pending_tokens
+                    if not (token[0] == job_id and token[1] == variation_seq)
+                ]
             try:
-                self._run_job(job_id)
+                if variation_seq is None:
+                    self._run_job(job_id)
+                else:
+                    self._run_variation(job_id, int(variation_seq))
             except Exception:
                 traceback.print_exc()
             finally:
@@ -3015,6 +3365,187 @@ class JobManager:
                 artifact["primary"] = artifact.get("rel") == primary_rel
         merged.sort(key=lambda entry: (not entry.get("primary"), entry.get("name") or ""))
         return merged
+
+    def _run_variation(self, job_id: str, seq: int) -> None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job:
+                return
+            variation = next(
+                (
+                    item for item in (job.get("variations") or [])
+                    if isinstance(item, dict) and item.get("seq") == seq
+                ),
+                None,
+            )
+            if not variation:
+                return
+            if variation.get("status") != "queued":
+                self._refresh_variation_job_status(job)
+                self._save_meta(job)
+                self.condition.notify_all()
+                return
+            if job.get("cancel_requested") or variation.get("cancel_requested"):
+                variation["status"] = "canceled"
+                variation["finished"] = now_iso()
+                variation["error"] = tr("Canceled")
+                self._refresh_variation_job_status(job)
+                self._save_meta(job)
+                self.condition.notify_all()
+                return
+            started_at = now_iso()
+            variation["status"] = "running"
+            variation["started"] = started_at
+            variation["error"] = None
+            variation["returncode"] = None
+            job["status"] = "running"
+            job["error"] = None
+            job["finished"] = None
+            if not job.get("started"):
+                job["started"] = started_at
+                job["started_ts"] = time.time()
+            job["updated"] = started_at
+            job["phase_started"] = time.time()
+            job["command_index"] = 0
+            job["progress"] = None
+            job["phases"] = variation.get("phases") or []
+            job["command"] = (variation.get("commands") or [[]])[0]
+            self.current_id = job_id
+            self.current_variation = seq
+            self._save_meta(job)
+            tool_cfg = self.tools.get(job["tool"], {})
+            variation_dir = str(variation.get("dir") or os.path.join(str(job["job_dir"]), "variations", str(seq)))
+            variation_output = str(variation.get("output") or os.path.join(variation_dir, "output.glb"))
+            variation_values = variation.get("values") or {}
+            variation_advanced = str(variation.get("advanced") or "")
+
+        var_job: dict[str, Any] = {
+            **job,
+            "job_dir": variation_dir,
+            "output": variation_output,
+            "values": variation_values,
+            "advanced": variation_advanced,
+            "artifacts": [],
+            "exec_tools": variation.get("exec_tools") or [],
+        }
+
+        if self.mock:
+            env = os.environ.copy()
+            commands = [[sys.executable, self.mock_tool, tool_cfg.get("id", job["tool"]), variation_dir]]
+            env["MOCK_SPEC"] = json.dumps(
+                {
+                    "tool": job["tool"],
+                    "values": variation_values,
+                    "advanced": variation_advanced,
+                },
+                ensure_ascii=False,
+            )
+        else:
+            env = self.runtime.env_for_tools(list(variation.get("exec_tools") or []))
+            commands = [
+                [str(part) for part in command]
+                for command in (variation.get("commands") or [])
+            ]
+        env.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+        env.setdefault("PYTHONUNBUFFERED", "1")
+        env["AIGAMETOOLS_DATA_DIR"] = self.data_dir
+        env["AIGAMETOOLS_JOB_ID"] = job_id
+
+        rc = 0
+        err: str | None = None
+        try:
+            self._prepare_stage_inputs(var_job)
+        except Exception as exc:
+            err = str(exc)
+            rc = rc or 1
+        if not self.mock and err is None and not self.dependencies.runtime_ready(job["tool"]):
+            err = self.dependencies.missing_runtime_error(job["tool"])
+            rc = rc or 1
+            self._append_log(job, "stderr", err)
+
+        if not job.get("cancel_requested") and err is None and rc == 0:
+            with self._queue_lock():
+                try:
+                    command_envs = variation.get("commands_env") or []
+                    command_stdins = variation.get("commands_stdin") or []
+                    command_cwds = variation.get("commands_cwd") or []
+                    for index, command in enumerate(commands):
+                        if job.get("cancel_requested") or variation.get("cancel_requested"):
+                            break
+                        if not command:
+                            continue
+                        with self.lock:
+                            job["command_index"] = index
+                            job["phase_started"] = time.time()
+                        cmd_env = env
+                        if index < len(command_envs) and command_envs[index]:
+                            cmd_env = env.copy()
+                            cmd_env.update({str(key): str(value) for key, value in command_envs[index].items()})
+                        cmd_cwd = self._job_cwd(var_job)
+                        if index < len(command_cwds) and command_cwds[index]:
+                            cmd_cwd = str(command_cwds[index])
+                        stdin_data = command_stdins[index] if index < len(command_stdins) else None
+                        rc, err = self._run_process(
+                            job, command, cmd_env, cwd=cmd_cwd, stdin_data=stdin_data
+                        )
+                        self._complete_phase(job, index)
+                        if err or rc != 0:
+                            break
+                finally:
+                    pass
+
+        artifacts: list[dict[str, Any]] = []
+        publish_errors: list[str] = []
+        if rc == 0 and err is None and not job.get("cancel_requested") and not variation.get("cancel_requested"):
+            try:
+                planned = self._plan_artifacts(var_job, tool_cfg)
+                artifacts, publish_errors = self._publish_artifacts(
+                    var_job, tool_cfg, planned, {}
+                )
+                for artifact in artifacts:
+                    artifact["variation"] = seq
+            except Exception as exc:
+                traceback.print_exc()
+                publish_errors = [f"failed to publish artifacts: {exc}"]
+
+        with self.lock:
+            if job.get("cancel_requested") or variation.get("cancel_requested"):
+                variation["status"] = "canceled"
+                variation["error"] = tr("Canceled")
+            elif err:
+                variation["status"] = "error"
+                variation["error"] = err
+            elif rc == 0 and not publish_errors:
+                variation["status"] = "done"
+                variation["error"] = None
+            elif publish_errors:
+                variation["status"] = "error"
+                variation["error"] = "; ".join(publish_errors)
+            else:
+                variation["status"] = "error"
+                variation["error"] = f"process exited with code {rc}"
+            variation["returncode"] = rc
+            variation["finished"] = now_iso()
+            variation["progress"] = job.get("progress")
+            if job.get("cancel_requested"):
+                for other in job.get("variations") or []:
+                    if isinstance(other, dict) and other.get("status") == "queued":
+                        other["status"] = "canceled"
+                        other["finished"] = now_iso()
+                        other["error"] = tr("Canceled")
+                        other["cancel_requested"] = True
+            if artifacts:
+                existing = [item for item in (job.get("artifacts") or []) if isinstance(item, dict)]
+                existing.extend(artifacts)
+                existing.sort(key=lambda item: (not bool(item.get("primary")), str(item.get("name") or "")))
+                job["artifacts"] = existing
+            job["returncode"] = rc
+            self._refresh_variation_job_status(job)
+            self._finish_progress(job, "done" if variation.get("status") == "done" else "error")
+            self.current_id = None
+            self.current_variation = None
+            self._save_meta(job)
+            self.condition.notify_all()
 
     def _run_job(self, job_id: str) -> None:
         with self.lock:
@@ -4903,6 +5434,31 @@ class UIHandler(BaseHTTPRequestHandler):
             if path == "/api/jobs":
                 payload = self._read_json()
                 snapshot = self.manager.new_job(payload)
+                self._send_json(snapshot, 201)
+                return
+            match = re.fullmatch(r"/api/jobs/([^/]+)/variations", path)
+            if match:
+                job_id = urllib.parse.unquote(match.group(1))
+                payload = self._read_json()
+                snapshot = self.manager.append_variation(job_id, payload)
+                self._send_json(snapshot, 201)
+                return
+            match = re.fullmatch(r"/api/jobs/([^/]+)/export-artifact", path)
+            if match:
+                job_id = urllib.parse.unquote(match.group(1))
+                name = self.headers.get("X-Filename") or query.get("name", ["ardy-model.glb"])[0]
+                name = urllib.parse.unquote(name)
+                meta: dict[str, Any] = {}
+                raw_meta = self.headers.get("X-Meta") or ""
+                if raw_meta:
+                    try:
+                        decoded = json.loads(urllib.parse.unquote(raw_meta))
+                        if isinstance(decoded, dict):
+                            meta = decoded
+                    except Exception:
+                        meta = {}
+                data = self._read_body(MAX_UPLOAD)
+                snapshot = self.manager.attach_export_artifact(job_id, name, data, meta)
                 self._send_json(snapshot, 201)
                 return
             match = re.fullmatch(r"/api/jobs/([^/]+)/cancel", path)

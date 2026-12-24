@@ -2,6 +2,7 @@ import { useWorkspace, useTool } from "../state/store";
 import { GenerateBar } from "./GenerateBar";
 import { AnimationActionBar } from "./AnimationActionBar";
 import { ManualRigActionBar } from "./ManualRigActionBar";
+import { ArdyFooterBar } from "./ardy/ArdyFooterBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
 import { ExternalLink } from "lucide-react";
@@ -69,7 +70,9 @@ export function ConfigPanel() {
       </div>
       <footer className="config-foot">
         {tool &&
-          (tool.ui?.client ? (
+          (tool.id === "animation.ardy" ? (
+            <ArdyFooterBar />
+          ) : tool.ui?.client ? (
             tool.id === "rig.manual" ? <ManualRigActionBar /> : <AnimationActionBar />
           ) : (
             <GenerateBar toolId={tool.id} />

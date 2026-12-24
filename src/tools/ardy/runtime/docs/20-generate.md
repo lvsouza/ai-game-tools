@@ -17,7 +17,9 @@
 | CPU fallback | `--auto-cpu-fallback` | on | retries on CPU after a GPU OOM |
 | History frames | `--history-frames` | auto | context per autoregressive step |
 | Constraints | `--constraints` | - | ARDY constraint list JSON |
-| Timeline | `--timeline` | - | merges clips from the web editor |
+| Timeline | `--timeline` | - | merges clips from the web editor (v2 exports named actions) |
+| Batch | `--batch` | - | manifest JSON: generates several named clips in one job (legacy editor drafts) |
+| Variation | `--variation` | - | editor variation manifest: one animation with multiple sequential prompts, or an export-only variation (`kind: export`) |
 | Retarget mode | `--mode` | `retarget` | `retarget`/`simple` |
 | Bone mapping | `--map` | `auto` | `auto`/`names`/`position` |
 | Root motion | `--root-motion` | on | `--no-root-motion` disables |

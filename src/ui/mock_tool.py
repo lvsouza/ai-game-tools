@@ -239,6 +239,122 @@ def main(argv: list[str]) -> int:
         return 0
 
     if tool == "animation.ardy":
+        variation_path = values.get("variation")
+        if isinstance(variation_path, str) and variation_path and os.path.isfile(variation_path):
+            try:
+                with open(variation_path, encoding="utf-8") as handle:
+                    variation = json.load(handle)
+            except Exception:
+                variation = {}
+            kind = str(variation.get("kind") or "generate") if isinstance(variation, dict) else "generate"
+            if kind == "export":
+                write_glb(os.path.join(job_dir, "output.glb"))
+                with open(os.path.join(job_dir, "output.report.json"), "w", encoding="utf-8") as handle:
+                    json.dump({"clips": [{"name": "mock-export", "action": "mock-export"}], "mapping": {}}, handle)
+                log("mock: wrote ardy export variation")
+                return 0
+            animations = [item for item in (variation.get("animations") or []) if isinstance(item, dict)]
+            requested = variation.get("requested")
+            wanted = [str(item) for item in requested] if isinstance(requested, list) and requested else [
+                str(item.get("id")) for item in animations if item.get("id")
+            ]
+            by_id = {str(item.get("id")): item for item in animations if item.get("id")}
+            clips_dir = os.path.join(job_dir, "clips")
+            drafts_dir = os.path.join(job_dir, "drafts")
+            os.makedirs(clips_dir, exist_ok=True)
+            os.makedirs(drafts_dir, exist_ok=True)
+            fps = float(variation.get("fps") or values.get("fps") or 30.0)
+            report_clips = []
+            animations_out = []
+            manifest_clips = []
+            for order, animation_id in enumerate(wanted):
+                animation = by_id.get(animation_id) or {}
+                name = str(animation.get("name") or animation_id or f"animation-{order + 1}")
+                frames = max(
+                    1,
+                    int(animation.get("frames") or 150),
+                )
+                npz_path = os.path.join(clips_dir, f"{order:02d}-mock-{order}.npz")
+                with open(npz_path, "wb") as handle:
+                    handle.write(b"PK\x03\x04mock-npz")
+                clip = {
+                    "id": animation_id,
+                    "index": order,
+                    "name": name,
+                    "action": name,
+                    "gltf_animation": name,
+                    "npz": npz_path,
+                    "frames": frames,
+                    "fps": fps,
+                    "keys": frames,
+                }
+                report_clips.append(clip)
+                manifest_clips.append(
+                    {"id": animation_id, "index": order, "name": name, "npz": npz_path, "frames": frames, "fps": fps}
+                )
+                animations_out.append(name)
+            write_glb(os.path.join(drafts_dir, "preview.glb"))
+            report = {
+                "fps": fps,
+                "clips": report_clips,
+                "glb": {"animations": animations_out},
+                "output": os.path.join(drafts_dir, "preview.glb"),
+            }
+            with open(os.path.join(clips_dir, "manifest.json"), "w", encoding="utf-8") as handle:
+                json.dump({"fps": fps, "clips": manifest_clips}, handle)
+            with open(os.path.join(drafts_dir, "preview.report.json"), "w", encoding="utf-8") as handle:
+                json.dump(report, handle)
+            log("mock: wrote ardy variation artifacts")
+            return 0
+        batch_path = values.get("batch")
+        if isinstance(batch_path, str) and batch_path and os.path.isfile(batch_path):
+            try:
+                with open(batch_path, encoding="utf-8") as handle:
+                    manifest = json.load(handle)
+            except Exception:
+                manifest = {}
+            entries = manifest.get("clips") or []
+            clips_dir = os.path.join(job_dir, "clips")
+            drafts_dir = os.path.join(job_dir, "drafts")
+            os.makedirs(clips_dir, exist_ok=True)
+            os.makedirs(drafts_dir, exist_ok=True)
+            report_clips = []
+            animations = []
+            fps = float(manifest.get("fps") or values.get("fps") or 30.0)
+            for index, entry in enumerate(entries):
+                name = str(entry.get("name") or f"clip-{index + 1}")
+                clip_id = str(entry.get("id") or f"clip-{index + 1}")
+                npz_path = os.path.join(clips_dir, f"mock-{index}.npz")
+                with open(npz_path, "wb") as handle:
+                    handle.write(b"PK\x03\x04mock-npz")
+                frames = max(1, int(round(float(entry.get("duration") or 5.0) * fps)))
+                report_clips.append(
+                    {
+                        "id": clip_id,
+                        "index": index,
+                        "name": name,
+                        "action": name,
+                        "gltf_animation": name,
+                        "npz": npz_path,
+                        "frames": frames,
+                        "fps": fps,
+                        "keys": frames,
+                    }
+                )
+                animations.append(name)
+            write_glb(os.path.join(drafts_dir, "preview.glb"))
+            report = {
+                "fps": fps,
+                "clips": report_clips,
+                "glb": {"animations": animations},
+                "output": os.path.join(drafts_dir, "preview.glb"),
+            }
+            with open(os.path.join(job_dir, "clips", "manifest.json"), "w", encoding="utf-8") as handle:
+                json.dump({"fps": fps, "clips": report_clips}, handle)
+            with open(os.path.join(drafts_dir, "preview.report.json"), "w", encoding="utf-8") as handle:
+                json.dump(report, handle)
+            log("mock: wrote ardy batch draft artifacts")
+            return 0
         write_glb(os.path.join(job_dir, "output.glb"))
         with open(os.path.join(job_dir, "motion.npz"), "wb") as handle:
             handle.write(b"PK\x03\x04mock-npz")
