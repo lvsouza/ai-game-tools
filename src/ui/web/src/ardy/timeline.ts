@@ -179,6 +179,7 @@ export interface VariationManifest {
   animationId: string;
   requested: string[];
   fps: number;
+  maxPromptSeconds: number;
   animations: {
     id: string;
     name: string;
@@ -214,6 +215,7 @@ export function buildVariationManifest(
     animationId,
     requested: [animationId],
     fps,
+    maxPromptSeconds: snapshot.maxPromptSeconds,
     animations: snapshot.animations.map((animation) => ({
       id: animation.id,
       name: animation.name.trim() || "Animation",

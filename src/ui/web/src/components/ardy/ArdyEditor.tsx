@@ -42,6 +42,25 @@ export function ArdyEditor() {
   const active = activeAnimation(snapshot);
   const activeBusy = animationIsBusy(active);
   const model = tool ? String(getValue(tool.id, "model") || "soma") : "soma";
+  const maxPromptSecondsRaw = tool
+    ? getValue(tool.id, "max_prompt_seconds")
+    : 10;
+  const maxPromptSecondsNumeric = Number(maxPromptSecondsRaw);
+  const configuredMaxPromptSeconds =
+    maxPromptSecondsRaw !== "" &&
+    maxPromptSecondsRaw !== undefined &&
+    maxPromptSecondsRaw !== null &&
+    Number.isFinite(maxPromptSecondsNumeric) &&
+    maxPromptSecondsNumeric > 0
+      ? Math.min(60, maxPromptSecondsNumeric)
+      : null;
+  const maxPromptSeconds =
+    configuredMaxPromptSeconds ?? snapshot.maxPromptSeconds ?? 10;
+
+  useEffect(() => {
+    if (!tool || formRestoring || configuredMaxPromptSeconds === null) return;
+    ardyStore.setMaxPromptSeconds(configuredMaxPromptSeconds);
+  }, [tool, formRestoring, configuredMaxPromptSeconds]);
 
   useEffect(() => {
     if (!tool || formRestoring || !snapshot.hydrated) return;
@@ -50,7 +69,7 @@ export function ArdyEditor() {
     if (targetPath && ardyStore.getSnapshot().animations.length === 0) {
       const duration = Math.max(
         0.5,
-        Math.min(10, Number(getValue(tool.id, "duration")) || 5)
+        Math.min(maxPromptSeconds, Number(getValue(tool.id, "duration")) || 5)
       );
       ardyStore.addAnimation(duration);
     }
@@ -62,7 +81,7 @@ export function ArdyEditor() {
       ardyStore.setFps(nextFps);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetPath, tool?.id, model, snapshot.animations.length, formRestoring, snapshot.hydrated]);
+  }, [targetPath, tool?.id, model, maxPromptSeconds, snapshot.animations.length, formRestoring, snapshot.hydrated]);
 
   // Playback clock for the active animation tab.
   useEffect(() => {
@@ -191,7 +210,11 @@ export function ArdyEditor() {
         return;
       }
       values.target = targetPath;
-      const manifest = buildVariationManifest(state, animationId);
+      ardyStore.enforceMaxPromptSeconds();
+      const manifest = buildVariationManifest(
+        ardyStore.getSnapshot(),
+        animationId
+      );
       const uploaded = await uploadJsonFile("ardy-variation.json", manifest);
       values.variation = uploaded.path;
 

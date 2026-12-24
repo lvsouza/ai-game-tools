@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { LoaderCircle, Trash2, WandSparkles } from "lucide-react";
 import { useWorkspace } from "../../state/store";
+import { usePromptAiActions } from "../../hooks/usePromptAiActions";
 import { ardyStore } from "../../ardy/ardyStore";
 import { useArdyStore } from "../../ardy/useArdy";
 import {
@@ -50,6 +51,14 @@ function ArdyTimelineContent({ animation }: { animation: ArdyAnimation }) {
   const [width, setWidth] = useState(0);
   const [editingPromptId, setEditingPromptId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState("");
+  const busy = animationIsBusy(animation);
+  const inlinePromptAi = usePromptAiActions({
+    toolId: "animation.ardy",
+    fieldName: "prompt",
+    text: editingText,
+    onChange: setEditingText,
+    disabled: busy,
+  });
   const fps = snapshot.fps;
   const zoom = animation.zoom || 1.15;
   const pxPerFrame = zoom * BASE_PX_PER_FRAME;
@@ -58,7 +67,6 @@ function ArdyTimelineContent({ animation }: { animation: ArdyAnimation }) {
   const visibleFrames = laneWidth / pxPerFrame;
   const maxPan = Math.max(0, totalFrames - visibleFrames + fps);
   const viewStart = clamp(animation.pan || 0, 0, maxPan);
-  const busy = animationIsBusy(animation);
   const selected = selectedItems(snapshot);
   const selectedConstraint = selected.constraint;
   const clip = animation.clip;
@@ -171,17 +179,22 @@ function ArdyTimelineContent({ animation }: { animation: ArdyAnimation }) {
 
   const defaultDurationSec = Math.max(
     0.5,
-    Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+    Math.min(
+      snapshot.maxPromptSeconds,
+      Number(getValue("animation.ardy", "duration")) || 5
+    )
   );
 
   const beginPromptEdit = (promptId: string, text: string) => {
     if (busy) return;
+    inlinePromptAi.cancel();
     setEditingPromptId(promptId);
     setEditingText(text);
   };
 
   const commitPromptEdit = () => {
     if (!editingPromptId) return;
+    inlinePromptAi.cancel();
     ardyStore.updatePrompt(
       editingPromptId,
       { text: editingText },
@@ -461,25 +474,80 @@ function ArdyTimelineContent({ animation }: { animation: ArdyAnimation }) {
                     }}
                   />
                   {isEditing ? (
-                    <textarea
-                      className="ardy-tl-prompt-inline"
-                      autoFocus
-                      value={editingText}
-                      placeholder={t("A person walks forward.")}
-                      onChange={(event) => setEditingText(event.target.value)}
+                    <span
+                      className="ardy-tl-prompt-editor"
                       onPointerDown={(event) => event.stopPropagation()}
-                      onBlur={commitPromptEdit}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" && !event.shiftKey) {
-                          event.preventDefault();
-                          commitPromptEdit();
-                        } else if (event.key === "Escape") {
-                          event.preventDefault();
-                          setEditingPromptId(null);
-                          setEditingText("");
-                        }
+                      onBlur={(event) => {
+                        const next = event.relatedTarget as Node | null;
+                        if (next && event.currentTarget.contains(next)) return;
+                        commitPromptEdit();
                       }}
-                    />
+                    >
+                      <textarea
+                        className="ardy-tl-prompt-inline"
+                        autoFocus
+                        readOnly={inlinePromptAi.busy !== null || busy}
+                        value={editingText}
+                        placeholder={t("A person walks forward.")}
+                        onChange={(event) => setEditingText(event.target.value)}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" && !event.shiftKey) {
+                            event.preventDefault();
+                            if (inlinePromptAi.busy === null) commitPromptEdit();
+                          } else if (event.key === "Escape") {
+                            event.preventDefault();
+                            inlinePromptAi.cancel();
+                            setEditingPromptId(null);
+                            setEditingText("");
+                          }
+                        }}
+                      />
+                      <span className="ardy-tl-prompt-ai">
+                        <button
+                          type="button"
+                          className="prompt-action-btn"
+                          title={inlinePromptAi.translateTitle}
+                          aria-label={inlinePromptAi.translateTitle}
+                          disabled={inlinePromptAi.actionsBlocked}
+                          onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                          }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void inlinePromptAi.runAction("translate");
+                          }}
+                        >
+                          {inlinePromptAi.busy === "translate" ? (
+                            <LoaderCircle size={12} className="spinner" />
+                          ) : (
+                            <span className="prompt-action-glyph">T</span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="prompt-action-btn"
+                          title={inlinePromptAi.improveTitle}
+                          aria-label={inlinePromptAi.improveTitle}
+                          disabled={inlinePromptAi.actionsBlocked}
+                          onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                          }}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void inlinePromptAi.runAction("improve");
+                          }}
+                        >
+                          {inlinePromptAi.busy === "improve" ? (
+                            <LoaderCircle size={12} className="spinner" />
+                          ) : (
+                            <WandSparkles size={12} />
+                          )}
+                        </button>
+                      </span>
+                    </span>
                   ) : (
                     <>
                       <span className="ardy-tl-prompt-text">

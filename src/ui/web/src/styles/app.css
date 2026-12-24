@@ -8489,13 +8489,24 @@ img {
   z-index: 14;
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9), 0 6px 20px rgba(0, 0, 0, 0.5);
 }
-.ardy-tl-prompt-inline {
+.ardy-tl-prompt-editor {
   position: absolute;
   left: 2px;
   top: 50%;
   transform: translateY(-50%);
-  min-width: 240px;
-  width: max(100%, 240px);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 320px;
+  width: max(100%, 320px);
+  height: 28px;
+  z-index: 20;
+  box-sizing: border-box;
+}
+.ardy-tl-prompt-inline {
+  flex: 1;
+  min-width: 0;
+  width: auto;
   height: 24px;
   padding: 3px 7px;
   border-radius: 5px;
@@ -8507,8 +8518,24 @@ img {
   outline: none;
   resize: none;
   overflow: hidden;
-  z-index: 20;
   box-sizing: border-box;
+}
+.ardy-tl-prompt-ai {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.ardy-tl-prompt-ai .prompt-action-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: #141925;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #dbe4f5;
+}
+.ardy-tl-prompt-editor .ardy-tl-prompt-inline:read-only {
+  opacity: 0.8;
 }
 .ardy-tl-result-lane {
   background: rgba(56, 189, 248, 0.025);

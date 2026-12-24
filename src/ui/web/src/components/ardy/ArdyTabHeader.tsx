@@ -134,7 +134,10 @@ export function ArdyTabHeader({
           onClick={() => {
             const duration = Math.max(
               0.5,
-              Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+              Math.min(
+                snapshot.maxPromptSeconds,
+                Number(getValue("animation.ardy", "duration")) || 5
+              )
             );
             ardyStore.addPrompt(animation.id, undefined, duration);
           }}

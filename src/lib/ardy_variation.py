@@ -25,8 +25,12 @@ def _slug_id(index: int) -> str:
 
 
 def parse_animation_specs(
-    specs: list[str], default_duration: float, fps: int
+    specs: list[str],
+    default_duration: float,
+    fps: int,
+    max_seconds: float = 10.0,
 ) -> list[dict[str, Any]]:
+    max_prompt = float(max_seconds or 10.0)
     animations: list[dict[str, Any]] = []
     for index, raw in enumerate(specs):
         spec = str(raw or "").strip()
@@ -51,9 +55,9 @@ def parse_animation_specs(
                 text = text[: match.start()].strip()
             if not text:
                 continue
-            if not 0.5 <= duration <= 10.0:
+            if not 0.5 <= duration <= max_prompt + 1e-6:
                 raise ValueError(
-                    f"animation {name!r}: prompt duration must be between 0.5s and 10s"
+                    f"animation {name!r}: prompt duration must be between 0.5s and {max_prompt:g}s"
                 )
             frames = max(1, int(round(duration * fps)))
             prompts.append(
@@ -81,7 +85,9 @@ def parse_animation_specs(
     return animations
 
 
-def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
+def _manifest_from_editor_file(
+    path: str, fps: int, max_seconds: float | None = None
+) -> dict[str, Any]:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception as error:
@@ -96,11 +102,16 @@ def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
             "timeline": data.get("timeline") or {},
             "final": True,
         }
+    raw_max = data.get("maxPromptSeconds", data.get("max_prompt_seconds"))
+    limit_value = max_seconds if max_seconds is not None else (raw_max or 10.0)
+    limit = max(1.0, min(60.0, float(limit_value or 10.0)))
     animations = [item for item in (data.get("animations") or []) if isinstance(item, dict)]
     if not animations:
         raise ValueError("ARDY editor manifest has no animations")
     normalized: list[dict[str, Any]] = []
     for index, item in enumerate(animations):
+        item_fps = int(item.get("fps") or fps) or fps
+        item_name = str(item.get("name") or f"Animation {index + 1}")
         prompts: list[dict[str, Any]] = []
         for prompt in item.get("prompts") or []:
             if not isinstance(prompt, dict):
@@ -108,10 +119,16 @@ def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
             text = str(prompt.get("text") or "").strip()
             if not text:
                 continue
+            start = int(round(float(prompt.get("startFrame", 0))))
+            end = int(round(float(prompt.get("endFrame", 0))))
+            if end > start and (end - start) / max(1, item_fps) > limit + 1e-6:
+                raise ValueError(
+                    f"animation {item_name!r}: prompt duration must be between 0.5s and {limit:g}s"
+                )
             prompts.append(
                 {
-                    "startFrame": int(round(float(prompt.get("startFrame", 0)))),
-                    "endFrame": int(round(float(prompt.get("endFrame", 0)))),
+                    "startFrame": start,
+                    "endFrame": end,
                     "text": text,
                 }
             )
@@ -121,8 +138,8 @@ def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
         normalized.append(
             {
                 "id": str(item.get("id") or _slug_id(index)),
-                "name": str(item.get("name") or f"Animation {index + 1}"),
-                "fps": int(item.get("fps") or fps),
+                "name": item_name,
+                "fps": item_fps,
                 "frames": max(1, frames),
                 "inPlace": bool(item.get("inPlace") or item.get("in_place")),
                 "prompts": prompts,
@@ -138,6 +155,7 @@ def _manifest_from_editor_file(path: str, fps: int) -> dict[str, Any]:
         "animationId": requested[0],
         "requested": requested,
         "fps": fps,
+        "maxPromptSeconds": limit,
         "animations": normalized,
         "final": True,
     }
@@ -162,8 +180,15 @@ def build_cli_variation(
     if not editor_file and not animation_values:
         return None
     fps = model_fps(str(values.get("model") or "soma"))
+    raw_max = values.get("max_prompt_seconds")
+    max_seconds = None
+    if raw_max not in (None, ""):
+        try:
+            max_seconds = max(1.0, min(60.0, float(raw_max)))
+        except (TypeError, ValueError):
+            raise ValueError("max_prompt_seconds must be a number between 1 and 60")
     if editor_file:
-        manifest = _manifest_from_editor_file(str(editor_file), fps)
+        manifest = _manifest_from_editor_file(str(editor_file), fps, max_seconds)
     else:
         specs = (
             [str(item) for item in animation_values]
@@ -171,7 +196,8 @@ def build_cli_variation(
             else [str(animation_values)]
         )
         duration = float(values.get("duration") or 5.0)
-        animations = parse_animation_specs(specs, duration, fps)
+        limit = max_seconds if max_seconds is not None else 10.0
+        animations = parse_animation_specs(specs, duration, fps, limit)
         in_place = bool(values.get("in_place") or values.get("inPlace"))
         for animation in animations:
             animation["inPlace"] = in_place
@@ -182,6 +208,7 @@ def build_cli_variation(
             "animationId": requested[0],
             "requested": requested,
             "fps": fps,
+            "maxPromptSeconds": limit,
             "animations": animations,
         }
     if single_animation:
@@ -190,6 +217,8 @@ def build_cli_variation(
             raise ValueError("--append-job accepts one animation per variation")
     if manifest.get("kind") == "generate":
         manifest["final"] = bool(final)
+        if max_seconds is not None:
+            manifest["maxPromptSeconds"] = max_seconds
         if values.get("in_place") or values.get("inPlace"):
             for animation in manifest.get("animations") or []:
                 if isinstance(animation, dict):

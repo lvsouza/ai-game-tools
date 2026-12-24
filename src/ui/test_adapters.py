@@ -17,6 +17,7 @@ if LIB_DIR not in sys.path:
 
 from adapters import native_adapter_for  # noqa: E402
 from adapters.base import AdapterContext, field_args  # noqa: E402
+from ardy_variation import build_cli_variation, parse_animation_specs  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
 
 with open(os.path.join(LIB_DIR, "tools.json"), encoding="utf-8") as _handle:
@@ -188,6 +189,80 @@ class AdapterTestCase(unittest.TestCase):
         with open(manifest_path, encoding="utf-8") as handle:
             manifest = json.load(handle)
         self.assertTrue(manifest["animations"][0]["inPlace"])
+
+    def test_ardy_prompt_duration_limit_is_configurable(self) -> None:
+        with self.assertRaises(ValueError):
+            parse_animation_specs(["Walk=A person walks.@11"], 5.0, 30)
+        animations = parse_animation_specs(
+            ["Walk=A person walks.@30"], 5.0, 30, max_seconds=30
+        )
+        self.assertEqual(animations[0]["frames"], 900)
+        self.assertEqual(animations[0]["prompts"][0]["endFrame"], 900)
+
+    def test_ardy_editor_manifest_max_prompt_seconds(self) -> None:
+        manifest_path = os.path.join(self.base, "editor-long.json")
+        with open(manifest_path, "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "version": 2,
+                    "maxPromptSeconds": 30,
+                    "animations": [
+                        {
+                            "id": "anim-1",
+                            "name": "Long walk",
+                            "fps": 30,
+                            "frames": 900,
+                            "prompts": [
+                                {
+                                    "startFrame": 0,
+                                    "endFrame": 900,
+                                    "text": "A person walks slowly.",
+                                }
+                            ],
+                            "markers": [],
+                        }
+                    ],
+                },
+                handle,
+            )
+        folder = os.path.join(self.base, "variation-long")
+        result = build_cli_variation(
+            {"model": "soma", "editor_manifest": manifest_path}, folder
+        )
+        self.assertIsNotNone(result)
+        assert result is not None
+        values, manifest = result
+        self.assertTrue(values["variation"].endswith("cli-variation.json"))
+        self.assertEqual(manifest["maxPromptSeconds"], 30)
+        self.assertEqual(manifest["animations"][0]["frames"], 900)
+
+    def test_ardy_cli_animation_max_prompt_seconds_manifest(self) -> None:
+        ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")
+        touch_executable(os.path.join(ardy_payload, "python", "bin", "python3.11"))
+        touch(os.path.join(ardy_payload, "scripts", "ardy_generate.py"))
+        mt_payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
+        touch_executable(os.path.join(mt_payload, "blender", "blender"))
+        touch(os.path.join(mt_payload, "scripts", "ardy_motion.py"))
+        commands = self.run_adapter(
+            "ardy",
+            "animation.ardy",
+            {
+                "target": "/tmp/hero.glb",
+                "animation": ["Long=A person walks slowly.@30"],
+                "max_prompt_seconds": 30,
+                "model": "soma",
+            },
+        )
+        generate, _retarget = commands
+        self.assertIn("--max-prompt-seconds", generate.argv)
+        self.assertEqual(
+            generate.argv[generate.argv.index("--max-prompt-seconds") + 1], "30"
+        )
+        manifest_path = generate.argv[generate.argv.index("--variation") + 1]
+        with open(manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        self.assertEqual(manifest["maxPromptSeconds"], 30)
+        self.assertEqual(manifest["animations"][0]["frames"], 900)
 
     def test_ardy_timeline_only_runs_blender(self) -> None:
         ardy_payload = os.path.join(self.runtimes, "ardy", "usr", "share", "ardy")

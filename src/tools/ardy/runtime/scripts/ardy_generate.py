@@ -142,6 +142,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--prompt", default="", help="Text prompt describing the motion.")
     parser.add_argument("--model", default="soma", help="Checkpoint nickname (soma/core/g1) or folder name.")
     parser.add_argument("--duration", type=float, default=5.0, help="Duration in seconds.")
+    parser.add_argument(
+        "--max-prompt-seconds",
+        type=float,
+        default=10.0,
+        help="Maximum duration of one prompt segment (default 10s, up to 60s).",
+    )
     parser.add_argument("--diffusion-steps", type=int, default=None)
     parser.add_argument("--cfg-weight", type=float, default=2.0)
     parser.add_argument("--seed", type=int, default=None)
@@ -623,11 +629,34 @@ def _normalize_prompt_segments(prompts: list[dict], num_frames: int) -> list[dic
     return segments
 
 
+def _validate_animation_prompts(
+    animations: list[dict], fps: float, max_seconds: float
+) -> None:
+    limit = max(1.0, min(60.0, float(max_seconds or 10.0)))
+    for animation in animations:
+        if not isinstance(animation, dict):
+            continue
+        name = str(animation.get("name") or animation.get("id") or "animation")
+        anim_fps = float(animation.get("fps") or fps or 30.0)
+        for prompt in animation.get("prompts") or []:
+            if not isinstance(prompt, dict):
+                continue
+            start = float(prompt.get("startFrame", 0.0))
+            end = float(prompt.get("endFrame", 0.0))
+            seconds = max(0.0, (end - start) / max(1.0, anim_fps))
+            if seconds > limit + 0.01:
+                raise SystemExit(
+                    f"ardy: animation {name!r} prompt {seconds:.2f}s exceeds the max prompt duration "
+                    f"({limit:g}s); increase --max-prompt-seconds or shorten the prompt"
+                )
+
+
 def _generate_animation_arrays(
     args: argparse.Namespace,
     runtime: dict,
     animation: dict,
     fps: float,
+    entries: list[dict] | None = None,
 ) -> tuple[dict[str, np.ndarray], int, str]:
     import torch
 
@@ -653,7 +682,10 @@ def _generate_animation_arrays(
     if num_frames <= 0:
         raise SystemExit("ardy: animation has no frames")
     segments = _normalize_prompt_segments(animation.get("prompts") or [], num_frames)
-    entries = marker_entries(animation.get("markers") or [], fps, num_frames=num_frames, cache={})
+    if entries is None:
+        entries = marker_entries(
+            animation.get("markers") or [], fps, num_frames=num_frames, cache={}
+        )
     constraint_lst = _load_constraints(entries, model, device, num_frames)
 
     full_obs = None
@@ -850,6 +882,13 @@ def run_variation(args: argparse.Namespace, runtime: dict) -> int:
     if not wanted:
         wanted = [str(item.get("id")) for item in animations if item.get("id")]
     by_id = {str(item.get("id")): item for item in animations if item.get("id")}
+    max_seconds = float(
+        manifest.get("maxPromptSeconds")
+        or manifest.get("max_prompt_seconds")
+        or args.max_prompt_seconds
+        or 10.0
+    )
+    _validate_animation_prompts(animations, float(runtime["fps"]), max_seconds)
     output_dir = Path(args.output_dir or manifest_path.parent).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     fps = float(runtime["fps"])
@@ -900,6 +939,7 @@ def run_batch(args: argparse.Namespace, runtime: dict) -> int:
     output_dir = Path(args.output_dir or manifest_path.parent).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     fps = runtime["fps"]
+    max_seconds = float(args.max_prompt_seconds or 10.0)
     results: list[dict] = []
     for index, clip in enumerate(clips):
         clip = clip if isinstance(clip, dict) else {}
@@ -907,6 +947,10 @@ def run_batch(args: argparse.Namespace, runtime: dict) -> int:
         if not prompt:
             raise SystemExit("ardy: a prompt is required for every batch clip")
         duration = float(clip.get("duration") or args.duration)
+        if duration > max_seconds + 1e-6:
+            raise SystemExit(
+                f"ardy: batch clip {clip.get('name') or index + 1} duration {duration:g}s exceeds the max prompt duration ({max_seconds:g}s)"
+            )
         num_frames = max(1, int(duration * fps))
         entries = marker_entries(
             clip.get("markers") or [],
@@ -920,20 +964,30 @@ def run_batch(args: argparse.Namespace, runtime: dict) -> int:
         _seed_all(int(seed) if seed is not None else None)
         base_progress = 0.2 + 0.7 * (index / max(1, len(clips)))
         mark(base_progress, f"generating clip {index + 1}/{len(clips)}: {clip.get('name') or clip.get('id')}")
-        arrays = generate_arrays(
-            args,
-            runtime["model"],
-            runtime["encoder"],
-            runtime["device"],
-            runtime["text_device"],
-            prompt,
-            num_frames,
-            fps,
-            entries,
-            runtime["diffusion_steps"],
-            runtime["history_frames"],
-            runtime["resolved"],
-        )
+        if duration > 10.0 + 1e-6:
+            animation = {
+                "frames": num_frames,
+                "prompts": [{"text": prompt, "startFrame": 0, "endFrame": num_frames}],
+                "markers": clip.get("markers") or [],
+            }
+            arrays, _, _ = _generate_animation_arrays(
+                args, runtime, animation, fps, entries=entries
+            )
+        else:
+            arrays = generate_arrays(
+                args,
+                runtime["model"],
+                runtime["encoder"],
+                runtime["device"],
+                runtime["text_device"],
+                prompt,
+                num_frames,
+                fps,
+                entries,
+                runtime["diffusion_steps"],
+                runtime["history_frames"],
+                runtime["resolved"],
+            )
         clip_id = str(clip.get("id") or f"clip-{index + 1}")
         filename = f"{index:02d}-{_safe_slug(clip_id, 'clip')}.npz"
         npz_path = (output_dir / filename).resolve()
@@ -967,6 +1021,11 @@ def run_single(args: argparse.Namespace, runtime: dict) -> int:
     if not args.output:
         raise SystemExit("ardy: --output is required unless --batch is used")
     fps = runtime["fps"]
+    max_seconds = float(args.max_prompt_seconds or 10.0)
+    if args.duration > max_seconds + 1e-6:
+        raise SystemExit(
+            f"ardy: --duration {args.duration:g}s exceeds --max-prompt-seconds {max_seconds:g}s"
+        )
     num_frames = max(1, int(args.duration * fps))
     prompt = args.prompt.strip()
     if not prompt:
@@ -974,20 +1033,29 @@ def run_single(args: argparse.Namespace, runtime: dict) -> int:
     entries = build_constraint_entries(args, fps)
     _seed_all(args.seed)
     mark(0.2, f"generating {num_frames} frames ({runtime['diffusion_steps']} steps)")
-    arrays = generate_arrays(
-        args,
-        runtime["model"],
-        runtime["encoder"],
-        runtime["device"],
-        runtime["text_device"],
-        prompt,
-        num_frames,
-        fps,
-        entries,
-        runtime["diffusion_steps"],
-        runtime["history_frames"],
-        runtime["resolved"],
-    )
+    if args.duration > 10.0 + 1e-6:
+        animation = {
+            "frames": num_frames,
+            "prompts": [{"text": prompt, "startFrame": 0, "endFrame": num_frames}],
+        }
+        arrays, _, _ = _generate_animation_arrays(
+            args, runtime, animation, fps, entries=entries
+        )
+    else:
+        arrays = generate_arrays(
+            args,
+            runtime["model"],
+            runtime["encoder"],
+            runtime["device"],
+            runtime["text_device"],
+            prompt,
+            num_frames,
+            fps,
+            entries,
+            runtime["diffusion_steps"],
+            runtime["history_frames"],
+            runtime["resolved"],
+        )
     mark(0.9, "writing motion")
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)

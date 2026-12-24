@@ -43,6 +43,7 @@ class ArdyAdapter(ToolAdapter):
             ("constraints", "--constraints"),
             ("timeline", "--timeline"),
             ("text_encoder", "--text-encoder"),
+            ("max_prompt_seconds", "--max-prompt-seconds"),
         ):
             value = ctx.value(name)
             if value not in (None, ""):

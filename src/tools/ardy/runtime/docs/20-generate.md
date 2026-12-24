@@ -5,7 +5,8 @@
 | Target | (positional) | - | rigged model |
 | Prompt | `--prompt` | - | required unless `--timeline` |
 | Checkpoint | `--model` | `soma` | `soma`, `core`, `g1` (only installed ones resolve) |
-| Duration | `--duration` | `5.0` | seconds, max ~10 s per window |
+| Duration | `--duration` | `5.0` | default duration in seconds; capped by max prompt duration |
+| Max prompt duration | `--max-prompt-seconds` | `10.0` | seconds per prompt segment (up to 60); longer prompts are generated autoregressively |
 | Seed | `--seed` | random | reproducible results |
 | Diffusion steps | `--diffusion-steps` | checkpoint schedule | fewer = faster |
 | CFG weight | `--cfg-weight` | `2.0` | prompt adherence |

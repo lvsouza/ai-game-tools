@@ -29,7 +29,8 @@
       },
       "options": {
         "model": {"type": "enum", "values": ["soma", "core", "g1"], "default": "soma", "description": "checkpoint nickname; only installed checkpoints resolve"},
-        "duration": {"type": "number", "default": 5.0, "minimum": 0.5, "maximum": 10.0, "description": "motion length in seconds"},
+        "duration": {"type": "number", "default": 5.0, "minimum": 0.5, "maximum": 60.0, "description": "default motion length in seconds; capped by max-prompt-seconds"},
+        "max-prompt-seconds": {"type": "number", "default": 10.0, "minimum": 1.0, "maximum": 60.0, "description": "maximum duration of a single prompt segment; longer durations use autoregressive continuation"},
         "seed": {"type": "integer", "description": "random seed (unset = random)"},
         "diffusion-steps": {"type": "integer", "description": "denoising steps; default is the checkpoint schedule length"},
         "cfg-weight": {"type": "number", "default": 2.0, "description": "classifier-free guidance weight"},

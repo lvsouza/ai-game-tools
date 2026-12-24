@@ -14,7 +14,8 @@ import {
 } from "./types";
 
 const MIN_PROMPT_SECONDS = 0.5;
-const MAX_PROMPT_SECONDS = 10;
+const DEFAULT_MAX_PROMPT_SECONDS = 10;
+const MAX_MAX_PROMPT_SECONDS = 60;
 let seq = 0;
 
 function uid(prefix: string): string {
@@ -26,8 +27,24 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function newAnimation(name: string, fps: number, durationSec: number): ArdyAnimation {
-  const frames = Math.max(1, Math.round(fps * clamp(durationSec, MIN_PROMPT_SECONDS, MAX_PROMPT_SECONDS)));
+function clampMaxPromptSeconds(value: unknown): number {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return DEFAULT_MAX_PROMPT_SECONDS;
+  return clamp(numeric, 1, MAX_MAX_PROMPT_SECONDS);
+}
+
+function newAnimation(
+  name: string,
+  fps: number,
+  durationSec: number,
+  maxPromptSeconds = DEFAULT_MAX_PROMPT_SECONDS
+): ArdyAnimation {
+  const frames = Math.max(
+    1,
+    Math.round(
+      fps * clamp(durationSec, MIN_PROMPT_SECONDS, maxPromptSeconds)
+    )
+  );
   const prompt: ArdyPrompt = {
     id: uid("prompt"),
     startFrame: 0,
@@ -60,6 +77,7 @@ function emptySnapshot(): ArdySnapshot {
     fps: 30,
     animations: [],
     activeAnimationId: null,
+    maxPromptSeconds: DEFAULT_MAX_PROMPT_SECONDS,
     selection: null,
     groundAlignment: { enabled: false, offsetY: 0 },
     editorJobId: null,
@@ -151,6 +169,7 @@ class ArdyStore {
       fps,
       animations,
       activeAnimationId: activeId,
+      maxPromptSeconds: this.state.maxPromptSeconds,
       editorJobId: session.editorJobId,
       viewMode: session.viewMode,
       groundAlignment: {
@@ -175,7 +194,14 @@ class ArdyStore {
       return;
     }
     if (!targetPath) {
-      this.emit({ ...emptySnapshot(), hydrated: this.state.hydrated }, false);
+      this.emit(
+        {
+          ...emptySnapshot(),
+          maxPromptSeconds: this.state.maxPromptSeconds,
+          hydrated: this.state.hydrated,
+        },
+        false
+      );
       return;
     }
     this.emit(
@@ -183,6 +209,7 @@ class ArdyStore {
         ...emptySnapshot(),
         targetPath,
         fps: fpsHint || 30,
+        maxPromptSeconds: this.state.maxPromptSeconds,
         hydrated: this.state.hydrated,
       },
       false
@@ -239,6 +266,45 @@ class ArdyStore {
     );
   }
 
+  setMaxPromptSeconds(value: unknown): void {
+    const next = clampMaxPromptSeconds(value);
+    if (next === this.state.maxPromptSeconds) return;
+    this.emit({ ...this.state, maxPromptSeconds: next }, false);
+  }
+
+  enforceMaxPromptSeconds(): void {
+    const fps = this.state.fps || 30;
+    const minFrames = Math.max(1, Math.round(fps * MIN_PROMPT_SECONDS));
+    const maxFrames = Math.max(
+      minFrames,
+      Math.round(fps * this.state.maxPromptSeconds)
+    );
+    let changed = false;
+    const animations = this.state.animations.map((animation) => {
+      let animationChanged = false;
+      const prompts = animation.prompts.map((prompt) => {
+        const start = Math.max(0, Math.round(prompt.startFrame));
+        const end = clamp(
+          Math.round(prompt.endFrame),
+          start + minFrames,
+          start + maxFrames
+        );
+        if (start === prompt.startFrame && end === prompt.endFrame) return prompt;
+        animationChanged = true;
+        return { ...prompt, startFrame: start, endFrame: end };
+      });
+      if (!animationChanged) return animation;
+      changed = true;
+      return this.markDirty({ ...animation, prompts });
+    });
+    if (!changed) return;
+    this.emit({
+      ...this.state,
+      animations,
+      finalExportReady: false,
+    });
+  }
+
   // -------------------------------------------------------------- animations
   get activeAnimation(): ArdyAnimation | null {
     return (
@@ -256,7 +322,12 @@ class ArdyStore {
       index += 1;
       name = `Animation ${index}`;
     }
-    const animation = newAnimation(name, fps, defaultDurationSec);
+    const animation = newAnimation(
+      name,
+      fps,
+      defaultDurationSec,
+      this.state.maxPromptSeconds
+    );
     const animations = [...this.state.animations, animation];
     this.emit({
       ...this.state,
@@ -312,7 +383,12 @@ class ArdyStore {
       });
       return null;
     }
-    const blank = newAnimation("Animation 1", this.state.fps, fallbackDurationSec);
+    const blank = newAnimation(
+      "Animation 1",
+      this.state.fps,
+      fallbackDurationSec,
+      this.state.maxPromptSeconds
+    );
     this.emit({
       ...this.state,
       animations: [blank],
@@ -391,7 +467,11 @@ class ArdyStore {
     const frameCount = Math.max(
       1,
       Math.round(
-        clamp(durationSec, MIN_PROMPT_SECONDS, MAX_PROMPT_SECONDS) * this.state.fps
+        clamp(
+          durationSec,
+          MIN_PROMPT_SECONDS,
+          this.state.maxPromptSeconds
+        ) * this.state.fps
       )
     );
     const lastEnd = animation.prompts.reduce(
@@ -435,7 +515,10 @@ class ArdyStore {
       if (!old) return animation;
       const fps = this.state.fps;
       const minFrames = Math.max(1, Math.round(fps * MIN_PROMPT_SECONDS));
-      const maxFrames = Math.max(minFrames, Math.round(fps * MAX_PROMPT_SECONDS));
+      const maxFrames = Math.max(
+        minFrames,
+        Math.round(fps * this.state.maxPromptSeconds)
+      );
       const start =
         patch.startFrame !== undefined
           ? Math.max(0, Math.round(patch.startFrame))

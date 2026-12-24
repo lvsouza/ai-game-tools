@@ -32,7 +32,9 @@ supported, and it does not know about scene objects.
 
 ## Constraints (optional)
 
-An ARDY constraint list (JSON) can pin poses in time. Each entry has a `type`:
+The default prompt duration cap is 10 s, matching ARDY's rolling context
+window, and can be raised (up to 60 s) with `--max-prompt-seconds`; longer
+prompts are generated autoregressively. An ARDY constraint list (JSON) can pin poses in time. Each entry has a `type`:
 
 - `root2d`: ground-plane waypoints + optional heading;
 - `fullbody`: full-body keyframe (local joint rotations + root position);

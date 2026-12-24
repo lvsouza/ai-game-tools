@@ -409,7 +409,8 @@
     "24": "Aplicar root motion",
     "25": "Loop (um ciclo de marcha, no lugar)",
     "26": "Fixo no local (remover root motion horizontal)",
-    "27": "Alinhar ao chão"
+    "27": "Alinhar ao chão",
+    "28": "Duração máxima do prompt (s)"
    }
   }
  }

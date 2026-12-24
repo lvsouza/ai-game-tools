@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import { Eraser, LoaderCircle, Sparkles } from "lucide-react";
 import { api, ApiError } from "../../api/client";
 import { useWorkspace, useTool } from "../../state/store";
 import { ardyStore } from "../../ardy/ardyStore";
@@ -35,6 +35,8 @@ export function ArdyFooterBar() {
     toast,
     t,
     formRestoring,
+    clearToolForm,
+    selectedJobId,
   } = useWorkspace();
   const [exporting, setExporting] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
@@ -44,8 +46,25 @@ export function ArdyFooterBar() {
   const targetUrl = targetMeta?.blobUrl || "";
   const model = tool ? String(getValue(tool.id, "model") || "soma") : "soma";
   const fps = modelFps(model);
+  const maxPromptSecondsRaw = tool
+    ? getValue(tool.id, "max_prompt_seconds")
+    : 10;
+  const maxPromptSecondsNumeric = Number(maxPromptSecondsRaw);
+  const configuredMaxPromptSeconds =
+    maxPromptSecondsRaw !== "" &&
+    maxPromptSecondsRaw !== undefined &&
+    maxPromptSecondsRaw !== null &&
+    Number.isFinite(maxPromptSecondsNumeric) &&
+    maxPromptSecondsNumeric > 0
+      ? Math.min(60, maxPromptSecondsNumeric)
+      : null;
 
   useArdyEditorJob(snapshot.editorJobId);
+
+  useEffect(() => {
+    if (!tool || formRestoring || configuredMaxPromptSeconds === null) return;
+    ardyStore.setMaxPromptSeconds(configuredMaxPromptSeconds);
+  }, [tool, formRestoring, configuredMaxPromptSeconds]);
 
   useEffect(() => {
     if (!tool || formRestoring || !snapshot.hydrated) return;
@@ -72,6 +91,15 @@ export function ArdyFooterBar() {
   const allReady = pendingAnimations.length === 0;
   const anyAnimationBusy = snapshot.animations.some(animationIsBusy);
   const busy = exporting || anyAnimationBusy || Boolean(snapshot.jobProgress);
+  const editorVisible = Boolean(
+    snapshot.hydrated &&
+      snapshot.viewMode === "editor" &&
+      snapshot.editorOpen &&
+      (!selectedJobId || snapshot.editorJobId === selectedJobId)
+  );
+  const editorTitle = t(
+    "The editor is open — use Generate animations inside the editor, or return to preview to export."
+  );
 
   const openEditor = () => {
     if (!hasTarget) return;
@@ -184,11 +212,13 @@ export function ArdyFooterBar() {
           type="button"
           className="btn primary generate-btn"
           onClick={openEditor}
-          disabled={!hasTarget || anyAnimationBusy}
+          disabled={!hasTarget || anyAnimationBusy || editorVisible}
           title={
-            hasTarget
-              ? t("Open the ARDY timeline editor")
-              : t("Upload a rigged model first")
+            editorVisible
+              ? editorTitle
+              : hasTarget
+                ? t("Open the ARDY timeline editor")
+                : t("Upload a rigged model first")
           }
         >
           {anyAnimationBusy ? (
@@ -206,14 +236,16 @@ export function ArdyFooterBar() {
           type="button"
           className="btn primary generate-btn"
           onClick={() => void submitFinal()}
-          disabled={busy || !hasTarget || !allReady}
+          disabled={busy || !hasTarget || !allReady || editorVisible}
           title={
-            exportStatus ||
-            (busy
-              ? t("Waiting for ARDY…")
-              : !allReady
-                ? t("Generate the pending animation tabs before exporting.")
-                : t("Export a new GLB with all named animations"))
+            editorVisible
+              ? editorTitle
+              : exportStatus ||
+                (busy
+                  ? t("Waiting for ARDY…")
+                  : !allReady
+                    ? t("Generate the pending animation tabs before exporting.")
+                    : t("Export a new GLB with all named animations"))
           }
         >
           {busy ? (
@@ -228,6 +260,15 @@ export function ArdyFooterBar() {
           )}
         </button>
       )}
+      <button
+        type="button"
+        className="btn subtle generate-clear"
+        onClick={() => clearToolForm(tool.id)}
+        disabled={exporting || formRestoring}
+        title={t("Clear form fields")}
+      >
+        <Eraser size={15} /> {t("Clear")}
+      </button>
     </div>
   );
 }

@@ -4294,9 +4294,10 @@
      "arg": "--duration",
      "default": 5.0,
      "min": 0.5,
-     "max": 10,
+     "max": 60,
      "step": 0.5,
-     "group": "advanced"
+     "group": "advanced",
+     "help": "Default duration for new prompt segments; capped by Max prompt duration."
     },
     {
      "name": "seed",
@@ -4566,6 +4567,19 @@
      "hidden": true,
      "group": "advanced",
      "tooltip": "Places the model with Y up, origin at (0, 0, 0) and the lowest mesh point on y = 0."
+    },
+    {
+     "name": "max_prompt_seconds",
+     "label": "Max prompt duration (s)",
+     "type": "number",
+     "arg": "--max-prompt-seconds",
+     "default": 10,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "group": "advanced",
+     "tooltip": "Maximum duration of one prompt segment in the editor timeline (default 10 s). ARDY uses a 10 s rolling context window; longer prompts are generated autoregressively.",
+     "help": "Default 10 s. Increase it to allow longer prompt segments, up to 60 s."
     }
    ],
    "ui": {

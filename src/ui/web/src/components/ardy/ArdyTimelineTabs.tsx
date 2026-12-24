@@ -54,7 +54,10 @@ export function ArdyTimelineTabs() {
   const addTab = () => {
     const duration = Math.max(
       0.5,
-      Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+      Math.min(
+        snapshot.maxPromptSeconds,
+        Number(getValue("animation.ardy", "duration")) || 5
+      )
     );
     ardyStore.addAnimation(duration);
   };
@@ -69,7 +72,10 @@ export function ArdyTimelineTabs() {
       if (!state.editorJobId) {
         const duration = Math.max(
           0.5,
-          Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+          Math.min(
+            state.maxPromptSeconds,
+            Number(getValue("animation.ardy", "duration")) || 5
+          )
         );
         const wasLast = state.animations.length <= 1;
         ardyStore.removeAnimation(target.id, duration);
@@ -85,7 +91,10 @@ export function ArdyTimelineTabs() {
       await api.deleteArdyAnimation(state.editorJobId, target.id);
       const duration = Math.max(
         0.5,
-        Math.min(10, Number(getValue("animation.ardy", "duration")) || 5)
+        Math.min(
+          state.maxPromptSeconds,
+          Number(getValue("animation.ardy", "duration")) || 5
+        )
       );
       const wasLast = state.animations.length <= 1;
       ardyStore.removeAnimation(target.id, duration);

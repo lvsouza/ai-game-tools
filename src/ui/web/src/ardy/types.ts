@@ -97,6 +97,7 @@ export interface ArdySnapshot {
   fps: number;
   animations: ArdyAnimation[];
   activeAnimationId: string | null;
+  maxPromptSeconds: number;
   selection: ArdySelection;
   groundAlignment: ArdyGroundAlignment;
   editorJobId: string | null;

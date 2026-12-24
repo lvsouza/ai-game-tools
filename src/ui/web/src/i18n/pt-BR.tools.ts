@@ -466,4 +466,6 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "canceled": "cancelado",
   "Click to add a pose target from the generated animation · right-click to delete":
     "Clique para adicionar um alvo de pose a partir da animação gerada · clique direito para excluir",
+  "The editor is open — use Generate animations inside the editor, or return to preview to export.":
+    "O editor está aberto — use Gerar animações dentro do editor ou volte ao preview para exportar.",
 };
