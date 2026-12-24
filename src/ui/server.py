@@ -44,6 +44,7 @@ if _LIB_DIR not in sys.path:
 from adapters import AdapterContext, ToolCommand, native_adapter_for  # noqa: E402
 from ardy_variation import build_cli_variation  # noqa: E402
 from adapters.base import field_args  # noqa: E402
+from asset_inspect import inspect_asset, missing_capabilities  # noqa: E402
 from progress import ProgressUpdate, parse_line, parse_phase, strip_ansi  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
 
@@ -160,6 +161,12 @@ PT_BR_MESSAGES: dict[str, str] = {
     "Incomplete body": "corpo incompleto",
     "Input file not found": "arquivo de entrada não encontrado",
     "Input file not found: {name}": "arquivo de entrada não encontrado: {name}",
+    "Invalid file for {field}: {reason}": "arquivo inválido para {field}: {reason}",
+    "File {name} is not compatible with {field}: missing {missing}": "arquivo {name} não é compatível com {field}: faltam {missing}",
+    "File {name} is not compatible with {field}": "arquivo {name} não é compatível com {field}",
+    "Invalid file type for {field}: {name}": "tipo de arquivo inválido para {field}: {name}",
+    "Referenced job has no compatible asset for {field}: {job}": "job referenciado não possui asset compatível para {field}: {job}",
+    "Unsupported file type: {name}": "tipo de arquivo não suportado: {name}",
     "inside": "dentro de",
     "Internal error: {exc}": "erro interno: {exc}",
     "Invalid asset filter": "filtro de assets inválido",
@@ -663,6 +670,8 @@ class JobManager:
         self.lock = threading.RLock()
         self.condition = threading.Condition(self.lock)
         self.upload_lock = threading.Lock()
+        self.inspection_lock = threading.Lock()
+        self._inspection_cache: dict[tuple[Any, ...], dict[str, Any]] = {}
         self.jobs: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
         self.work: queue.Queue[Any] = queue.Queue()
@@ -1001,6 +1010,13 @@ class JobManager:
                         f"/api/jobs/{meta.get('id')}/files/"
                         f"{urllib.parse.quote(published_name)}"
                     )
+                if os.path.isfile(artifact["path"]):
+                    analysis = self._inspect_file(artifact["path"])
+                    artifact["capabilities"] = list(analysis.get("capabilities") or [])
+                else:
+                    artifact["capabilities"] = []
+            else:
+                artifact["capabilities"] = []
         return meta
 
     def _load_history_new(self) -> None:
@@ -1118,6 +1134,7 @@ class JobManager:
         keys = (
             "name", "type", "size", "mime", "url", "path", "primary",
             "internal", "title", "title_source", "role", "variation",
+            "capabilities",
         )
         return {key: artifact.get(key) for key in keys}
 
@@ -1464,7 +1481,145 @@ class JobManager:
             page = matching[start : start + max(0, limit)]
             return {"jobs": page, "total": total}
 
-    def upload_path(self, name: str, data: bytes) -> dict[str, Any]:
+    _IMAGE_ACCEPT_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif", ".tif", ".tiff"}
+    _AUDIO_ACCEPT_EXTS = {".wav", ".wav32", ".mp3", ".flac", ".ogg", ".opus", ".aac", ".m4a"}
+    _MODEL_ACCEPT_EXTS = {".glb", ".gltf", ".obj", ".ply", ".fbx"}
+
+    def _inspect_file(self, path: str) -> dict[str, Any]:
+        path = os.path.abspath(path)
+        try:
+            stat = os.stat(path)
+            key: tuple[Any, ...] = (
+                path,
+                int(stat.st_size),
+                int(stat.st_mtime_ns),
+                int(stat.st_ctime_ns),
+                int(stat.st_ino),
+            )
+        except OSError:
+            key = (path, "missing")
+        with self.inspection_lock:
+            cached = self._inspection_cache.get(key)
+        if cached is not None:
+            return cached
+        analysis = inspect_asset(path)
+        with self.inspection_lock:
+            if len(self._inspection_cache) > 2048:
+                self._inspection_cache.clear()
+            self._inspection_cache[key] = analysis
+        return analysis
+
+    def _display_file_name(self, path: str) -> str:
+        base = os.path.basename(path)
+        if is_within(self.uploads_dir, os.path.abspath(path)):
+            return re.sub(r"^[0-9a-f]{32}-", "", base, flags=re.IGNORECASE)
+        return base
+
+    @classmethod
+    def _accept_constraints(cls, field: dict[str, Any]) -> tuple[set[str], set[str]]:
+        exts: set[str] = set()
+        kinds: set[str] = set()
+        raw = str(field.get("accept") or "")
+        for token in (item.strip().lower() for item in raw.split(",")):
+            if not token:
+                continue
+            if token.startswith("."):
+                exts.add(token)
+            elif token.startswith("image/"):
+                kinds.add("image")
+            elif token.startswith("audio/"):
+                kinds.add("audio")
+            elif token.startswith("model/"):
+                kinds.add("model")
+            elif token in ("application/json", "text/json"):
+                kinds.add("json")
+        if not exts and not kinds:
+            lowered = raw.lower()
+            if "image/" in lowered:
+                kinds.add("image")
+            if "audio/" in lowered:
+                kinds.add("audio")
+        return exts, kinds
+
+    @classmethod
+    def _required_capabilities(cls, field: dict[str, Any]) -> list[str]:
+        explicit = field.get("requires_capabilities")
+        if isinstance(explicit, list):
+            return [str(item) for item in explicit if str(item).strip()]
+        exts, kinds = cls._accept_constraints(field)
+        required: list[str] = []
+        if "image" in kinds or exts & cls._IMAGE_ACCEPT_EXTS:
+            required.append("image")
+        if "audio" in kinds or exts & cls._AUDIO_ACCEPT_EXTS:
+            required.append("audio")
+        if "model" in kinds or exts & cls._MODEL_ACCEPT_EXTS:
+            required.append("model")
+        if "json" in kinds or (exts == {".json"}):
+            required.append("json")
+        return required
+
+    def _validate_file_for_field(
+        self, path: str, field: dict[str, Any], tool_cfg: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        label = str(field.get("label") or field.get("name") or "file")
+        path = os.path.abspath(path)
+        if not self._is_input_path(path):
+            raise ValueError(
+                tr("Input file is outside the allowed folders: {name}", name=field.get("name", label))
+            )
+        if not os.path.isfile(path):
+            raise ValueError(
+                tr("Input file not found: {name}", name=field.get("name", label))
+            )
+        analysis = self._inspect_file(path)
+        filename = self._display_file_name(path)
+        exts, kinds = self._accept_constraints(field)
+        ext = os.path.splitext(filename)[1].lower()
+        if exts and ext not in exts:
+            raise ValueError(tr("Invalid file type for {field}: {name}", field=label, name=filename))
+        if kinds and analysis.get("kind") not in kinds:
+            raise ValueError(tr("Invalid file type for {field}: {name}", field=label, name=filename))
+        if not analysis.get("valid"):
+            reason = str(analysis.get("error") or tr("Unsupported file type: {name}", name=filename))
+            raise ValueError(tr("Invalid file for {field}: {reason}", field=label, reason=reason))
+        required = self._required_capabilities(field)
+        missing = missing_capabilities(analysis, required)
+        if missing:
+            raise ValueError(
+                tr(
+                    "File {name} is not compatible with {field}: missing {missing}",
+                    name=filename,
+                    field=label,
+                    missing=", ".join(missing),
+                )
+            )
+        return analysis
+
+    def validate_file_for_tool_field(
+        self, path: str, tool_id: str, field_name: str
+    ) -> dict[str, Any]:
+        tool_cfg = self.tools.get(tool_id)
+        if not tool_cfg:
+            raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
+        field = next(
+            (
+                item
+                for item in (tool_cfg.get("fields") or [])
+                if isinstance(item, dict) and item.get("name") == field_name
+            ),
+            None,
+        )
+        if field is None or field.get("type") != "file":
+            raise ValueError(tr("Invalid field"))
+        return self._validate_file_for_field(path, field, tool_cfg)
+
+    def upload_path(
+        self,
+        name: str,
+        data: bytes,
+        tool_id: str = "",
+        field_name: str = "",
+    ) -> dict[str, Any]:
         """Grava um upload em `uploads/`, reaproveitando o arquivo de mesmo conteúdo.
 
         O nome carrega o digest do conteúdo: enviar o mesmo arquivo (mesmo nome)
@@ -1480,7 +1635,17 @@ class JobManager:
                 with open(tmp, "wb") as handle:
                     handle.write(data)
                 os.replace(tmp, path)
-        return {"path": path, "name": name, "size": len(data)}
+        if tool_id or field_name:
+            if not tool_id or not field_name:
+                raise ValueError(tr("Invalid field"))
+            self.validate_file_for_tool_field(path, tool_id, field_name)
+        analysis = self._inspect_file(path)
+        return {
+            "path": path,
+            "name": name,
+            "size": len(data),
+            "analysis": analysis,
+        }
 
     def attach_input(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Reaproveita um arquivo já existente como entrada, sem copiar.
@@ -1510,7 +1675,19 @@ class JobManager:
         else:
             raise ValueError(tr("Invalid field"))
         path = os.path.abspath(path)
-        return {"path": path, "name": os.path.basename(path), "size": file_size(path)}
+        target_tool = str(payload.get("target_tool") or payload.get("tool") or "").strip()
+        target_field = str(payload.get("target_field") or "").strip()
+        if target_tool or target_field:
+            if not target_tool or not target_field:
+                raise ValueError(tr("Invalid field"))
+            self.validate_file_for_tool_field(path, target_tool, target_field)
+        analysis = self._inspect_file(path)
+        return {
+            "path": path,
+            "name": os.path.basename(path),
+            "size": file_size(path),
+            "analysis": analysis,
+        }
 
     def _input_roots(self) -> list[str]:
         """Diretórios de onde entradas de jobs podem vir (uploads e saídas)."""
@@ -1664,17 +1841,37 @@ class JobManager:
             if field.get("required") and (value is None or str(value).strip() == ""):
                 raise ValueError(tr("Required field: {field}", field=field.get("label", name)))
             if field.get("type") == "file" and value:
-                path = os.path.abspath(str(value))
-                if not self._is_input_path(path):
-                    raise ValueError(
-                        tr("Input file is outside the allowed folders: {name}", name=name)
-                    )
-                if not os.path.isfile(path):
-                    raise ValueError(tr("Input file not found: {name}", name=name))
+                items = value if isinstance(value, list) else [value]
+                for item in items:
+                    if item is None or str(item).strip() == "":
+                        continue
+                    self._validate_file_for_field(str(item), field, tool_cfg)
             if field.get("type") == "job" and value:
                 job_id = str(value)
-                if job_id not in self.jobs:
+                with self.lock:
+                    ref_job = self.jobs.get(job_id)
+                if ref_job is None:
                     raise ValueError(tr("Source job not found: {job}", job=job_id))
+                required = self._required_capabilities(field) or ["model"]
+                compatible = False
+                for artifact in self._visible_artifacts(ref_job):
+                    artifact_path = artifact.get("path")
+                    if not artifact_path or not os.path.isfile(str(artifact_path)):
+                        continue
+                    analysis = self._inspect_file(str(artifact_path))
+                    if not analysis.get("valid"):
+                        continue
+                    if not missing_capabilities(analysis, required):
+                        compatible = True
+                        break
+                if not compatible:
+                    raise ValueError(
+                        tr(
+                            "Referenced job has no compatible asset for {field}: {job}",
+                            field=field.get("label", name),
+                            job=job_id,
+                        )
+                    )
 
         # Conditional validation of the texture stage (native shape x external mesh).
         if str(tool_cfg.get("stage") or "") == "texture":
@@ -2145,6 +2342,7 @@ class JobManager:
             shutil.copy2(temp_path, target)
         except Exception:
             target = temp_path
+        analysis = self._inspect_file(target)
         artifact: dict[str, Any] = {
             "name": os.path.basename(target),
             "path": os.path.abspath(target),
@@ -2156,6 +2354,7 @@ class JobManager:
             "internal": False,
             "role": "model",
             "variation": "export-client",
+            "capabilities": list(analysis.get("capabilities") or []),
         }
         with self.lock:
             job = self.jobs.get(job_id)
@@ -3162,6 +3361,7 @@ class JobManager:
                 errors.append(f"failed to publish {rel}: {exc}")
                 target = path
                 final_name = rel
+            analysis = self._inspect_file(target)
             artifact: dict[str, Any] = {
                 "name": final_name,
                 "path": os.path.abspath(target),
@@ -3173,6 +3373,7 @@ class JobManager:
                 "primary": is_primary and moved,
                 "role": item.get("role"),
                 "rel": rel,
+                "capabilities": list(analysis.get("capabilities") or []),
             }
             if asset_slug and moved:
                 artifact["title"] = asset_slug
@@ -5668,7 +5869,11 @@ class UIHandler(BaseHTTPRequestHandler):
                 name = self.headers.get("X-Filename") or query.get("name", ["upload.bin"])[0]
                 name = urllib.parse.unquote(name)
                 data = self._read_body(MAX_UPLOAD)
-                self._send_json(self.manager.upload_path(name, data))
+                tool_id = query.get("tool", [""])[0]
+                field_name = query.get("field", [""])[0]
+                self._send_json(
+                    self.manager.upload_path(name, data, tool_id=tool_id, field_name=field_name)
+                )
                 return
             if path == "/api/assets/attach":
                 payload = self._read_json()

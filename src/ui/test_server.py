@@ -22,10 +22,15 @@ from typing import Any, cast
 from unittest import mock
 
 import server
+import mock_tool
 
 
 UI_DIR = os.path.dirname(os.path.abspath(__file__))
 BASE_TMP = os.path.abspath(os.path.join(UI_DIR, "..", "..", ".build-aigametools", "test-data"))
+PNG_BYTES = mock_tool.png_bytes(8, 8)
+GLB_BYTES = mock_tool.glb_bytes()
+RIGGED_GLB_BYTES = mock_tool.glb_bytes(rigged=True)
+ANIMATED_GLB_BYTES = mock_tool.glb_bytes(rigged=True, animated=True)
 
 
 def _op_id(deps: Any, tool: str) -> str:
@@ -1404,7 +1409,7 @@ class UITestCase(unittest.TestCase):
 
     def test_attach_reuses_job_input(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"input-bytes", headers={"X-Filename": "base.png"}
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "base.png"}
         )
         self.assertEqual(status, 200, upload)
         upload = cast(dict[str, Any], upload)
@@ -1650,7 +1655,7 @@ print("fallback_name")
 
     def upload_mesh(self, name: str = "model.glb") -> str:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"glTF-fake-mesh", headers={"X-Filename": name}
+            "POST", "/api/upload", raw=GLB_BYTES, headers={"X-Filename": name}
         )
         self.assertEqual(status, 200, upload)
         return str(cast(dict[str, Any], upload)["path"])
@@ -2249,7 +2254,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 status, data = self.request_json(
                     "POST",
                     "/api/artifacts?tool=animation.create",
-                    raw=b"glTF-animated",
+                    raw=ANIMATED_GLB_BYTES,
                     headers={
                         "X-Filename": "crowd.glb",
                         "X-Meta": urllib.parse.quote(json.dumps({"catalog_key": "human/walk"})),
@@ -2313,7 +2318,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_input_file_serves_upload_across_workspaces(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"fake-image-bytes", headers={"X-Filename": "base.png"}
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "base.png"}
         )
         self.assertEqual(status, 200, upload)
         upload = cast(dict[str, Any], upload)
@@ -2325,7 +2330,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(done["status"], "done", done.get("error"))
         status, body, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/ref_image")
         self.assertEqual(status, 200)
-        self.assertEqual(body, b"fake-image-bytes")
+        self.assertEqual(body, PNG_BYTES)
         status, _, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/prompt")
         self.assertIn(status, (400, 403, 404))
         status, _, _ = self.request("GET", f"/api/jobs/{done['id']}/inputs/..%2fmeta.json")
@@ -2348,7 +2353,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 timeout=10,
             ) as response:
                 self.assertEqual(response.status, 200)
-                self.assertEqual(response.read(), b"fake-image-bytes")
+                self.assertEqual(response.read(), PNG_BYTES)
         finally:
             other_manager.stop()
             other_httpd.shutdown()
@@ -2480,7 +2485,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.request_json("POST", "/api/ui-state", payload={"favorites": {favorite: False}})
 
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"glb", headers={"X-Filename": "asset.glb"}
+            "POST", "/api/upload", raw=GLB_BYTES, headers={"X-Filename": "asset.glb"}
         )
         self.assertEqual(status, 200, upload)
         cleanup = self.submit("mesh.cleanup", {"mesh": upload["path"], "mock_sleep": 0.05})
@@ -2552,31 +2557,35 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             self.assertIn("--extra", commands[-1], tool_id)
 
     def test_mock_all_tools(self) -> None:
-        status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "input.glb"}
-        )
-        self.assertEqual(status, 200, upload)
-        upload = cast(dict[str, Any], upload)
-        path = upload["path"]
+        def upload(name: str, payload: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=payload, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(cast(dict[str, Any], body)["path"])
+
+        image_path = upload("input.png", PNG_BYTES)
+        model_path = upload("input.glb", GLB_BYTES)
+        rigged_path = upload("rigged.glb", RIGGED_GLB_BYTES)
         cases = {
             "audio.speak": {"text": "hello", "language": "pt"},
             "audio.music": {"prompt": "rock", "duration": 10},
             "audio.effect": {"prompt": "rain"},
             "image.create": {"prompt": "cat"},
-            "image.edit": {"ref_image": path, "prompt": "edit"},
-            "model3d.create": {"image": path},
-            "model3d.shape": {"image": path, "mode": "staged"},
+            "image.edit": {"ref_image": image_path, "prompt": "edit"},
+            "model3d.create": {"image": image_path},
+            "model3d.shape": {"image": image_path, "mode": "staged"},
             "model3d.texture": {
                 "texture_mode": "mesh",
-                "mesh": path,
-                "reference_image": path,
+                "mesh": model_path,
+                "reference_image": image_path,
             },
-            "model3d.background": {"image": path},
-            "mesh.cleanup": {"mesh": path},
-            "mesh.lod": {"mesh": path},
-            "animation.retarget": {"target": path, "catalog": "horse/walk"},
-            "animation.ardy": {"target": path, "prompt": "A person waves."},
-            "rig.create": {"input": path},
+            "model3d.background": {"image": image_path},
+            "mesh.cleanup": {"mesh": model_path},
+            "mesh.lod": {"mesh": model_path},
+            "animation.retarget": {"target": rigged_path, "catalog": "horse/walk"},
+            "animation.ardy": {"target": rigged_path, "prompt": "A person waves."},
+            "rig.create": {"input": model_path},
         }
         for tool, values in cases.items():
             values = dict(values)
@@ -2588,7 +2597,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_mesh_tools_publish_lods_and_reports(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"glb", headers={"X-Filename": "input.glb"}
+            "POST", "/api/upload", raw=GLB_BYTES, headers={"X-Filename": "input.glb"}
         )
         self.assertEqual(status, 200, upload)
         path = cast(dict[str, Any], upload)["path"]
@@ -2636,7 +2645,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         status, body, _ = self.request(
             "POST",
             "/api/artifacts?tool=animation.create",
-            raw=b"glTFbinary",
+            raw=ANIMATED_GLB_BYTES,
             headers={"X-Filename": "animado.glb"},
         )
         self.assertEqual(status, 201, body)
@@ -2665,7 +2674,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         status, body, _ = self.request(
             "POST",
             "/api/artifacts?tool=rig.manual",
-            raw=b"glTFbinary-rigged",
+            raw=RIGGED_GLB_BYTES,
             headers={"X-Filename": "personagem-rigged.glb", "X-Meta": "{}"},
         )
         self.assertEqual(status, 201, body)
@@ -2673,6 +2682,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(job["status"], "done")
         self.assertTrue(job["artifacts"])
         self.assertEqual(job["artifacts"][0]["type"], "model")
+        self.assertIn("rigged", job["artifacts"][0]["capabilities"])
 
     def test_workspace_layout_and_gitignore(self) -> None:
         self.assertTrue(os.path.isdir(self.uploads_dir))
@@ -2699,7 +2709,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_auxiliary_artifacts_keep_job_prefix(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "mesh.glb"}
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "mesh.png"}
         )
         self.assertEqual(status, 200, upload)
         upload = cast(dict[str, Any], upload)
@@ -2737,7 +2747,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_texture_stage_reuses_shape_job(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "shape-input.png"}
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "shape-input.png"}
         )
         self.assertEqual(status, 200, upload)
         upload = cast(dict[str, Any], upload)
@@ -2818,10 +2828,15 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_3d_preview_and_intermediate_artifacts_are_internal(self) -> None:
         status, upload = self.request_json(
-            "POST", "/api/upload", raw=b"dummy", headers={"X-Filename": "input.png"}
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "input.png"}
         )
         self.assertEqual(status, 200, upload)
         path = cast(dict[str, Any], upload)["path"]
+        status, mesh_upload = self.request_json(
+            "POST", "/api/upload", raw=GLB_BYTES, headers={"X-Filename": "input.glb"}
+        )
+        self.assertEqual(status, 200, mesh_upload)
+        mesh_path = cast(dict[str, Any], mesh_upload)["path"]
 
         create = self.submit(
             "model3d.create",
@@ -2839,7 +2854,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
         texture = self.submit(
             "model3d.texture",
-            {"texture_mode": "mesh", "mesh": path, "reference_image": path, "mock_sleep": 0.05},
+            {"texture_mode": "mesh", "mesh": mesh_path, "reference_image": path, "mock_sleep": 0.05},
         )
         texture_job = self.wait_status(texture, {"done", "error", "canceled"})
         self.assertEqual(texture_job["status"], "done", texture_job.get("error"))
@@ -3055,7 +3070,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             self.assertEqual(status, 200, body)
             return str(body["path"])
 
-        target = upload("hero.glb", b"gltf")
+        target = upload("hero.glb", RIGGED_GLB_BYTES)
         manifest_one = upload(
             "variation-one.json",
             json.dumps(
@@ -3283,7 +3298,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         status, body = self.request_json(
             "POST",
             f"/api/jobs/{job_id}/export-artifact",
-            raw=b"final-glb-bytes",
+            raw=ANIMATED_GLB_BYTES,
             headers={"X-Filename": "hero-animations.glb"},
         )
         self.assertEqual(status, 201, body)
@@ -3325,7 +3340,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             self.assertEqual(status, 200, body)
             return str(body["path"])
 
-        target = upload("hero-cli.glb", b"gltf")
+        target = upload("hero-cli.glb", RIGGED_GLB_BYTES)
         manifest = upload(
             "variation-cli.json",
             json.dumps(
@@ -3412,6 +3427,256 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         encoded = urllib.parse.quote("../meta.json")
         status, _ = self.request_json("GET", f"/api/jobs/{job['id']}/files/{encoded}")
         self.assertIn(status, (400, 403, 404))
+
+
+    def test_asset_inspection_reads_content(self) -> None:
+        import asset_inspect
+
+        static = asset_inspect.inspect_bytes(GLB_BYTES, "static.glb")
+        self.assertTrue(static["valid"], static)
+        self.assertEqual(static["capabilities"], ["model"])
+        rigged = asset_inspect.inspect_bytes(RIGGED_GLB_BYTES, "rigged.glb")
+        self.assertTrue(rigged["valid"], rigged)
+        self.assertIn("rigged", rigged["capabilities"])
+        animated = asset_inspect.inspect_bytes(ANIMATED_GLB_BYTES, "animated.glb")
+        self.assertIn("animated", animated["capabilities"])
+        self.assertIn("rigged", animated["capabilities"])
+
+        invalid_png = asset_inspect.inspect_bytes(b"not a png", "fake.png")
+        self.assertFalse(invalid_png["valid"])
+        png = asset_inspect.inspect_bytes(PNG_BYTES, "ok.png")
+        self.assertTrue(png["valid"], png)
+        self.assertEqual(png["capabilities"], ["image"])
+
+        obj = asset_inspect.inspect_bytes(
+            b"o mesh\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "tri.obj"
+        )
+        self.assertTrue(obj["valid"], obj)
+        self.assertEqual(obj["capabilities"], ["model"])
+        self.assertFalse(asset_inspect.inspect_bytes(b"v 0 0 0\n", "bad.obj")["valid"])
+        ply = asset_inspect.inspect_bytes(
+            b"ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\n"
+            b"element face 1\nproperty list uchar int vertex_indices\nend_header\n",
+            "tri.ply",
+        )
+        self.assertTrue(ply["valid"], ply)
+        self.assertFalse(asset_inspect.inspect_bytes(b"{", "bad.json")["valid"])
+        self.assertTrue(asset_inspect.inspect_bytes(b'{"ok": true}', "ok.json")["valid"])
+
+        fbx = (
+            b"; FBX 7.4.0 project file\nFBXHeaderExtension: { FBXHeaderVersion: 1003 }\n"
+            b"Objects: {\n Geometry: \"Geometry::mesh\", \"Mesh\" {\n"
+            b"  Vertices: *3 { a: 0,0,0,1,0,0,0,1,0 }\n PolygonVertexIndex: *3 { a: 0,1,-3 }\n }\n"
+            b" Model: \"Model::hips\", \"LimbNode\" {}\n"
+            b" Deformer: \"Deformer::skin\", \"Skin\" {}\n"
+            b" AnimationStack: \"AnimStack::take\" {}\n"
+            b" AnimationCurve: \"AnimCurve::\" {}\n}\n"
+        )
+        fbx_info = asset_inspect.inspect_bytes(fbx, "rigged.fbx")
+        self.assertTrue(fbx_info["valid"], fbx_info)
+        self.assertIn("rigged", fbx_info["capabilities"])
+        self.assertIn("animated", fbx_info["capabilities"])
+
+    def test_upload_validation_before_queue(self) -> None:
+        def upload(name: str, data: bytes, query: str = "") -> tuple[int, dict[str, Any]]:
+            status, body = self.request_json(
+                "POST", f"/api/upload{query}", raw=data, headers={"X-Filename": name}
+            )
+            return status, cast(dict[str, Any], body)
+
+        status, static_upload = upload("hero.glb", GLB_BYTES)
+        self.assertEqual(status, 200, static_upload)
+        self.assertEqual(static_upload["analysis"]["capabilities"], ["model"])
+        status, rigged_upload = upload("hero-rigged.glb", RIGGED_GLB_BYTES)
+        self.assertEqual(status, 200, rigged_upload)
+        self.assertIn("rigged", rigged_upload["analysis"]["capabilities"])
+
+        status, rejected_upload = upload(
+            "hero.glb", GLB_BYTES, "?tool=animation.ardy&field=target"
+        )
+        self.assertEqual(status, 400, rejected_upload)
+        self.assertIn("rigged", str(rejected_upload.get("error", "")))
+
+        status, manifest_upload = upload(
+            "variation.json",
+            json.dumps(
+                {
+                    "version": 2,
+                    "kind": "generate",
+                    "animationId": "anim-1",
+                    "requested": ["anim-1"],
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": "anim-1",
+                            "name": "Walk",
+                            "fps": 30,
+                            "frames": 60,
+                            "prompts": [{"startFrame": 0, "endFrame": 60, "text": "A person walks."}],
+                            "markers": [],
+                        }
+                    ],
+                }
+            ).encode(),
+        )
+        self.assertEqual(status, 200, manifest_upload)
+
+        jobs_before = len(self.request_json("GET", "/api/jobs")[1]["jobs"])
+        status, rejected = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": static_upload["path"],
+                    "variation": manifest_upload["path"],
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 400, rejected)
+        self.assertIn("rigged", str(rejected.get("error", "")))
+        self.assertEqual(len(self.request_json("GET", "/api/jobs")[1]["jobs"]), jobs_before)
+
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": rigged_upload["path"],
+                    "variation": manifest_upload["path"],
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        self.wait_status(job_id, {"done", "error", "canceled"})
+        status, rejected_variation = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": static_upload["path"],
+                    "variation": manifest_upload["path"],
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 400, rejected_variation)
+        self.assertIn("rigged", str(rejected_variation.get("error", "")))
+        snapshot = self.request_json("GET", f"/api/jobs/{job_id}")[1]
+        self.assertEqual(len(snapshot["variations"]), 1)
+
+    def test_retarget_source_requires_animation_content(self) -> None:
+        def upload(name: str, data: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=data, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(cast(dict[str, Any], body)["path"])
+
+        target = upload("target.glb", RIGGED_GLB_BYTES)
+        static_source = upload("static-source.glb", GLB_BYTES)
+        animated_source = upload("animated-source.glb", ANIMATED_GLB_BYTES)
+        status, rejected = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.retarget",
+                "values": {
+                    "target": target,
+                    "source": static_source,
+                    "catalog": "horse/walk",
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 400, rejected)
+        self.assertIn("animated", str(rejected.get("error", "")))
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.retarget",
+                "values": {
+                    "target": target,
+                    "source": animated_source,
+                    "catalog": "horse/walk",
+                    "mock_sleep": 0.02,
+                },
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 201, created)
+        self.wait_status(created["id"], {"done", "error", "canceled"})
+
+    def test_attach_validates_content_against_target_and_artifacts_expose_capabilities(self) -> None:
+        image_upload = self.request_json(
+            "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": "shape.png"}
+        )[1]
+        source_id = self.submit(
+            "model3d.create",
+            {"image": image_upload["path"], "mock_sleep": 0.02},
+        )
+        source = self.wait_status(source_id, {"done", "error", "canceled"})
+        self.assertEqual(source["status"], "done", source.get("error"))
+        model = next(item for item in source["artifacts"] if item["type"] == "model")
+        self.assertEqual(model.get("capabilities"), ["model"])
+
+        status, rejected = self.request_json(
+            "POST",
+            "/api/assets/attach",
+            payload={
+                "job_id": source_id,
+                "artifact": model["name"],
+                "target_tool": "animation.ardy",
+                "target_field": "target",
+            },
+        )
+        self.assertEqual(status, 400, rejected)
+        self.assertIn("rigged", str(rejected.get("error", "")))
+        status, attached = self.request_json(
+            "POST",
+            "/api/assets/attach",
+            payload={
+                "job_id": source_id,
+                "artifact": model["name"],
+                "target_tool": "mesh.cleanup",
+                "target_field": "mesh",
+            },
+        )
+        self.assertEqual(status, 200, attached)
+        self.assertEqual(attached["analysis"]["capabilities"], ["model"])
+
+        rig_id = self.submit(
+            "rig.create",
+            {"input": model["path"], "mock_sleep": 0.02},
+        )
+        rig = self.wait_status(rig_id, {"done", "error", "canceled"})
+        self.assertEqual(rig["status"], "done", rig.get("error"))
+        rig_model = next(item for item in rig["artifacts"] if item["type"] == "model")
+        self.assertIn("rigged", rig_model.get("capabilities", []))
+
+    def test_invalid_media_content_rejected_even_with_valid_extension(self) -> None:
+        status, upload = self.request_json(
+            "POST", "/api/upload", raw=b"not an image", headers={"X-Filename": "fake.png"}
+        )
+        self.assertEqual(status, 200, upload)
+        status, rejected = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "image.edit",
+                "values": {"ref_image": upload["path"], "prompt": "edit"},
+                "advanced": "",
+            },
+        )
+        self.assertEqual(status, 400, rejected)
+        self.assertIn("Invalid file", str(rejected.get("error", "")))
 
 
 if __name__ == "__main__":

@@ -56,12 +56,38 @@ Each tool declares `fields` (name, type, `arg`, positional, required), `output`,
 
 Raw body with `X-Filename: <percent-encoded name>`.
 
+Optional query parameters `?tool=<tool_id>&field=<field_name>` validate the
+uploaded content against the target field before returning.
+
 ```json
-{"path": "/data/workspace/.aigametools/uploads/<sha>-name.ext", "name": "name.ext", "size": 123}
+{
+  "path": "/data/workspace/.aigametools/uploads/<sha>-name.ext",
+  "name": "name.ext",
+  "size": 123,
+  "analysis": {
+    "valid": true,
+    "kind": "model",
+    "format": "glb",
+    "capabilities": ["model", "rigged"],
+    "error": null,
+    "details": {}
+  }
+}
 ```
 
 Content is deduplicated by hash. The returned `path` is what a `file` field of a
-job expects.
+job expects. `analysis` is derived from the actual file content (GLB/glTF
+meshes/skins/animations, FBX structure, OBJ/PLY, image/audio signatures and
+JSON parsing), not from the filename or client metadata. For example, an
+unrigged GLB returns `["model"]` and a rigged one adds `"rigged"`.
+
+### `POST /api/assets/attach`
+
+Reuses a file from a job without copying: `{job_id, artifact}` or
+`{job_id, field}`. Optional `target_tool` and `target_field` validate the file
+against the destination field. The response includes `path`, `name`, `size`
+and `analysis` (same shape as `/api/upload`). Incompatible content returns
+`400` before anything is attached.
 
 ### `GET /api/jobs/{id}/files/{name}`
 
@@ -82,6 +108,15 @@ Returns the input file used by a job (for `file` fields).
 `values` follows the tool fields in `tools.json`. `advanced` is a string of
 extra engine flags appended to the last command. Returns the job snapshot
 (status `queued`).
+
+Before creating the job or putting it in the queue, the server inspects every
+input file and validates it against the field's `accept` and
+`requires_capabilities` (e.g. `animation.ardy.target` requires `model` +
+`rigged`; animation sources require `model` + `animated`). The same validation
+runs in `POST /api/jobs/{id}/variations`. Failures return `400` with a clear
+message and create no job, `meta.json` or queue entry. Fields of type `job`
+also require a compatible visible asset in the referenced job. Published
+artifacts expose their inspected `capabilities` array.
 
 ### `GET /api/jobs`
 

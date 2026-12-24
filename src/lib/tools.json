@@ -3974,6 +3974,10 @@
      "type": "file",
      "positional": true,
      "accept": ".glb,.gltf,.fbx",
+     "requires_capabilities": [
+      "model",
+      "rigged"
+     ],
      "required": true,
      "group": "primary",
      "tooltip": "Mesh with skeleton (Rig output)."
@@ -3984,6 +3988,10 @@
      "type": "file",
      "arg": "--source",
      "accept": ".glb,.gltf,.fbx",
+     "requires_capabilities": [
+      "model",
+      "animated"
+     ],
      "group": "primary",
      "tooltip": "File with one or more clips. Alternative to the catalog."
     },
@@ -4121,6 +4129,10 @@
      "label": "Rigged model",
      "type": "file",
      "accept": ".glb,.gltf,.fbx",
+     "requires_capabilities": [
+      "model",
+      "rigged"
+     ],
      "required": true,
      "group": "primary",
      "help": "Mesh with skeleton (Rig output or upload)."
@@ -4130,6 +4142,10 @@
      "label": "Source animation",
      "type": "file",
      "accept": ".glb,.gltf,.fbx",
+     "requires_capabilities": [
+      "model",
+      "animated"
+     ],
      "group": "primary",
      "help": "Model with animation clips to retarget. Optional if the rig already has clips."
     },
@@ -4234,6 +4250,10 @@
      "type": "file",
      "positional": true,
      "accept": ".glb,.gltf,.fbx",
+     "requires_capabilities": [
+      "model",
+      "rigged"
+     ],
      "required": true,
      "group": "primary",
      "help": "Mesh with skeleton (Rig output or upload)."

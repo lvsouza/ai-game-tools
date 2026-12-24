@@ -21,6 +21,8 @@ export interface ToolField {
   step?: number;
   options?: string[];
   accept?: string;
+  /** Capabilities inspected from file content that this field requires. */
+  requires_capabilities?: string[];
   help?: string;
   positional?: boolean;
   false_arg?: string;
@@ -338,6 +340,8 @@ export interface Artifact {
   role?: string | null;
   /** ARDY editor variation sequence that produced this artifact. */
   variation?: number | string | null;
+  /** Content capabilities inspected by the backend. */
+  capabilities?: string[];
 }
 
 export type JobStatus = "queued" | "running" | "done" | "error" | "canceled" | "interrupted";
@@ -404,10 +408,20 @@ export interface JobSnapshot extends JobSummary {
   log_version: number;
 }
 
+export interface AssetAnalysis {
+  valid: boolean;
+  kind: string;
+  format: string;
+  capabilities: string[];
+  error?: string | null;
+  details?: Record<string, unknown>;
+}
+
 export interface UploadResult {
   path: string;
   name: string;
   size: number;
+  analysis?: AssetAnalysis;
 }
 
 export interface FileMeta {
@@ -416,6 +430,7 @@ export interface FileMeta {
   size: number;
   blobUrl?: string;
   thumbnailUrl?: string;
+  analysis?: AssetAnalysis;
 }
 
 export const TERMINAL_STATUSES: JobStatus[] = ["done", "error", "canceled", "interrupted"];

@@ -3,6 +3,7 @@ import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
+import { ASSET_DRAG_TYPE, readAssetPayload, type AssetDragPayload } from "../utils/assetDrag";
 import { CloudUpload, File as FileIcon, RefreshCw, Trash2 } from "lucide-react";
 import type { ToolField, UploadResult } from "../types";
 import { FormField } from "./FormControls";
@@ -29,58 +30,26 @@ function isAudioFile(field: ToolField, filename?: string): boolean {
 }
 
 /** Custom payload for an asset dragged from the Assets panel. */
-export const ASSET_DRAG_TYPE = "application/x-aigametools-asset";
-
-interface AssetDragPayload {
-  url: string;
-  name: string;
-  type: string;
-  jobId?: string;
-  thumbnail?: string;
-}
-
-function jobIdFromUrl(url: string): string | null {
-  const match = /\/api\/jobs\/([^/]+)\/files\//.exec(url);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-function readAssetPayload(dataTransfer: React.DragEvent["dataTransfer"]): AssetDragPayload | null {
-  const raw = dataTransfer.getData(ASSET_DRAG_TYPE) || dataTransfer.getData("text/plain");
-  if (!raw) return null;
-  try {
-    const parsed = JSON.parse(raw) as Partial<AssetDragPayload>;
-    if (parsed.url && parsed.name && parsed.type) {
-      return {
-        url: parsed.url,
-        name: parsed.name,
-        type: parsed.type,
-        jobId:
-          typeof parsed.jobId === "string" ? parsed.jobId : jobIdFromUrl(parsed.url) || undefined,
-        thumbnail: typeof parsed.thumbnail === "string" ? parsed.thumbnail : undefined,
-      };
-    }
-  } catch {
-    /* not a dragged asset */
-  }
-  return null;
-}
+export { ASSET_DRAG_TYPE };
 
 /** Drag & drop of an asset from the Assets panel: reuses the original file when possible. */
-function useAssetDrop() {
+function useAssetDrop(toolId: string, fieldName: string) {
   const { toast, t } = useWorkspace();
   return async (
     payload: AssetDragPayload,
     apply: (
-      meta: { path: string; name: string; size: number },
+      meta: { path: string; name: string; size: number; analysis?: UploadResult["analysis"] },
       thumbnail?: string
     ) => Promise<void> | void
   ) => {
     try {
-      let result;
+      let result: UploadResult;
       if (payload.jobId) {
         result = await api.attachAsset({
           job_id: payload.jobId,
           artifact: payload.name,
+          target_tool: toolId,
+          target_field: fieldName,
         });
       } else {
         const response = await fetch(payload.url);
@@ -89,7 +58,7 @@ function useAssetDrop() {
         const file = new File([blob], payload.name, {
           type: blob.type || "application/octet-stream",
         });
-        result = await api.upload(file, file.name);
+        result = await api.upload(file, file.name, { toolId, fieldName });
       }
       await apply(result, payload.thumbnail);
       toast(t("{name} applied from the assets panel.", { name: payload.name }), "ok");
@@ -143,7 +112,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState(() => t("Sending…"));
-  const assetDrop = useAssetDrop();
+  const assetDrop = useAssetDrop(toolId, field.name);
   const removeBackground = useRemoveBackground();
 
   const applyPreprocessFlags = useCallback(
@@ -174,6 +143,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         size: result.size,
         blobUrl,
         thumbnailUrl,
+        analysis: result.analysis,
       });
       applyPreprocessFlags(preprocessed);
     },
@@ -232,7 +202,10 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           ? URL.createObjectURL(file)
           : undefined;
       try {
-        const result = await api.upload(file, file.name);
+        const result = await api.upload(file, file.name, {
+          toolId,
+          fieldName: field.name,
+        });
         await finishUpload(result, blobUrl, undefined, file);
       } catch (error) {
         if (blobUrl) URL.revokeObjectURL(blobUrl);

@@ -85,10 +85,18 @@ derived from the prompt/input, with fallback to the label).
   frontend** (`collectValues` records `missing` — don't rely only on the
   server validation; the empty-field `continue` must never skip the
   required check).
-- Uploads use `UploadArea` (POST `/api/upload`, header `X-Filename`).
-  Attaching an asset that already exists reuses the original file through
-  `POST /api/assets/attach` (`{job_id, artifact}` or `{job_id, field}`)
-  instead of copying it into `uploads/` again.
+- Uploads use `UploadArea` (POST `/api/upload?tool=<id>&field=<name>`, header
+  `X-Filename`). The server inspects the actual content and rejects files that
+  do not satisfy the field's `accept`/`requires_capabilities`; the UI shows the
+  error and never writes the file into the form. Attaching an asset that
+  already exists reuses the original file through `POST /api/assets/attach`
+  (`{job_id, artifact|field, target_tool?, target_field?}`) instead of copying
+  it into `uploads/` again.
+- Capability requirements live in `tools.json` (`requires_capabilities`) and
+  are derived from file content (GLB/glTF skins/animations, FBX structure,
+  OBJ/PLY, image/audio signatures, JSON). Never trust filenames, MIME types,
+  client-supplied tags or stored metadata for compatibility; backend
+  validation always re-inspects before queueing.
 - The CLI help is **generated from tools.json** by the Rust client
   (`src/cli/src/help.rs`): every field change is reflected automatically in
   `aigametools help <group>`, keeping the form↔CLI correspondence 1:1.
@@ -135,10 +143,18 @@ Rules:
   tools with a compatible input; **conditional** — appears only if there is an
   artifact of the accepted type in the job selected in the viewport (image for
   Edit/3D, model for Rig).
-- **Asset drag & drop**: Assets cards are `draggable` with payload
-  `application/x-aigametools-asset` (JSON: `url`, `name`, `type`, `jobId`);
-  `UploadArea` accepts the drop (attach by reference → setFile) **without breaking**
-  the drop of regular files.
+- **Asset drag & drop**: payload `application/x-aigametools-asset` (JSON:
+  `url`, `name`, `type`, `jobId`, `variation`, `capabilities`) is built by
+  `utils/assetDrag.ts`. A job card is draggable **only when the job has exactly
+  one visible asset**; jobs with multiple assets/variants must not be dragged
+  as a whole. Each variant/asset tile in `ArtifactGallery` is draggable
+  individually with the exact artifact identity. `UploadArea` accepts the drop
+  only after backend validation with `target_tool`/`target_field`; on
+  `400` it shows a toast and leaves the form untouched, without breaking the
+  drop of regular files.
+- Chain actions and `CanvasSourceButton` filter by capability requirements as
+  a UX hint, but the backend still re-validates every attachment and job
+  submission before queueing.
 
 ## Artifact actions and post-processing tools
 

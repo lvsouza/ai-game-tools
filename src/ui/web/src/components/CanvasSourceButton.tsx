@@ -1,6 +1,7 @@
 import { useWorkspace } from "../state/store";
 import { useArtifactAsReference } from "./ArtifactViews";
 import { pickArtifact } from "../tools/shared";
+import { artifactSupportsField } from "../utils/assetDrag";
 import type { Artifact, ToolField } from "../types";
 
 interface CanvasSourceButtonProps {
@@ -25,7 +26,11 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
     selectedAssetKey
   );
   const artifact =
-    canvasArtifact && types.includes(canvasArtifact.type) ? canvasArtifact : null;
+    canvasArtifact &&
+    types.includes(canvasArtifact.type) &&
+    artifactSupportsField(canvasArtifact, field)
+      ? canvasArtifact
+      : null;
   if (!artifact) return null;
   const locked = formRestoring;
 

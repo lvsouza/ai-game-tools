@@ -808,6 +808,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             name: filename,
             size: attached.size,
             blobUrl: url,
+            analysis: attached.analysis,
           });
         }
         if (seq !== formSeqRef.current) return;

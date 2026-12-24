@@ -264,8 +264,16 @@ export const api = {
     );
   },
 
-  upload: async (file: File | Blob, filename: string): Promise<UploadResult> => {
-    const response = await fetch("/api/upload", {
+  upload: async (
+    file: File | Blob,
+    filename: string,
+    target?: { toolId?: string; fieldName?: string }
+  ): Promise<UploadResult> => {
+    const params = new URLSearchParams();
+    if (target?.toolId) params.set("tool", target.toolId);
+    if (target?.fieldName) params.set("field", target.fieldName);
+    const query = params.toString();
+    const response = await fetch(`/api/upload${query ? `?${query}` : ""}`, {
       method: "POST",
       headers: { "X-Filename": encodeURIComponent(filename), "Accept-Language": acceptLanguage() },
       body: file,
@@ -284,8 +292,13 @@ export const api = {
   },
 
   /** Reuses a file already produced by a job (artifact or input) as a form input. */
-  attachAsset: (payload: { job_id: string; field?: string; artifact?: string }) =>
-    post<UploadResult>("/api/assets/attach", payload),
+  attachAsset: (payload: {
+    job_id: string;
+    field?: string;
+    artifact?: string;
+    target_tool?: string;
+    target_field?: string;
+  }) => post<UploadResult>("/api/assets/attach", payload),
 
   /** Save a browser-generated artifact (e.g. animated GLB) into history. */
   importArtifact: async (

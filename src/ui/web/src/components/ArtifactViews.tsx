@@ -9,17 +9,13 @@ import { Bone, Box, CopyPlus, Download, Footprints, Music, PersonStanding, Sciss
 import type { LucideIcon } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact, JobSnapshot, UploadResult } from "../types";
+import { artifactSupportsField, jobIdFromArtifactUrl } from "../utils/assetDrag";
 
 /**
  * Reuses a generated artifact in another tool. When the artifact belongs to a
  * known job, the original file is attached by reference (no copy into
  * uploads); otherwise the blob is downloaded and sent through /api/upload.
  */
-function jobIdFromArtifactUrl(url: string): string | null {
-  const match = /\/api\/jobs\/([^/]+)\/files\//.exec(url || "");
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
 export function useArtifactAsReference() {
   const { config, setToolId, setFile, setValue, toast, t } = useWorkspace();
   const removeBackground = useRemoveBackground();
@@ -34,24 +30,32 @@ export function useArtifactAsReference() {
     try {
       toast(t("Preparing reference…"), "info");
       const jobId = sourceJobId || jobIdFromArtifactUrl(artifact.url);
+      const targetField = config?.tools?.[targetToolId]?.fields?.find(
+        (field) => field.name === fieldName
+      );
       let upload: UploadResult;
       let blobUrl: string;
       let detectionSource: Blob | string;
       if (jobId) {
-        upload = await api.attachAsset({ job_id: jobId, artifact: artifact.name });
+        upload = await api.attachAsset({
+          job_id: jobId,
+          artifact: artifact.name,
+          target_tool: targetToolId,
+          target_field: fieldName,
+        });
         blobUrl = artifact.url;
         detectionSource = artifact.url;
       } else {
         const response = await fetch(artifact.url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();
-        upload = await api.upload(blob, artifact.name);
+        upload = await api.upload(blob, artifact.name, {
+          toolId: targetToolId,
+          fieldName,
+        });
         blobUrl = URL.createObjectURL(blob);
         detectionSource = blob;
       }
-      const targetField = config?.tools?.[targetToolId]?.fields?.find(
-        (field) => field.name === fieldName
-      );
       const applyFlags = (processed: boolean) => {
         for (const flag of targetField?.preprocess_flags || []) {
           setValue(targetToolId, flag, processed);
@@ -65,6 +69,7 @@ export function useArtifactAsReference() {
             name: upload.name,
             size: upload.size,
             blobUrl,
+            analysis: upload.analysis,
           });
           applyFlags(true);
           toast(t("The image already has no background."), "info");
@@ -78,6 +83,7 @@ export function useArtifactAsReference() {
               size: processed.size,
               blobUrl: cutout.url,
               thumbnailUrl: cutout.url,
+              analysis: processed.analysis,
             });
             applyFlags(true);
           } catch (error) {
@@ -86,6 +92,7 @@ export function useArtifactAsReference() {
               name: upload.name,
               size: upload.size,
               blobUrl,
+              analysis: upload.analysis,
             });
             applyFlags(false);
             toast(
@@ -102,6 +109,7 @@ export function useArtifactAsReference() {
           name: upload.name,
           size: upload.size,
           blobUrl,
+          analysis: upload.analysis,
         });
       }
       setToolId(targetToolId);
@@ -136,14 +144,17 @@ export function useArtifactActions(
   sourceJob?: JobSnapshot | null
 ): ArtifactAction[] {
   const sendAsReference = useArtifactAsReference();
-  const { toolId, setToolId, setValue, setFile, toast, isToolReady, t, openArdyEditorJob } =
+  const { config, toolId, setToolId, setValue, setFile, toast, isToolReady, t, openArdyEditorJob } =
     useWorkspace();
 
   return useMemo(() => {
     if (!artifact) return [];
     const actions: ArtifactAction[] = [];
+    const targetFieldFor = (targetToolId: string, fieldName: string) =>
+      config?.tools?.[targetToolId]?.fields?.find((field) => field.name === fieldName) || null;
     const chain = (targetToolId: string, fieldName: string, label: string, icon: LucideIcon, id: string) => {
       if (!isToolReady(targetToolId)) return;
+      if (!artifactSupportsField(artifact, targetFieldFor(targetToolId, fieldName))) return;
       actions.push({
         id,
         label,
@@ -255,14 +266,19 @@ export function useArtifactActions(
           sourceJob &&
             (sourceJob.ardy_editor || (sourceJob.variation_count || 0) > 0)
         );
-        if (isEditorJob && sourceJob && isToolReady("animation.ardy")) {
+        if (
+          isEditorJob &&
+          sourceJob &&
+          isToolReady("animation.ardy") &&
+          artifactSupportsField(artifact, targetFieldFor("animation.ardy", "target"))
+        ) {
           actions.push({
             id: "openArdyEditor",
             label: t("Open in editor"),
             icon: Footprints,
             run: () => void openArdyEditorJob(sourceJob.id),
           });
-        } else {
+        } else if (artifactSupportsField(artifact, targetFieldFor("animation.ardy", "target"))) {
           chain(
             "animation.ardy",
             "target",
@@ -287,7 +303,7 @@ export function useArtifactActions(
       chain("audio.music", "reference_audio", t("Use as music reference"), Music, "toMusic");
     }
     return actions;
-  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t, openArdyEditorJob]);
+  }, [artifact, sourceToolId, sourceJob, toolId, isToolReady, sendAsReference, setToolId, setValue, setFile, toast, t, openArdyEditorJob, config]);
 }
 
 interface ReferenceAction {

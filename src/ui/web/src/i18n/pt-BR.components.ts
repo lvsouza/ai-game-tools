@@ -170,6 +170,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Failed to translate prompt: {error}": "Falha ao traduzir prompt: {error}",
   "Failed to upload {name}: {error}": "Falha no upload de {name}: {error}",
   "Failed to use the dragged asset: {error}": "Falha ao usar o asset arrastado: {error}",
+  "Open the job and drag a specific asset": "Abra o job e arraste um asset específico",
+  "Drag this asset": "Arraste este asset",
   "Favorite job": "Favoritar job",
   "Favorite {name}": "Favoritar {name}",
   "Favorites": "Favoritos",

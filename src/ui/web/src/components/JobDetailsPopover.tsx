@@ -111,6 +111,7 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
           name: filename,
           size: attached.size,
           blobUrl: url,
+          analysis: attached.analysis,
         });
       }
       for (const field of tool.fields || []) {

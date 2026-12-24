@@ -17,6 +17,7 @@ import { JobProgressBar } from "./JobProgressBar";
 import type { Artifact, JobSummary } from "../types";
 import { ardyStore } from "../ardy/ardyStore";
 import { flushArdySession } from "../ardy/session";
+import { ASSET_DRAG_TYPE, assetDragPayload } from "../utils/assetDrag";
 
 const FILTERS: { value: AssetFilter; label: string }[] = [
   { value: "", label: "All" },
@@ -306,6 +307,8 @@ function AssetCard({
   const busy = job.status === "running" || job.status === "queued";
   const displayName = assetCardTitle(job, artifact);
   const jobDisplayName = jobTitle({ title: job.title, label: job.label, tool: job.tool });
+  const canDragFromJob =
+    assetCount === 1 && !!artifact && (job.variation_count || 0) <= 1;
 
   return (
     <div
@@ -320,22 +323,15 @@ function AssetCard({
       }}
       role="button"
       tabIndex={0}
-      draggable={!!artifact}
+      draggable={canDragFromJob}
       onDragStart={(event) => {
-        if (!artifact || !event.dataTransfer) return;
-        event.dataTransfer.setData(
-          "application/x-aigametools-asset",
-          JSON.stringify({
-            url: artifact.url,
-            name: artifact.name,
-            type: artifact.type,
-            jobId: job.id,
-            thumbnail: artifact.type === "image" ? artifact.url : job.thumbnail_url,
-          })
-        );
+        if (!artifact || !canDragFromJob || !event.dataTransfer) return;
+        event.dataTransfer.setData(ASSET_DRAG_TYPE, assetDragPayload(job, artifact));
         event.dataTransfer.effectAllowed = "copy";
       }}
-      title={`${jobDisplayName}${artifact ? ` · ${assetName(artifact)}` : ""} · ${tool?.label || job.tool} · ${job.id}`}
+      title={`${jobDisplayName}${artifact ? ` · ${assetName(artifact)}` : ""} · ${tool?.label || job.tool} · ${job.id}${
+        !canDragFromJob && artifact ? ` · ${t("Open the job and drag a specific asset")}` : ""
+      }`}
     >
       <span className={`asset-thumb${artifact?.type === "image" ? " media" : ""}`}>
         {artifact ? (

@@ -48,7 +48,7 @@ def png_chunk(kind: bytes, data: bytes) -> bytes:
     )
 
 
-def write_png(path: str, width: int = 96, height: int = 96) -> None:
+def png_bytes(width: int = 96, height: int = 96) -> bytes:
     raw = bytearray()
     for y in range(height):
         raw.append(0)
@@ -62,30 +62,101 @@ def write_png(path: str, width: int = 96, height: int = 96) -> None:
     payload += png_chunk(b"IHDR", header)
     payload += png_chunk(b"IDAT", zlib.compress(bytes(raw), 6))
     payload += png_chunk(b"IEND", b"")
+    return payload
+
+
+def write_png(path: str, width: int = 96, height: int = 96) -> None:
     with open(path, "wb") as handle:
-        handle.write(payload)
+        handle.write(png_bytes(width, height))
 
 
-def write_glb(path: str) -> None:
-    doc = {
+def glb_bytes(*, rigged: bool = False, animated: bool = False) -> bytes:
+    positions = struct.pack("<9f", 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+    bin_bytes = positions
+    doc: dict = {
         "asset": {"version": "2.0", "generator": "aigametools mock"},
         "scene": 0,
         "scenes": [{"nodes": [0]}],
-        "nodes": [{"name": "mock"}],
+        "nodes": [{"name": "mock", "mesh": 0}],
+        "meshes": [
+            {
+                "name": "mock",
+                "primitives": [{"attributes": {"POSITION": 0}}],
+            }
+        ],
+        "accessors": [
+            {
+                "bufferView": 0,
+                "componentType": 5126,
+                "count": 3,
+                "type": "VEC3",
+                "min": [0.0, 0.0, 0.0],
+                "max": [1.0, 1.0, 0.0],
+            }
+        ],
+        "bufferViews": [
+            {"buffer": 0, "byteOffset": 0, "byteLength": len(positions), "target": 34962}
+        ],
+        "buffers": [{"byteLength": len(positions)}],
     }
+    if rigged:
+        doc["nodes"][0]["skin"] = 0
+        doc["nodes"].extend(
+            [
+                {"name": "root", "children": [2], "translation": [0.0, 0.0, 0.0]},
+                {"name": "joint", "translation": [0.0, 1.0, 0.0]},
+            ]
+        )
+        doc["scenes"][0]["nodes"] = [0, 1]
+        doc["skins"] = [{"joints": [1, 2]}]
+    if animated:
+        doc["animations"] = [
+            {
+                "name": "Mock",
+                "channels": [{"sampler": 0, "target": {"node": 1 if rigged else 0, "path": "translation"}}],
+                "samplers": [{"input": 1, "interpolation": "LINEAR", "output": 2}],
+            }
+        ]
+        doc["accessors"].extend(
+            [
+                {
+                    "bufferView": 0,
+                    "componentType": 5126,
+                    "count": 2,
+                    "type": "SCALAR",
+                    "min": [0.0],
+                    "max": [1.0],
+                },
+                {
+                    "bufferView": 0,
+                    "componentType": 5126,
+                    "count": 2,
+                    "type": "VEC3",
+                },
+            ]
+        )
     json_bytes = json.dumps(doc, separators=(",", ":")).encode("utf-8")
     json_bytes += b" " * ((4 - len(json_bytes) % 4) % 4)
-    bin_bytes = b""
+    bin_bytes += b"\x00" * ((4 - len(bin_bytes) % 4) % 4)
     total = 12 + 8 + len(json_bytes) + 8 + len(bin_bytes)
+    return (
+        b"glTF"
+        + struct.pack("<II", 2, total)
+        + struct.pack("<I", len(json_bytes))
+        + b"JSON"
+        + json_bytes
+        + struct.pack("<I", len(bin_bytes))
+        + b"BIN\x00"
+        + bin_bytes
+    )
+
+
+def write_glb(
+    path: str, *, rigged: bool = False, animated: bool = False, model: bool = True
+) -> None:
+    payload = glb_bytes(rigged=rigged, animated=animated) if model else b""
     with open(path, "wb") as handle:
-        handle.write(b"glTF")
-        handle.write(struct.pack("<II", 2, total))
-        handle.write(struct.pack("<I", len(json_bytes)))
-        handle.write(b"JSON")
-        handle.write(json_bytes)
-        handle.write(struct.pack("<I", len(bin_bytes)))
-        handle.write(b"BIN\x00")
-        handle.write(bin_bytes)
+        handle.write(payload)
 
 
 def variant_count(values: dict) -> int:
@@ -232,7 +303,7 @@ def main(argv: list[str]) -> int:
         return 0
 
     if tool == "animation.retarget":
-        write_glb(os.path.join(job_dir, "animation.glb"))
+        write_glb(os.path.join(job_dir, "animation.glb"), rigged=True, animated=True)
         with open(os.path.join(job_dir, "animation.report.json"), "w", encoding="utf-8") as handle:
             json.dump({"clips": [{"name": "mock"}]}, handle)
         log("mock: wrote animation artifact")
@@ -248,7 +319,7 @@ def main(argv: list[str]) -> int:
                 variation = {}
             kind = str(variation.get("kind") or "generate") if isinstance(variation, dict) else "generate"
             if kind == "export":
-                write_glb(os.path.join(job_dir, "output.glb"))
+                write_glb(os.path.join(job_dir, "output.glb"), rigged=True, animated=True)
                 with open(os.path.join(job_dir, "output.report.json"), "w", encoding="utf-8") as handle:
                     json.dump({"clips": [{"name": "mock-export", "action": "mock-export"}], "mapping": {}}, handle)
                 log("mock: wrote ardy export variation")
@@ -293,7 +364,7 @@ def main(argv: list[str]) -> int:
                     {"id": animation_id, "index": order, "name": name, "npz": npz_path, "frames": frames, "fps": fps}
                 )
                 animations_out.append(name)
-            write_glb(os.path.join(drafts_dir, "preview.glb"))
+            write_glb(os.path.join(drafts_dir, "preview.glb"), rigged=True, animated=True)
             report = {
                 "fps": fps,
                 "clips": report_clips,
@@ -342,7 +413,7 @@ def main(argv: list[str]) -> int:
                     }
                 )
                 animations.append(name)
-            write_glb(os.path.join(drafts_dir, "preview.glb"))
+            write_glb(os.path.join(drafts_dir, "preview.glb"), rigged=True, animated=True)
             report = {
                 "fps": fps,
                 "clips": report_clips,
@@ -355,7 +426,7 @@ def main(argv: list[str]) -> int:
                 json.dump(report, handle)
             log("mock: wrote ardy batch draft artifacts")
             return 0
-        write_glb(os.path.join(job_dir, "output.glb"))
+        write_glb(os.path.join(job_dir, "output.glb"), rigged=True, animated=True)
         with open(os.path.join(job_dir, "motion.npz"), "wb") as handle:
             handle.write(b"PK\x03\x04mock-npz")
         with open(os.path.join(job_dir, "output.report.json"), "w", encoding="utf-8") as handle:
@@ -402,7 +473,7 @@ def main(argv: list[str]) -> int:
 
     if tool.startswith("model3d.") or tool.startswith("rig."):
         target = os.path.join(job_dir, "output.glb")
-        write_glb(target)
+        write_glb(target, rigged=tool.startswith("rig."))
         preview = os.path.join(job_dir, "preview.png")
         write_png(preview, width=128, height=128)
         log(f"mock: wrote {target}")

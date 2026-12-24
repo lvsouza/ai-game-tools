@@ -2,11 +2,12 @@ import { assetName } from "../../tools/shared";
 import { useWorkspace } from "../../state/store";
 import type { Artifact, JobSummary } from "../../types";
 import { AudioWaveform, Box, File } from "lucide-react";
+import { ASSET_DRAG_TYPE, assetDragPayload } from "../../utils/assetDrag";
 
 interface ArtifactGalleryProps {
   artifacts: Artifact[];
   selectedUrl?: string;
-  job?: Pick<JobSummary, "thumbnail_url" | "tool"> | null;
+  job?: Pick<JobSummary, "id" | "thumbnail_url" | "tool"> | null;
   onSelect: (artifact: Artifact) => void;
 }
 
@@ -52,7 +53,13 @@ export function ArtifactGallery({
             role="option"
             aria-selected={selected}
             className={`artifact-tile${selected ? " active" : ""}${texture ? " texture" : ""}`}
-            title={`${assetName(artifact)} · ${label}`}
+            title={`${assetName(artifact)} · ${label}${job ? ` · ${t("Drag this asset")}` : ""}`}
+            draggable={!!job}
+            onDragStart={(event) => {
+              if (!job || !event.dataTransfer) return;
+              event.dataTransfer.setData(ASSET_DRAG_TYPE, assetDragPayload(job, artifact));
+              event.dataTransfer.effectAllowed = "copy";
+            }}
             onClick={() => onSelect(artifact)}
           >
             <span className="artifact-tile-media">
