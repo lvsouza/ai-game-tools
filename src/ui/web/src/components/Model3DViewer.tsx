@@ -4,6 +4,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { animatedBoneNames, createSkeletonHelper } from "../utils/skeleton";
+import { disposeObjectTree } from "../utils/dispose";
 import { useWorkspace } from "../state/store";
 import { Bone, Box, Columns2, Grid3x3, Pause, Play, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
@@ -295,8 +296,7 @@ export function Model3DViewer({
             helpers.push(helper);
             scene.add(helper);
           } else {
-            helper.geometry.dispose();
-            (helper.material as THREE.Material).dispose();
+            disposeObjectTree(helper);
           }
         };
         addHelper(root, "main", animatedBones);
@@ -369,17 +369,10 @@ export function Model3DViewer({
       pmrem.dispose();
       renderer.dispose();
       [rootRef.current, compareRootRef.current].forEach((root) => {
-        root?.traverse((object) => {
-          const mesh = object as THREE.Mesh;
-          if (mesh.geometry) mesh.geometry.dispose();
-          const material = mesh.material as THREE.Material | THREE.Material[] | undefined;
-          if (Array.isArray(material)) material.forEach((item) => item.dispose());
-          else material?.dispose();
-        });
+        disposeObjectTree(root);
       });
       helpersRef.current.forEach((helper) => {
-        helper.geometry.dispose();
-        (helper.material as THREE.Material).dispose();
+        disposeObjectTree(helper);
         helper.removeFromParent();
       });
       rootRef.current = null;

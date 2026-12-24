@@ -6,6 +6,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
+import { disposeObjectTree } from "../utils/dispose";
 import { Bone, Box, Grid3x3, Pause, PersonStanding, Play, RotateCw, Scan, Sun } from "lucide-react";
 import { OrientationGizmo } from "./OrientationGizmo";
 import {
@@ -259,8 +260,7 @@ export function AnimationWorkspace() {
     }
     const helper = new THREE.SkeletonHelper(root);
     if (helper.bones.length === 0) {
-      helper.geometry.dispose();
-      (helper.material as THREE.Material).dispose();
+      disposeObjectTree(helper);
       setHasBones(false);
       return;
     }
@@ -271,8 +271,7 @@ export function AnimationWorkspace() {
     setHasBones(true);
     return () => {
       animationEngine.scene.remove(helper);
-      helper.geometry.dispose();
-      (helper.material as THREE.Material).dispose();
+      disposeObjectTree(helper);
       if (helperRef.current === helper) helperRef.current = null;
     };
   }, [state.previewVersion]);
