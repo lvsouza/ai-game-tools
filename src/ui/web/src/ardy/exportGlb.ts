@@ -47,7 +47,7 @@ function pickAnimation(
   ) {
     found = animations[clip.sourceIndex];
   }
-  return found || animations[0];
+  return found || null;
 }
 
 function validateClipTracks(clip: THREE.AnimationClip, root: THREE.Object3D): void {

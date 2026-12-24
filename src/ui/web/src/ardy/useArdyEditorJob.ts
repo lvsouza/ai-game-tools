@@ -121,7 +121,26 @@ export function useArdyEditorJob(jobId: string | null): void {
             continue;
           }
           if (variation.status === "done") {
-            if (animation.clip && animation.clip.variationId >= variation.seq) {
+            const matchingDraft = job.artifacts.find(
+              (item) =>
+                item.variation === variation.seq &&
+                item.type === "model" &&
+                item.internal
+            );
+            const clipMatchesArtifact =
+              !matchingDraft || animation.clip?.artifactUrl === matchingDraft.url;
+            if (
+              animation.clip &&
+              animation.clip.variationId > variation.seq
+            ) {
+              processedRef.current.add(key);
+              continue;
+            }
+            if (
+              animation.clip &&
+              animation.clip.variationId === variation.seq &&
+              clipMatchesArtifact
+            ) {
               processedRef.current.add(key);
               if (animation.pendingVariationSeq === variation.seq) {
                 ardyStore.applyVariationStatus(animationId, variation.seq, "ready");
@@ -133,23 +152,23 @@ export function useArdyEditorJob(jobId: string | null): void {
               animation.pendingVariationSeq === variation.seq ||
               animation.status === "queued" ||
               animation.status === "generating";
-            const reportArtifact = job.artifacts.find(
-              (item) =>
-                item.variation === variation.seq &&
-                /\.report\.json$/i.test(item.name)
+            const variationArtifacts = job.artifacts.filter(
+              (item) => item.variation === variation.seq
             );
-            const draftArtifact =
-              job.artifacts.find(
-                (item) =>
-                  item.variation === variation.seq &&
-                  item.type === "model" &&
-                  item.internal
+            const reportArtifact =
+              variationArtifacts.find((item) =>
+                /\.report\.json$/i.test(item.name)
               ) ||
-              job.artifacts.find(
+              variationArtifacts.find(
                 (item) =>
-                  item.variation === variation.seq &&
-                  /\.glb$/i.test(item.name)
+                  /\.json$/i.test(item.name) &&
+                  !/manifest/i.test(item.name)
               );
+            const draftArtifact =
+              variationArtifacts.find(
+                (item) => item.type === "model" && item.internal
+              ) ||
+              variationArtifacts.find((item) => /\.glb$/i.test(item.name));
             if (!reportArtifact || !draftArtifact) {
               processedRef.current.add(key);
               ardyStore.applyVariationStatus(
@@ -175,10 +194,20 @@ export function useArdyEditorJob(jobId: string | null): void {
             }
             const report = (await response.json()) as DraftReport;
             const clips = report.clips || [];
-            const clipIndex = Math.max(
-              0,
-              clips.findIndex((item) => item.id === animationId)
-            );
+            const clipIndex = clips.findIndex((item) => item.id === animationId);
+            if (clipIndex < 0) {
+              processedRef.current.add(key);
+              ardyStore.applyVariationStatus(
+                animationId,
+                variation.seq,
+                "error",
+                t("The variation report does not contain this animation.")
+              );
+              if (live) {
+                toast(t("The variation report does not contain this animation."), "error");
+              }
+              continue;
+            }
             const clip = clips[clipIndex];
             if (!clip) {
               processedRef.current.add(key);
@@ -188,7 +217,9 @@ export function useArdyEditorJob(jobId: string | null): void {
                 "error",
                 t("No clip was returned for this animation.")
               );
-              toast(t("No clip was returned for this animation."), "error");
+              if (live) {
+                toast(t("No clip was returned for this animation."), "error");
+              }
               continue;
             }
             const fps = Number(clip.fps) || Number(report.fps) || snapshot.fps;

@@ -426,4 +426,5 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Leave the editor and return to the preview": "Sair do editor e voltar para o preview",
   "ARDY tool is not ready.": "A ferramenta ARDY não está pronta.",
   "Job has no editor state": "O job não possui estado do editor.",
+  "The variation report does not contain this animation.": "O relatório da variação não contém esta animação.",
 };

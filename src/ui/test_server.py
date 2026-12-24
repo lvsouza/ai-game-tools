@@ -3223,6 +3223,30 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual([v["status"] for v in snapshot["variations"]], ["done", "done"])
         self.assertEqual(snapshot["variations"][1]["animation_id"], "anim-2")
         self.assertTrue(any(a.get("variation") == 1 for a in snapshot["artifacts"]))
+        artifacts_by_seq = {
+            seq: [a for a in snapshot["artifacts"] if a.get("variation") == seq]
+            for seq in (0, 1)
+        }
+        names = [a["name"] for items in artifacts_by_seq.values() for a in items]
+        urls = [a["url"] for items in artifacts_by_seq.values() for a in items]
+        paths = [a["path"] for items in artifacts_by_seq.values() for a in items]
+        self.assertEqual(len(names), len(set(names)), names)
+        self.assertEqual(len(urls), len(set(urls)), urls)
+        self.assertEqual(len(paths), len(set(paths)), paths)
+        reports = {
+            seq: next(
+                a for a in items if a["name"].endswith(".report.json")
+            )
+            for seq, items in artifacts_by_seq.items()
+        }
+        self.assertIn("-v0-", reports[0]["name"])
+        self.assertIn("-v1-", reports[1]["name"])
+        self.assertNotEqual(reports[0]["url"], reports[1]["url"])
+        for seq, expected_id in ((0, "anim-1"), (1, "anim-2")):
+            status, body, _ = self.request("GET", reports[seq]["url"])
+            self.assertEqual(status, 200)
+            report = json.loads(body.decode("utf-8"))
+            self.assertEqual(report["clips"][0]["id"], expected_id)
         jobs_after = len(self.request_json("GET", "/api/jobs")[1]["jobs"])
         self.assertEqual(jobs_after, jobs_before + 1)
 

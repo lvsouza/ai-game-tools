@@ -66,7 +66,7 @@ function pickAnimation(
   ) {
     found = animations[clip.sourceIndex];
   }
-  return found || animations[0];
+  return found || null;
 }
 
 export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewportProps) {

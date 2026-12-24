@@ -991,6 +991,16 @@ class JobManager:
                 if not os.path.isabs(path):
                     path = os.path.join(job_dir, path)
                 artifact["path"] = os.path.abspath(path)
+                # Keep name/url aligned with the actual published file: older
+                # variation jobs could share the same artifact name while the
+                # unique published path had a -2/-3 suffix.
+                published_name = os.path.basename(artifact["path"])
+                if published_name and artifact.get("name") != published_name:
+                    artifact["name"] = published_name
+                    artifact["url"] = (
+                        f"/api/jobs/{meta.get('id')}/files/"
+                        f"{urllib.parse.quote(published_name)}"
+                    )
         return meta
 
     def _load_history_new(self) -> None:
@@ -3130,12 +3140,13 @@ class JobManager:
             artifact_type = str(item.get("artifact_type") or "file")
             ext = str(item.get("ext") or os.path.splitext(path)[1])
             asset_slug = names.get(rel) if item.get("nameable") else None
+            artifact_prefix = str(job.get("artifact_prefix") or "")
             if asset_slug:
                 final_name = f"{asset_slug}{ext}" if ext else asset_slug
             elif is_primary:
                 final_name = f"{slug}-{job['id']}{ext}" if ext else f"{slug}-{job['id']}"
             else:
-                final_name = f"{slug}-{job['id']}-{flatten_rel(rel)}"
+                final_name = f"{slug}-{job['id']}-{artifact_prefix}{flatten_rel(rel)}"
                 if not os.path.splitext(final_name)[1] and ext:
                     final_name += ext
             target = self._unique_output_path(final_name)
@@ -3694,6 +3705,7 @@ class JobManager:
             "advanced": variation_advanced,
             "artifacts": [],
             "exec_tools": variation.get("exec_tools") or [],
+            "artifact_prefix": f"v{seq}-",
         }
 
         if self.mock:
