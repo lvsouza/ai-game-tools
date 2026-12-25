@@ -60,6 +60,12 @@ export const PT_BR_TOOLS: Record<string, string> = {
   "Removes the background from any image (JPG, PNG or WebP) with BiRefNet/TRELLIS and generates an RGBA PNG.":
     "Remove o fundo de qualquer imagem (JPG, PNG ou WebP) com BiRefNet/TRELLIS e gera um PNG RGBA.",
 
+  // tools/Model3D*.tsx — work profiles
+  "Automatic (recommended)": "Automático (recomendado)",
+  "Current quality (no loss)": "Qualidade atual (sem perda)",
+  "Economy (low VRAM/RAM)": "Econômico (pouca VRAM/RAM)",
+  "Emergency (last resort)": "Emergencial (último recurso)",
+
   // tools/ImageCreateTool.tsx
   "Generation format": "Formato da geração",
   "Aspect ratio": "Proporção",

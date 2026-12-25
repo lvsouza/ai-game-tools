@@ -182,7 +182,9 @@
     "12": "Atenção (backend)",
     "13": "Tiles de decodificação",
     "14": "Aceleração (BVH)",
-    "15": "Preenchimento de textura"
+    "15": "Preenchimento de textura",
+    "17": "Perfil de trabalho",
+    "18": "Voxels por tile"
    }
   },
   "model3d.shape": {
@@ -196,7 +198,13 @@
    "6": "Faces alvo",
    "9": "Remover faces internas",
    "13": "Faces alvo (integrada)",
-   "14": "Reparar malha do shape"
+   "14": "Reparar malha do shape",
+   "15": "Perfil de trabalho",
+   "16": "Atenção (backend)",
+   "17": "Tiles de decodificação",
+   "18": "Voxels por tile",
+   "19": "Aceleração (BVH)",
+   "20": "Streaming de pesos (VRAM)"
   }
   },
   "model3d.texture": {
@@ -213,7 +221,13 @@
     "8": "Faces alvo",
     "11": "Remover faces internas",
     "14": "Resolução latente (malha)",
-    "15": "Remesh da malha"
+    "15": "Remesh da malha",
+    "16": "Perfil de trabalho",
+    "17": "Atenção (backend)",
+    "18": "Tiles de decodificação",
+    "19": "Voxels por tile",
+    "20": "Aceleração (BVH)",
+    "21": "Streaming de pesos (VRAM)"
    }
   },
   "model3d.background": {

@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 UI_DIR = os.path.dirname(os.path.abspath(__file__))
 LIB_DIR = os.path.abspath(os.path.join(UI_DIR, "..", "lib"))
@@ -19,6 +20,7 @@ from adapters import native_adapter_for  # noqa: E402
 from adapters.base import AdapterContext, field_args  # noqa: E402
 from ardy_variation import build_cli_variation, parse_animation_specs  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
+from trellis_profiles import detect_capacity, resolve_work_profile  # noqa: E402
 
 with open(os.path.join(LIB_DIR, "tools.json"), encoding="utf-8") as _handle:
     TOOLS = json.load(_handle)["tools"]
@@ -531,6 +533,128 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("--texture", argv)
         self.assertIn("--animation", argv)
         self.assertNotIn("-o", argv)
+
+
+    def _trellis_payload(self) -> str:
+        payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.12"))
+        touch(os.path.join(payload, "src", "generate.py"))
+        touch(os.path.join(payload, "src", "stages", "cli.py"))
+        return payload
+
+    def _trellis_step(self, tool_id: str, values: dict, spec_args: list[str], step: dict):
+        self._trellis_payload()
+        adapter = native_adapter_for("trellis2model")
+        ctx = self.context(tool_id, values)
+        return adapter.commands_for_step(
+            ctx, {"tool": "trellis2model", "args": spec_args}, step, []
+        )
+
+    def test_trellis_work_profile_current_is_unchanged(self) -> None:
+        payload = self._trellis_payload()
+        image = "/tmp/in.png"
+        values = {
+            "image": image, "pipeline": "512", "steps": 12, "texture_size": "1024",
+            "decimation": 200000, "normal_map": True, "remove_hidden": True,
+            "simplifier": "auto", "profile": "low-vram", "stream": True, "attn": "sdpa",
+            "decode_tiles": "auto", "bvh": "gpu", "texture_fill": "gpu",
+        }
+        baseline = self.run_adapter("trellis2model", "model3d.create", dict(values))[0].argv
+        for requested in (None, "current"):
+            current = dict(values)
+            if requested:
+                current["work_profile"] = requested
+            argv = self.run_adapter("trellis2model", "model3d.create", current)[0].argv
+            self.assertEqual(argv, baseline)
+            self.assertNotIn("--decode-tile-voxels", argv)
+
+    def test_trellis_auto_keeps_current_when_hardware_fits(self) -> None:
+        values = {"image": "/tmp/in.png", "work_profile": "auto",
+                  "texture_size": "2048", "decimation": 200000}
+        with mock.patch.dict(os.environ, {"AIGAMETOOLS_VRAM_GB": "8", "AIGAMETOOLS_RAM_GB": "16"}):
+            argv = self.run_adapter("trellis2model", "model3d.create", values)[0].argv
+        self.assertEqual(argv[argv.index("--texture-size") + 1], "2048")
+        self.assertEqual(argv[argv.index("--decimation") + 1], "200000")
+        self.assertNotIn("--decode-tiles", argv)
+        self.assertNotIn("--bvh", argv)
+
+    def test_trellis_auto_on_6gb_keeps_quality_with_lossless_flags(self) -> None:
+        values = {"image": "/tmp/in.png", "work_profile": "auto",
+                  "texture_size": "1024", "decimation": 200000}
+        with mock.patch.dict(os.environ, {"AIGAMETOOLS_VRAM_GB": "6", "AIGAMETOOLS_RAM_GB": "8"}):
+            argv = self.run_adapter("trellis2model", "model3d.create", values)[0].argv
+        self.assertEqual(argv[argv.index("--texture-size") + 1], "1024")
+        self.assertEqual(argv[argv.index("--decimation") + 1], "200000")
+        self.assertEqual(argv[argv.index("--decode-tiles") + 1], "force")
+        self.assertEqual(argv[argv.index("--decode-tile-voxels") + 1], "500000")
+        self.assertEqual(argv[argv.index("--bvh") + 1], "cpu")
+
+    def test_trellis_economy_and_emergency_caps(self) -> None:
+        values = {"image": "/tmp/in.png", "work_profile": "economy",
+                  "texture_size": "2048", "decimation": 200000}
+        argv = self.run_adapter("trellis2model", "model3d.create", values)[0].argv
+        self.assertEqual(argv[argv.index("--texture-size") + 1], "1024")
+        self.assertEqual(argv[argv.index("--decimation") + 1], "100000")
+        self.assertEqual(argv[argv.index("--decode-tiles") + 1], "force")
+
+        emergency = {"image": "/tmp/in.png", "work_profile": "emergency",
+                     "pipeline": "1024_cascade", "texture_size": "4096", "decimation": 500000}
+        argv = self.run_adapter("trellis2model", "model3d.create", emergency)[0].argv
+        self.assertEqual(argv[argv.index("--pipeline") + 1], "512")
+        self.assertEqual(argv[argv.index("--texture-size") + 1], "1024")
+        self.assertEqual(argv[argv.index("--decimation") + 1], "50000")
+        self.assertEqual(argv[argv.index("--decode-tile-voxels") + 1], "250000")
+
+    def test_trellis_auto_capacity_tiers(self) -> None:
+        cases = [
+            ({"AIGAMETOOLS_VRAM_GB": "8", "AIGAMETOOLS_RAM_GB": "16"}, "current", None),
+            ({"AIGAMETOOLS_VRAM_GB": "6", "AIGAMETOOLS_RAM_GB": "8"}, "current", "force"),
+            ({"AIGAMETOOLS_VRAM_GB": "4", "AIGAMETOOLS_RAM_GB": "8"}, "economy", "force"),
+            ({"AIGAMETOOLS_VRAM_GB": "4", "AIGAMETOOLS_RAM_GB": "4"}, "emergency", "force"),
+        ]
+        for env, profile, tiles in cases:
+            with mock.patch.dict(os.environ, env):
+                plan = resolve_work_profile("auto", capacity=detect_capacity())
+            self.assertEqual(plan.profile, profile, env)
+            self.assertEqual(plan.lossless_tiles, tiles, env)
+        unknown = resolve_work_profile("auto", capacity=detect_capacity())
+        self.assertEqual(unknown.profile, "current")
+
+    def test_trellis_staged_profile_caps_and_env(self) -> None:
+        values = {
+            "image": "/tmp/in.png", "pipeline": "512", "work_profile": "economy",
+            "stream": False, "attn": "auto",
+        }
+        shape = self._trellis_step(
+            "model3d.shape", values, ["shape"], {"fields": ["image", "pipeline", "stream", "attn"]}
+        )
+        command = shape[-1]
+        self.assertEqual(command.argv[command.argv.index("trellis2_512")], "trellis2_512")
+        self.assertIn("--no-stream", command.argv)
+        self.assertEqual(command.env["TRELLIS_DECODE_TILES"], "force")
+        self.assertEqual(command.env["TRELLIS_DECODE_TILE_VOXELS"], "500000")
+        self.assertEqual(command.env["TRELLIS_BVH"], "cpu")
+        self.assertEqual(command.env["ATTN_BACKEND"], "auto")
+
+        texture = self._trellis_step(
+            "model3d.texture",
+            values | {"texture_size": "2048", "faces": 200000, "resolution": "1024"},
+            ["texture-mesh"],
+            {"fields": ["texture_size", "faces", "resolution", "bvh", "stream"]},
+        )[0]
+        argv = texture.argv
+        self.assertEqual(argv[argv.index("--texture-size") + 1], "1024")
+        self.assertEqual(argv[argv.index("--faces") + 1], "100000")
+        self.assertIn("--no-stream", argv)
+        self.assertEqual(texture.env["TRELLIS_BVH"], "cpu")
+
+        emergency = self._trellis_step(
+            "model3d.texture",
+            {"image": "/tmp/in.png", "work_profile": "emergency", "resolution": "1024"},
+            ["texture-mesh"],
+            {"fields": ["resolution"]},
+        )[0]
+        self.assertIn("resolution=512", emergency.argv)
 
 
 if __name__ == "__main__":

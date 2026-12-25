@@ -502,7 +502,7 @@ class UITestCase(unittest.TestCase):
         trellis = next(item for item in data["tools"] if item["id"] == "trellis2model")
         self.assertEqual(trellis["hardware"]["compute"], "gpu")
         self.assertIn("rocm", trellis["hardware"]["backends"])
-        self.assertEqual(trellis["hardware"]["min_vram_gb"], 8)
+        self.assertEqual(trellis["hardware"]["min_vram_gb"], 6)
         self.assertIsNone(data.get("active"))
 
     def test_installer_staged_assets_are_strict_and_target_env(self) -> None:

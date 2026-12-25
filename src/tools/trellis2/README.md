@@ -111,6 +111,26 @@ trellis2model schema generate      # sub-schema for a command
 On the RX 7600 (8 GB), use `512` (default). `1024_cascade` is available but may
 exceed VRAM; weight streaming (`low-vram`) is the default.
 
+### Work profiles (AIGameTools UI and CLI)
+
+The app-level `work_profile` field wraps the engine flags without changing
+TRELLIS.2 model weights or sampling quality unless the machine truly cannot fit
+the current configuration:
+
+| Profile | Behaviour |
+|---|---|
+| `current` (API default when omitted) | Exact existing configuration and argv: no extra flags or overrides. |
+| `auto` (UI default) | Resolves to `current` when VRAM/RAM fit. On tight memory (6 GB VRAM / 8 GB RAM) it keeps `current` quality and only turns on lossless options (forced tiled decoding, smaller decode tiles, CPU BVH). It falls back to `economy`/`emergency` only when capacity is below the current profile's needs. |
+| `economy` | Caps texture to 1024 and faces to 100k, keeps the selected pipeline/steps/seed and adds lossless tiling/streaming/CPU BVH. |
+| `emergency` | Last resort: caps texture 1024, faces 50k, texture-mesh latent resolution 512 and pipeline 512 (when a higher one was selected), plus lossless tiling/streaming/CPU BVH. |
+
+`model3d.shape` and `model3d.texture` expose the same memory/attention/export
+fields as `model3d.create`; staged commands pass `TRELLIS_DECODE_TILES`,
+`TRELLIS_DECODE_TILE_VOXELS`, `TRELLIS_BVH` and attention backends through the
+command environment while `model3d.create` passes the equivalent CLI flags.
+The staged pipeline remains byte-identical to the integrated one for the same
+input, seed, pipeline and export options.
+
 Known issue: on some meshes the export crashes with
 `[CuMesh] CUDA error: invalid argument` from the double-sided remesh. Use
 `--one-sided-remesh` (verified on the RX 7600).

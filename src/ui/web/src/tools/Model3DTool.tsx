@@ -22,6 +22,13 @@ export function Model3DTool() {
       </p>
 
       <FormSection title={t("3D generation")}>
+        {fields.work_profile && (
+          <FieldRenderer
+            field={fields.work_profile}
+            value={getValue(tool.id, "work_profile")}
+            onChange={(value) => setValue(tool.id, "work_profile", value)}
+          />
+        )}
         <FieldRenderer
           field={fields.pipeline}
           value={getValue(tool.id, "pipeline")}

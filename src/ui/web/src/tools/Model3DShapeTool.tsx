@@ -33,6 +33,13 @@ export function Model3DShapeTool() {
       </p>
 
       <FormSection title="Shape">
+        {fields.work_profile && (
+          <FieldRenderer
+            field={fields.work_profile}
+            value={getValue(tool.id, "work_profile")}
+            onChange={(value) => setValue(tool.id, "work_profile", value)}
+          />
+        )}
         <FieldRenderer
           field={fields.pipeline}
           value={getValue(tool.id, "pipeline")}

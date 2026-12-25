@@ -140,7 +140,7 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
           {field.default === undefined && <option value="">{t("default")}</option>}
           {(field.options || []).map((option) => (
             <option key={option} value={option}>
-              {field.optionLabels?.[option] ?? option}
+              {t(field.optionLabels?.[option] ?? option)}
             </option>
           ))}
         </select>

@@ -2076,6 +2076,35 @@
      "arg": "--alpha-mask",
      "group": "advanced",
      "tooltip": "Uses the image alpha to cut the object from the background."
+    },
+    {
+     "name": "work_profile",
+     "label": "Work profile",
+     "type": "select",
+     "options": [
+      "auto",
+      "current",
+      "economy",
+      "emergency"
+     ],
+     "default": "auto",
+     "group": "primary",
+     "tooltip": "Auto keeps the current quality whenever the hardware fits; it only lowers texture/faces (and uses lossless tiling/streaming) when VRAM or RAM is short. Current keeps the exact existing configuration.",
+     "optionLabels": {
+      "auto": "Automatic (recommended)",
+      "current": "Current quality (no loss)",
+      "economy": "Economy (low VRAM/RAM)",
+      "emergency": "Emergency (last resort)"
+     }
+    },
+    {
+     "name": "decode_tile_voxels",
+     "label": "Decode tile voxels",
+     "type": "number",
+     "min": 250000,
+     "step": 50000,
+     "group": "advanced",
+     "tooltip": "Estimated last-level voxels per decoder tile (250k–2M). Lower uses less VRAM; same output."
     }
    ],
    "ui": {
@@ -2194,7 +2223,11 @@
    "seed",
    "steps",
    "shape_preprocessed",
-   "post_repair"
+   "post_repair",
+   "attn",
+   "decode_tiles",
+   "decode_tile_voxels",
+   "stream"
   ],
   "when_in": {
    "field": "mode",
@@ -2223,7 +2256,12 @@
       "simplifier",
       "normal_map",
       "remove_hidden",
-      "alpha_mask"
+      "alpha_mask",
+      "attn",
+      "decode_tiles",
+      "decode_tile_voxels",
+      "stream",
+      "bvh"
      ],
      "when": {
       "field": "mode",
@@ -2389,6 +2427,97 @@
      "default": false,
      "group": "advanced",
      "tooltip": "Runs the CuMesh repair on the saved shape mesh (non-manifold, holes). Native texturing re-decodes from state.pt; chain to Texture 3D (mesh mode) to consume the repaired mesh."
+    },
+    {
+     "name": "work_profile",
+     "label": "Work profile",
+     "type": "select",
+     "options": [
+      "auto",
+      "current",
+      "economy",
+      "emergency"
+     ],
+     "default": "auto",
+     "group": "primary",
+     "tooltip": "Auto keeps the current quality whenever the hardware fits; it only lowers texture/faces (and uses lossless tiling/streaming) when VRAM or RAM is short. Current keeps the exact existing configuration.",
+     "optionLabels": {
+      "auto": "Automatic (recommended)",
+      "current": "Current quality (no loss)",
+      "economy": "Economy (low VRAM/RAM)",
+      "emergency": "Emergency (last resort)"
+     }
+    },
+    {
+     "name": "attn",
+     "label": "Attention (backend)",
+     "type": "select",
+     "options": [
+      "auto",
+      "flash_attn",
+      "sdpa"
+     ],
+     "default": "sdpa",
+     "group": "advanced",
+     "tooltip": "Attention implementation; auto picks the best supported one (flash_attn on NVIDIA when installed, SDPA otherwise).",
+     "optionLabels": {
+      "auto": "Automatic",
+      "flash_attn": "FlashAttention",
+      "sdpa": "SDPA"
+     }
+    },
+    {
+     "name": "decode_tiles",
+     "label": "Decode tiles",
+     "type": "select",
+     "options": [
+      "auto",
+      "off",
+      "force"
+     ],
+     "default": "auto",
+     "group": "advanced",
+     "tooltip": "Decodes the VAE region by region: same output, lower VRAM peak.",
+     "optionLabels": {
+      "auto": "Automatic",
+      "off": "Off",
+      "force": "Forced"
+     }
+    },
+    {
+     "name": "decode_tile_voxels",
+     "label": "Decode tile voxels",
+     "type": "number",
+     "min": 250000,
+     "step": 50000,
+     "group": "advanced",
+     "tooltip": "Estimated last-level voxels per decoder tile (250k–2M). Lower uses less VRAM; same output."
+    },
+    {
+     "name": "bvh",
+     "label": "Acceleration (BVH)",
+     "type": "select",
+     "options": [
+      "gpu",
+      "cpu"
+     ],
+     "default": "gpu",
+     "group": "advanced",
+     "tooltip": "Acceleration structure used in export/texture baking; CPU uses less VRAM with the same result.",
+     "optionLabels": {
+      "gpu": "GPU",
+      "cpu": "CPU"
+     }
+    },
+    {
+     "name": "stream",
+     "label": "Weight streaming (VRAM)",
+     "type": "checkbox",
+     "false_arg": "--no-stream",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Loads weights in blocks when VRAM is small (default). Disable only with enough VRAM/RAM."
     }
    ],
    "ui": {
@@ -2469,7 +2598,12 @@
       "simplifier",
       "normal_map",
       "remove_hidden",
-      "alpha_mask"
+      "alpha_mask",
+      "attn",
+      "decode_tiles",
+      "decode_tile_voxels",
+      "stream",
+      "bvh"
      ],
      "when": {
       "field": "texture_mode",
@@ -2498,7 +2632,12 @@
       "remove_hidden",
       "alpha_mask",
       "resolution",
-      "remesh"
+      "remesh",
+      "attn",
+      "decode_tiles",
+      "decode_tile_voxels",
+      "stream",
+      "bvh"
      ],
      "when": {
       "field": "texture_mode",
@@ -2665,6 +2804,97 @@
      ],
      "default": "true",
      "group": "advanced"
+    },
+    {
+     "name": "work_profile",
+     "label": "Work profile",
+     "type": "select",
+     "options": [
+      "auto",
+      "current",
+      "economy",
+      "emergency"
+     ],
+     "default": "auto",
+     "group": "primary",
+     "tooltip": "Auto keeps the current quality whenever the hardware fits; it only lowers texture/faces (and uses lossless tiling/streaming) when VRAM or RAM is short. Current keeps the exact existing configuration.",
+     "optionLabels": {
+      "auto": "Automatic (recommended)",
+      "current": "Current quality (no loss)",
+      "economy": "Economy (low VRAM/RAM)",
+      "emergency": "Emergency (last resort)"
+     }
+    },
+    {
+     "name": "attn",
+     "label": "Attention (backend)",
+     "type": "select",
+     "options": [
+      "auto",
+      "flash_attn",
+      "sdpa"
+     ],
+     "default": "sdpa",
+     "group": "advanced",
+     "tooltip": "Attention implementation; auto picks the best supported one (flash_attn on NVIDIA when installed, SDPA otherwise).",
+     "optionLabels": {
+      "auto": "Automatic",
+      "flash_attn": "FlashAttention",
+      "sdpa": "SDPA"
+     }
+    },
+    {
+     "name": "decode_tiles",
+     "label": "Decode tiles",
+     "type": "select",
+     "options": [
+      "auto",
+      "off",
+      "force"
+     ],
+     "default": "auto",
+     "group": "advanced",
+     "tooltip": "Decodes the VAE region by region: same output, lower VRAM peak.",
+     "optionLabels": {
+      "auto": "Automatic",
+      "off": "Off",
+      "force": "Forced"
+     }
+    },
+    {
+     "name": "decode_tile_voxels",
+     "label": "Decode tile voxels",
+     "type": "number",
+     "min": 250000,
+     "step": 50000,
+     "group": "advanced",
+     "tooltip": "Estimated last-level voxels per decoder tile (250k–2M). Lower uses less VRAM; same output."
+    },
+    {
+     "name": "bvh",
+     "label": "Acceleration (BVH)",
+     "type": "select",
+     "options": [
+      "gpu",
+      "cpu"
+     ],
+     "default": "gpu",
+     "group": "advanced",
+     "tooltip": "Acceleration structure used in export/texture baking; CPU uses less VRAM with the same result.",
+     "optionLabels": {
+      "gpu": "GPU",
+      "cpu": "CPU"
+     }
+    },
+    {
+     "name": "stream",
+     "label": "Weight streaming (VRAM)",
+     "type": "checkbox",
+     "false_arg": "--no-stream",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Loads weights in blocks when VRAM is small (default). Disable only with enough VRAM/RAM."
     }
    ],
    "ui": {

@@ -6,6 +6,97 @@ import os
 
 from . import register
 from .base import AdapterContext, ToolAdapter, ToolCommand, field_args, find_python
+from trellis_profiles import WorkPlan, resolve_work_profile
+
+
+def _field_default(tool_cfg: dict, name: str):
+    for field in tool_cfg.get("fields") or []:
+        if field.get("name") == name:
+            return field.get("default")
+    return None
+
+
+def _effective_value(ctx: AdapterContext, name: str):
+    value = ctx.values.get(name)
+    if value is None or value == "":
+        return _field_default(ctx.tool_cfg, name)
+    return value
+
+
+def _apply_caps(ctx: AdapterContext, plan: WorkPlan) -> dict:
+    """Copy of the submitted values with the plan's quality/memory caps applied.
+
+    Only fields whose effective value exceeds a cap are written, so the
+    ``current`` plan (and hardware that fits it) keeps the exact argv of old.
+    """
+    values = dict(ctx.values)
+
+    def cap_number(name: str, cap: int | None) -> None:
+        if cap is None:
+            return
+        effective = _effective_value(ctx, name)
+        if effective is None or effective == "":
+            return
+        try:
+            number = int(effective)
+        except (TypeError, ValueError):
+            return
+        if number > cap:
+            values[name] = cap
+
+    cap_number("texture_size", plan.texture_cap)
+    cap_number("faces", plan.faces_cap)
+    cap_number("decimation", plan.faces_cap)
+    if plan.pipeline_cap:
+        current = str(_effective_value(ctx, "pipeline") or "512")
+        if current != plan.pipeline_cap and current in ("512", "1024", "1024_cascade"):
+            values["pipeline"] = plan.pipeline_cap
+    if plan.resolution_cap:
+        current = str(_effective_value(ctx, "resolution") or "1024")
+        if current.isdigit() and int(current) > plan.resolution_cap:
+            values["resolution"] = str(plan.resolution_cap)
+    return values
+
+
+def _lossless_args(plan: WorkPlan, args: list[str]) -> list[str]:
+    out = list(args)
+
+    def set_flag(flag: str, value: object) -> None:
+        if flag in out:
+            index = out.index(flag)
+            if index + 1 < len(out) and not str(out[index + 1]).startswith("--"):
+                out[index + 1] = str(value)
+            else:
+                out.insert(index + 1, str(value))
+        else:
+            out.extend([flag, str(value)])
+
+    if plan.lossless_tiles:
+        set_flag("--decode-tiles", plan.lossless_tiles)
+    if plan.decode_tile_voxels:
+        set_flag("--decode-tile-voxels", plan.decode_tile_voxels)
+    if plan.bvh:
+        set_flag("--bvh", plan.bvh)
+    return out
+
+
+def _staged_env(ctx: AdapterContext, plan: WorkPlan) -> dict[str, str]:
+    env: dict[str, str] = {}
+    tiles = plan.lossless_tiles or ctx.values.get("decode_tiles")
+    if tiles and str(tiles) != "auto":
+        env["TRELLIS_DECODE_TILES"] = str(tiles)
+    voxels = plan.decode_tile_voxels or ctx.values.get("decode_tile_voxels")
+    if voxels:
+        env["TRELLIS_DECODE_TILE_VOXELS"] = str(int(float(voxels)))
+    bvh = plan.bvh or ctx.values.get("bvh")
+    # "gpu" is already the runtime default/fallback; only force CPU explicitly.
+    if bvh and str(bvh) == "cpu":
+        env["TRELLIS_BVH"] = "cpu"
+    attn = ctx.values.get("attn")
+    if attn:
+        env["ATTN_BACKEND"] = str(attn)
+        env["SPARSE_ATTN_BACKEND"] = str(attn)
+    return env
 
 
 @register("trellis2model")
@@ -19,20 +110,29 @@ class Trellis2modelAdapter(ToolAdapter):
         python = find_python(payload, "python")
         exec_args = [str(arg) for arg in (spec.get("args") or [])]
         action = exec_args[0] if exec_args else "generate"
-        selected = set(step.get("fields") or [])
+        all_fields = {
+            str(field.get("name")) for field in (ctx.tool_cfg.get("fields") or [])
+        }
+        selected = set(step.get("fields") or []) or all_fields
         image = str(ctx.value("image") or ctx.value("reference_image") or "")
+        plan = resolve_work_profile(ctx.values.get("work_profile"))
 
         if action == "generate":
-            rest = field_args(ctx.tool_cfg, ctx.values, selected - {"image"})
+            values = _apply_caps(ctx, plan)
+            rest = field_args(ctx.tool_cfg, values, selected - {"image"})
+            rest = _lossless_args(plan, rest)
             return [ToolCommand([python, os.path.join(src, "generate.py"), image, ctx.output, *rest])]
 
         if action == "shape":
-            rest = field_args(ctx.tool_cfg, ctx.values, selected - {"image", "pipeline"})
+            values = _apply_caps(ctx, plan)
+            rest = field_args(ctx.tool_cfg, values, selected - {"image", "pipeline"})
             skip_background = "--no-background" in rest
             rest = [item for item in rest if item != "--no-background"]
             post_repair = "--post-repair" in rest
             rest = [item for item in rest if item != "--post-repair"]
-            pipeline = str(ctx.value("pipeline", "512"))
+            pipeline = str(
+                values.get("pipeline") or _effective_value(ctx, "pipeline") or "512"
+            )
             commands: list[ToolCommand] = []
             if not skip_background:
                 commands.append(
@@ -59,7 +159,8 @@ class Trellis2modelAdapter(ToolAdapter):
                         f"trellis2_{pipeline}",
                         ctx.job_dir,
                         *rest,
-                    ]
+                    ],
+                    env=_staged_env(ctx, plan),
                 )
             )
             if post_repair:
@@ -82,27 +183,15 @@ class Trellis2modelAdapter(ToolAdapter):
                 )
             return commands
 
-        if action == "texture":
-            return [
-                ToolCommand(
-                    [python, "-m", "stages.cli", "texture", "trellis2", ctx.job_dir, *args]
-                )
-            ]
-
-        if action == "texture-mesh":
-            return [
-                ToolCommand(
-                    [
-                        python,
-                        "-m",
-                        "stages.cli",
-                        "texture",
-                        "trellis2_mesh",
-                        ctx.job_dir,
-                        *args,
-                    ]
-                )
-            ]
+        if action in ("texture", "texture-mesh"):
+            values = _apply_caps(ctx, plan)
+            if step.get("fields") is not None:
+                rest = field_args(ctx.tool_cfg, values, selected)
+            else:
+                rest = [str(item) for item in args]
+            env = _staged_env(ctx, plan)
+            model = "trellis2" if action == "texture" else "trellis2_mesh"
+            return [ToolCommand([python, "-m", "stages.cli", "texture", model, ctx.job_dir, *rest], env=env)]
 
         if action == "background":
             rest = field_args(ctx.tool_cfg, ctx.values, selected - {"image"})

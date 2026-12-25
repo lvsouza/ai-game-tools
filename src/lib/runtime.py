@@ -349,7 +349,10 @@ class ToolRuntime:
             # Do not enable expandable_segments here: hipMemcpy2D (CuMesh)
             # fails with "invalid argument" on blocks from expandable segments.
             env.pop("PYTORCH_HIP_ALLOC_CONF", None)
-        env.setdefault("ATTN_BACKEND", "sdpa")
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            env.setdefault("ATTN_BACKEND", "sdpa")
+        else:
+            env.setdefault("ATTN_BACKEND", "auto")
         env["SPARSE_CONV_BACKEND"] = "flex_gemm"
         env["MALLOC_ARENA_MAX"] = "2"
         _prepend(env, "PATH", os.path.join(payload, "python", "bin"))

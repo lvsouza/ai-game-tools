@@ -88,6 +88,13 @@ export function Model3DTextureTool() {
       )}
 
       <FormSection title={t("Texture")}>
+        {fields.work_profile && (
+          <FieldRenderer
+            field={fields.work_profile}
+            value={getValue(tool.id, "work_profile")}
+            onChange={(value) => setValue(tool.id, "work_profile", value)}
+          />
+        )}
         <FieldRenderer
           field={fields.seed}
           toolId={tool.id}

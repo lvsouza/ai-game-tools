@@ -62,6 +62,7 @@ flowchart LR
 | Speech, music, sound effects | Piper TTS, ACE-Step 1.5, MOSS SoundEffect v2 | CPU / GPU |
 | Concept art, image editing, background removal | FLUX.2 Klein 4B | Vulkan / RDNA3 |
 | Image → 3D and texturing | TRELLIS.2 | GPU |
+| Work profiles (quality-preserving / low VRAM) | TRELLIS.2 `work_profile` (auto, current, economy, emergency) | GPU |
 | Mesh repair and simplification | CuMesh (TRELLIS runtime) | GPU |
 | Cleanup, retopology, LODs and inspection | Blender headless | CPU |
 | Automatic and manual rigging | SkinTokens + browser rig workspace | GPU / browser |

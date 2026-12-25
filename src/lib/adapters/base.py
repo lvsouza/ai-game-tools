@@ -53,6 +53,13 @@ def field_args(
         value = values.get(name)
         arg = field_cfg.get("arg")
         prefix = str(field_cfg.get("value_prefix") or "")
+        if (
+            field_cfg.get("type") != "checkbox"
+            and not field_cfg.get("positional")
+            and not arg
+            and not prefix
+        ):
+            continue
         if field_cfg.get("type") == "checkbox":
             if value is True:
                 if arg and not field_cfg.get("omit_true"):

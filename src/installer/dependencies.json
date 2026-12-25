@@ -225,8 +225,9 @@
       "hardware": {
         "compute": "gpu",
         "backends": ["rocm", "cuda"],
-        "min_vram_gb": 8,
-        "note": "The 512 pipeline fits 8 GB cards with weight streaming."
+        "min_vram_gb": 6,
+        "min_ram_gb": 8,
+        "note": "Current quality fits 8 GB cards with weight streaming; 6 GB VRAM / 8 GB RAM runs with the Economy work profile (lossless tiling/streaming first, then texture/face caps only if needed)."
       },
       "ui_tools": [
         "model3d.create",
