@@ -3,19 +3,14 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { AnimationUtils } from "three";
-import type { ArdyAnimation } from "./types";
+import type { ArdyClip } from "./types";
 
-function sanitizeAnimationName(raw: string, used: Set<string>): string {
-  const cleaned = (raw || "Animation")
-    .trim()
-    .replace(/[^A-Za-z0-9._-]+/g, "_")
-    .replace(/^[._-]+|[._-]+$/g, "")
-    .slice(0, 64);
-  const base = cleaned || "Animation";
+function uniqueAnimationName(raw: string, used: Set<string>): string {
+  const base = String(raw ?? "").trim() || "Animation";
   let candidate = base;
   let suffix = 2;
   while (used.has(candidate.toLowerCase())) {
-    candidate = `${base}_${suffix}`;
+    candidate = `${base} (${suffix})`;
     suffix += 1;
   }
   used.add(candidate.toLowerCase());
@@ -24,7 +19,7 @@ function sanitizeAnimationName(raw: string, used: Set<string>): string {
 
 function pickAnimation(
   animations: THREE.AnimationClip[],
-  animation: ArdyAnimation
+  animation: { clip: ArdyClip | null }
 ): THREE.AnimationClip | null {
   const clip = animation.clip;
   if (!clip || animations.length === 0) return null;
@@ -68,13 +63,16 @@ function validateClipTracks(clip: THREE.AnimationClip, root: THREE.Object3D): vo
 export async function exportArdyGlb(options: {
   targetUrl: string;
   targetName: string;
-  animations: ArdyAnimation[];
+  animations: Array<{ name: string; clip: ArdyClip | null }>;
   alignGround?: boolean;
   onProgress?: (message: string) => void;
 }): Promise<Blob> {
   const { targetUrl, targetName, animations, alignGround = false, onProgress } = options;
   if (!targetUrl) throw new Error("Missing target model URL");
-  const ready = animations.filter((animation) => Boolean(animation.clip));
+  const ready = animations.filter(
+    (animation): animation is { name: string; clip: ArdyClip } =>
+      Boolean(animation.clip)
+  );
   if (ready.length === 0) throw new Error("No generated animations to export");
 
   const gltfLoader = new GLTFLoader();
@@ -103,7 +101,10 @@ export async function exportArdyGlb(options: {
   }
 
   const cache = new Map<string, THREE.AnimationClip[]>();
-  const loaded: { animation: ArdyAnimation; source: THREE.AnimationClip }[] = [];
+  const loaded: {
+    animation: { name: string; clip: ArdyClip };
+    source: THREE.AnimationClip;
+  }[] = [];
   for (let index = 0; index < ready.length; index += 1) {
     const animation = ready[index];
     const clipMeta = animation.clip!;
@@ -138,7 +139,7 @@ export async function exportArdyGlb(options: {
     } else {
       clip = AnimationUtils.subclip(source, source.name, startFrame, endFrame, fps);
     }
-    clip.name = sanitizeAnimationName(animation.name, usedNames);
+    clip.name = uniqueAnimationName(animation.name, usedNames);
     validateClipTracks(clip, baseScene);
     clips.push(clip);
   }

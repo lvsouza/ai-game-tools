@@ -39,14 +39,12 @@ function reportMessage(job: JobSnapshot): string {
  * automatically while the editor is open.
  */
 export function useArdyEditorJob(jobId: string | null): void {
-  const { refreshJobs, toast, t, selectJob } = useWorkspace();
+  const { refreshJobs, toast, t } = useWorkspace();
   const processedRef = useRef<Set<string>>(new Set());
-  const activeSeenRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!jobId) return;
     processedRef.current.clear();
-    activeSeenRef.current.clear();
     let stopped = false;
     let timer: number | undefined;
 
@@ -66,52 +64,11 @@ export function useArdyEditorJob(jobId: string | null): void {
         for (const variation of variations) {
           const key = `${jobId}:${variation.seq}`;
           const animationId = variation.animation_id;
-          if (!animationId) {
-            if (variation.status === "queued" || variation.status === "running") {
-              activeSeenRef.current.add(key);
-            }
-            if (variation.kind === "export" && !processedRef.current.has(key)) {
-              const live =
-                activeSeenRef.current.has(key) ||
-                Boolean(ardyStore.getSnapshot().jobProgress);
-              if (variation.status === "done") {
-                processedRef.current.add(key);
-                const exportReady = job.artifacts.some(
-                  (item) => item.type === "model" && !item.internal
-                );
-                ardyStore.setFinalExportReady(exportReady);
-                if (live) {
-                  ardyStore.setJobProgress(null);
-                  ardyStore.setViewMode("preview");
-                  void refreshJobs();
-                  toast(t("Export ready."), "ok");
-                  selectJob(jobId, { preserveForm: true });
-                }
-              } else if (
-                variation.status === "error" ||
-                variation.status === "canceled" ||
-                variation.status === "interrupted"
-              ) {
-                processedRef.current.add(key);
-                if (live) {
-                  ardyStore.setJobProgress(null);
-                  void refreshJobs();
-                  toast(
-                    variation.error ||
-                      reportMessage(job) ||
-                      t("Export variation failed."),
-                    "error"
-                  );
-                }
-              }
-            }
-            continue;
-          }
+          if (!animationId) continue;
           const snapshot = ardyStore.getSnapshot();
           const animation = snapshot.animations.find((item) => item.id === animationId);
           if (!animation) continue;
           if (variation.status === "queued" || variation.status === "running") {
-            activeSeenRef.current.add(key);
             const nextStatus: AnimationStatus =
               variation.status === "running" ? "generating" : "queued";
             if (
@@ -333,5 +290,5 @@ export function useArdyEditorJob(jobId: string | null): void {
       stopped = true;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [jobId, refreshJobs, toast, t, selectJob]);
+  }, [jobId, refreshJobs, toast, t]);
 }

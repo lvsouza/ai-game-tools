@@ -82,15 +82,6 @@ export function animationIsBusy(animation: ArdyAnimation | null | undefined): bo
   );
 }
 
-export function animationExportReady(animation: ArdyAnimation): boolean {
-  return (
-    Boolean(animation.clip) &&
-    !animation.dirty &&
-    !animationIsBusy(animation) &&
-    animation.status === "ready"
-  );
-}
-
 export function pendingGenerateAnimations(snapshot: ArdySnapshot): ArdyAnimation[] {
   return snapshot.animations.filter((animation) => {
     if (animationIsBusy(animation)) return false;
@@ -245,59 +236,6 @@ export function buildVariationManifest(
         offsetY: Number(snapshot.groundAlignment.offsetY) || 0,
       },
     },
-  };
-}
-
-export interface FinalTimelineManifest {
-  version: number;
-  fps: number;
-  ground_align: boolean;
-  clips: {
-    name: string;
-    path: string;
-    action: string;
-    action_index: number;
-    trim_in: number;
-    trim_out: number;
-    start: number;
-  }[];
-}
-
-export function buildFinalTimeline(snapshot: ArdySnapshot): FinalTimelineManifest {
-  const fps = snapshot.fps;
-  return {
-    version: 2,
-    fps,
-    ground_align: Boolean(snapshot.groundAlignment.enabled),
-    clips: snapshot.animations
-      .filter((animation) => Boolean(animation.clip))
-      .map((animation) => {
-        const clip = animation.clip!;
-        const clipFps = clip.fps || fps;
-        return {
-          name: animation.name.trim() || clip.actionName || "Animation",
-          path: String(clip.artifactPath || ""),
-          action: clip.gltfAnimation || clip.actionName,
-          action_index: clip.sourceIndex ?? 0,
-          trim_in: clip.trimInFrame / clipFps,
-          trim_out: clip.trimOutFrame / clipFps,
-          start: 0,
-        };
-      }),
-  };
-}
-
-export interface ExportVariationManifest {
-  version: number;
-  kind: "export";
-  timeline: FinalTimelineManifest;
-}
-
-export function buildExportVariationManifest(snapshot: ArdySnapshot): ExportVariationManifest {
-  return {
-    version: 2,
-    kind: "export",
-    timeline: buildFinalTimeline(snapshot),
   };
 }
 

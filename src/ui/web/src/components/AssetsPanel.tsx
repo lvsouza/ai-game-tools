@@ -232,17 +232,16 @@ function AssetsGrid() {
             active={selectedJobId === entry.job.id}
             favorite={!!favorites[entry.job.id]}
             onSelect={() => {
-              const isArdyEditor =
-                entry.job.tool === "animation.ardy" &&
-                Boolean(entry.job.ardy_editor || (entry.job.variation_count || 0) > 0);
-              if (isArdyEditor && ardyStore.getSnapshot().editorJobId === entry.job.id) {
-                ardyStore.setViewMode("preview");
-              }
-              flushArdySession();
-              selectJob(entry.job.id, {
-                switchTool: false,
-                assetKey: entry.artifact ? `${entry.job.id}:${entry.artifact.url}` : undefined,
-              });
+              void (async () => {
+                if (ardyStore.getSnapshot().viewMode === "editor") {
+                  ardyStore.setViewMode("preview");
+                }
+                await flushArdySession();
+                selectJob(entry.job.id, {
+                  switchTool: false,
+                  assetKey: entry.artifact ? `${entry.job.id}:${entry.artifact.url}` : undefined,
+                });
+              })();
             }}
             onFavorite={() => toggleFavorite(entry.job.id)}
             onCancel={() => void cancelJob(entry.job.id)}

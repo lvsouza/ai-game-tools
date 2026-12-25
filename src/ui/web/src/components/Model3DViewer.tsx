@@ -58,6 +58,7 @@ function countTriangles(root: THREE.Object3D | null) {
 export interface Model3DViewerProps {
   url: string;
   name: string;
+  clipName?: string;
   compareUrl?: string;
   compareName?: string;
   chromeless?: boolean;
@@ -68,6 +69,7 @@ type CompareMode = "side" | "a" | "b";
 export function Model3DViewer({
   url,
   name,
+  clipName,
   compareUrl,
   compareName,
   chromeless,
@@ -259,6 +261,9 @@ export function Model3DViewer({
         }
 
         if (gltf.animations.length > 0) {
+          if (clipName && gltf.animations.length === 1) {
+            gltf.animations[0].name = clipName;
+          }
           const mixer = new THREE.AnimationMixer(root);
           const actions = new Map<string, THREE.AnimationAction>();
           gltf.animations.forEach((clip, index) => {
@@ -388,7 +393,7 @@ export function Model3DViewer({
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [url, compareUrl]);
+  }, [url, compareUrl, clipName]);
 
   const visibleRoots = () => {
     const roots: THREE.Object3D[] = [];

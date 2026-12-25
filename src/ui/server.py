@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import codecs
 import contextlib
+import copy
 from dataclasses import dataclass
 import fcntl
 import fnmatch
@@ -1266,6 +1267,8 @@ class JobManager:
             meta = self._normalize_meta(meta, meta_path)
             if meta is None:
                 continue
+            if self._purge_legacy_ardy_exports(meta):
+                self._save_meta(meta)
             self.jobs[meta["id"]] = meta
             self.order.append(meta["id"])
 
@@ -1282,6 +1285,8 @@ class JobManager:
             meta = self._normalize_meta(meta, meta_path)
             if meta is None:
                 continue
+            if self._purge_legacy_ardy_exports(meta):
+                self._save_meta(meta)
             self.jobs[meta["id"]] = meta
             self.order.append(meta["id"])
             try:
@@ -1368,7 +1373,7 @@ class JobManager:
         keys = (
             "name", "type", "size", "mime", "url", "path", "primary",
             "internal", "title", "title_source", "role", "variation",
-            "capabilities",
+            "animation_id", "animation_index", "animation_name", "capabilities",
         )
         return {key: artifact.get(key) for key in keys}
 
@@ -2311,39 +2316,52 @@ class JobManager:
         if not isinstance(variations, list):
             return []
         keys = (
-            "seq", "kind", "animation_id", "requested", "status", "error",
-            "created", "started", "finished", "returncode", "progress",
+            "seq", "kind", "animation_id", "animation_index", "requested",
+            "status", "error", "created", "started", "finished",
+            "returncode", "progress",
         )
         out: list[dict[str, Any]] = []
         for variation in variations:
             if not isinstance(variation, dict):
                 continue
+            if str(variation.get("kind") or "") == "export":
+                continue
             out.append({key: variation.get(key) for key in keys if key in variation})
         return out
 
     @staticmethod
-    def _manifest_info(values: dict[str, Any]) -> tuple[str, str | None, list[str]]:
+    def _manifest_info(
+        values: dict[str, Any],
+    ) -> tuple[str, str | None, list[str], int | None]:
         raw = values.get("variation")
         kind = "generate"
         animation_id: str | None = None
         requested: list[str] = []
+        animation_index: int | None = None
+        data: Any = None
         if isinstance(raw, str) and raw and os.path.isfile(raw):
             try:
                 with open(raw, encoding="utf-8") as handle:
                     data = json.load(handle)
             except Exception:
                 data = None
-            if isinstance(data, dict):
-                kind = str(data.get("kind") or "generate")
-                value = data.get("animationId")
-                if isinstance(value, str) and value:
-                    animation_id = value
-                req = data.get("requested")
-                if isinstance(req, list):
-                    requested = [str(item) for item in req if isinstance(item, str)]
-                if not animation_id and requested:
-                    animation_id = requested[0]
-        return kind, animation_id, requested
+        if isinstance(data, dict):
+            kind = str(data.get("kind") or "generate")
+            value = data.get("animationId")
+            if isinstance(value, str) and value:
+                animation_id = value
+            req = data.get("requested")
+            if isinstance(req, list):
+                requested = [str(item) for item in req if isinstance(item, str)]
+            if not animation_id and requested:
+                animation_id = requested[0]
+            animations = data.get("animations")
+            if isinstance(animations, list) and animation_id:
+                for index, item in enumerate(animations):
+                    if isinstance(item, dict) and str(item.get("id") or "") == animation_id:
+                        animation_index = index
+                        break
+        return kind, animation_id, requested, animation_index
 
     _RUNTIME_ASSET_TOOLS = {
         "animation.ardy": ("ardy", "meshtools"),
@@ -2455,12 +2473,13 @@ class JobManager:
                 pass
         built = self._build_commands(tool_cfg, values, advanced, var_dir)
         commands = [command.argv for command in built.commands]
-        kind, animation_id, requested = self._manifest_info(values)
+        kind, animation_id, requested, animation_index = self._manifest_info(values)
         stage = str(tool_cfg.get("stage") or tool_cfg.get("id") or "variation")
         return {
             "seq": seq,
             "kind": kind,
             "animation_id": animation_id,
+            "animation_index": animation_index,
             "requested": requested,
             "status": "queued",
             "created": now_iso(),
@@ -2536,6 +2555,7 @@ class JobManager:
             variations = job.get("variations")
             if not isinstance(variations, list):
                 raise ValueError(tr("Job does not accept variations"))
+            self._purge_legacy_ardy_exports(job)
             job_dir = str(job["job_dir"])
             seq = int(job.get("next_variation") or len(variations))
             variation = self._make_variation(tool_cfg, values, advanced, job_dir, seq)
@@ -2554,69 +2574,6 @@ class JobManager:
             token = (job_id, seq)
             self.pending_tokens.append(token)
             self.work.put(token)
-            self.condition.notify_all()
-        return self.snapshot(job_id) or {}
-
-    def attach_export_artifact(
-        self,
-        job_id: str,
-        filename: str,
-        data: bytes,
-        meta: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        with self.lock:
-            job = self.jobs.get(job_id)
-            if not job:
-                raise ValueError(tr("Job not found"))
-            if str(job.get("tool") or "") != "animation.ardy":
-                raise ValueError(tr("Job does not accept ARDY exports"))
-            if job.get("status") in ("queued", "running"):
-                raise ValueError(tr("Wait for the ARDY job to finish before exporting"))
-        if not data:
-            raise ValueError(tr("Empty file"))
-        name = safe_name(filename or "ardy-model.glb")
-        if not name.lower().endswith(".glb"):
-            name = f"{name}.glb"
-        export_dir = os.path.join(str(job["job_dir"]), "exports")
-        os.makedirs(export_dir, exist_ok=True)
-        temp_path = os.path.join(export_dir, name)
-        with open(temp_path, "wb") as handle:
-            handle.write(data)
-        target = self._unique_output_path(name)
-        try:
-            shutil.copy2(temp_path, target)
-        except Exception:
-            target = temp_path
-        analysis = self._inspect_file(target)
-        artifact: dict[str, Any] = {
-            "name": os.path.basename(target),
-            "path": os.path.abspath(target),
-            "type": "model",
-            "size": file_size(target),
-            "mime": mimetypes.guess_type(target)[0] or "model/gltf-binary",
-            "url": f"/api/jobs/{job_id}/files/{urllib.parse.quote(os.path.basename(target))}",
-            "primary": True,
-            "internal": False,
-            "role": "model",
-            "variation": "export-client",
-            "capabilities": list(analysis.get("capabilities") or []),
-        }
-        with self.lock:
-            job = self.jobs.get(job_id)
-            if not job:
-                raise ValueError(tr("Job not found"))
-            existing = [item for item in job.get("artifacts") or [] if isinstance(item, dict)]
-            for item in existing:
-                item["primary"] = False
-            existing.append(artifact)
-            existing.sort(key=lambda item: (not bool(item.get("primary")), str(item.get("name") or "")))
-            job["artifacts"] = existing
-            job["finished"] = job.get("finished") or now_iso()
-            job["updated"] = now_iso()
-            if job.get("status") not in ("queued", "running"):
-                job["status"] = "done"
-                job["error"] = None
-            self._save_meta(job)
             self.condition.notify_all()
         return self.snapshot(job_id) or {}
 
@@ -2662,8 +2619,11 @@ class JobManager:
         with self.lock:
             job = self.jobs.get(job_id)
             if job:
+                self._purge_legacy_ardy_exports(job)
+                self._sync_ardy_draft_metadata(job, editor_state)
                 job["editor_updated"] = stored["savedAt"]
                 job["updated"] = now_iso()
+                self._save_meta(job)
         return {"ok": True, "updatedAt": stored["updatedAt"], "savedAt": stored["savedAt"]}
 
     def ardy_editor_state(self, job_id: str) -> dict[str, Any]:
@@ -2673,6 +2633,8 @@ class JobManager:
                 raise ValueError(tr("Job not found"))
             if str(job.get("tool") or "") != "animation.ardy":
                 raise ValueError(tr("Job is not an ARDY editor job"))
+            if self._purge_legacy_ardy_exports(job):
+                self._save_meta(job)
             variations = [item for item in (job.get("variations") or []) if isinstance(item, dict)]
             public_variations = self._public_variations(job)
             public_artifacts = self._public_artifacts(job)
@@ -2750,6 +2712,7 @@ class JobManager:
                         break
         if editor_state is None:
             raise ValueError(tr("Job has no editor state"))
+        self._populate_ardy_generated_snapshots(editor_state, variations)
         target_path = str((saved or {}).get("targetPath") or job_values.get("target") or "")
         target_meta = (saved or {}).get("targetMeta") if isinstance((saved or {}).get("targetMeta"), dict) else {}
         if target_path and not target_meta:
@@ -3285,6 +3248,270 @@ class JobManager:
             self._terminate(proc)
         return self.snapshot(job_id)
 
+    def _ardy_asset_roots(self, job: dict[str, Any]) -> list[str]:
+        roots = [self.jobs_dir, self.outputs_dir]
+        workspace = job.get("workspace")
+        if workspace:
+            roots.append(os.path.join(str(workspace), WORKSPACE_DIR_NAME, "outputs"))
+        return roots
+
+    def _unlink_ardy_asset(self, path: Any, roots: list[str]) -> bool:
+        if not path:
+            return False
+        resolved = os.path.abspath(str(path))
+        if not os.path.isfile(resolved):
+            return False
+        if not any(is_within(root, resolved) for root in roots):
+            return False
+        try:
+            os.unlink(resolved)
+            return True
+        except OSError:
+            return False
+
+    def _remove_ardy_variation_assets(
+        self, job: dict[str, Any], seqs: set[int]
+    ) -> bool:
+        if not seqs:
+            return False
+        roots = self._ardy_asset_roots(job)
+        job_dir = os.path.abspath(str(job.get("job_dir") or ""))
+        changed = False
+        kept_artifacts: list[dict[str, Any]] = []
+        for artifact in job.get("artifacts") or []:
+            if not isinstance(artifact, dict):
+                continue
+            variation = artifact.get("variation")
+            if isinstance(variation, (int, float)) and int(variation) in seqs:
+                self._unlink_ardy_asset(artifact.get("path"), roots)
+                changed = True
+                continue
+            kept_artifacts.append(artifact)
+        if changed:
+            job["artifacts"] = kept_artifacts
+        for variation in job.get("variations") or []:
+            if not isinstance(variation, dict):
+                continue
+            seq = variation.get("seq")
+            if not isinstance(seq, (int, float)) or int(seq) not in seqs:
+                continue
+            var_dir = str(variation.get("dir") or "")
+            if not var_dir:
+                continue
+            var_dir = os.path.abspath(var_dir)
+            if (
+                var_dir != job_dir
+                and os.path.isdir(var_dir)
+                and (
+                    is_within(self.jobs_dir, var_dir)
+                    or is_within(job_dir, var_dir)
+                )
+            ):
+                shutil.rmtree(var_dir, ignore_errors=True)
+                changed = True
+        return changed
+
+    def _purge_legacy_ardy_exports(self, job: dict[str, Any]) -> bool:
+        if (
+            str(job.get("tool") or "") != "animation.ardy"
+            or not isinstance(job.get("variations"), list)
+        ):
+            return False
+        roots = self._ardy_asset_roots(job)
+        job_dir = os.path.abspath(str(job.get("job_dir") or ""))
+        changed = False
+        by_animation: dict[str, list[int]] = {}
+        for item in job.get("variations") or []:
+            if not isinstance(item, dict):
+                continue
+            if str(item.get("kind") or "") == "export":
+                continue
+            animation_id = item.get("animation_id")
+            seq = item.get("seq")
+            if (
+                animation_id
+                and isinstance(seq, (int, float))
+                and item.get("status") == "done"
+            ):
+                by_animation.setdefault(str(animation_id), []).append(int(seq))
+        superseded: set[int] = set()
+        for animation_id, done_seqs in by_animation.items():
+            latest = max(done_seqs)
+            for item in job.get("variations") or []:
+                if not isinstance(item, dict):
+                    continue
+                seq = item.get("seq")
+                if (
+                    isinstance(seq, (int, float))
+                    and int(seq) != latest
+                    and str(item.get("animation_id") or "") == animation_id
+                    and item.get("status") not in ("queued", "running")
+                ):
+                    superseded.add(int(seq))
+        if superseded:
+            changed = self._remove_ardy_variation_assets(job, superseded) or changed
+        export_variations = [
+            item
+            for item in job.get("variations") or []
+            if isinstance(item, dict) and str(item.get("kind") or "") == "export"
+        ]
+        export_seqs = {
+            int(item["seq"])
+            for item in export_variations
+            if isinstance(item.get("seq"), (int, float))
+            and item.get("status") not in ("queued", "running")
+        }
+        kept_artifacts: list[dict[str, Any]] = []
+        for artifact in job.get("artifacts") or []:
+            if not isinstance(artifact, dict):
+                continue
+            variation = artifact.get("variation")
+            legacy = variation == "export-client" or (
+                isinstance(variation, (int, float))
+                and int(variation) in export_seqs
+            )
+            if not legacy:
+                kept_artifacts.append(artifact)
+                continue
+            self._unlink_ardy_asset(artifact.get("path"), roots)
+            changed = True
+        if changed:
+            job["artifacts"] = kept_artifacts
+        if export_seqs:
+            changed = (
+                self._remove_ardy_variation_assets(job, export_seqs) or changed
+            )
+            job["variations"] = [
+                item
+                for item in job.get("variations") or []
+                if not (
+                    isinstance(item, dict)
+                    and isinstance(item.get("seq"), (int, float))
+                    and int(item["seq"]) in export_seqs
+                )
+            ]
+        exports_dir = os.path.join(job_dir, "exports")
+        if (
+            job_dir
+            and not any(
+                item.get("status") in ("queued", "running")
+                for item in export_variations
+            )
+            and os.path.isdir(exports_dir)
+            and is_within(job_dir, exports_dir)
+        ):
+            shutil.rmtree(exports_dir, ignore_errors=True)
+            changed = True
+        return changed
+
+    def _sync_ardy_draft_metadata(
+        self, job: dict[str, Any], editor_state: dict[str, Any]
+    ) -> bool:
+        animations = editor_state.get("animations")
+        if not isinstance(animations, list):
+            return False
+        info: dict[str, tuple[int, str]] = {}
+        for index, animation in enumerate(animations):
+            if not isinstance(animation, dict) or not animation.get("id"):
+                continue
+            info[str(animation["id"])] = (
+                index,
+                str(animation.get("name") or "Animation"),
+            )
+        seq_to_animation: dict[int, str] = {}
+        for variation in job.get("variations") or []:
+            if not isinstance(variation, dict):
+                continue
+            seq = variation.get("seq")
+            animation_id = variation.get("animation_id")
+            if isinstance(seq, (int, float)) and animation_id:
+                seq_to_animation[int(seq)] = str(animation_id)
+        changed = False
+        for artifact in job.get("artifacts") or []:
+            if (
+                not isinstance(artifact, dict)
+                or artifact.get("type") != "model"
+                or not artifact.get("internal")
+            ):
+                continue
+            animation_id = artifact.get("animation_id")
+            if not animation_id:
+                variation = artifact.get("variation")
+                if isinstance(variation, (int, float)):
+                    animation_id = seq_to_animation.get(int(variation))
+            if not animation_id or str(animation_id) not in info:
+                continue
+            index, name = info[str(animation_id)]
+            updates = {
+                "animation_id": str(animation_id),
+                "animation_index": index,
+                "animation_name": name,
+                "title": name,
+                "title_source": "ardy-tab",
+            }
+            if any(artifact.get(key) != value for key, value in updates.items()):
+                artifact.update(updates)
+                changed = True
+        return changed
+
+    def _populate_ardy_generated_snapshots(
+        self,
+        editor_state: dict[str, Any],
+        variations: list[dict[str, Any]],
+    ) -> None:
+        animations = editor_state.get("animations")
+        if not isinstance(animations, list):
+            return
+        snapshots: dict[tuple[int, str], dict[str, Any]] = {}
+        for variation in variations:
+            if not isinstance(variation, dict):
+                continue
+            if str(variation.get("kind") or "") == "export":
+                continue
+            seq = variation.get("seq")
+            if not isinstance(seq, (int, float)):
+                continue
+            var_dir = str(variation.get("dir") or "")
+            manifest_path = os.path.join(var_dir, "variation.json")
+            if not os.path.isfile(manifest_path):
+                continue
+            try:
+                with open(manifest_path, encoding="utf-8") as handle:
+                    manifest = json.load(handle)
+            except Exception:
+                continue
+            if not isinstance(manifest, dict):
+                continue
+            state = manifest.get("editorState")
+            manifest_animations = (
+                state.get("animations")
+                if isinstance(state, dict) and isinstance(state.get("animations"), list)
+                else manifest.get("animations")
+            )
+            if not isinstance(manifest_animations, list):
+                continue
+            for item in manifest_animations:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                snapshots[(int(seq), str(item["id"]))] = {
+                    "prompts": copy.deepcopy(item.get("prompts") or []),
+                    "constraints": copy.deepcopy(item.get("constraints") or []),
+                    "inPlace": bool(item.get("inPlace") or item.get("in_place")),
+                }
+        for animation in animations:
+            if not isinstance(animation, dict) or animation.get("generated"):
+                continue
+            clip = animation.get("clip")
+            if not isinstance(clip, dict):
+                continue
+            seq = clip.get("variationId")
+            animation_id = animation.get("id")
+            if not isinstance(seq, (int, float)) or not animation_id:
+                continue
+            snapshot = snapshots.get((int(seq), str(animation_id)))
+            if snapshot:
+                animation["generated"] = snapshot
+
     def delete_ardy_animation(self, job_id: str, animation_id: str) -> dict[str, Any]:
         """Delete one editor animation and all generated assets tied to it.
 
@@ -3300,6 +3527,7 @@ class JobManager:
                 raise ValueError(tr("Job not found"))
             if str(job.get("tool") or "") != "animation.ardy":
                 raise ValueError(tr("Job is not an ARDY editor job"))
+            self._purge_legacy_ardy_exports(job)
             variations = job.get("variations")
             if not isinstance(variations, list):
                 raise ValueError(tr("Job is not an ARDY editor job"))
@@ -4682,6 +4910,9 @@ class JobManager:
                 )
                 for artifact in artifacts:
                     artifact["variation"] = seq
+                    if str(variation.get("kind") or "generate") != "export":
+                        artifact["animation_id"] = variation.get("animation_id")
+                        artifact["animation_index"] = variation.get("animation_index")
             except Exception as exc:
                 traceback.print_exc()
                 publish_errors = [f"failed to publish artifacts: {exc}"]
@@ -4717,6 +4948,24 @@ class JobManager:
                 existing.extend(artifacts)
                 existing.sort(key=lambda item: (not bool(item.get("primary")), str(item.get("name") or "")))
                 job["artifacts"] = existing
+                animation_id = variation.get("animation_id")
+                if (
+                    variation.get("status") == "done"
+                    and str(variation.get("kind") or "generate") != "export"
+                    and animation_id
+                ):
+                    superseded = {
+                        int(other["seq"])
+                        for other in job.get("variations") or []
+                        if isinstance(other, dict)
+                        and other is not variation
+                        and isinstance(other.get("seq"), (int, float))
+                        and int(other["seq"]) < seq
+                        and other.get("status") not in ("queued", "running")
+                        and str(other.get("animation_id") or "") == str(animation_id)
+                    }
+                    if superseded:
+                        self._remove_ardy_variation_assets(job, superseded)
             job["returncode"] = rc
             self._refresh_variation_job_status(job)
             self._finish_progress(job, "done" if variation.get("status") == "done" else "error")
@@ -6896,24 +7145,6 @@ class UIHandler(BaseHTTPRequestHandler):
                 job_id = urllib.parse.unquote(match.group(1))
                 payload = self._read_json()
                 snapshot = self.manager.append_variation(job_id, payload)
-                self._send_json(snapshot, 201)
-                return
-            match = re.fullmatch(r"/api/jobs/([^/]+)/export-artifact", path)
-            if match:
-                job_id = urllib.parse.unquote(match.group(1))
-                name = self.headers.get("X-Filename") or query.get("name", ["ardy-model.glb"])[0]
-                name = urllib.parse.unquote(name)
-                meta: dict[str, Any] = {}
-                raw_meta = self.headers.get("X-Meta") or ""
-                if raw_meta:
-                    try:
-                        decoded = json.loads(urllib.parse.unquote(raw_meta))
-                        if isinstance(decoded, dict):
-                            meta = decoded
-                    except Exception:
-                        meta = {}
-                data = self._read_body(MAX_UPLOAD)
-                snapshot = self.manager.attach_export_artifact(job_id, name, data, meta)
                 self._send_json(snapshot, 201)
                 return
             match = re.fullmatch(r"/api/jobs/([^/]+)/cancel", path)

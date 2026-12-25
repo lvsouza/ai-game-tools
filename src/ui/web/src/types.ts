@@ -355,6 +355,10 @@ export interface Artifact {
   role?: string | null;
   /** ARDY editor variation sequence that produced this artifact. */
   variation?: number | string | null;
+  /** ARDY editor animation id/order for per-tab preview artifacts. */
+  animation_id?: string | null;
+  animation_index?: number | null;
+  animation_name?: string | null;
   /** Content capabilities inspected by the backend. */
   capabilities?: string[];
 }

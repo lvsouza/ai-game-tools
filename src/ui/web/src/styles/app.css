@@ -1196,6 +1196,10 @@
 .viewport-actions .icon-btn:hover {
   background: rgba(255, 255, 255, 0.12);
 }
+.viewport-actions .icon-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .va-details-wrap {
   position: relative;
   display: inline-flex;

@@ -3402,26 +3402,31 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(status, 201, exported)
         snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
         self.assertEqual(snapshot["status"], "done", snapshot)
-        self.assertEqual(snapshot["variations"][2]["kind"], "export")
-        self.assertEqual(snapshot["variations"][2]["status"], "done")
+        self.assertFalse(any(v.get("kind") == "export" for v in snapshot["variations"]))
         exported_artifacts = [
             a for a in snapshot["artifacts"]
             if a.get("variation") == 2 and not a.get("internal")
         ]
         self.assertTrue(exported_artifacts, snapshot["artifacts"])
-        self.assertTrue(exported_artifacts[0]["primary"])
-
-        status, body = self.request_json(
+        exported_paths = [item["path"] for item in exported_artifacts]
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(
+            sorted(item["seq"] for item in snapshot["variations"]), [0, 1]
+        )
+        self.assertFalse(
+            any(item.get("variation") == 2 for item in snapshot["artifacts"])
+        )
+        for path in exported_paths:
+            self.assertFalse(os.path.exists(path), path)
+        status, _ = self.request_json(
             "POST",
             f"/api/jobs/{job_id}/export-artifact",
             raw=ANIMATED_GLB_BYTES,
             headers={"X-Filename": "hero-animations.glb"},
         )
-        self.assertEqual(status, 201, body)
-        primary = next(a for a in body["artifacts"] if a.get("primary"))
-        self.assertEqual(primary["type"], "model")
-        self.assertFalse(primary.get("internal"))
-        self.assertTrue(primary["name"].endswith(".glb"))
+        self.assertEqual(status, 404)
 
     def test_ardy_editor_delete_animation_removes_assets_and_keeps_job(self) -> None:
         def upload(name: str, data: bytes) -> str:
@@ -3549,20 +3554,12 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(status, 200, editor)
         self.assertEqual(editor["editorState"]["groundAlignment"]["offsetY"], 0.25)
         self.assertTrue(editor["editorState"]["animations"][0]["inPlace"])
-        status, _ = self.request_json(
-            "POST",
-            f"/api/jobs/{job_id}/export-artifact",
-            raw=ANIMATED_GLB_BYTES,
-            headers={"X-Filename": "hero-animations.glb"},
-        )
-        self.assertEqual(status, 201)
         snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
         first_artifacts = [
             item for item in snapshot["artifacts"] if item.get("variation") == 0
         ]
         self.assertTrue(first_artifacts)
         first_paths = [item["path"] for item in first_artifacts]
-        self.assertTrue(any(item.get("variation") == "export-client" for item in snapshot["artifacts"]))
 
         status, deleted = self.request_json(
             "DELETE", f"/api/jobs/{job_id}/ardy-animations/anim-1"
@@ -3614,6 +3611,234 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(status, 201, appended)
         snapshot = self.wait_status(job_id, {"done", "error", "canceled"})
         self.assertEqual(snapshot["variations"][0]["animation_id"], "anim-3")
+
+    def test_ardy_regeneration_discards_old_draft_and_syncs_metadata(self) -> None:
+        def upload(name: str, data: bytes) -> str:
+            status, body = self.request_json(
+                "POST", "/api/upload", raw=data, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, body)
+            return str(body["path"])
+
+        def manifest(
+            animation_id: str,
+            name: str,
+            prompt: str,
+            *,
+            in_place: bool = False,
+            with_editor_state: bool = False,
+        ) -> str:
+            data = {
+                "version": 2,
+                "kind": "generate",
+                "animationId": animation_id,
+                "requested": [animation_id],
+                "fps": 30,
+                "animations": [
+                    {
+                        "id": animation_id,
+                        "name": name,
+                        "fps": 30,
+                        "frames": 60,
+                        "inPlace": in_place,
+                        "prompts": [
+                            {"startFrame": 0, "endFrame": 60, "text": prompt}
+                        ],
+                        "markers": [],
+                    }
+                ],
+            }
+            if with_editor_state:
+                data["editorState"] = {
+                    "version": 1,
+                    "activeAnimationId": animation_id,
+                    "fps": 30,
+                    "animations": [
+                        {
+                            "id": animation_id,
+                            "name": name,
+                            "inPlace": in_place,
+                            "prompts": [
+                                {
+                                    "id": f"prompt-{animation_id}",
+                                    "startFrame": 0,
+                                    "endFrame": 60,
+                                    "text": prompt,
+                                    "color": "#2f9e44",
+                                }
+                            ],
+                            "constraints": [
+                                {
+                                    "id": f"constraint-{animation_id}",
+                                    "track": "root2d",
+                                    "kind": "keyframe",
+                                    "startFrame": 5,
+                                    "x": 0,
+                                    "z": 0,
+                                    "heading": 0,
+                                }
+                            ],
+                        }
+                    ],
+                }
+            return upload(f"{animation_id}-{name}.json", json.dumps(data).encode())
+
+        target = upload("hero-regen.glb", RIGGED_GLB_BYTES)
+        status, created = self.request_json(
+            "POST",
+            "/api/jobs",
+            payload={
+                "tool": "animation.ardy",
+                "values": {
+                    "target": target,
+                    "variation": manifest(
+                        "anim-1",
+                        "Walk",
+                        "A person walks.",
+                        in_place=True,
+                        with_editor_state=True,
+                    ),
+                    "mock_sleep": 0.02,
+                },
+            },
+        )
+        self.assertEqual(status, 201, created)
+        job_id = created["id"]
+        first = self.wait_status(job_id, {"done", "error", "canceled"})
+        first_paths = [
+            item["path"]
+            for item in first["artifacts"]
+            if item.get("variation") == 0
+        ]
+        first_dirs = [
+            item["dir"]
+            for item in self.manager.jobs[job_id]["variations"]
+            if item.get("seq") == 0
+        ]
+        self.assertTrue(first_paths)
+        self.assertTrue(first_dirs and os.path.isdir(first_dirs[0]))
+
+        status, _ = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "variation": manifest(
+                        "anim-1",
+                        "Walk",
+                        "A person runs.",
+                        in_place=True,
+                        with_editor_state=True,
+                    ),
+                    "mock_sleep": 0.02,
+                }
+            },
+        )
+        self.assertEqual(status, 201)
+        second = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertFalse(
+            any(item.get("variation") == 0 for item in second["artifacts"])
+        )
+        for path in first_paths:
+            self.assertFalse(os.path.exists(path), path)
+        self.assertFalse(os.path.exists(first_dirs[0]), first_dirs[0])
+        drafts_anim1 = [
+            item
+            for item in second["artifacts"]
+            if item.get("internal")
+            and item.get("type") == "model"
+            and item.get("variation") == 1
+        ]
+        self.assertTrue(drafts_anim1)
+        self.assertEqual(drafts_anim1[0]["animation_id"], "anim-1")
+
+        status, _ = self.request_json(
+            "POST",
+            f"/api/jobs/{job_id}/variations",
+            payload={
+                "values": {
+                    "target": target,
+                    "variation": manifest("anim-2", "Run", "A person runs."),
+                    "mock_sleep": 0.02,
+                }
+            },
+        )
+        self.assertEqual(status, 201)
+        self.wait_status(job_id, {"done", "error", "canceled"})
+
+        saved_payload = {
+            "editorState": {
+                "version": 1,
+                "activeAnimationId": "anim-1",
+                "fps": 30,
+                "animations": [
+                    {
+                        "id": "anim-1",
+                        "name": "Walk Renamed",
+                        "inPlace": False,
+                        "prompts": [
+                            {
+                                "id": "prompt-dirty",
+                                "startFrame": 0,
+                                "endFrame": 30,
+                                "text": "Dirty prompt not generated",
+                                "color": "#2f9e44",
+                            }
+                        ],
+                        "constraints": [],
+                        "clip": {
+                            "variationId": 1,
+                            "jobId": job_id,
+                            "artifactUrl": "",
+                            "actionName": "clip",
+                            "sourceDurationFrames": 60,
+                            "fps": 30,
+                            "trimInFrame": 0,
+                            "trimOutFrame": 60,
+                        },
+                        "dirty": True,
+                        "status": "dirty",
+                    },
+                    {
+                        "id": "anim-2",
+                        "name": "Run Renamed",
+                        "inPlace": False,
+                        "prompts": [],
+                        "constraints": [],
+                    },
+                ],
+                "groundAlignment": {"enabled": True, "offsetY": 0.1},
+            },
+            "settings": {},
+            "targetPath": target,
+            "targetMeta": {"path": target, "name": "hero-regen.glb", "size": 4},
+            "viewMode": "preview",
+            "editorOpen": True,
+            "updatedAt": 999,
+        }
+        status, saved = self.request_json(
+            "PUT", f"/api/jobs/{job_id}/ardy-editor", payload=saved_payload
+        )
+        self.assertEqual(status, 200, saved)
+        status, editor = self.request_json("GET", f"/api/jobs/{job_id}/ardy-editor")
+        self.assertEqual(status, 200, editor)
+        anim1 = editor["editorState"]["animations"][0]
+        self.assertEqual(anim1["generated"]["prompts"][0]["text"], "A person runs.")
+        self.assertEqual(len(anim1["generated"]["constraints"]), 1)
+        self.assertTrue(anim1["generated"]["inPlace"])
+        status, job = self.request_json("GET", f"/api/jobs/{job_id}")
+        drafts_by_anim = {
+            item["animation_id"]: item
+            for item in job["artifacts"]
+            if item.get("internal") and item.get("type") == "model"
+        }
+        self.assertEqual(set(drafts_by_anim), {"anim-1", "anim-2"})
+        self.assertEqual(drafts_by_anim["anim-1"]["animation_index"], 0)
+        self.assertEqual(drafts_by_anim["anim-1"]["animation_name"], "Walk Renamed")
+        self.assertEqual(drafts_by_anim["anim-1"]["title"], "Walk Renamed")
+        self.assertEqual(drafts_by_anim["anim-2"]["animation_index"], 1)
+        self.assertEqual(drafts_by_anim["anim-2"]["animation_name"], "Run Renamed")
 
     def test_ardy_editor_delete_rejects_running_animation(self) -> None:
         target = os.path.join(self.manager.uploads_dir, "hero-running.glb")

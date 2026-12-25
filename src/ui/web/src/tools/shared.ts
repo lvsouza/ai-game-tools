@@ -64,20 +64,37 @@ export function canvasArtifacts(job: {
   variation_count?: number;
   artifacts: Artifact[];
 }): Artifact[] {
-  const media = viewportArtifacts(job);
-  if (media.length > 0) return media;
-  if (
+  const isArdyEditor =
     job.tool === "animation.ardy" &&
-    (job.ardy_editor || (job.variation_count || 0) > 0)
-  ) {
-    return job.artifacts
-      .filter((artifact) => artifact.type === "model" && artifact.internal)
-      .sort((a, b) => {
-        const av = typeof a.variation === "number" ? a.variation : Number(a.variation) || 0;
-        const bv = typeof b.variation === "number" ? b.variation : Number(b.variation) || 0;
-        return bv - av;
-      });
+    (job.ardy_editor || (job.variation_count || 0) > 0);
+  if (isArdyEditor) {
+    const drafts = job.artifacts.filter(
+      (artifact) => artifact.type === "model" && artifact.internal
+    );
+    const variationNumber = (artifact: Artifact) =>
+      typeof artifact.variation === "number"
+        ? artifact.variation
+        : Number(artifact.variation) || 0;
+    const latest = new Map<string, Artifact>();
+    for (const draft of drafts) {
+      const key =
+        draft.animation_id ||
+        (typeof draft.variation === "number"
+          ? `variation:${draft.variation}`
+          : `artifact:${draft.url}`);
+      const previous = latest.get(key);
+      if (!previous || variationNumber(draft) >= variationNumber(previous)) {
+        latest.set(key, draft);
+      }
+    }
+    return Array.from(latest.values()).sort((a, b) => {
+      const ai = typeof a.animation_index === "number" ? a.animation_index : 1e9;
+      const bi = typeof b.animation_index === "number" ? b.animation_index : 1e9;
+      if (ai !== bi) return ai - bi;
+      return variationNumber(b) - variationNumber(a);
+    });
   }
+  const media = viewportArtifacts(job);
   return media;
 }
 

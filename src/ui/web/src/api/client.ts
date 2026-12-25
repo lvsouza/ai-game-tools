@@ -226,37 +226,6 @@ export const api = {
       advanced: payload.advanced || "",
     }),
 
-  attachExportArtifact: async (
-    jobId: string,
-    blob: Blob,
-    filename: string,
-    meta: Record<string, unknown> = {}
-  ): Promise<JobSnapshot> => {
-    const response = await fetch(
-      `/api/jobs/${encodeURIComponent(jobId)}/export-artifact`,
-      {
-        method: "POST",
-        headers: {
-          "X-Filename": encodeURIComponent(filename),
-          "X-Meta": encodeURIComponent(JSON.stringify(meta)),
-          "Accept-Language": acceptLanguage(),
-        },
-        body: blob,
-      }
-    );
-    const text = await response.text();
-    let data: unknown = null;
-    try {
-      data = text ? JSON.parse(text) : {};
-    } catch {
-      data = { error: text };
-    }
-    if (!response.ok) {
-      throw new Error((data as { error?: string })?.error || `HTTP ${response.status}`);
-    }
-    return data as JobSnapshot;
-  },
-
   cancelJob: (id: string) =>
     post<JobSnapshot>(`/api/jobs/${encodeURIComponent(id)}/cancel`, {}),
 

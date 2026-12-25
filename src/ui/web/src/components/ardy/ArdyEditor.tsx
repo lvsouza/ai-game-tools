@@ -215,6 +215,7 @@ export function ArdyEditor() {
         ardyStore.getSnapshot(),
         animationId
       );
+      const pendingSnapshot = ardyStore.captureAnimationSnapshot(animationId);
       const uploaded = await uploadJsonFile("ardy-variation.json", manifest);
       values.variation = uploaded.path;
 
@@ -241,7 +242,7 @@ export function ArdyEditor() {
         ? Math.max(...variations.map((item) => item.seq))
         : 0;
       const jobId = job.id;
-      ardyStore.queueVariation(animationId, seq, jobId);
+      ardyStore.queueVariation(animationId, seq, jobId, pendingSnapshot);
       void refreshJobs();
       toast(
         state.editorJobId
@@ -256,15 +257,15 @@ export function ArdyEditor() {
     }
   };
 
-  const leaveEditor = () => {
+  const leaveEditor = async () => {
     const state = ardyStore.getSnapshot();
     ardyStore.setViewMode("preview");
+    await flushArdySession();
     if (state.editorJobId) {
       selectJob(state.editorJobId, { preserveForm: true });
     } else {
       selectJob(null);
     }
-    flushArdySession();
   };
 
   return (
@@ -305,7 +306,7 @@ export function ArdyEditor() {
           <button
             type="button"
             className="btn subtle small"
-            onClick={leaveEditor}
+            onClick={() => void leaveEditor()}
             title={t("Leave the editor and return to the preview")}
           >
             {t("Back to preview")}
@@ -373,26 +374,6 @@ export function ArdyEditor() {
             <span>
               {t("Editor job")}: {snapshot.editorJobId}
             </span>
-          )}
-          {snapshot.editorJobId && (
-            <button
-              type="button"
-              className="btn subtle small"
-              disabled={!snapshot.finalExportReady}
-              title={
-                snapshot.finalExportReady
-                  ? t("View final GLB")
-                  : t("Export the model first to view the final GLB")
-              }
-              onClick={() => {
-                if (!snapshot.editorJobId) return;
-                ardyStore.setViewMode("preview");
-                selectJob(snapshot.editorJobId, { preserveForm: true });
-                flushArdySession();
-              }}
-            >
-              {t("View final GLB")}
-            </button>
           )}
         </span>
       </footer>

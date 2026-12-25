@@ -98,7 +98,6 @@ export function ArdyTimelineTabs() {
       );
       const wasLast = state.animations.length <= 1;
       ardyStore.removeAnimation(target.id, duration);
-      ardyStore.setFinalExportReady(false);
       flushArdySession();
       void refreshJobs();
       toast(
@@ -210,7 +209,6 @@ export function ArdyTimelineTabs() {
               { name: pendingDelete.name }
             )}
           </p>
-          <p>{t("The final exported GLB becomes outdated and is removed as well.")}</p>
           {isLastTab && (
             <p>
               {t(

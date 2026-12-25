@@ -93,6 +93,9 @@ export function CanvasWorkbench({ job, artifact }: CanvasWorkbenchProps) {
         <LazyModel3DViewer
           url={selected.url}
           name={assetName(selected)}
+          clipName={
+            selected.internal ? selected.animation_name || undefined : undefined
+          }
           compareUrl={compareCandidate?.url}
           compareName={compareCandidate?.name}
         />

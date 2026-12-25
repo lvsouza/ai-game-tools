@@ -7,8 +7,18 @@ import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ArdyEditor } from "./ardy/ArdyEditor";
 import { useArdyStore } from "../ardy/useArdy";
+import { downloadAllArdyAnimationsAndDownload } from "../ardy/downloadAll";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
-import { ChevronLeft, Download, Eye, Info, Menu, Sparkles } from "lucide-react";
+import {
+  ChevronLeft,
+  Download,
+  Eye,
+  FolderDown,
+  Info,
+  LoaderCircle,
+  Menu,
+  Sparkles,
+} from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
 import { assetName, canvasArtifacts, jobTitle, pickArtifact } from "../tools/shared";
 import { JobDetailsPopover } from "./JobDetailsPopover";
@@ -296,7 +306,7 @@ function FloatingActions({
   job: JobSnapshot;
   selectedArtifact: Artifact | null;
 }) {
-  const { openLightbox, t } = useWorkspace();
+  const { openLightbox, toast, t } = useWorkspace();
   const artifacts = canvasArtifacts(job);
   const primary =
     selectedArtifact ||
@@ -306,8 +316,16 @@ function FloatingActions({
   const actions = useArtifactActions(primary || null, job.tool, job);
   const [menuOpen, setMenuOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [downloadingAll, setDownloadingAll] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const detailsRef = useRef<HTMLDivElement | null>(null);
+  const isArdyEditorJob =
+    job.tool === "animation.ardy" &&
+    Boolean(job.ardy_editor || (job.variation_count || 0) > 0);
+  const canDownloadAll =
+    isArdyEditorJob &&
+    artifacts.length > 0 &&
+    isTerminal(job.status);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -352,6 +370,22 @@ function FloatingActions({
 
   const visibleActions: ArtifactAction[] = actions.length > 2 ? actions.slice(0, 2) : actions;
   const overflowActions: ArtifactAction[] = actions.length > 2 ? actions.slice(2) : [];
+
+  const handleDownloadAll = async () => {
+    if (downloadingAll || !canDownloadAll) return;
+    setDownloadingAll(true);
+    try {
+      await downloadAllArdyAnimationsAndDownload(job.id);
+      toast(t("All animations downloaded."), "ok");
+    } catch (error) {
+      toast(
+        t(error instanceof Error ? error.message : String(error)),
+        "error"
+      );
+    } finally {
+      setDownloadingAll(false);
+    }
+  };
 
   return (
     <div className="viewport-actions">
@@ -411,6 +445,26 @@ function FloatingActions({
       {primary && primary.type === "image" && (
         <button type="button" className="icon-btn" title={t("View enlarged")} onClick={() => openLightbox(primary.url, assetName(primary))}>
           <Eye size={15} />
+        </button>
+      )}
+      {isArdyEditorJob && artifacts.length > 0 && (
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => void handleDownloadAll()}
+          disabled={!canDownloadAll || downloadingAll}
+          title={
+            canDownloadAll
+              ? t("Download all")
+              : t("Wait for the ARDY job to finish before downloading all animations.")
+          }
+          aria-label={t("Download all")}
+        >
+          {downloadingAll ? (
+            <LoaderCircle size={15} className="spinner" />
+          ) : (
+            <FolderDown size={15} />
+          )}
         </button>
       )}
       {primary && (

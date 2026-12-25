@@ -98,15 +98,16 @@ export function ArdySessionBridge() {
               .getArdyEditor(session.jobId)
               .then((data) => {
                 if (cancelled) return;
-                if (
-                  (data.artifacts || []).some(
-                    (item) => item.type === "model" && !item.internal
-                  )
-                ) {
-                  ardyStore.setFinalExportReady(true);
-                }
                 const serverUpdated = Number(data.updatedAt) || 0;
-                if (serverUpdated <= Number(session.updatedAt) || !data.editorState) return;
+                const needsMigration = session.animations.some(
+                  (item) => Boolean(item.clip) && !item.generated && Boolean(item.dirty)
+                );
+                if (
+                  !data.editorState ||
+                  (!needsMigration && serverUpdated <= Number(session.updatedAt))
+                ) {
+                  return;
+                }
                 const fresh = sessionFromServer(session.jobId as string, data, viewMode);
                 if (!fresh) return;
                 const current = ardyStore.getSnapshot();
@@ -129,13 +130,6 @@ export function ArdySessionBridge() {
           try {
             const data = await api.getArdyEditor(active.jobId);
             if (!cancelled && data.editorState) {
-              if (
-                (data.artifacts || []).some(
-                  (item) => item.type === "model" && !item.internal
-                )
-              ) {
-                ardyStore.setFinalExportReady(true);
-              }
               const fresh = sessionFromServer(active.jobId, data, active.viewMode || "editor");
               if (fresh) {
                 applySessionForm(fresh, toolId, active.jobId);
@@ -227,7 +221,7 @@ export function ArdySessionBridge() {
     };
   };
 
-  const saveSession = (keepalive = false) => {
+  const saveSession = async (keepalive = false) => {
     if (!bootedRef.current) return;
     const session = buildSession();
     if (!session) return;
@@ -255,7 +249,7 @@ export function ArdySessionBridge() {
         editorOpen: session.editorOpen,
         updatedAt: session.updatedAt,
       };
-      void api.saveArdyEditor(session.jobId, payload, keepalive).catch(() => undefined);
+      await api.saveArdyEditor(session.jobId, payload, keepalive).catch(() => undefined);
     }
   };
 

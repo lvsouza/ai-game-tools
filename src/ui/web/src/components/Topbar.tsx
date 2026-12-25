@@ -337,14 +337,13 @@ export function HistoryPopover() {
                 key={job.id}
                 job={job}
                 onSelect={(jobId) => {
-                  if (
-                    job.tool === "animation.ardy" &&
-                    ardyStore.getSnapshot().editorJobId === jobId
-                  ) {
-                    ardyStore.setViewMode("preview");
-                  }
-                  flushArdySession();
-                  selectJob(jobId, { switchTool: false });
+                  void (async () => {
+                    if (ardyStore.getSnapshot().viewMode === "editor") {
+                      ardyStore.setViewMode("preview");
+                    }
+                    await flushArdySession();
+                    selectJob(jobId, { switchTool: false });
+                  })();
                 }}
                 onCancel={cancel}
               />
@@ -354,14 +353,13 @@ export function HistoryPopover() {
                 key={job.id}
                 job={job}
                 onSelect={(jobId) => {
-                  if (
-                    job.tool === "animation.ardy" &&
-                    ardyStore.getSnapshot().editorJobId === jobId
-                  ) {
-                    ardyStore.setViewMode("preview");
-                  }
-                  flushArdySession();
-                  selectJob(jobId, { switchTool: false });
+                  void (async () => {
+                    if (ardyStore.getSnapshot().viewMode === "editor") {
+                      ardyStore.setViewMode("preview");
+                    }
+                    await flushArdySession();
+                    selectJob(jobId, { switchTool: false });
+                  })();
                 }}
                 onCancel={cancel}
               />
@@ -375,15 +373,14 @@ export function HistoryPopover() {
             key={job.id}
             job={job}
             onSelect={(jobId) => {
-              if (
-                job.tool === "animation.ardy" &&
-                ardyStore.getSnapshot().editorJobId === jobId
-              ) {
-                ardyStore.setViewMode("preview");
-              }
-              flushArdySession();
-              // history: restores the asset form and locks the fields
-              selectJob(jobId, { switchTool: false });
+              void (async () => {
+                if (ardyStore.getSnapshot().viewMode === "editor") {
+                  ardyStore.setViewMode("preview");
+                }
+                await flushArdySession();
+                // history: restores the asset form and locks the fields
+                selectJob(jobId, { switchTool: false });
+              })();
             }}
           />
         ))}

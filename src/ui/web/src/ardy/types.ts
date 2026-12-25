@@ -52,6 +52,12 @@ export interface ArdyGroundAlignment {
   offsetY: number;
 }
 
+export interface ArdyGeneratedSnapshot {
+  prompts: ArdyPrompt[];
+  constraints: ArdyConstraint[];
+  inPlace: boolean;
+}
+
 export interface ArdyClip {
   variationId: number;
   jobId: string;
@@ -83,6 +89,8 @@ export interface ArdyAnimation {
   dirty: boolean;
   error?: string | null;
   pendingVariationSeq?: number | null;
+  generated?: ArdyGeneratedSnapshot | null;
+  pendingSnapshot?: ArdyGeneratedSnapshot | null;
 }
 
 export type ArdySelection =
@@ -103,7 +111,6 @@ export interface ArdySnapshot {
   editorJobId: string | null;
   jobProgress: string | null;
   viewResultForJobId: string | null;
-  finalExportReady: boolean;
   viewMode: "editor" | "preview";
   hydrated: boolean;
 }
@@ -119,6 +126,8 @@ export interface ArdyEditorAnimationState {
   dirty?: boolean;
   error?: string | null;
   pendingVariationSeq?: number | null;
+  generated?: ArdyGeneratedSnapshot | null;
+  pendingSnapshot?: ArdyGeneratedSnapshot | null;
   playheadFrame?: number;
   zoom?: number;
   pan?: number;

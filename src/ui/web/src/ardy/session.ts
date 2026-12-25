@@ -127,16 +127,16 @@ export function sessionFromServer(
   };
 }
 
-type FlushHandler = () => void;
+type FlushHandler = () => Promise<void> | void;
 let flushHandler: FlushHandler | null = null;
 
 export function registerArdySessionFlush(handler: FlushHandler | null): void {
   flushHandler = handler;
 }
 
-export function flushArdySession(): void {
+export async function flushArdySession(): Promise<void> {
   try {
-    flushHandler?.();
+    await flushHandler?.();
   } catch {
     /* ignore */
   }

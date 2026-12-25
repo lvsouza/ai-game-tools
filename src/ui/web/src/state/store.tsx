@@ -611,6 +611,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         formSeqRef.current += 1;
         setFormJobId(null);
         setFormRestoring(false);
+        if (
+          toolId === "animation.ardy" &&
+          next !== "animation.ardy" &&
+          ardyStore.getSnapshot().viewMode === "editor"
+        ) {
+          ardyStore.setViewMode("preview");
+          void flushArdySession();
+        }
       }
     },
     [config, toolId, typeForToolId, setActiveType, rememberToolForType]
@@ -966,9 +974,6 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         formSeqRef.current += 1;
         setFormJobId(null);
         setFormRestoring(false);
-        const exportReady = (data.artifacts || []).some(
-          (item) => item.type === "model" && !item.internal
-        );
         ardyStore.loadJobSession(
           targetPath,
           jobId,
@@ -980,10 +985,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             groundAlignment: session.groundAlignment,
           },
           session.fps,
-          exportReady,
           "editor",
           session.groundAlignment
         );
+        const cleanSnapshot = ardyStore.getSnapshot();
         const resolvedMeta = {
           path: meta.path || targetPath,
           name: meta.name || meta.path?.split("/").pop() || "model.glb",
@@ -996,15 +1001,15 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           targetPath,
           targetMeta: resolvedMeta,
           settings: session.settings || {},
-          fps: session.fps,
+          fps: cleanSnapshot.fps,
           viewMode: "editor",
           editorOpen: true,
-          activeAnimationId: session.activeAnimationId,
-          animations: session.animations.map((animation) => ({ ...animation, playing: false })),
-          groundAlignment: {
-            enabled: Boolean(session.groundAlignment?.enabled),
-            offsetY: Number(session.groundAlignment?.offsetY) || 0,
-          },
+          activeAnimationId: cleanSnapshot.activeAnimationId,
+          animations: cleanSnapshot.animations.map((animation) => ({
+            ...animation,
+            playing: false,
+          })),
+          groundAlignment: { ...cleanSnapshot.groundAlignment },
           updatedAt: Date.now(),
         };
         saveLocalSession(storedSession);

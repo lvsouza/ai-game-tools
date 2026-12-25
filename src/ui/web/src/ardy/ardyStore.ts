@@ -1,6 +1,7 @@
 import {
   modelFps,
   promptColor,
+  animationBusy,
   type AnimationStatus,
   type ArdyAnimation,
   type ArdyClip,
@@ -8,6 +9,7 @@ import {
   type ArdyPrompt,
   type ArdySelection,
   type ArdyEditorState,
+  type ArdyGeneratedSnapshot,
   type ArdyGroundAlignment,
   type ArdySnapshot,
   type GeneratedClipInfo,
@@ -31,6 +33,37 @@ function clampMaxPromptSeconds(value: unknown): number {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return DEFAULT_MAX_PROMPT_SECONDS;
   return clamp(numeric, 1, MAX_MAX_PROMPT_SECONDS);
+}
+
+function clonePrompts(prompts: ArdyPrompt[]): ArdyPrompt[] {
+  return (prompts || []).map((prompt) => ({ ...prompt }));
+}
+
+function cloneConstraints(constraints: ArdyConstraint[]): ArdyConstraint[] {
+  return (constraints || []).map((constraint) => ({
+    ...constraint,
+    position: constraint.position ? [...constraint.position] : undefined,
+    rotation: constraint.rotation ? [...constraint.rotation] : undefined,
+  }));
+}
+
+function cloneSnapshot(
+  snapshot: ArdyGeneratedSnapshot | null | undefined
+): ArdyGeneratedSnapshot | null {
+  if (!snapshot) return null;
+  return {
+    prompts: clonePrompts(snapshot.prompts || []),
+    constraints: cloneConstraints(snapshot.constraints || []),
+    inPlace: Boolean(snapshot.inPlace),
+  };
+}
+
+function snapshotAnimation(animation: ArdyAnimation): ArdyGeneratedSnapshot {
+  return {
+    prompts: clonePrompts(animation.prompts),
+    constraints: cloneConstraints(animation.constraints),
+    inPlace: Boolean(animation.inPlace),
+  };
 }
 
 function newAnimation(
@@ -67,6 +100,8 @@ function newAnimation(
     dirty: true,
     error: null,
     pendingVariationSeq: null,
+    generated: null,
+    pendingSnapshot: null,
   };
 }
 
@@ -83,7 +118,6 @@ function emptySnapshot(): ArdySnapshot {
     editorJobId: null,
     jobProgress: null,
     viewResultForJobId: null,
-    finalExportReady: false,
     viewMode: "preview",
     hydrated: false,
   };
@@ -130,7 +164,68 @@ class ArdyStore {
       dirty: Boolean(animation.dirty),
       error: animation.error ?? null,
       pendingVariationSeq: animation.pendingVariationSeq ?? null,
+      generated: cloneSnapshot(animation.generated),
+      pendingSnapshot: cloneSnapshot(animation.pendingSnapshot),
     }));
+  }
+
+  private sanitizeAnimationsForDiscard(
+    animations: ArdyAnimation[]
+  ): ArdyAnimation[] {
+    const out: ArdyAnimation[] = [];
+    for (const animation of animations) {
+      if (animationBusy(animation)) {
+        const pending = cloneSnapshot(animation.pendingSnapshot);
+        out.push({
+          ...animation,
+          playing: false,
+          pendingSnapshot: pending,
+          ...(pending
+            ? {
+                prompts: clonePrompts(pending.prompts),
+                constraints: cloneConstraints(pending.constraints),
+                inPlace: pending.inPlace,
+              }
+            : {}),
+        });
+        continue;
+      }
+      if (!animation.clip) continue;
+      const committed =
+        cloneSnapshot(animation.generated) ?? snapshotAnimation(animation);
+      out.push({
+        ...animation,
+        prompts: committed.prompts,
+        constraints: committed.constraints,
+        inPlace: committed.inPlace,
+        status: "ready",
+        dirty: false,
+        error: null,
+        pendingVariationSeq: null,
+        pendingSnapshot: null,
+        generated: committed,
+        playing: false,
+      });
+    }
+    return out;
+  }
+
+  discardUngeneratedEdits(): void {
+    const animations = this.sanitizeAnimationsForDiscard(this.state.animations);
+    const activeAnimationId =
+      this.state.activeAnimationId &&
+      animations.some((item) => item.id === this.state.activeAnimationId)
+        ? this.state.activeAnimationId
+        : animations[0]?.id || null;
+    this.emit(
+      {
+        ...this.state,
+        animations,
+        activeAnimationId,
+        selection: null,
+      },
+      false
+    );
   }
 
   setHydrated(hydrated: boolean): void {
@@ -140,7 +235,25 @@ class ArdyStore {
 
   setViewMode(viewMode: "editor" | "preview"): void {
     if (this.state.viewMode === viewMode) return;
-    if (viewMode === "preview") this.pauseAll();
+    if (viewMode === "preview") {
+      const animations = this.sanitizeAnimationsForDiscard(this.state.animations);
+      const activeAnimationId =
+        this.state.activeAnimationId &&
+        animations.some((item) => item.id === this.state.activeAnimationId)
+          ? this.state.activeAnimationId
+          : animations[0]?.id || null;
+      this.emit(
+        {
+          ...this.state,
+          animations,
+          activeAnimationId,
+          selection: null,
+          viewMode: "preview",
+        },
+        false
+      );
+      return;
+    }
     this.emit({ ...this.state, viewMode }, false);
   }
 
@@ -153,10 +266,11 @@ class ArdyStore {
     activeAnimationId?: string | null;
     animations: ArdyEditorState["animations"];
     groundAlignment?: Partial<ArdyGroundAlignment>;
-    finalExportReady?: boolean;
   }): void {
     const fps = Number(session.fps) || this.state.fps || 30;
-    const animations = this.normalizeAnimations(session.animations, fps);
+    const animations = this.sanitizeAnimationsForDiscard(
+      this.normalizeAnimations(session.animations, fps)
+    );
     const activeId =
       session.activeAnimationId &&
       animations.some((item) => item.id === session.activeAnimationId)
@@ -176,7 +290,6 @@ class ArdyStore {
         enabled: Boolean(session.groundAlignment?.enabled),
         offsetY: Number(session.groundAlignment?.offsetY) || 0,
       },
-      finalExportReady: Boolean(session.finalExportReady),
       hydrated: true,
     };
     this.emit(next, false);
@@ -248,7 +361,6 @@ class ArdyStore {
       {
         ...this.state,
         groundAlignment: { enabled, offsetY: nextOffset },
-        finalExportReady: false,
       },
       true
     );
@@ -301,7 +413,6 @@ class ArdyStore {
     this.emit({
       ...this.state,
       animations,
-      finalExportReady: false,
     });
   }
 
@@ -379,7 +490,6 @@ class ArdyStore {
         animations: remaining,
         activeAnimationId: activeId,
         selection,
-        finalExportReady: false,
       });
       return null;
     }
@@ -394,7 +504,6 @@ class ArdyStore {
       animations: [blank],
       activeAnimationId: blank.id,
       selection: null,
-      finalExportReady: false,
     });
     return blank;
   }
@@ -421,25 +530,14 @@ class ArdyStore {
     const targetId = id || this.state.activeAnimationId;
     if (!targetId) return;
     let changed = false;
-    let invalidateExport = false;
     const animations = this.state.animations.map((animation) => {
       if (animation.id !== targetId) return animation;
       const next = updater(animation);
-      if (next !== animation) {
-        changed = true;
-        if (next.dirty && !animation.dirty) invalidateExport = true;
-      }
+      if (next !== animation) changed = true;
       return next;
     });
     if (!changed) return;
-    this.emit(
-      {
-        ...this.state,
-        animations,
-        ...(invalidateExport ? { finalExportReady: false } : {}),
-      },
-      persist
-    );
+    this.emit({ ...this.state, animations }, persist);
   }
 
   markDirty(animation: ArdyAnimation): ArdyAnimation {
@@ -500,7 +598,6 @@ class ArdyStore {
       ...this.state,
       animations,
       selection: { kind: "prompt", id: prompt.id },
-      finalExportReady: false,
     });
     return prompt;
   }
@@ -568,7 +665,7 @@ class ArdyStore {
       this.state.selection?.kind === "prompt" && this.state.selection.id === id
         ? null
         : this.state.selection;
-    this.emit({ ...this.state, animations, selection, finalExportReady: false });
+    this.emit({ ...this.state, animations, selection });
   }
 
   splitPrompt(id: string, frame: number, animationId?: string): void {
@@ -656,7 +753,7 @@ class ArdyStore {
       this.state.selection?.kind === "constraint" && this.state.selection.id === id
         ? null
         : this.state.selection;
-    this.emit({ ...this.state, animations, selection, finalExportReady: false });
+    this.emit({ ...this.state, animations, selection });
   }
 
   // ------------------------------------------------------------------- clip
@@ -783,17 +880,11 @@ class ArdyStore {
     this.emit({ ...this.state, viewResultForJobId: jobId }, false);
   }
 
-  setFinalExportReady(ready: boolean): void {
-    if (this.state.finalExportReady === ready) return;
-    this.emit({ ...this.state, finalExportReady: ready }, false);
-  }
-
   loadJobSession(
     targetPath: string,
     jobId: string,
     editorState: ArdyEditorState,
     fps?: number,
-    finalExportReady = false,
     viewMode: "editor" | "preview" = "editor",
     groundAlignment?: Partial<ArdyGroundAlignment>
   ): void {
@@ -807,16 +898,30 @@ class ArdyStore {
       activeAnimationId: editorState.activeAnimationId || null,
       animations: editorState.animations || [],
       groundAlignment: groundAlignment || editorState.groundAlignment,
-      finalExportReady,
     });
   }
 
-  queueVariation(animationId: string, seq: number, jobId: string): void {
+  captureAnimationSnapshot(
+    animationId?: string | null
+  ): ArdyGeneratedSnapshot | null {
+    const targetId = animationId || this.state.activeAnimationId;
+    const animation = this.state.animations.find((item) => item.id === targetId);
+    return animation ? snapshotAnimation(animation) : null;
+  }
+
+  queueVariation(
+    animationId: string,
+    seq: number,
+    jobId: string,
+    snapshot?: ArdyGeneratedSnapshot | null
+  ): void {
     const animations = this.state.animations.map((animation) =>
       animation.id === animationId
         ? {
             ...animation,
             pendingVariationSeq: seq,
+            pendingSnapshot:
+              cloneSnapshot(snapshot) ?? snapshotAnimation(animation),
             status: "queued" as AnimationStatus,
             error: null,
             playing: false,
@@ -852,6 +957,9 @@ class ArdyStore {
           ...animation,
           status: "ready",
           pendingVariationSeq: null,
+          pendingSnapshot: null,
+          generated:
+            cloneSnapshot(animation.pendingSnapshot) ?? animation.generated ?? null,
           dirty: false,
           error: null,
         };
@@ -862,6 +970,7 @@ class ArdyStore {
           status: status as AnimationStatus,
           error: error || (status === "canceled" ? "Canceled" : "Generation failed"),
           pendingVariationSeq: null,
+          pendingSnapshot: null,
           dirty: true,
         };
       }
@@ -890,6 +999,8 @@ class ArdyStore {
         trimInFrame: previous && previous.variationId === seq ? previous.trimInFrame : 0,
         trimOutFrame: previous && previous.variationId === seq ? previous.trimOutFrame : Math.max(1, info.sourceDurationFrames),
       };
+      const generated =
+        cloneSnapshot(animation.pendingSnapshot) ?? snapshotAnimation(animation);
       const hasNewer =
         animation.pendingVariationSeq !== null &&
         animation.pendingVariationSeq !== undefined &&
@@ -897,6 +1008,11 @@ class ArdyStore {
       return {
         ...animation,
         clip,
+        prompts: clonePrompts(generated.prompts),
+        constraints: cloneConstraints(generated.constraints),
+        inPlace: generated.inPlace,
+        generated,
+        pendingSnapshot: null,
         status: hasNewer ? animation.status : ("ready" as AnimationStatus),
         dirty: hasNewer ? animation.dirty : false,
         error: hasNewer ? animation.error : null,
