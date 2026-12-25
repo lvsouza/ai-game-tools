@@ -165,6 +165,10 @@
           {
             "path": "AIGameTools-x86_64.AppImage.sha256",
             "label": "SHA-256 checksum"
+          },
+          {
+            "path": "LICENSE",
+            "label": "License (Apache-2.0)"
           }
         ]
       }

@@ -85,9 +85,9 @@ AIGameTools ships two parts:
 
 | Host | Native CLI | Container | GPU acceleration |
 |---|---|---|---|
-| **Linux x86_64** | AppImage or standalone tarball | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
-| **macOS Intel / Apple Silicon** | Universal tarball | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
-| **Windows x64** | `.zip` with `aigametools.exe` | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
+| **Linux x86_64** | AppImage executable | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
+| **macOS Intel / Apple Silicon** | Universal executable | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
+| **Windows x64** | `aigametools.exe` | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
 
 > The container image is Linux x86_64. Native CLI builds exist for Linux,
 > macOS and Windows, so you can drive the same container from any host Docker
@@ -96,14 +96,15 @@ AIGameTools ships two parts:
 ### Release artifacts
 
 Download from the [Releases](https://github.com/lvsouza/ai-game-tools/releases)
-page. Every release includes SHA-256 checksum files:
+page. Executables are attached as GitHub Release assets (not committed to the
+repository), together with SHA-256 checksum files and the license:
 
 | Artifact | Platform | Purpose |
 |---|---|---|
-| `AIGameTools-x86_64.AppImage` | Linux x86_64 | CLI shell + `AppRun` (recommended on Linux) |
-| `aigametools-<version>-x86_64-unknown-linux-musl.tar.gz` | Linux x86_64 | Standalone static CLI binary |
-| `aigametools-<version>-macos-universal.tar.gz` | macOS Intel + Apple Silicon | Universal CLI binary |
-| `aigametools-<version>-x86_64-pc-windows-msvc.zip` | Windows x64 | `aigametools.exe` + license |
+| `AIGameTools-x86_64.AppImage` | Linux x86_64 | Single-file CLI executable + `AppRun` |
+| `aigametools-<version>-macos-universal` | macOS Intel + Apple Silicon | Raw universal CLI executable |
+| `aigametools-<version>-windows-x86_64.exe` | Windows x64 | Raw CLI executable |
+| `LICENSE` | All | Apache-2.0 license text |
 
 Releases are currently published on the **alpha** channel
 (`v1.0.0-alpha.N`), marked as pre-releases on GitHub. Verify downloads with
@@ -149,12 +150,12 @@ local port.
 <summary><b>macOS (Intel and Apple Silicon)</b></summary>
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-2. Download and extract the universal CLI:
+2. Download the universal CLI executable from Releases and make it executable:
 
 ```bash
-tar -xzf aigametools-<version>-macos-universal.tar.gz
-xattr -d com.apple.quarantine aigametools 2>/dev/null || true
-./aigametools setup
+chmod +x aigametools-<version>-macos-universal
+xattr -d com.apple.quarantine aigametools-<version>-macos-universal 2>/dev/null || true
+./aigametools-<version>-macos-universal setup
 aigametools ui --open
 ```
 
@@ -170,10 +171,11 @@ CPU-only/slower. For GPU workflows, run the container on a Linux host.
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
    with the WSL2 backend.
-2. Download the `.zip` from Releases and extract it, then run in PowerShell:
+2. Download the `.exe` from Releases and run it in PowerShell:
 
 ```powershell
-Expand-Archive .\aigametools-<version>-x86_64-pc-windows-msvc.zip -DestinationPath $HOME\.local\bin\aigametools
+New-Item -ItemType Directory -Force -Path $HOME\.local\bin\aigametools | Out-Null
+Move-Item .\aigametools-<version>-windows-x86_64.exe $HOME\.local\bin\aigametools\aigametools.exe
 $env:Path += ";$HOME\.local\bin"
 & "$HOME\.local\bin\aigametools\aigametools.exe" setup
 aigametools ui --open
@@ -375,6 +377,10 @@ Host                                      Container (aigametools)
 ./build-appimage.sh --skip-cli
 ./build-appimage.sh --cpu-limit 16
 
+# Native executables (run on macOS / Windows respectively)
+bash scripts/package-native-cli.sh universal-apple-darwin
+./scripts/package-native-cli.ps1 -Target x86_64-pc-windows-msvc
+
 # Validate built artifacts
 bash scripts/smoke-test.sh \
   ./AIGameTools-x86_64.AppImage aigametools:slim \
@@ -410,9 +416,10 @@ released on the **alpha** channel (`v1.0.0-alpha.N`).
   to `main` from [Conventional Commits](https://www.conventionalcommits.org/).
 - Each release updates `VERSION`, `CHANGELOG.md` and the CLI/web manifests,
   creates a GitHub pre-release with generated notes, builds and smoke-tests the
-  AppImage/container **before** tagging, attaches the AppImage, checksum and
-  native Linux/macOS/Windows CLI archives, and publishes the container image to
-  GHCR with tags for the exact version, `latest`, `alpha` and the commit SHA.
+  AppImage/container **before** tagging, attaches the AppImage, raw
+  macOS/Windows CLI executables, `LICENSE` and checksums, and publishes the
+  container image to GHCR with tags for the exact version, `latest`, `alpha`
+  and the commit SHA.
 - While in alpha, releases stay in the `1.0.0-alpha.N` line; `main` is the
   alpha prerelease branch and `stable` is a dormant release branch reserved
   for promotion. See [CONTRIBUTING.md](CONTRIBUTING.md) for the release

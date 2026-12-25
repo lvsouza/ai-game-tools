@@ -70,8 +70,9 @@ python3 src/ui/test_adapters.py
 ./build-container.sh --tag aigametools:local
 bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage aigametools:local "$(tr -d '[:space:]' < VERSION)"
 
-# native CLI package (Linux; macOS uses universal-apple-darwin)
-bash scripts/package-native-cli.sh x86_64-unknown-linux-musl
+# native executables (run on macOS / Windows respectively)
+bash scripts/package-native-cli.sh universal-apple-darwin
+./scripts/package-native-cli.ps1 -Target x86_64-pc-windows-msvc
 ```
 
 `./build/test_appimage.sh --shell-only` runs the full setup/info/deps/jobs flow
@@ -98,13 +99,14 @@ against a local container image.
   `src/ui/web/package.json` and `src/ui/web/package-lock.json`. Do not edit
   those versions by hand.
 - Semantic Release updates `CHANGELOG.md`, creates the GitHub pre-release with
-  generated notes, attaches the versioned AppImage and its SHA-256 checksum,
-  and pushes the container image to GHCR with the version tag, `latest`, the
-  `alpha` channel tag and a short commit tag.
-- Native CLI artifacts for Linux (`x86_64-unknown-linux-musl`), macOS
-  (`universal-apple-darwin`) and Windows (`x86_64-pc-windows-msvc`) are built
-  from the release tag by the `native` matrix job and uploaded to the same
-  release, each with a `.sha256` checksum file.
+  generated notes, attaches the versioned AppImage, its SHA-256 checksum and
+  the `LICENSE` file, and pushes the container image to GHCR with the version
+  tag, `latest`, the `alpha` channel tag and a short commit tag.
+- Raw native CLI executables for macOS (`universal-apple-darwin`) and Windows
+  (`x86_64-pc-windows-msvc`) are built from the release tag by the `native`
+  matrix job and uploaded to the same release, each with a `.sha256` checksum
+  file. Executables are stored as GitHub Release assets, never committed to
+  git.
 - Release commits are created as
   `chore(release): <version> [skip ci]`; the `[skip ci]` marker prevents a
   release loop.
@@ -122,7 +124,7 @@ against a local container image.
 1. Runs frontend build, backend tests and CLI tests.
 2. On pull requests it builds the AppImage and container and runs smoke tests
    without publishing anything.
-3. The `native` job builds and smoke-tests the Linux/macOS/Windows CLI packages
+3. The `native` job builds and smoke-tests the macOS/Windows CLI executables
    on pull requests (no upload) and, on releases, builds them from the release
    tag and uploads them to the GitHub release.
 4. On the first push to a repository without a semver tag, it bootstraps

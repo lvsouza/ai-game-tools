@@ -1,4 +1,4 @@
-# package-native-cli.ps1 - build and package the Windows CLI archive.
+# package-native-cli.ps1 - build and package the Windows CLI executable.
 param(
     [string]$Target = "x86_64-pc-windows-msvc"
 )
@@ -18,19 +18,11 @@ $Exe = Join-Path $Root "src/cli/target/$Target/release/aigametools.exe"
 & $Exe version
 & $Exe help | Out-Null
 
-$Stage = Join-Path $Root ".build-aigametools/native-cli-$Target"
-if (Test-Path $Stage) {
-    Remove-Item -Recurse -Force $Stage
-}
-New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-Copy-Item $Exe (Join-Path $Stage "aigametools.exe")
-Copy-Item (Join-Path $Root "LICENSE") (Join-Path $Stage "LICENSE")
+$Name = "aigametools-$Version-windows-x86_64.exe"
+$Output = Join-Path $Dist $Name
+Copy-Item $Exe $Output -Force
 
-$Name = "aigametools-$Version-$Target"
-$Archive = Join-Path $Dist "$Name.zip"
-Compress-Archive -Path (Join-Path $Stage "*") -DestinationPath $Archive -Force
-
-$Hash = (Get-FileHash $Archive -Algorithm SHA256).Hash.ToLower()
-Set-Content -Path "$Archive.sha256" -Value "$Hash  $Name.zip" -Encoding ascii
+$Hash = (Get-FileHash $Output -Algorithm SHA256).Hash.ToLower()
+Set-Content -Path "$Output.sha256" -Value "$Hash  $Name" -Encoding ascii
 
 Get-ChildItem $Dist | Format-Table Name, Length

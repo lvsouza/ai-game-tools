@@ -128,7 +128,7 @@ jobs:
 
           This release starts the automated alpha channel. Every subsequent
           push to \`main\` publishes a new \`v1.0.0-alpha.N\` release with the
-          AppImage, native Linux/macOS/Windows CLI archives, checksums,
+          AppImage, raw macOS/Windows CLI executables, LICENSE, checksums,
           container image and generated release notes.
 
           Download the AppImage from the assets below and verify it with
@@ -137,6 +137,7 @@ jobs:
           gh release create "v${VERSION}" \
             AIGameTools-x86_64.AppImage \
             AIGameTools-x86_64.AppImage.sha256 \
+            LICENSE \
             --target "$GITHUB_SHA" \
             --title "AIGameTools v${VERSION}" \
             --notes-file "$notes_file" \
@@ -177,8 +178,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
           - os: macos-latest
             target: universal-apple-darwin
           - os: windows-latest
@@ -194,16 +193,10 @@ jobs:
       - name: Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Add Rust targets (Unix)
+      - name: Add Rust targets (macOS)
         if: runner.os != 'Windows'
         shell: bash
-        run: |
-          set -euo pipefail
-          if [ "${{ matrix.target }}" = "universal-apple-darwin" ]; then
-            rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          else
-            rustup target add "${{ matrix.target }}"
-          fi
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -211,7 +204,7 @@ jobs:
           workspaces: src/cli
           key: ${{ matrix.target }}
 
-      - name: Build and package native CLI (Unix)
+      - name: Build and package native CLI (macOS)
         if: runner.os != 'Windows'
         shell: bash
         run: bash scripts/package-native-cli.sh "${{ matrix.target }}"
