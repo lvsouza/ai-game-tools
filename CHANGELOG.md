@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.1](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.0...v1.0.0-alpha.1) (2026-12-25)
+
+### Features
+
+* add ArdyTimelineTabs component for managing animations ([03eef5d](https://github.com/lvsouza/ai-game-tools/commit/03eef5d407166bc8b0b57e9bd6f5a58c2537887f))
+* **ardy:** add deletion, grounding and 3D constraint editing ([e852f51](https://github.com/lvsouza/ai-game-tools/commit/e852f51df973c2d0479d58c4cd7c4e201b6af611))
+* **ardy:** add sidebar clear and configurable prompt duration ([868dda0](https://github.com/lvsouza/ai-game-tools/commit/868dda0bdf3400afae305bd712a6550db30d9d0b))
+* **ardy:** enhance ARDY editor with animation fields and final GLB export ([ceb398a](https://github.com/lvsouza/ai-game-tools/commit/ceb398a8db4c95ad0337f6503bd45ce6f5287a1c))
+* **ardy:** keep only final clips and add ephemeral Download all ([0186538](https://github.com/lvsouza/ai-game-tools/commit/01865385e6f129c7815c20d7cf7cba8b5c43d5a7))
+* **asset:** remove unused humanoide-walk.glb file ([b9d069d](https://github.com/lvsouza/ai-game-tools/commit/b9d069d1a9f00d4c8254120fd1242f00e3500231))
+* **assets:** validate content capabilities before queueing jobs ([29be1b5](https://github.com/lvsouza/ai-game-tools/commit/29be1b5ccd16ee7505e34e4699ecb77651003d96))
+* Enhance ARDY editor functionality and session management ([902c2a2](https://github.com/lvsouza/ai-game-tools/commit/902c2a2332944403203e238fd6a37a1975d085d3))
+* **scripts:** add container Python execution with SDK and internal steps ([31f3f31](https://github.com/lvsouza/ai-game-tools/commit/31f3f31c22e1cdd08f6b53ef8f6b3ded9cee4d58))
+* **ui:** add GitHub and YouTube links to topbar ([d6a2e4c](https://github.com/lvsouza/ai-game-tools/commit/d6a2e4cb316b73c724ae890ee97abf7574a55062))
+* **ui:** add update indicator for new GitHub releases ([b92e58f](https://github.com/lvsouza/ai-game-tools/commit/b92e58fcbdfa238b43c64c33ac5313e8f8fe7161))
+
+### Bug Fixes
+
+* **ardy:** isolate variation artifacts and clips ([f8a2978](https://github.com/lvsouza/ai-game-tools/commit/f8a29780087bc18e90208e1ee1250c3d51cd6e7b))
+* **release:** configure stable release branch and alpha channel ([fbac633](https://github.com/lvsouza/ai-game-tools/commit/fbac6339515b2c4cd8dac543904fae16eed8283a))
+
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Release entries are generated automatically from Conventional Commits by
