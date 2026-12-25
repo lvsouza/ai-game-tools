@@ -1,8 +1,12 @@
 {
   "branches": [
     {
+      "name": "stable"
+    },
+    {
       "name": "main",
-      "prerelease": "alpha"
+      "prerelease": "alpha",
+      "channel": false
     }
   ],
   "tagFormat": "v${version}",

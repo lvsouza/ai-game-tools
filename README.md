@@ -413,9 +413,10 @@ released on the **alpha** channel (`v1.0.0-alpha.N`).
   AppImage/container **before** tagging, attaches the AppImage, checksum and
   native Linux/macOS/Windows CLI archives, and publishes the container image to
   GHCR with tags for the exact version, `latest`, `alpha` and the commit SHA.
-- While in alpha, releases stay in the `1.0.0-alpha.N` line; see
-  [CONTRIBUTING.md](CONTRIBUTING.md) for the release process and how to move to
-  `beta` or stable `1.0.0`.
+- While in alpha, releases stay in the `1.0.0-alpha.N` line; `main` is the
+  alpha prerelease branch and `stable` is a dormant release branch reserved
+  for promotion. See [CONTRIBUTING.md](CONTRIBUTING.md) for the release
+  process and how to move to `beta` or stable `1.0.0`.
 - Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Contributing

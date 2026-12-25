@@ -86,6 +86,13 @@ against a local container image.
   the `1.0.0` base, so even features and breaking changes stay inside
   `1.0.0-alpha.N`; restore normal minor/major rules and change the
   `.releaserc.json` channel when the project leaves alpha.
+- The `.releaserc.json` branches are:
+  - `stable`: a dormant release branch required by Semantic Release's branch
+    validation. Do not push to it during alpha; it is reserved for promotion.
+  - `main`: the alpha prerelease branch (`channel: false` keeps the default
+    channel so existing alpha tags are recognized).
+  The workflow runs on pushes to `main` only; feature work continues there
+  normally.
 - `VERSION` is the human-readable source of truth; `scripts/set-version.py`
   synchronizes `src/cli/Cargo.toml`, `src/cli/Cargo.lock`,
   `src/ui/web/package.json` and `src/ui/web/package-lock.json`. Do not edit
@@ -102,9 +109,11 @@ against a local container image.
   `chore(release): <version> [skip ci]`; the `[skip ci]` marker prevents a
   release loop.
 - To leave the alpha channel later, change the branch configuration in
-  `.releaserc.json` (for example remove `"prerelease": "alpha"` for stable
-  releases). The next release will then be the corresponding `beta` or
-  `1.0.0` version.
+  `.releaserc.json` (for example remove `"prerelease": "alpha"` from `main`
+  and make it a release branch, or move releases to `stable` and enable the
+  workflow there). Restore the normal minor/major release rules at the same
+  time. The next release will then be the corresponding `beta` or `1.0.0`
+  version.
 
 ### How releases are built and published
 
