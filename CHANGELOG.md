@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.2](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.1...v1.0.0-alpha.2) (2026-12-25)
+
+### Features
+
+* **model3d:** add quality-preserving TRELLIS.2 work profiles ([f27a20a](https://github.com/lvsouza/ai-game-tools/commit/f27a20a03f2b73591862af544f2f38aacbd3830f))
+
+### Bug Fixes
+
+* **release:** publish raw macOS and Windows CLI executables ([e16809f](https://github.com/lvsouza/ai-game-tools/commit/e16809f43420c4e24cd21e3c7a19e4bce5398e68))
+
 ## [1.0.0-alpha.1](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.0...v1.0.0-alpha.1) (2026-12-25)
 
 ### Features
