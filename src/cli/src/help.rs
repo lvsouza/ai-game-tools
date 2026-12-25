@@ -12,6 +12,7 @@ USAGE
   aigametools <group> <action> [options]
   aigametools jobs <command>
   aigametools deps <command>
+  aigametools --py <script.py|code> [options]
   aigametools ui [--open]
 
 FIRST RUN
@@ -35,6 +36,13 @@ OTHER
   aigametools help <group>          options for each group
   aigametools jobs list|show|logs|cancel|delete|download
   aigametools deps status|install|remove
+  aigametools --py FILE|CODE [--project DIR] [--requirements FILE]
+                [--with PKG]... [--offline] [--no-install]
+                [--timeout S] [--memory MB] [--cpu N] [--quiet]
+                [--no-download] [-o PATH] [-- ARGS...]
+      Runs Python inside the container with the aigametools SDK available.
+      Logs/errors stream live to stdout/stderr and artifacts are downloaded
+      according to -o/--no-download.
   aigametools schema [group]        tool contract (tools.json)
   aigametools info [--json]         container and version information
   aigametools devices               GPU visible to the container

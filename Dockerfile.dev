@@ -19,6 +19,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     AIGAMETOOLS_HOME=/opt/aigametools \
     AIGAMETOOLS_LIB_DIR=/opt/aigametools/lib \
+    AIGAMETOOLS_SDK_DIR=/opt/aigametools/sdk \
     AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
     AIGAMETOOLS_DATA_DIR=/data/state \
     AIGAMETOOLS_WORKSPACE=/data/workspace \
@@ -27,7 +28,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     AIGAMETOOLS_FETCH_ON_JOB=0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      python3 python3-pip ca-certificates curl wget tar zstd xz-utils \
+      python3 python3-pip python3-venv python3-numpy python3-pil ca-certificates curl wget tar zstd xz-utils \
       gcc g++ \
       ffmpeg libsndfile1 libgomp1 libstdc++6 \
       libgl1 libglib2.0-0 libegl1 libgbm1 \

@@ -9,6 +9,7 @@ mod help;
 mod info;
 mod jobs;
 mod platform;
+mod py;
 mod run;
 mod setup;
 
@@ -33,6 +34,14 @@ fn take_globals(argv: &mut Vec<String>) -> RunOptions {
     let mut index = 0;
     while index < argv.len() {
         match argv[index].as_str() {
+            "--" => {
+                rest.extend(argv[index..].iter().cloned());
+                break;
+            }
+            "--py" | "py" | "--python" | "python" => {
+                rest.extend(argv[index..].iter().cloned());
+                break;
+            }
             "--json" => opts.json = true,
             "--detach" => opts.detach = true,
             "--no-download" => opts.no_download = true,
@@ -119,6 +128,10 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
         "jobs" => {
             let config = Config::load();
             jobs::run(&Api::new(&config.api_url), rest, opts)
+        }
+        "--py" | "py" | "--python" | "python" => {
+            let config = Config::load();
+            py::run(&Api::new(&config.api_url), rest, opts)
         }
         "schema" => {
             let config = Config::load();

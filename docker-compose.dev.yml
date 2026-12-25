@@ -26,6 +26,7 @@ services:
       # same envs as the production Dockerfile
       AIGAMETOOLS_HOME: /opt/aigametools
       AIGAMETOOLS_LIB_DIR: /opt/aigametools/lib
+      AIGAMETOOLS_SDK_DIR: /opt/aigametools/sdk
       AIGAMETOOLS_TOOLS_DIR: /opt/aigametools/tools
       AIGAMETOOLS_RUNTIMES_DIR: /data/state/runtimes
       AIGAMETOOLS_DATA_DIR: /data/state
@@ -52,6 +53,7 @@ services:
     volumes:
       - ./src/ui:/opt/aigametools/ui
       - ./src/lib:/opt/aigametools/lib
+      - ./src/sdk:/opt/aigametools/sdk:ro
       - ./src/installer:/opt/aigametools/installer
       - ./.build-aigametools/installers:/opt/aigametools/installer/installers:ro
       - ./.dev-workspace:/data/workspace

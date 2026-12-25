@@ -10,6 +10,7 @@ use serde_json::Value;
 
 pub const CLIENT_API_VERSION: u64 = 1;
 
+#[derive(Clone)]
 pub struct Api {
     base: String,
     agent: ureq::Agent,
@@ -82,6 +83,20 @@ impl Api {
                 .post(&self.url(path))
                 .set("Content-Type", "application/json")
                 .send_string(&body.to_string()),
+        )?;
+        let text = response.into_string().context("reading the API response")?;
+        if text.trim().is_empty() {
+            return Ok(Value::Null);
+        }
+        serde_json::from_str(&text).context("invalid JSON from the API")
+    }
+
+    pub fn post_bytes(&self, path: &str, content_type: &str, data: &[u8]) -> Result<Value> {
+        let response = self.handle(
+            self.agent
+                .post(&self.url(path))
+                .set("Content-Type", content_type)
+                .send_bytes(data),
         )?;
         let text = response.into_string().context("reading the API response")?;
         if text.trim().is_empty() {

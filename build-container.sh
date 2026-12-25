@@ -127,9 +127,10 @@ fi
 
 printf '\n==> preparando contexto em %s\n' "$CONTEXT_DIR"
 rm -rf "$CONTEXT_DIR"
-mkdir -p "$CONTEXT_DIR/lib" "$CONTEXT_DIR/ui" "$CONTEXT_DIR/installer" "$CONTEXT_DIR/installers"
+mkdir -p "$CONTEXT_DIR/lib" "$CONTEXT_DIR/sdk" "$CONTEXT_DIR/ui" "$CONTEXT_DIR/installer" "$CONTEXT_DIR/installers"
 printf '%s\n' "$VERSION" > "$CONTEXT_DIR/VERSION"
 cp -a "$ROOT_DIR/src/lib/." "$CONTEXT_DIR/lib/"
+cp -a "$ROOT_DIR/src/sdk/." "$CONTEXT_DIR/sdk/"
 find "$ROOT_DIR/src/ui" -maxdepth 1 -name '*.py' ! -name 'test_*.py' -exec cp {} "$CONTEXT_DIR/ui/" \;
 cp -a "$ROOT_DIR/src/ui/dist" "$CONTEXT_DIR/ui/dist"
 cp -a "$ROOT_DIR/src/installer/." "$CONTEXT_DIR/installer/"
@@ -142,6 +143,7 @@ rm -f "$CONTEXT_DIR/ui/dist/animation-catalog/catalog.json"
 python3 "$ROOT_DIR/build/stage-installer-assets.py" "$CONTEXT_DIR/installers" >/dev/null
 
 printf '  lib:          %s\n' "$(du -sh "$CONTEXT_DIR/lib" | awk '{print $1}')"
+printf '  sdk:          %s\n' "$(du -sh "$CONTEXT_DIR/sdk" | awk '{print $1}')"
 printf '  installer:    %s\n' "$(du -sh "$CONTEXT_DIR/installer" | awk '{print $1}')"
 printf '  ui/dist:      %s\n' "$(du -sh "$CONTEXT_DIR/ui/dist" | awk '{print $1}')"
 printf '  installers:   %s\n' "$(du -sh "$CONTEXT_DIR/installers" | awk '{print $1}')"

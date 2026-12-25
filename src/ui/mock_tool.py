@@ -477,6 +477,25 @@ def main(argv: list[str]) -> int:
                 json.dump({"levels": [{"index": 0}, {"index": 1}]}, handle)
             log("mock: wrote lod artifacts")
             return 0
+        if tool == "mesh.retopo":
+            write_glb(os.path.join(job_dir, "model_retopo.glb"))
+            with open(os.path.join(job_dir, "model_retopo.report.json"), "w", encoding="utf-8") as handle:
+                json.dump({"quads": 1200, "triangles": 40}, handle)
+            log("mock: wrote retopo artifacts")
+            return 0
+        if tool == "mesh.reattach":
+            write_glb(os.path.join(job_dir, "model_reattach.glb"), rigged=True)
+            write_png(os.path.join(job_dir, "model_basecolor.png"), width=64, height=64)
+            with open(os.path.join(job_dir, "model_reattach.report.json"), "w", encoding="utf-8") as handle:
+                json.dump({"transferred": True}, handle)
+            log("mock: wrote reattach artifacts")
+            return 0
+        if tool == "mesh.postprocess":
+            write_glb(os.path.join(job_dir, "model_post.glb"))
+            with open(os.path.join(job_dir, "model_post.report.json"), "w", encoding="utf-8") as handle:
+                json.dump({"repaired": True}, handle)
+            log("mock: wrote postprocess artifacts")
+            return 0
         warn(f"mock: ferramenta de malha desconhecida: {tool}")
         return 2
 

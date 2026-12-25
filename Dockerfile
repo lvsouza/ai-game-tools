@@ -23,6 +23,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     AIGAMETOOLS_HOME=/opt/aigametools \
     AIGAMETOOLS_LIB_DIR=/opt/aigametools/lib \
+    AIGAMETOOLS_SDK_DIR=/opt/aigametools/sdk \
     AIGAMETOOLS_TOOLS_DIR=/opt/aigametools/tools \
     AIGAMETOOLS_RUNTIMES_DIR=/data/state/runtimes \
     AIGAMETOOLS_INSTALL_ASSETS=/opt/aigametools/installer/installers \
@@ -35,7 +36,8 @@ ENV DEBIAN_FRONTEND=noninteractive \
     AIGAMETOOLS_FETCH_ON_JOB=0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      python3 python3-venv python3-dev ca-certificates curl wget git \
+      python3 python3-pip python3-venv python3-dev python3-numpy python3-pil \
+      ca-certificates curl wget git \
       build-essential pkg-config cmake ninja-build \
       tar gzip zstd xz-utils \
       ffmpeg libsndfile1 libgomp1 libstdc++6 \
@@ -52,6 +54,7 @@ WORKDIR /opt/aigametools
 
 COPY VERSION /opt/aigametools/VERSION
 COPY lib/ /opt/aigametools/lib/
+COPY sdk/ /opt/aigametools/sdk/
 COPY ui/ /opt/aigametools/ui/
 COPY installer/ /opt/aigametools/installer/
 COPY installers/ /opt/aigametools/installer/installers/

@@ -48,6 +48,7 @@ from adapters.base import field_args  # noqa: E402
 from asset_inspect import inspect_asset, missing_capabilities  # noqa: E402
 from progress import ProgressUpdate, parse_line, parse_phase, strip_ansi  # noqa: E402
 from runtime import ToolRuntime  # noqa: E402
+from scripts import ScriptManager  # noqa: E402
 
 API_VERSION = 1
 
@@ -905,6 +906,11 @@ class JobManager:
         self.prompt_lock = threading.Lock()
         self.dependencies = DependencyManager(self)
         self.update_checker = UpdateChecker(self.cache_dir, APP_VERSION)
+        self.api_url = (
+            os.environ.get("AIGAMETOOLS_INTERNAL_API_URL")
+            or "http://127.0.0.1:7860"
+        )
+        self.scripts = ScriptManager(self)
 
     def _seed_tools(self) -> list[str]:
         tools: list[str] = []
@@ -1236,6 +1242,13 @@ class JobManager:
                 artifact["capabilities"] = []
         return meta
 
+    @staticmethod
+    def _is_internal_step_meta(meta: dict[str, Any]) -> bool:
+        return (
+            str(meta.get("kind") or "") == "step"
+            or str(meta.get("tool") or "").startswith("script.")
+        )
+
     def _load_history_new(self) -> None:
         """Incremental rescan: jobs created outside this process (by the CLI)
         enter memory — and CLI `queued` jobs are adopted by the server queue."""
@@ -1247,6 +1260,8 @@ class JobManager:
                 with open(meta_path, encoding="utf-8") as handle:
                     meta = json.load(handle)
             except Exception:
+                continue
+            if self._is_internal_step_meta(meta):
                 continue
             meta = self._normalize_meta(meta, meta_path)
             if meta is None:
@@ -1261,6 +1276,8 @@ class JobManager:
                 with open(meta_path, encoding="utf-8") as handle:
                     meta = json.load(handle)
             except Exception:
+                continue
+            if self._is_internal_step_meta(meta):
                 continue
             meta = self._normalize_meta(meta, meta_path)
             if meta is None:
@@ -1559,6 +1576,8 @@ class JobManager:
                 "stage": job.get("stage", ""),
                 "pipeline_id": job.get("pipeline_id"),
                 "parent_job_id": job.get("parent_job_id"),
+                "origin": job.get("origin", "ui"),
+                "kind": job.get("kind", "tool"),
                 "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
                 "status": job.get("status", "queued"),
                 "created": job.get("created"),
@@ -1594,6 +1613,8 @@ class JobManager:
             "stage": job.get("stage", ""),
             "pipeline_id": job.get("pipeline_id"),
             "parent_job_id": job.get("parent_job_id"),
+            "origin": job.get("origin", "ui"),
+            "kind": job.get("kind", "tool"),
             "thumbnail_url": (job.get("thumbnail") or {}).get("url"),
             "status": job.get("status", "queued"),
             "created": job.get("created"),
@@ -1630,6 +1651,8 @@ class JobManager:
             summaries = []
             for job_id in reversed(self.order):
                 job = self.jobs[job_id]
+                if job.get("kind") == "step" or str(job.get("tool") or "").startswith("script."):
+                    continue
                 if terminal and job.get("status", "queued") not in ("done", "error", "canceled", "interrupted"):
                     continue
                 summaries.append(self._job_summary(job))
@@ -1681,6 +1704,8 @@ class JobManager:
             for job_id in reversed(self.order):
                 job = self.jobs.get(job_id)
                 if not job:
+                    continue
+                if job.get("kind") == "step" or str(job.get("tool") or "").startswith("script."):
                     continue
                 if favorites_only and not favorites.get(job_id):
                     continue
@@ -1909,6 +1934,9 @@ class JobManager:
     def _input_roots(self) -> list[str]:
         """Diretórios de onde entradas de jobs podem vir (uploads e saídas)."""
         roots = [self.uploads_dir, self.outputs_dir, self.jobs_dir]
+        scripts = getattr(self, "scripts", None)
+        if scripts is not None:
+            roots.append(str(scripts.runs_dir))
         for job in self.jobs.values():
             for key in ("job_dir", "outputs_dir"):
                 value = job.get(key)
@@ -2779,6 +2807,10 @@ class JobManager:
         job_dir = os.path.join(self.jobs_dir, job_id)
         os.makedirs(job_dir, exist_ok=True)
 
+        requested_pipeline = str(
+            payload.get("pipeline_id") or payload.get("run_id") or ""
+        ).strip()
+        requested_origin = str(payload.get("origin") or "").strip()
         variation_file = values.get("variation")
         if isinstance(variation_file, str) and variation_file:
             stage = str(tool_cfg.get("stage") or "")
@@ -2789,8 +2821,9 @@ class JobManager:
                 "label": tool_cfg.get("label", tool_id),
                 "title": self._derive_job_title(tool_id, values),
                 "stage": stage,
-                "pipeline_id": job_id,
+                "pipeline_id": requested_pipeline or job_id,
                 "parent_job_id": None,
+                "origin": requested_origin or "ui",
                 "status": "queued",
                 "created": now_iso(),
                 "updated": now_iso(),
@@ -2842,11 +2875,12 @@ class JobManager:
         stage = str(tool_cfg.get("stage") or "")
         source_id = str(values.get("source_job") or values.get("reference_job") or "")
         source_job = self.jobs.get(source_id) if source_id else None
-        pipeline_id = job_id
+        pipeline_id = requested_pipeline or job_id
         parent_job_id = None
         if source_job:
             parent_job_id = source_id
-            pipeline_id = str(source_job.get("pipeline_id") or source_id)
+            if not requested_pipeline:
+                pipeline_id = str(source_job.get("pipeline_id") or source_id)
 
         job: dict[str, Any] = {
             "id": job_id,
@@ -2856,6 +2890,7 @@ class JobManager:
             "stage": stage,
             "pipeline_id": pipeline_id,
             "parent_job_id": parent_job_id,
+            "origin": requested_origin or "ui",
             "status": "queued",
             "created": now_iso(),
             "updated": now_iso(),
@@ -2903,6 +2938,300 @@ class JobManager:
             self.condition.notify_all()
         self.work.put(token)
         return self.snapshot(job_id) or {}
+
+    # ------------------------------------------------------------- scripts/steps
+    def enqueue_step(self, step_id: str) -> None:
+        """Queue an internal script step in the same FIFO worker as jobs."""
+        self.work.put(("__step__", step_id))
+
+    def pipeline_job_ids(self, pipeline_id: str) -> list[str]:
+        with self.lock:
+            return [
+                job_id
+                for job_id, job in self.jobs.items()
+                if isinstance(job, dict)
+                and (
+                    str(job.get("pipeline_id") or "") == pipeline_id
+                    or str(job.get("id") or "") == pipeline_id
+                )
+            ]
+
+    def jobs_for_pipeline(self, pipeline_id: str) -> list[dict[str, Any]]:
+        with self.lock:
+            jobs = [
+                job
+                for job in self.jobs.values()
+                if isinstance(job, dict)
+                and (
+                    str(job.get("pipeline_id") or "") == pipeline_id
+                    or str(job.get("id") or "") == pipeline_id
+                )
+            ]
+            jobs.sort(key=lambda item: (str(item.get("created") or ""), str(item.get("id") or "")))
+            return [self._job_summary(job) for job in jobs]
+
+    def _step_path(self, base: str, value: Any, label: str) -> str:
+        raw = str(value or "").strip()
+        if not raw:
+            raise ValueError(f"Missing step {label}")
+        path = raw if os.path.isabs(raw) else os.path.join(base, raw)
+        path = os.path.abspath(path)
+        if not is_within(base, path):
+            raise ValueError(f"Step {label} is outside the script project: {raw}")
+        return path
+
+    def new_step_job(self, run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid step payload")
+        kind = str(payload.get("kind") or "python").strip().lower()
+        if kind not in ("python", "ffmpeg", "blender"):
+            raise ValueError(f"Unsupported step kind: {kind}")
+        info = self.scripts.step_environment(run_id)
+        project_dir = str(info["project_dir"])
+        args = payload.get("args") or []
+        if not isinstance(args, list):
+            raise ValueError("Step args must be a list")
+        args = [str(item) for item in args]
+        raw_outputs = payload.get("outputs") or []
+        if isinstance(raw_outputs, str):
+            raw_outputs = [raw_outputs]
+        if not isinstance(raw_outputs, list):
+            raise ValueError("Step outputs must be a list")
+        outputs = [self._step_path(project_dir, item, "output") for item in raw_outputs]
+        for output in outputs:
+            os.makedirs(os.path.dirname(output), exist_ok=True)
+        step: dict[str, Any] = {"kind": kind, "args": args, "outputs": outputs}
+        if kind in ("python", "blender"):
+            script_value = payload.get("script")
+            code = str(payload.get("code") or "")
+            if script_value:
+                script_path = self._step_path(project_dir, script_value, "script")
+                if not os.path.isfile(script_path):
+                    raise ValueError(f"Step script not found: {script_value}")
+                step["script"] = script_path
+            elif kind == "python" and code:
+                step["code"] = code
+            else:
+                raise ValueError(f"Step {kind} requires a script file" + (" or code" if kind == "python" else ""))
+        else:
+            if not args:
+                raise ValueError("ffmpeg step requires args")
+            step["args"] = args
+        job_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+        job_dir = os.path.join(self.jobs_dir, job_id)
+        os.makedirs(job_dir, exist_ok=True)
+        if step.get("code"):
+            inline_path = os.path.join(job_dir, "step.py")
+            with open(inline_path, "w", encoding="utf-8") as handle:
+                handle.write(step["code"])
+            step["inline_path"] = inline_path
+        label = str(payload.get("title") or f"Script {kind}")
+        job: dict[str, Any] = {
+            "id": job_id,
+            "tool": f"script.{kind}",
+            "label": label,
+            "title": label,
+            "stage": "step",
+            "kind": "step",
+            "origin": "script",
+            "pipeline_id": run_id,
+            "parent_job_id": payload.get("parent_job_id") or run_id,
+            "status": "queued",
+            "created": now_iso(),
+            "updated": now_iso(),
+            "started": None,
+            "started_ts": None,
+            "finished": None,
+            "returncode": None,
+            "error": None,
+            "values": {"kind": kind, "args": args, "outputs": raw_outputs},
+            "advanced": "",
+            "step": step,
+            "command": [],
+            "commands": [],
+            "commands_env": [],
+            "commands_stdin": [],
+            "commands_cwd": [],
+            "exec_tools": [],
+            "phases": [{"label": f"script {kind}", "weight": 1.0}],
+            "command_index": 0,
+            "phase_started": None,
+            "progress": None,
+            "output": "",
+            "job_dir": job_dir,
+            "workspace": self.workspace_dir,
+            "outputs_dir": self.outputs_dir,
+            "artifacts": [],
+            "thumbnail": None,
+            "log": [],
+            "log_version": 0,
+            "log_start": 0,
+            "cancel_requested": False,
+        }
+        token = (job_id, None)
+        with self.lock:
+            self.jobs[job_id] = job
+            self.order.append(job_id)
+            self.pending_tokens.append(token)
+            self._save_meta(job)
+            self.condition.notify_all()
+        self.work.put(token)
+        return self.snapshot(job_id) or {}
+
+    def _step_blender_binary(self) -> str:
+        payload = self.runtime.payload("meshtools")
+        for candidate in (
+            os.path.join(payload, "blender", "blender"),
+            os.path.join(payload, "blender", "blender-bin"),
+            os.path.join(payload, "..", "blender", "blender"),
+        ):
+            if os.access(candidate, os.X_OK):
+                return os.path.abspath(candidate)
+        return ""
+
+    def _publish_step_artifacts(self, job: dict[str, Any], outputs: list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+        artifacts: list[dict[str, Any]] = []
+        errors: list[str] = []
+        slug = safe_name(str(job.get("tool") or "step").replace(".", "-"))
+        for index, raw_path in enumerate(outputs):
+            source = os.path.abspath(str(raw_path))
+            if not os.path.isfile(source):
+                errors.append(f"declared step output not found: {raw_path}")
+                continue
+            base_name = safe_name(os.path.basename(source))
+            target = self._unique_output_path(
+                f"{slug}-{job['id']}-{base_name}" if index or len(outputs) > 1 else f"{slug}-{job['id']}-{base_name}"
+            )
+            try:
+                shutil.copy2(source, target)
+            except Exception as exc:
+                errors.append(f"failed to publish {base_name}: {exc}")
+                continue
+            analysis = self._inspect_file(target)
+            artifact_type = self._artifact_type_for(os.path.basename(target), [])
+            kind = str(analysis.get("kind") or "")
+            if kind in ("image", "audio", "model"):
+                artifact_type = kind
+            ext = os.path.splitext(target)[1].lower()
+            if artifact_type == "file":
+                if ext in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif", ".tif", ".tiff"}:
+                    artifact_type = "image"
+                elif ext in {".wav", ".wav32", ".mp3", ".flac", ".ogg", ".opus", ".aac", ".m4a"}:
+                    artifact_type = "audio"
+                elif ext in {".glb", ".gltf", ".obj", ".ply", ".fbx"}:
+                    artifact_type = "model"
+            final_name = os.path.basename(target)
+            artifacts.append(
+                {
+                    "name": final_name,
+                    "path": os.path.abspath(target),
+                    "type": artifact_type,
+                    "size": file_size(target),
+                    "mime": mimetypes.guess_type(target)[0] or "application/octet-stream",
+                    "url": f"/api/jobs/{job['id']}/files/{urllib.parse.quote(final_name)}",
+                    "primary": index == 0,
+                    "internal": False,
+                    "role": artifact_type if artifact_type != "file" else "file",
+                    "capabilities": list(analysis.get("capabilities") or []),
+                }
+            )
+        return artifacts, errors
+
+    def _run_step_job(self, job_id: str) -> None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if not job or job.get("status") != "queued":
+                return
+            job["status"] = "running"
+            job["started"] = now_iso()
+            job["started_ts"] = time.time()
+            job["phase_started"] = job["started_ts"]
+            job["updated"] = job["started"]
+            self.current_id = job_id
+            self._save_meta(job)
+        step = job.get("step") or {}
+        kind = str(step.get("kind") or "python")
+        run_id = str(job.get("pipeline_id") or "")
+        rc = 1
+        err: str | None = None
+        publish_errors: list[str] = []
+        artifacts: list[dict[str, Any]] = []
+        try:
+            if kind == "blender":
+                info = self.scripts.step_environment(run_id)
+                env = self.scripts.step_runtime_env(run_id, "meshtools")
+                project_dir = str(info["project_dir"])
+                blender = self._step_blender_binary()
+                if not blender:
+                    raise RuntimeError("meshtools runtime is not installed (Blender is required)")
+                script = str(step.get("script") or "")
+                cmd = [
+                    blender,
+                    "--background",
+                    "--factory-startup",
+                    "--python-exit-code",
+                    "1",
+                    "--python",
+                    script,
+                    "--",
+                    *[str(a) for a in step.get("args") or []],
+                ]
+                cwd = project_dir
+            elif kind == "ffmpeg":
+                info = self.scripts.step_environment(run_id)
+                env = info["env"]
+                project_dir = str(info["project_dir"])
+                cmd = ["ffmpeg", *[str(a) for a in step.get("args") or []]]
+                cwd = project_dir
+            else:
+                info = self.scripts.step_environment(run_id)
+                env = info["env"]
+                project_dir = str(info["project_dir"])
+                script = str(step.get("inline_path") or step.get("script") or "")
+                cmd = [str(info["python"]), "-u", script, *[str(a) for a in step.get("args") or []]]
+                cwd = project_dir
+        except Exception as exc:
+            err = str(exc)
+            cmd = []
+            env = {}
+            cwd = None
+        with self.lock:
+            job["command"] = cmd
+        if cmd and not job.get("cancel_requested") and err is None:
+            with self._queue_lock():
+                rc, err = self._run_process(job, cmd, env, cwd=cwd)
+            self._complete_phase(job, 0)
+            if rc == 0 and err is None and not job.get("cancel_requested"):
+                try:
+                    artifacts, publish_errors = self._publish_step_artifacts(
+                        job, list(step.get("outputs") or [])
+                    )
+                except Exception as exc:
+                    traceback.print_exc()
+                    publish_errors = [f"failed to publish step outputs: {exc}"]
+        with self.lock:
+            job["returncode"] = rc
+            if job.get("cancel_requested"):
+                job["status"] = "canceled"
+                job["error"] = "Canceled"
+            elif err:
+                job["status"] = "error"
+                job["error"] = err
+            elif publish_errors:
+                job["status"] = "error"
+                job["error"] = "; ".join(publish_errors)
+            elif rc == 0:
+                job["status"] = "done"
+            else:
+                job["status"] = "error"
+                job["error"] = f"process exited with code {rc}"
+            job["artifacts"] = artifacts
+            job["finished"] = now_iso()
+            job["updated"] = job["finished"]
+            self._finish_progress(job, str(job["status"]))
+            self.current_id = None
+            self._save_meta(job)
+            self.condition.notify_all()
 
     def cancel(self, job_id: str) -> dict[str, Any] | None:
         proc = None
@@ -3865,6 +4194,15 @@ class JobManager:
             item = self.work.get()
             if item is None:
                 return
+            if isinstance(item, tuple) and len(item) == 2 and item[0] == "__step__":
+                step_id = str(item[1])
+                try:
+                    self.scripts.run_step(step_id)
+                except Exception:
+                    traceback.print_exc()
+                finally:
+                    self.work.task_done()
+                continue
             if isinstance(item, tuple):
                 job_id, variation_seq = item
             else:
@@ -4548,6 +4886,12 @@ class JobManager:
             self.condition.notify_all()
 
     def stop(self) -> None:
+        scripts = getattr(self, "scripts", None)
+        if scripts is not None:
+            try:
+                scripts.stop()
+            except Exception:
+                pass
         deps = getattr(self, "dependencies", None)
         if deps is not None:
             deps.stop()
@@ -5926,7 +6270,155 @@ class UIHandler(BaseHTTPRequestHandler):
             "outputs": manager.outputs_dir,
             "uploads": manager.uploads_dir,
             "data_dir": manager.data_dir,
+            "features": ["scripts"],
         }
+
+    def _stream_step(self, run_id: str, step_id: str, since: int) -> None:
+        manager = self.manager.scripts
+        with manager.condition:
+            step = manager.steps.get(step_id)
+            if not step or step.get("run_id") != run_id:
+                self._send_error_json(tr("Step not found"), 404)
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        cursor = max(0, since)
+        last_status: Any = None
+        try:
+            while True:
+                with manager.condition:
+                    step = manager.steps.get(step_id)
+                    if not step or step.get("run_id") != run_id:
+                        break
+                    status = step.get("status", "queued")
+                    logs = [
+                        entry for entry in (step.get("log") or [])
+                        if int(entry.get("n", 0)) >= cursor
+                    ]
+                    terminal = status in TERMINAL_STATES
+                    events: list[dict[str, Any]] = []
+                    if status != last_status:
+                        events.append(
+                            {
+                                "type": "snapshot",
+                                "id": step_id,
+                                "tool": step.get("tool"),
+                                "title": step.get("title"),
+                                "status": status,
+                                "queue_position": 0,
+                                "progress": None,
+                            }
+                        )
+                        last_status = status
+                    for entry in logs:
+                        events.append(
+                            {
+                                "type": "log",
+                                "n": entry.get("n"),
+                                "stream": entry.get("stream"),
+                                "text": entry.get("text"),
+                            }
+                        )
+                        cursor = max(cursor, int(entry.get("n") or 0) + 1)
+                    if terminal:
+                        events.append(
+                            {
+                                "type": "done",
+                                "id": step_id,
+                                "status": status,
+                                "returncode": step.get("returncode"),
+                                "error": step.get("error"),
+                                "title": step.get("title"),
+                                "progress": None,
+                                "artifacts": manager._step_artifacts(step),
+                            }
+                        )
+                    if not events and not terminal:
+                        manager.condition.wait(timeout=2.0)
+                        continue
+                for event in events:
+                    self.wfile.write(
+                        (json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8")
+                    )
+                    self.wfile.flush()
+                if terminal:
+                    break
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def _stream_script(self, run_id: str, since: int) -> None:
+        manager = self.manager.scripts
+        with manager.condition:
+            if run_id not in manager.runs:
+                self._send_error_json(tr("Script not found"), 404)
+                return
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        cursor = max(0, since)
+        try:
+            while True:
+                with manager.condition:
+                    run = manager.runs.get(run_id)
+                    if not run:
+                        return
+                    status = run.get("status", "queued")
+                    chunks = [
+                        chunk for chunk in (run.get("chunks") or [])
+                        if int(chunk.get("n", 0)) >= cursor
+                    ]
+                    terminal = status in TERMINAL_STATES
+                    done = None
+                    if terminal:
+                        done = {
+                            "type": "done",
+                            "id": run_id,
+                            "status": status,
+                            "exit_code": run.get("exit_code"),
+                            "error": run.get("error"),
+                            "artifacts": manager._public_artifacts(run),
+                        }
+                    if not chunks and not terminal:
+                        manager.condition.wait(timeout=2.0)
+                        continue
+                for chunk in chunks:
+                    event = {
+                        "type": "chunk",
+                        "n": chunk.get("n"),
+                        "stream": chunk.get("stream"),
+                        "data": chunk.get("data"),
+                    }
+                    self.wfile.write((json.dumps(event, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                    cursor = max(cursor, int(chunk.get("n") or 0) + 1)
+                if done is not None:
+                    self.wfile.write((json.dumps(done, ensure_ascii=False) + "\n").encode("utf-8"))
+                    self.wfile.flush()
+                    break
+        except (BrokenPipeError, ConnectionResetError):
+            return
+
+    def _read_script_envelope(self) -> tuple[dict[str, Any], bytes]:
+        body = self._read_body(MAX_UPLOAD + 2 * 1024 * 1024)
+        if len(body) < 4:
+            raise ValueError("Invalid script archive envelope")
+        meta_len = int.from_bytes(body[:4], "big")
+        if meta_len <= 0 or 4 + meta_len > len(body) or meta_len > MAX_JSON_BODY * 4:
+            raise ValueError("Invalid script metadata length")
+        try:
+            meta = json.loads(body[4 : 4 + meta_len].decode("utf-8"))
+        except Exception as exc:
+            raise ValueError(f"Invalid script metadata: {exc}") from exc
+        if not isinstance(meta, dict):
+            raise ValueError("Script metadata must be an object")
+        return meta, body[4 + meta_len :]
 
     def _stream_job(self, job_id: str, since: int) -> None:
         """Stream job updates as NDJSON until a terminal state."""
@@ -6079,6 +6571,57 @@ class UIHandler(BaseHTTPRequestHandler):
                     return
                 if path == "/api/cli/meta":
                     self._send_json(self._cli_meta())
+                    return
+                if path == "/api/scripts":
+                    try:
+                        limit = int(query.get("limit", [None])[0]) if query.get("limit", [None])[0] else None
+                        offset = int(query.get("offset", ["0"])[0] or "0")
+                    except ValueError:
+                        self._send_error_json(tr("Invalid limit/offset"), 400)
+                        return
+                    self._send_json(self.manager.scripts.list_runs(limit=limit, offset=offset))
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/stream", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    since = int(query.get("since", ["0"])[0] or "0")
+                    self._stream_script(run_id, since)
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/files/(.+)", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    name = urllib.parse.unquote(match.group(2))
+                    target = self.manager.scripts.artifact_file(run_id, name)
+                    if target is None:
+                        self._send_error_json(tr("File not found"), 404)
+                    else:
+                        self._send_file(target, download=query.get("download", ["0"])[0] == "1")
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/steps/([^/]+)/stream", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    step_id = urllib.parse.unquote(match.group(2))
+                    since = int(query.get("since", ["0"])[0] or "0")
+                    self._stream_step(run_id, step_id, since)
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/steps/([^/]+)", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    step_id = urllib.parse.unquote(match.group(2))
+                    snapshot = self.manager.scripts.step_snapshot(run_id, step_id)
+                    if snapshot is None:
+                        self._send_error_json(tr("Step not found"), 404)
+                    else:
+                        self._send_json(snapshot)
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    snapshot = self.manager.scripts.snapshot(run_id)
+                    if snapshot is None:
+                        self._send_error_json(tr("Script not found"), 404)
+                    else:
+                        self._send_json(snapshot)
                     return
                 if path == "/api/dependencies":
                     since_raw = query.get("since", [None])[0]
@@ -6291,6 +6834,58 @@ class UIHandler(BaseHTTPRequestHandler):
                     raise
                 self._send_json(result)
                 return
+            if path == "/api/scripts":
+                meta, archive = self._read_script_envelope()
+                snapshot = self.manager.scripts.create_run(meta, archive)
+                self._send_json(snapshot, 201)
+                return
+            match = re.fullmatch(r"/api/scripts/([^/]+)/cancel", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                snapshot = self.manager.scripts.cancel_run(run_id)
+                if snapshot is None:
+                    self._send_error_json(tr("Script not found"), 404)
+                else:
+                    self._send_json(snapshot)
+                return
+            match = re.fullmatch(r"/api/scripts/([^/]+)/steps", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                payload = self._read_json()
+                snapshot = self.manager.scripts.create_step(run_id, payload)
+                self._send_json(snapshot, 201)
+                return
+            match = re.fullmatch(r"/api/scripts/([^/]+)/steps/([^/]+)/cancel", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                step_id = urllib.parse.unquote(match.group(2))
+                snapshot = self.manager.scripts.cancel_step(run_id, step_id)
+                if snapshot is None:
+                    self._send_error_json(tr("Step not found"), 404)
+                else:
+                    self._send_json(snapshot)
+                return
+            match = re.fullmatch(r"/api/scripts/([^/]+)/artifacts", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                payload = self._read_json()
+                artifact = self.manager.scripts.publish_artifact(run_id, payload)
+                self._send_json(artifact, 201)
+                return
+            if path == "/api/assets/inspect":
+                payload = self._read_json()
+                raw_path = str(payload.get("path") or "").strip()
+                if not raw_path:
+                    raise ValueError(tr("Invalid field"))
+                if not os.path.isabs(raw_path):
+                    raw_path = os.path.join(self.manager.workspace_dir, raw_path)
+                inspected_path = os.path.abspath(raw_path)
+                if not self.manager._is_input_path(inspected_path):
+                    raise ValueError(tr("Input file is outside the allowed folders: {name}", name=raw_path))
+                if not os.path.isfile(inspected_path):
+                    raise ValueError(tr("Input file not found: {name}", name=raw_path))
+                self._send_json({"path": inspected_path, "analysis": self.manager._inspect_file(inspected_path)})
+                return
             if path == "/api/jobs":
                 payload = self._read_json()
                 snapshot = self.manager.new_job(payload)
@@ -6410,6 +7005,21 @@ class UIHandler(BaseHTTPRequestHandler):
         path = parsed.path
         query = urllib.parse.parse_qs(parsed.query)
         try:
+            match = re.fullmatch(r"/api/scripts/([^/]+)", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                raw_delete_files = query.get("delete_files", ["1"])[0]
+                delete_files = raw_delete_files not in ("0", "false", "False", "")
+                try:
+                    ok = self.manager.scripts.delete_run(run_id, delete_files=delete_files)
+                except ValueError as exc:
+                    self._send_error_json(str(exc), 409)
+                    return
+                if ok:
+                    self._send_json({"ok": True})
+                else:
+                    self._send_error_json(tr("Script not found"), 404)
+                return
             match = re.fullmatch(r"/api/presets/bonemap/([^/]+)", path)
             if match:
                 ok = self.manager.delete_bonemap_preset(urllib.parse.unquote(match.group(1)))
@@ -6459,6 +7069,12 @@ def create_server(
     httpd = ThreadingHTTPServer((host, port), UIHandler)
     httpd.daemon_threads = True
     httpd.manager = manager  # type: ignore[attr-defined]
+    try:
+        port = int(httpd.server_address[1])
+        if not os.environ.get("AIGAMETOOLS_INTERNAL_API_URL"):
+            manager.api_url = f"http://127.0.0.1:{port}"
+    except Exception:
+        pass
     resolved_ui = os.path.abspath(ui_dir)
     httpd.ui_dir = resolved_ui  # type: ignore[attr-defined]
     if web_dir is None:

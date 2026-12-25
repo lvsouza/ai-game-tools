@@ -200,6 +200,99 @@ Removes the job record. With `delete_files=1` (default) it also deletes the job
 directory and artifacts inside the container workspace/outputs - never files the
 user downloaded outside the container.
 
+## Scripts (Python in the container)
+
+`aigametools --py <script.py|code>` uploads a project archive, runs it inside
+the container with the `aigametools` Python SDK and streams raw output back in
+real time. Script runs are outside the generation worker (one run at a time);
+jobs and custom steps created by a script still use the serialized queue.
+
+### `POST /api/scripts`
+
+Body is `application/x-aigametools-project`: a 4-byte big-endian metadata
+length, UTF-8 JSON metadata and a project archive (repeated entries of
+`u32 path length + path + u64 data length + data`). Metadata fields:
+`script` (relative path), `args`, `with` (extra pip packages),
+`requirements` (relative path), `offline`, `no_install`, `quiet`, `timeout`,
+`memory_mb`, `cpu`. Returns the run snapshot (`status: queued`).
+
+### `GET /api/scripts` / `GET /api/scripts/{id}`
+
+List and run snapshot. The snapshot includes `status`, `exit_code`, `error`,
+`pipeline_id` (the run id), `artifacts` and `jobs` (the regular jobs and step
+jobs created by the script).
+
+### `GET /api/scripts/{id}/stream?since=N`
+
+NDJSON stream with raw base64 chunks and a terminal `done` event:
+
+```
+{"type":"chunk","n":0,"stream":"stdout","data":"aGVsbG8K"}
+{"type":"chunk","n":1,"stream":"stderr","data":"ZXJyCg=="}
+{"type":"done","id":"...","status":"done","exit_code":0,"error":null,"artifacts":[...]}
+```
+
+`seq` numbers allow reconnects with `?since=N`; chunks preserve partial lines,
+`\r`, ANSI sequences and arbitrary bytes.
+
+### `POST /api/scripts/{id}/cancel` / `DELETE /api/scripts/{id}`
+
+Cancels the script process group and linked pending jobs/steps, or removes a
+terminal run (`?delete_files=1` by default).
+
+### `POST /api/scripts/{id}/steps`
+
+Creates an **internal step task** in the same serialized FIFO lane as jobs
+(`queue.lock`), so steps and jobs execute in arrival order and only one heavy
+task runs at a time. Steps are not jobs and never appear in `/api/jobs`,
+`/api/assets` or the history. Kinds:
+
+- `python`: `{code}` or `{script}` + `args` + `outputs`;
+- `ffmpeg`: `{args}` + `outputs`;
+- `blender`: `{script}` (bpy script) + `args` + `outputs`, executed with the
+  Blender installed in the `meshtools` runtime.
+
+Follow an internal step through `GET /api/scripts/{id}/steps/{step_id}` and
+`GET /api/scripts/{id}/steps/{step_id}/stream` (same `snapshot`/`log`/`done`
+events as jobs); cancel it with `POST /api/scripts/{id}/steps/{step_id}/cancel`.
+Declared outputs stay in the script project and are returned as step artifacts
+with inspected `capabilities`; they are not auto-published into `outputs/` or
+the asset history. Only real tool jobs created by the script are registered in
+the job history with `pipeline_id = run id`.
+
+### `POST /api/scripts/{id}/artifacts`
+
+Publishes a file produced directly by the script inside the run project:
+`{path, name?, type?, title?}`. The server copies it to `outputs/`, inspects the
+content, and records it as a run artifact (`/api/scripts/{id}/files/{name}`).
+Files under `outputs/` in the project are also auto-published on success.
+
+### `POST /api/assets/inspect`
+
+Inspects an existing allowed file (`{path}`) and returns
+`{path, analysis}` using the same content-based inspection as job validation.
+
+### SDK highlights (`import aigametools`)
+
+```python
+import aigametools
+from aigametools import run
+
+job = aigametools.image.create(prompt="a red fox", seed=7)
+print(job.artifacts[0].path)
+
+step = run.python("from pathlib import Path; Path('outputs/x.txt').write_text('ok')",
+                  outputs=["outputs/x.txt"])
+run.publish("outputs/x.txt", title="Result")
+run.ffmpeg(input=job.artifacts[0].path, output="outputs/small.png", args=["-vf", "scale=64:-1"])
+run.blender("adjust.py", outputs=["outputs/adjusted.glb"])
+```
+
+Tool functions are generated from `tools.json`; each accepts the tool fields as
+keyword (or positional) arguments plus `wait`, `quiet`, `timeout`, `advanced`,
+`raise_on_error` and `pipeline_id`. Jobs created by a script inherit
+`pipeline_id = run id` and remain visible independently in history/UI.
+
 ## Dependencies
 
 ### `GET /api/dependencies?since=N`
