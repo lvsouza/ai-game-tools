@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.4](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.3...v1.0.0-alpha.4) (2026-12-26)
+
+### Features
+
+* **release:** standardize linux artifact names and add deb package ([5ee33f2](https://github.com/lvsouza/ai-game-tools/commit/5ee33f222634968058eface473704bf28550a5e1))
+* **vegetation:** integrate TreeGen Studio with headless exports ([9ded51d](https://github.com/lvsouza/ai-game-tools/commit/9ded51d911716968faec89505489bb79a1a6fc72))
+* **vegetation:** run TreeGen on Node with headless WebGL2 ([f7e3f85](https://github.com/lvsouza/ai-game-tools/commit/f7e3f85fef50514ed7ffd011f022fa32ad11d1b2))
+
+### Bug Fixes
+
+* **treegen:** emit valid PNG chunks and validate smoke artifacts ([f20ed9a](https://github.com/lvsouza/ai-game-tools/commit/f20ed9ab6c3219cf66609a3e21f5e65b25a7449e))
+* **ui:** neutralize shared 3D preview stage lighting ([55f34a7](https://github.com/lvsouza/ai-game-tools/commit/55f34a74871a9dd20e141e5e02187df2a4e54af3))
+
 ## [1.0.0-alpha.3](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.2...v1.0.0-alpha.3) (2026-12-26)
 
 ### Features
