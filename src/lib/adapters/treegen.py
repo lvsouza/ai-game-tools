@@ -49,6 +49,9 @@ class TreegenAdapter(ToolAdapter):
             ctx.output,
         ]
         values = dict(ctx.values or {})
+        command = [str(part).lower() for part in (ctx.tool_cfg.get("command") or [])]
+        if command and command[-1] == "ground" and not values.get("mode"):
+            values["mode"] = "ground"
         env = {}
         if os.environ.get("TREEGEN_RENDERER"):
             env["TREEGEN_RENDERER"] = os.environ["TREEGEN_RENDERER"]

@@ -1,15 +1,17 @@
 """TreeGen Studio control from Python (aigametools.vegetation).
 
-Generates procedural trees and plants in the container with the full
-ProcThreeTree recipe and headless export operations. One call creates one
-job; extra outputs are produced in the same job.
+Creates individual procedural nature objects (trees, shrubs, grasses, flowers,
+ferns, cacti, fungi, rocks and other catalog items) with full recipe control and
+headless exports, plus standalone scenic grass/ground tiles. Python helpers
+author branch sketches, 2D/projected paint layers and shader graphs.
 
     import aigametools
-    job = aigametools.vegetation.tree(
+    job = aigametools.vegetation.create(
         species="English Oak", seed=42, height=12,
         exports=["glb", "lods", "engine", "maps"],
         options={"lod": {"profile": "game", "count": 3, "collision": "branches"}},
     )
+    tile = aigametools.vegetation.ground(preset="meadow", size=4)
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from typing import Any
 
 from . import _client
 from ._tools import call_tool
+from .vegetation_editors import BranchSketch, PaintLayer, PaintSet, ShaderGraph
 
 SUPPORTED_EXPORTS = [
     "glb", "gltf", "obj", "obj_mesh", "ptt", "ply", "stl", "fbx", "usdz",
@@ -110,7 +113,7 @@ def _submit(
     if options:
         values["options"] = options
     return call_tool(
-        "vegetation.tree",
+        "vegetation.create",
         wait=wait,
         quiet=quiet,
         timeout=timeout,
@@ -162,8 +165,9 @@ def preset(species: str) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------- generation
-def tree(
+def create(
     *,
+    kind: str | None = None,
     recipe: dict[str, Any] | None = None,
     recipe_file: Any = None,
     job: Any = None,
@@ -177,14 +181,19 @@ def tree(
     pipeline_id: str | None = None,
     **controls: Any,
 ):
-    """Generate a tree/plant with full TreeGen recipe control and exports.
+    """Create any single TreeGen object with full recipe control and exports.
 
-    `controls` are recipe overrides (species, seed, height, variant, growth,
-    phenology, epiphytes, deadStubs, branchSketch, rootSite, images, shader,
-    paint, leafSource, barkSource, colors, numeric shape controls...).
+    `kind` is an optional catalog kind hint (tree, shrub, grass, flower, rock,
+    ...). `controls` are recipe overrides (species, seed, height, variant,
+    growth, phenology, epiphytes, deadStubs, branchSketch, rootSite, images,
+    shader, paint, leafSource, barkSource, colors, numeric shape controls...).
     `exports` also includes atlas, lods (with impostor system), sprites and
     snapshot; these use headless-gl WebGL2 (TREEGEN_RENDERER=auto|gpu|cpu).
     """
+    if kind is not None:
+        values_kind = str(kind)
+        controls = dict(controls)
+        controls.setdefault("kind", values_kind)
     return _submit(
         recipe=recipe,
         recipe_file=recipe_file,
@@ -198,6 +207,69 @@ def tree(
         advanced=advanced,
         raise_on_error=raise_on_error,
         pipeline_id=pipeline_id,
+    )
+
+
+
+def tree(**kwargs: Any):
+    """Backward-compatible alias for :func:`create`."""
+    return create(**kwargs)
+
+
+
+def ground(
+    *,
+    preset: str = "meadow",
+    soil: str | None = None,
+    quality: str | None = None,
+    seed: int | None = None,
+    size: float | None = None,
+    resolution: int = 512,
+    density: float | None = None,
+    height: float | None = None,
+    width: float | None = None,
+    bend: float | None = None,
+    patchiness: float | None = None,
+    dryness: float | None = None,
+    variation: float | None = None,
+    wind: float | None = None,
+    green: str | None = None,
+    tips: str | None = None,
+    exports: Any = None,
+    wait: bool = True,
+    quiet: bool | None = None,
+    timeout: float | None = None,
+    advanced: str | None = None,
+    raise_on_error: bool = True,
+    pipeline_id: str | None = None,
+    **controls: Any,
+):
+    """Generate a seamless scenic ground/grass tile with PBR maps.
+
+    Returns a job with tile.glb, ground.json and albedo/normal/orm/height/mask
+    PNG maps. This is a standalone tile (no scene scatter or terrain cover).
+    """
+    values: dict[str, Any] = {"preset": preset, "resolution": resolution}
+    for key, value in {
+        "soil": soil, "quality": quality, "seed": seed, "size": size,
+        "density": density, "height": height, "width": width, "bend": bend,
+        "patchiness": patchiness, "dryness": dryness, "variation": variation,
+        "wind": wind, "green": green, "tips": tips,
+    }.items():
+        if value is not None:
+            values[key] = value
+    values.update(_controls(controls))
+    if exports is not None:
+        values["exports"] = list(exports) if isinstance(exports, (list, tuple)) else exports
+    return call_tool(
+        "vegetation.ground",
+        wait=wait,
+        quiet=quiet,
+        timeout=timeout,
+        advanced=advanced,
+        raise_on_error=raise_on_error,
+        pipeline_id=pipeline_id,
+        **values,
     )
 
 
@@ -638,5 +710,12 @@ def snapshot(
 
 
 def exports() -> list[str]:
-    """List export operations accepted by vegetation.tree."""
+    """List export operations accepted by vegetation.create."""
     return list(SUPPORTED_EXPORTS)
+
+
+def kinds() -> list[str]:
+    """List catalog object kinds supported by vegetation.create."""
+    data = schema()
+    values = data.get("kinds") if isinstance(data, dict) else None
+    return [str(item) for item in values] if isinstance(values, list) else []

@@ -2,6 +2,7 @@
 // and every CPU-only upstream export (no WebGL renderer required).
 import { installShim, strToBytes, bytesToStr } from './shim.mjs'
 import * as T from 'three'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import {
   ThreeJSTreeGen,
@@ -44,7 +45,22 @@ import {
   isCard,
   cardLayouts,
   plantKind,
+  assetVariants,
+  rockLimits,
+  rockVariants,
+  grassPresets,
+  groundSettings,
+  createGrassTile,
 } from './.upstream/v2.22.0/src/index.js'
+import { natureLimits, isRigid } from './.upstream/v2.22.0/src/nature/catalog.js'
+import {
+  generateGroundMaps,
+  groundControls,
+  groundRanges,
+  soils as groundSoils,
+} from './.upstream/v2.22.0/src/ground.js'
+import { loadPaint } from './.upstream/v2.22.0/editor/paint/sheets.js'
+import { textureStack } from './.upstream/v2.22.0/editor/paint/material.js'
 import { resolveSpecies } from './.upstream/v2.22.0/src/plants/names.js'
 import { soils as growthSoils, terrain as growthTerrain } from './.upstream/v2.22.0/src/growth-settings.js'
 import { branchLimit, pointLimit } from './.upstream/v2.22.0/src/branch-sketch.js'
@@ -78,6 +94,8 @@ const CONDITIONAL_RECIPE_KEYS = [
 ]
 const IGNORED_PROJECT_KEYS = ['kind', 'version', 'name', 'lod']
 const WIND_KEYS = ['strength', 'direction', 'flutter', 'flutterHz', 'speed']
+const GROUND_EXPORTS = ['glb', 'maps', 'ground_json']
+const RIGID_KINDS = new Set(['rock', 'cactus', 'succulent', 'moss', 'liverwort', 'fungus', 'debris', 'landscaping', 'lichen', 'shore', 'reef'])
 
 let fileSink = null
 const emitted = []
@@ -158,6 +176,24 @@ function validateRecipe(input) {
         `Invalid ${sourceKey} "${value}". Use "native" or one of the catalog species names ` +
           '(see aigametools.vegetation.schema().options).',
       )
+  }
+  if (input.paint !== undefined && input.paint !== null && input.paint !== false) {
+    if (typeof input.paint !== 'object' || Array.isArray(input.paint))
+      throw TypeError('paint must be an object with layers/textures')
+    try {
+      loadPaint(input.paint)
+      loadPaint(input.paint, true)
+    } catch (error) {
+      throw Error('Invalid paint: ' + (error?.message || String(error)))
+    }
+  }
+  if (input.branchSketch !== undefined && input.branchSketch !== null && input.branchSketch !== false) {
+    if (typeof input.branchSketch !== 'object' || Array.isArray(input.branchSketch))
+      throw TypeError('branchSketch must be an object with trunk/branches')
+  }
+  if (input.shader !== undefined && input.shader !== null && input.shader !== false) {
+    if (typeof input.shader !== 'string' && (typeof input.shader !== 'object' || Array.isArray(input.shader)))
+      throw TypeError('shader must be a preset name or graph object')
   }
   if (input.phenology !== undefined && input.phenology !== null && input.phenology !== false) {
     if (!phenologyId(resolved))
@@ -253,7 +289,24 @@ export function schema(species) {
       const range = plantLimits(resolved, key)
       if (range) bySpecies[key] = range
     }
+    for (const key of Object.keys(rockLimits)) {
+      if (bySpecies[key] === undefined && rockLimits[key]) bySpecies[key] = rockLimits[key]
+    }
+    for (const key of Object.keys(natureLimits)) {
+      if (bySpecies[key] === undefined && natureLimits[key]) bySpecies[key] = natureLimits[key]
+    }
   }
+  const kinds = [...new Set(Object.values(assetKind))].sort()
+  const capabilities = Object.fromEntries(
+    kinds.map((kind) => {
+      const exports = ['glb', 'gltf', 'obj', 'obj_mesh', 'ptt', 'ply', 'stl', 'fbx', 'usdz',
+        'shader_wind', 'lods', 'engine', 'maps', 'atlas', 'sprites', 'snapshot', 'collision',
+        'shader_graph', 'leaves']
+      if (!RIGID_KINDS.has(kind)) exports.push('rig')
+      if (kind === 'tree' || kind === 'shrub') exports.push('growth')
+      return [kind, exports]
+    }),
+  )
   return {
     version: VERSION,
     species: resolved,
@@ -264,7 +317,10 @@ export function schema(species) {
     cardLimits,
     integers: [...integers],
     variants: plantVariants,
-    kinds: [...new Set(Object.values(assetKind))],
+    assetVariants,
+    kinds,
+    limitsByKind: { plant: limits, nature: natureLimits, rock: rockLimits },
+    capabilities,
     growth: {
       defaults: growthDefaults,
       limits: growthLimits,
@@ -317,7 +373,15 @@ export function schema(species) {
       },
     },
     exports: SUPPORTED_EXPORTS,
-    note: 'Single-tree operations only. Scene Designer, forest and ground exports are not part of this runtime.',
+    ground: {
+      presets: grassPresets,
+      soils: groundSoils,
+      controls: groundControls,
+      ranges: groundRanges,
+      resolutions: [64, 128, 256, 512, 1024],
+      exports: GROUND_EXPORTS,
+    },
+    note: 'Single-object operations and standalone ground/grass tiles. Scene Designer, forest scatter and terrain grass cover are not part of this runtime.',
   }
 }
 
@@ -725,10 +789,101 @@ async function exportSnapshot(tree, opts, summary, renderState) {
   summary.exports.push(result.info)
 }
 
+
+function groundCanvas(maps, key) {
+  const source = key === 'height' ? maps.orm : maps[key]
+  return EX.canvasFrom(source.image, true, key)
+}
+
+async function pngBytes(canvas) {
+  const blob = await EX.png(canvas)
+  return new Uint8Array(await blob.arrayBuffer())
+}
+
+async function exportGroundGlb(tile, maps) {
+  const group = new T.Group()
+  group.name = 'Grass tile'
+  group.userData = { ...(tile.userData || {}) }
+  for (const mesh of tile.children) {
+    const copy = new T.Mesh(mesh.geometry, mesh.material.clone())
+    copy.name = mesh.name
+    const mat = copy.material
+    if (mat.map && maps) {
+      const albedo = new T.CanvasTexture(groundCanvas(maps, 'albedo'))
+      albedo.colorSpace = maps.albedo.colorSpace
+      albedo.wrapS = albedo.wrapT = T.RepeatWrapping
+      const normal = new T.CanvasTexture(groundCanvas(maps, 'normal'))
+      normal.wrapS = normal.wrapT = T.RepeatWrapping
+      const orm = new T.CanvasTexture(groundCanvas(maps, 'orm'))
+      orm.wrapS = orm.wrapT = T.RepeatWrapping
+      Object.assign(mat, {
+        map: albedo,
+        normalMap: normal,
+        roughnessMap: orm,
+        metalnessMap: orm,
+        aoMap: orm,
+      })
+    }
+    group.add(copy)
+  }
+  const data = await new GLTFExporter().parseAsync(group, { binary: true })
+  return new Uint8Array(data)
+}
+
+async function runGround(spec) {
+  const raw = spec.ground && typeof spec.ground === 'object' ? spec.ground : {}
+  const p = groundSettings(raw)
+  const opts = spec.options && typeof spec.options === 'object' ? spec.options : {}
+  const resolution = Number(opts.resolution ?? spec.resolution ?? 256)
+  if (![64, 128, 256, 512, 1024].includes(resolution))
+    throw RangeError('Unsupported ground resolution: ' + resolution)
+  const exportsList = Array.isArray(spec.exports) && spec.exports.length ? spec.exports : GROUND_EXPORTS
+  const forExport = exportsList.map((name) => String(name))
+  const unknown = forExport.filter((name) => !GROUND_EXPORTS.includes(name))
+  if (unknown.length)
+    throw Error(`Unknown ground export(s): ${unknown.join(', ')}. Supported: ${GROUND_EXPORTS.join(', ')}`)
+  const tile = createGrassTile(p, resolution)
+  const maps = tile.maps || generateGroundMaps(p, resolution)
+  const summary = {
+    version: VERSION,
+    mode: 'ground',
+    preset: p.preset,
+    seed: p.seed,
+    resolution,
+    stats: tile.stats ?? null,
+    exports: [],
+    files: [],
+  }
+  try {
+    emitFile('ground.json', jsonBytes(p))
+    for (const name of forExport) {
+      if (name === 'glb') {
+        const bytes = await exportGroundGlb(tile, maps)
+        emitFile('tile.glb', bytes)
+        summary.exports.push({ op: 'glb', file: 'tile.glb', bytes: bytes.length })
+      } else if (name === 'maps') {
+        for (const key of ['albedo', 'normal', 'orm', 'height', 'mask']) {
+          const bytes = await pngBytes(groundCanvas(maps, key))
+          emitFile(key + '.png', bytes)
+          summary.exports.push({ op: 'maps', file: key + '.png', bytes: bytes.length })
+        }
+      } else if (name === 'ground_json') {
+        summary.exports.push({ op: 'ground_json', file: 'ground.json' })
+      }
+    }
+  } finally {
+    tile.dispose?.()
+  }
+  summary.files = emitted.slice()
+  emitFile('summary.json', jsonBytes(summary))
+  return summary
+}
+
 export async function run(spec) {
   installEmitter()
   emitted.length = 0
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) throw TypeError('Invalid treegen spec')
+  if (spec.mode === 'ground' || spec.ground) return runGround(spec)
   const input = spec.recipe ?? spec
   const exportsList = Array.isArray(spec.exports) && spec.exports.length ? spec.exports : ['glb']
   const forExport = exportsList.map((name) => String(name))
@@ -740,6 +895,8 @@ export async function run(spec) {
   EX.setExportCutout(opts.cutout === true || opts.engine?.cutout === true)
 
   const tree = new ThreeJSTreeGen(cleanInput(input))
+  const paintTextures = tree.recipe.paint ? textureStack(tree) : null
+  if (paintTextures) paintTextures.sync(loadPaint(tree.recipe.paint, true))
   const recipe = tree.recipe
   const recipeProject = { kind: 'treegen-plant', version: 1, ...recipe }
   emitFile('recipe.json', jsonBytes(recipeProject))

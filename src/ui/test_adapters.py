@@ -734,7 +734,7 @@ class AdapterTestCase(unittest.TestCase):
         touch_executable(node)
         commands = self.run_adapter(
             "treegen",
-            "vegetation.tree",
+            "vegetation.create",
             {
                 "species": "English Oak",
                 "seed": 42,
@@ -755,13 +755,30 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(payload["values"]["species"], "English Oak")
         self.assertEqual(payload["values"]["exports"], ["glb", "lods"])
 
+    def test_treegen_adapter_builds_ground_spec_mode(self) -> None:
+        payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")
+        touch_executable(os.path.join(self.runtimes, "treegen", "usr", "python", "bin", "python3"))
+        touch(os.path.join(payload, "scripts", "generate.py"))
+        touch(os.path.join(payload, "node", "host.mjs"))
+        node = os.path.join(self.runtimes, "nodejs", "usr", "bin", "node")
+        touch_executable(node)
+        commands = self.run_adapter(
+            "treegen",
+            "vegetation.ground",
+            {"preset": "meadow", "seed": 734, "size": 4, "resolution": 256},
+        )
+        self.assertEqual(len(commands), 1)
+        payload_data = json.loads(commands[0].stdin or "{}")
+        self.assertEqual(payload_data["values"]["mode"], "ground")
+        self.assertEqual(payload_data["values"]["preset"], "meadow")
+
     def test_treegen_adapter_requires_nodejs_runtime(self) -> None:
         payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")
         touch_executable(os.path.join(self.runtimes, "treegen", "usr", "python", "bin", "python3"))
         touch(os.path.join(payload, "scripts", "generate.py"))
         touch(os.path.join(payload, "node", "host.mjs"))
         adapter = native_adapter_for("treegen")
-        ctx = self.context("vegetation.tree", {"species": "English Oak"})
+        ctx = self.context("vegetation.create", {"species": "English Oak"})
         with self.assertRaisesRegex(RuntimeError, "nodejs runtime is not installed"):
             adapter.commands_for_step(ctx, {"tool": "treegen", "args": ["generate"]}, {}, [])
 

@@ -104,6 +104,43 @@ class RecipeBuildTests(unittest.TestCase):
         self.assertEqual(spec["options"]["snapshot"], {"width": 64, "height": 64})
         self.assertEqual(spec["options"]["lod"]["system"], "depth")
 
+    def test_ground_spec_mode(self) -> None:
+        spec = recipe.build_spec(
+            {
+                "mode": "ground",
+                "preset": "meadow",
+                "seed": 734,
+                "size": 4,
+                "resolution": "256",
+                "exports": ["glb", "maps", "ground_json"],
+            }
+        )
+        self.assertEqual(spec["mode"], "ground")
+        self.assertEqual(spec["ground"]["preset"], "meadow")
+        self.assertEqual(spec["ground"]["seed"], 734)
+        self.assertEqual(spec["options"]["resolution"], 256)
+        self.assertEqual(spec["exports"], ["glb", "maps", "ground_json"])
+        self.assertNotIn("resolution", spec["ground"])
+
+    def test_inline_project_and_kind_are_normalized(self) -> None:
+        spec = recipe.build_spec(
+            {
+                "kind": "rock",
+                "species": "Granite Boulder",
+                "recipe": {
+                    "kind": "treegen-plant",
+                    "version": 1,
+                    "width": 1.4,
+                    "lod": {"profile": "game", "count": 2},
+                },
+            }
+        )
+        self.assertNotIn("kind", spec["recipe"])
+        self.assertNotIn("version", spec["recipe"])
+        self.assertNotIn("lod", spec["recipe"])
+        self.assertEqual(spec["recipe"]["width"], 1.4)
+        self.assertEqual(spec["options"]["lod"], {"profile": "game", "count": 2})
+
     def test_requires_species(self) -> None:
         with self.assertRaises(ValueError):
             recipe.build_spec({"seed": 1})
@@ -111,6 +148,42 @@ class RecipeBuildTests(unittest.TestCase):
             recipe.build_spec({"species": "English Oak", "recipe": "[1,2]"})
         with self.assertRaises(ValueError):
             recipe.build_spec({"species": "English Oak", "recipe_file": "/missing.json"})
+
+
+class VegetationEditorTests(unittest.TestCase):
+    def test_branch_sketch_and_paint_roundtrip(self) -> None:
+        sdk = ROOT / "src" / "sdk"
+        if str(sdk) not in sys.path:
+            sys.path.insert(0, str(sdk))
+        from aigametools.vegetation_editors import BranchSketch, PaintSet
+
+        sketch = BranchSketch()
+        sketch.trunk([(0, 0, 0), (0, 0.28, 0.03), (0, 0.55, -0.04)], taper=0.08)
+        branch_id = sketch.branch(
+            parent=0,
+            t=0.42,
+            points=[(0.06, 0.02, 0), (0.24, 0.12, 0.05)],
+            width=0.55,
+            shoots=2,
+        )
+        self.assertEqual(branch_id, 1)
+        recipe_data = sketch.to_recipe()
+        self.assertIn("branchSketch", recipe_data)
+        self.assertEqual(len(recipe_data["branchSketch"]["branches"]), 1)
+        sketch.remove(1)
+        self.assertEqual(sketch.branches, [])
+
+        paint = PaintSet()
+        layer = paint.texture("bark", "Moss", fill="#6d7a52", opacity=0.35)
+        layer.brush([(120, 220), (420, 310)], "#91ad52", radius=32, alpha=0.75)
+        data = paint.to_recipe()["paint"]
+        self.assertEqual(data["version"], 1)
+        self.assertEqual(data["layers"], [])
+        self.assertEqual(len(data["textures"]), 1)
+        restored = PaintSet(data)
+        self.assertEqual(len(restored.textures), 1)
+        self.assertEqual(restored.textures[0].name, "Moss")
+        self.assertEqual(restored.textures[0].target, "bark")
 
 
 class PngValidationTests(unittest.TestCase):

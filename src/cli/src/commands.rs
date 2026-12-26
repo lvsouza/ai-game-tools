@@ -7,7 +7,7 @@ pub struct CommandSpec {
     pub aliases: &'static [&'static str],
 }
 
-pub const GROUPS: &[&str] = &["audio", "image", "model3d", "mesh", "rig", "animation"];
+pub const GROUPS: &[&str] = &["audio", "image", "model3d", "mesh", "rig", "animation", "vegetation"];
 
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
@@ -123,6 +123,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         action: "ardy",
         tool: "animation.ardy",
         aliases: &["motion", "t2m"],
+    },
+    CommandSpec {
+        group: "vegetation",
+        action: "create",
+        tool: "vegetation.create",
+        aliases: &["tree", "asset", "nature", "plant"],
+    },
+    CommandSpec {
+        group: "vegetation",
+        action: "ground",
+        tool: "vegetation.ground",
+        aliases: &["grass", "tile", "grass-tile"],
     },
 ];
 

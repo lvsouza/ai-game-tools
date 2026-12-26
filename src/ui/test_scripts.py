@@ -272,8 +272,12 @@ class ScriptRunnerTestCase(unittest.TestCase):
                 "aigametools.animation.create(target='rigged.glb', animation_source='animated.glb', mock_sleep=0.01)",
                 {},
             ),
-            "vegetation.tree": (
-                "aigametools.vegetation.tree(species='English Oak', seed=42, mock_sleep=0.01)",
+            "vegetation.create": (
+                "aigametools.vegetation.create(species='English Oak', seed=42, mock_sleep=0.01)",
+                {},
+            ),
+            "vegetation.ground": (
+                "aigametools.vegetation.ground(preset='meadow', seed=734, mock_sleep=0.01)",
                 {},
             ),
         }

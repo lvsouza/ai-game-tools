@@ -32,14 +32,17 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   animationcatalog CC0 Mesh2Motion clips                 animation.create (browser only)
 
 Important notes:
-- `vegetation.tree` runs ProcThreeTree recipes headlessly through the shared
-  `nodejs` runtime plus `gl` (headless-gl WebGL2): full recipe control,
-  GLB/glTF/OBJ/PTT/PLY/STL/FBX exports, mesh LODs, TGE1 engine packs, PBR
-  maps, rigs with wind clips, shader graphs, leaf transforms, impostor atlas,
-  sprites and snapshots. `TREEGEN_RENDERER=auto` tries Mesa GLES (GPU) when
-  `/dev/dri` exists and falls back to SwiftShader (CPU); `gpu`/`cpu` force a
-  backend. Other JS tools can declare `requires: ["nodejs"]` and reuse
-  `runtimes/nodejs/usr/bin/node` (and `npm`).
+- `vegetation.create` runs ProcThreeTree recipes headlessly through the shared
+  `nodejs` runtime plus `gl` (headless-gl WebGL2): full recipe control for any
+  individual catalog object (trees, shrubs, grasses, flowers, ferns, cacti,
+  fungi, rocks and other items), branch sketches, bark/leaf 2D/projected paint,
+  shader graphs, GLB/glTF/OBJ/PTT/PLY/STL/FBX exports, mesh LODs, TGE1 engine
+  packs, PBR maps, rigs with wind clips, leaf transforms, impostor atlas,
+  sprites and snapshots. `vegetation.ground` generates seamless scenic
+  grass/ground tiles (GLB + PBR maps + ground.json). `TREEGEN_RENDERER=auto`
+  tries Mesa GLES (GPU) when `/dev/dri` exists and falls back to SwiftShader
+  (CPU); `gpu`/`cpu` force a backend. Other JS tools can declare
+  `requires: ["nodejs"]` and reuse `runtimes/nodejs/usr/bin/node` (and `npm`).
 - Tools using CUDA/ROCm need a compatible GPU; CPU fallback depends on the
   specific engine. GPU tasks run one at a time through the serialized queue.
 - `mesh.*`, `animation.retarget` and `run.blender` use Blender inside the

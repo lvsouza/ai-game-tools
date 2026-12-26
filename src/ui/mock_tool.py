@@ -499,13 +499,26 @@ def main(argv: list[str]) -> int:
         warn(f"mock: ferramenta de malha desconhecida: {tool}")
         return 2
 
-    if tool == "vegetation.tree":
+    if tool in ("vegetation.create", "vegetation.tree"):
         target = os.path.join(job_dir, "model.glb")
         write_glb(target)
+        write_png(os.path.join(job_dir, "model-snapshot.png"), width=128, height=128)
         with open(os.path.join(job_dir, "recipe.json"), "w", encoding="utf-8") as handle:
             json.dump({"kind": "treegen-plant", "version": 1, "species": "English Oak"}, handle)
         with open(os.path.join(job_dir, "summary.json"), "w", encoding="utf-8") as handle:
             json.dump({"species": "English Oak", "exports": [{"op": "glb", "file": "model.glb"}]}, handle)
+        log(f"mock: wrote {target}")
+        return 0
+
+    if tool == "vegetation.ground":
+        target = os.path.join(job_dir, "tile.glb")
+        write_glb(target)
+        for name in ("albedo", "normal", "orm", "height", "mask"):
+            write_png(os.path.join(job_dir, name + ".png"), width=96, height=96)
+        with open(os.path.join(job_dir, "ground.json"), "w", encoding="utf-8") as handle:
+            json.dump({"preset": "meadow", "seed": 734, "size": 4}, handle)
+        with open(os.path.join(job_dir, "summary.json"), "w", encoding="utf-8") as handle:
+            json.dump({"mode": "ground", "exports": [{"op": "glb", "file": "tile.glb"}]}, handle)
         log(f"mock: wrote {target}")
         return 0
 

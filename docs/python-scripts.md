@@ -39,14 +39,19 @@ Key points:
   `mesh`, `rig`, `animation`, plus `run` for `python`/`ffmpeg`/`blender` steps,
   `publish`, `inspect` and `list_jobs`.
 - `aigametools.vegetation` controls TreeGen Studio (ProcThreeTree): `catalog`,
-  `schema`, `preset` for discovery and `tree`/`lods`/`engine`/`maps`/`rig`/
-  `shader_graph`/`leaves`/`growth`/`collision`/`atlas`/`sprites`/`snapshot` for
-  generation jobs. Install its runtime with
-  `aigametools.deps.ensure("treegen", parts="runtime")` (pulls the shared
-  `nodejs` runtime automatically; WebGL ops use headless-gl with
-  `TREEGEN_RENDERER=auto|gpu|cpu`).
-  Example: `aigametools.vegetation.tree(species="English Oak", seed=42,
+  `schema`, `preset`, `kinds` for discovery; `create` generates any single
+  catalog object (trees, shrubs, grasses, flowers, ferns, cacti, fungi, rocks
+  and other items) and `ground` generates a seamless scenic grass/ground tile.
+  `lods`/`engine`/`maps`/`rig`/`shader_graph`/`leaves`/`growth`/`collision`/
+  `atlas`/`sprites`/`snapshot` helpers produce extra outputs in one job.
+  Python authoring helpers: `BranchSketch` (branchSketch), `PaintSet` (bark/leaf
+  2D and projected paint) and `ShaderGraph` (shader graph presets/editing).
+  Install its runtime with `aigametools.deps.ensure("treegen", parts="runtime")`
+  (pulls the shared `nodejs` runtime automatically; WebGL ops use headless-gl
+  with `TREEGEN_RENDERER=auto|gpu|cpu`).
+  Example: `aigametools.vegetation.create(species="English Oak", seed=42,
   height=12, exports=["glb","lods","engine"])`.
+  Scenic tile: `aigametools.vegetation.ground(preset="meadow", size=4)`.
 - Real tool jobs appear in job history/assets with `pipeline_id = run_id`;
   script runs and internal steps do not.
 - Steps share the same FIFO serialized queue and execute in arrival order.

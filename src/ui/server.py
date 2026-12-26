@@ -2428,6 +2428,8 @@ class JobManager:
         return kind, animation_id, requested, animation_index
 
     _RUNTIME_ASSET_TOOLS = {
+        "vegetation.create": ("treegen",),
+        "vegetation.ground": ("treegen",),
         "vegetation.tree": ("treegen",),
         "animation.ardy": ("ardy", "meshtools"),
         "animation.retarget": ("meshtools",),
@@ -2461,23 +2463,49 @@ class JobManager:
         if not isinstance(records, list):
             raise RuntimeError("invalid treegen catalog data")
         kind = str(params.get("kind") or "").strip().lower()
+        if kind == "bush":
+            kind = "shrub"
         variant = str(params.get("variant") or "").strip().lower()
+        scope = str(params.get("scope") or "all").strip().lower()
+        scenery_kinds = {"debris", "fungus", "landscaping", "lichen", "shore", "reef"}
         tags = params.get("tags") or []
         if isinstance(tags, str):
             tags = [part.strip().lower() for part in tags.split(",") if part.strip()]
         else:
             tags = [str(tag).strip().lower() for tag in tags if str(tag).strip()]
+        any_tags = params.get("anyTags") or params.get("any_tags") or []
+        if isinstance(any_tags, str):
+            any_tags = [part.strip().lower() for part in any_tags.split(",") if part.strip()]
+        else:
+            any_tags = [str(tag).strip().lower() for tag in any_tags if str(tag).strip()]
+        exclude_tags = params.get("excludeTags") or params.get("exclude_tags") or []
+        if isinstance(exclude_tags, str):
+            exclude_tags = [part.strip().lower() for part in exclude_tags.split(",") if part.strip()]
+        else:
+            exclude_tags = [str(tag).strip().lower() for tag in exclude_tags if str(tag).strip()]
         text = str(params.get("q") or params.get("query") or params.get("search") or "").strip().lower()
         terms = [part for part in text.replace("-", " ").split() if part]
         matched: list[dict[str, Any]] = []
+        kinds: set[str] = set()
         for item in records:
             if not isinstance(item, dict):
                 continue
-            if kind and str(item.get("kind") or "").lower() != kind:
+            item_kind = str(item.get("kind") or "").lower()
+            if item_kind:
+                kinds.add(item_kind)
+            if scope == "rocks" and item_kind != "rock":
+                continue
+            if scope == "plants" and (item_kind == "rock" or item_kind in scenery_kinds):
+                continue
+            if kind and item_kind != kind:
                 continue
             if variant and variant not in [str(var).lower() for var in item.get("variants") or []]:
                 continue
             item_tags = [str(tag).lower() for tag in item.get("tags") or []]
+            if any_tags and not any(tag in item_tags for tag in any_tags):
+                continue
+            if exclude_tags and any(tag in item_tags for tag in exclude_tags):
+                continue
             if tags and not all(tag in item_tags for tag in tags):
                 continue
             if terms:
@@ -2507,7 +2535,7 @@ class JobManager:
             matched = matched[offset : offset + max(0, limit)]
         elif offset:
             matched = matched[offset:]
-        return {"items": matched, "count": total}
+        return {"items": matched, "count": total, "kinds": sorted(kinds)}
 
     def vegetation_schema(self, species: str | None = None) -> dict[str, Any]:
         schema_data = self._vegetation_json("schema.json")
@@ -2543,6 +2571,28 @@ class JobManager:
         merged = dict(schema_data)
         merged["species"] = exact
         merged["preset"] = recipe
+        kind = "tree"
+        variants: list[str] = []
+        for item in self._vegetation_json("catalog.json") or []:
+            if not isinstance(item, dict) or item.get("name") != exact:
+                continue
+            kind = str(item.get("kind") or kind).lower()
+            variants = [str(v) for v in (item.get("variants") or [])]
+            merged["asset"] = item
+            break
+        merged["kind"] = kind
+        if variants:
+            merged["variantChoices"] = variants
+        limits_by_kind = merged.get("limitsByKind") or {}
+        if isinstance(limits_by_kind, dict):
+            base = limits_by_kind.get("rock") if kind == "rock" else (
+                limits_by_kind.get("nature") if kind not in {"tree", "shrub", "grass", "flower", "crop", "fern"} else limits_by_kind.get("plant")
+            )
+            if isinstance(base, dict):
+                merged["limitsBySpecies"] = dict(base)
+        asset_variants = merged.get("assetVariants")
+        if isinstance(asset_variants, dict) and variants:
+            merged["variants"] = variants
         return merged
 
     def vegetation_preset(self, species: str) -> dict[str, Any]:
@@ -2930,6 +2980,8 @@ class JobManager:
 
     def new_job(self, payload: dict[str, Any]) -> dict[str, Any]:
         tool_id = str(payload.get("tool") or "")
+        if tool_id == "vegetation.tree":
+            tool_id = "vegetation.create"
         tool_cfg = self.tools.get(tool_id)
         if not tool_cfg:
             raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))

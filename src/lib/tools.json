@@ -27,7 +27,8 @@
    "tools": [
     "model3d.create",
     "model3d.shape",
-    "model3d.texture"
+    "model3d.texture",
+    "vegetation.create"
    ]
   },
   {
@@ -5507,14 +5508,14 @@
     ]
    }
   },
-  "vegetation.tree": {
-   "label": "TreeGen tree",
+  "vegetation.create": {
+   "label": "Trees",
    "category": "model3d",
    "stage": "model3d",
-   "description": "Procedural trees and plants with ProcThreeTree/TreeGen Studio: full recipe control, mesh LODs, TGE1 engine packs, PBR maps, rigs/wind, shader graphs, impostor atlas, sprites and snapshots.",
+   "description": "Procedural single-object nature assets with ProcThreeTree/TreeGen Studio: trees, shrubs, grasses, flowers, ferns, cacti, fungi, rocks and other catalog items. Full recipe control, branch sketches, bark/leaf paint, shader graphs, LODs, PBR maps, rigs, impostors, sprites and snapshots.",
    "command": [
     "vegetation",
-    "tree"
+    "create"
    ],
    "exec": {
     "tool": "treegen",
@@ -5675,12 +5676,20 @@
    ],
    "fields": [
     {
+     "name": "kind",
+     "label": "Object type",
+     "type": "text",
+     "placeholder": "tree",
+     "group": "primary",
+     "tooltip": "Catalog kind filter (tree, shrub, grass, flower, rock, ...). Use aigametools.vegetation.catalog(kind=...) to list values. Optional: the runtime resolves the kind from the species."
+    },
+    {
      "name": "species",
-     "label": "Species name",
+     "label": "Species or model",
      "type": "text",
      "placeholder": "English Oak",
      "group": "primary",
-     "tooltip": "Catalog species name (see aigametools.vegetation.catalog). Not required when recipe or recipe_file provides it."
+     "tooltip": "Catalog species/model name (see aigametools.vegetation.catalog). Not required when recipe or recipe_file provides it."
     },
     {
      "name": "seed",
@@ -5745,8 +5754,275 @@
     }
    ],
    "ui": {
-    "icon": "vegetation",
-    "tagline": "Generates procedural trees, plants and vegetation assets with TreeGen Studio.",
+    "icon": "trees",
+    "tagline": "Creates procedural trees, plants, grasses and rocks with TreeGen Studio.",
+    "source": {
+     "label": "ProcThreeTree / TreeGen Studio",
+     "url": "https://github.com/SamG-Coder/ProcThreeTree"
+    }
+   },
+   "docs": {
+    "notes": [
+     "Driven by ProcThreeTree recipes: any rule field is accepted as a keyword or inside recipe={...}.",
+     "Covers every single catalog object: trees, shrubs, grasses, flowers, ferns, crops, cacti, fungi, mosses, epiphytes, debris, rocks and other individual items. Scene Designer, forest scatter and terrain grass cover are not part of this tool.",
+     "Use aigametools.vegetation.catalog(kind=...) and schema(species) for limits, variants, defaults and supported exports.",
+     "Python helpers build complex single-object controls: BranchSketch (branchSketch), PaintSet (paint 2D/projected), ShaderGraph (shader) and vegetation.ground() for scenic ground/grass tiles.",
+     "exports run in one job: glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision, atlas, sprites, snapshot.",
+     "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. system 'depth'/'ring'/'sphere'/'latitude'/'nearest'/'billboard' bakes an impostor atlas in the same job; system 'none' keeps mesh levels only.",
+     "atlas bakes and exports the TreeGen impostor atlas ZIP; sprites exports sprite sheets/engine bundles; snapshot renders a studio PNG.",
+     "The runtime requires the shared Node.js dependency and uses headless-gl WebGL2. TREEGEN_RENDERER=auto tries Mesa GPU (opengles) when /dev/dri exists then SwiftShader CPU; gpu/cpu force a backend.",
+     "Large recipes with embedded images/paint: pass recipe_file='recipe.json' (a previous job's recipe.json artifact works)."
+    ],
+    "examples": [
+     {
+      "title": "Tree",
+      "python": "import aigametools\naigametools.deps.ensure('treegen', parts='runtime')\njob = aigametools.vegetation.create(species='English Oak', seed=42, height=12, variant='old', exports=['glb','lods','maps'], options={'lod':{'profile':'game','count':3,'collision':'branches'}})\nprint(job.status, [(a.name, a.path) for a in job.artifacts])"
+     },
+     {
+      "title": "Rock and grass",
+      "python": "import aigametools\nrock = aigametools.vegetation.create(kind='rock', species='Granite Boulder', width=1.4, depth=1.1, roundness=0.6, exports=['glb','maps','lods'])\ngrass = aigametools.vegetation.create(kind='grass', species='Blue Fescue', seed=7, exports=['glb','snapshot'])\nprint(rock.status, grass.status)"
+     },
+     {
+      "title": "Discover species and controls",
+      "python": "import aigametools\nprint(aigametools.vegetation.catalog(kind='rock')[:3])\nprint(aigametools.vegetation.schema('Granite Boulder')['limitsByKind']['rock'])"
+     },
+     {
+      "title": "Branch sketch, paint and shader graph",
+      "python": "import aigametools\nsketch = aigametools.vegetation.BranchSketch()\nsketch.trunk([(0, 0, 0), (0, 0.28, 0.03), (0, 0.55, -0.04)])\nsketch.branch(parent=0, t=0.45, points=[(0.04, 0.02, 0), (0.28, 0.2, 0.08)])\npaint = aigametools.vegetation.PaintSet()\npaint.texture('bark', 'moss', fill='#5f7d43', brush=((120, 220), (420, 310), (760, 520)), brush_color='#91ad52', radius=64, opacity=0.6)\ngraph = aigametools.vegetation.ShaderGraph.preset('anime')\njob = aigametools.vegetation.create(species='English Oak', recipe={**sketch.to_recipe(), **paint.to_recipe(), 'shader': graph.to_dict()}, exports=['glb','maps','shader_graph'])\nprint(job.status)"
+     }
+    ],
+    "see_also": [
+     "vegetation.ground",
+     "mesh.lod",
+     "mesh.inspect"
+    ]
+   }
+  },
+  "vegetation.ground": {
+   "label": "Grass ground tile",
+   "category": "model3d",
+   "stage": "model3d",
+   "description": "Seamless scenic ground and grass tile with geometry, PBR maps and settings. Intended for Python/CLI use; no scene scatter.",
+   "command": [
+    "vegetation",
+    "ground"
+   ],
+   "exec": {
+    "tool": "treegen",
+    "args": [
+     "generate"
+    ]
+   },
+   "output": {
+    "ext": "glb",
+    "globs": [
+     "tile.glb",
+     "ground.json"
+    ]
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "tile.glb"
+    },
+    {
+     "type": "image",
+     "glob": "albedo.png"
+    },
+    {
+     "type": "image",
+     "glob": "normal.png"
+    },
+    {
+     "type": "image",
+     "glob": "orm.png"
+    },
+    {
+     "type": "image",
+     "glob": "height.png"
+    },
+    {
+     "type": "image",
+     "glob": "mask.png"
+    },
+    {
+     "type": "file",
+     "glob": "ground.json"
+    },
+    {
+     "type": "file",
+     "glob": "summary.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "mode",
+     "label": "Runtime mode",
+     "type": "text",
+     "default": "ground",
+     "hidden": true
+    },
+    {
+     "name": "preset",
+     "label": "Grass preset",
+     "type": "text",
+     "default": "meadow",
+     "group": "primary",
+     "tooltip": "meadow, lawn, pasture, tussock, prairie, sedge, woodland, alpine or dirt."
+    },
+    {
+     "name": "soil",
+     "label": "Soil",
+     "type": "text",
+     "default": "loam",
+     "group": "primary",
+     "tooltip": "loam, sand, clay, gravel, litter or mud."
+    },
+    {
+     "name": "quality",
+     "label": "Quality",
+     "type": "select",
+     "default": "balanced",
+     "options": ["mobile", "balanced", "high"],
+     "group": "primary"
+    },
+    {
+     "name": "seed",
+     "label": "Seed",
+     "type": "integer",
+     "default": 734,
+     "min": 0,
+     "max": 999999,
+     "group": "primary"
+    },
+    {
+     "name": "size",
+     "label": "Tile size (m)",
+     "type": "number",
+     "default": 4,
+     "min": 1,
+     "max": 8,
+     "group": "primary"
+    },
+    {
+     "name": "resolution",
+     "label": "Map resolution",
+     "type": "select",
+     "default": "512",
+     "options": ["64", "128", "256", "512", "1024"],
+     "group": "advanced"
+    },
+    {
+     "name": "density",
+     "label": "Density",
+     "type": "number",
+     "default": 124,
+     "min": 0,
+     "max": 300,
+     "group": "advanced"
+    },
+    {
+     "name": "height",
+     "label": "Grass height (m)",
+     "type": "number",
+     "default": 0.235,
+     "min": 0.035,
+     "max": 1.2,
+     "step": 0.005,
+     "group": "advanced"
+    },
+    {
+     "name": "width",
+     "label": "Blade width (m)",
+     "type": "number",
+     "default": 0.013,
+     "min": 0.003,
+     "max": 0.04,
+     "step": 0.001,
+     "group": "advanced"
+    },
+    {
+     "name": "bend",
+     "label": "Bend",
+     "type": "number",
+     "default": 0.53,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "group": "advanced"
+    },
+    {
+     "name": "patchiness",
+     "label": "Patchiness",
+     "type": "number",
+     "default": 0.46,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "group": "advanced"
+    },
+    {
+     "name": "dryness",
+     "label": "Dryness",
+     "type": "number",
+     "default": 0.18,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "group": "advanced"
+    },
+    {
+     "name": "variation",
+     "label": "Variation",
+     "type": "number",
+     "default": 0.68,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "group": "advanced"
+    },
+    {
+     "name": "wind",
+     "label": "Wind",
+     "type": "number",
+     "default": 0.52,
+     "min": 0,
+     "max": 2,
+     "step": 0.01,
+     "group": "advanced"
+    },
+    {
+     "name": "green",
+     "label": "Base green",
+     "type": "text",
+     "default": "#619438",
+     "group": "advanced"
+    },
+    {
+     "name": "tips",
+     "label": "Tip colour",
+     "type": "text",
+     "default": "#bacc61",
+     "group": "advanced"
+    },
+    {
+     "name": "exports",
+     "label": "Exports",
+     "type": "textarea",
+     "default": "[\"glb\", \"maps\", \"ground_json\"]",
+     "hidden": true
+    },
+    {
+     "name": "options",
+     "label": "Runtime options",
+     "type": "textarea",
+     "hidden": true
+    }
+   ],
+   "ui": {
+    "icon": "grass",
+    "tagline": "Generates seamless scenic ground and grass tiles with PBR maps.",
     "source": {
      "label": "ProcThreeTree / TreeGen Studio",
      "url": "https://github.com/SamG-Coder/ProcThreeTree"
@@ -5755,36 +6031,18 @@
    },
    "docs": {
     "notes": [
-     "Driven by ProcThreeTree recipes: any rule field is accepted as a keyword or inside recipe={...}.",
-     "Use aigametools.vegetation.schema(species) for limits, options and defaults; catalog() to find species/variants.",
-     "exports run in one job: glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision, atlas, sprites, snapshot.",
-     "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. system 'depth'/'ring'/'sphere'/'latitude'/'nearest'/'billboard' bakes an impostor atlas in the same job; system 'none' keeps mesh levels only.",
-     "atlas bakes and exports the TreeGen impostor atlas ZIP (colour/surface raw RGBA, previews, atlas.json). sprites exports sprite sheets/engine bundles (generic, rpg, godot, gamemaker, phaser, unity, sequence). snapshot renders a studio PNG.",
-     "The runtime requires the shared Node.js dependency and uses headless-gl WebGL2. TREEGEN_RENDERER=auto tries Mesa GPU (opengles) when /dev/dri exists then SwiftShader CPU; gpu/cpu force a backend.",
-     "engine produces .treegen (TGE1) with LODs, materials, wind, collision capsules and optional Unreal Nanite layout. Painted/sprites/atlas outputs follow the Studio renderer.",
-     "Large recipes with embedded images/paint: pass recipe_file='recipe.json' (a previous job's recipe.json artifact works)."
+     "Generates tile.glb, ground.json and albedo/normal/orm/height/mask PNG maps.",
+     "This is the standalone grass/ground tile from TreeGen Studio, not a terrain scatter or Scene Designer builder.",
+     "Use outputs=['glb'] or ['glb','maps','ground_json'] depending on the assets needed."
     ],
     "examples": [
      {
-      "title": "Full control",
-      "python": "import aigametools\njob = aigametools.vegetation.tree(species='English Oak', seed=42, height=12, variant='old', exports=['glb','lods','maps'], options={'lod':{'profile':'game','count':3,'collision':'branches'}})\nprint(job.status, [(a.name, a.path) for a in job.artifacts])"
-     },
-     {
-      "title": "Renderer operations",
-      "python": "job = aigametools.vegetation.tree(species='Blue Spruce', seed=7, height=14, exports=['atlas','lods','sprites','snapshot'], options={'lod':{'system':'depth','grid':5,'tile':128},'sprites':{'target':'godot','mode':'loop','frame_width':128,'frame_height':128},'snapshot':{'width':512,'height':512}})\nprint(job.status, [a.name for a in job.artifacts])"
-     },
-     {
-      "title": "Discover species and controls",
-      "python": "import aigametools\nprint(aigametools.vegetation.catalog(query='oak', kind='tree')[:3])\nprint(aigametools.vegetation.schema('English Oak')['lod'])"
-     },
-     {
-      "title": "LOD bundle + engine pack + rig",
-      "python": "job = aigametools.vegetation.tree(species='Blue Spruce', seed=7, height=14, exports=['lods','engine','rig'], options={'lod':{'profile':'game','count':4,'collision':'trunk'},'rig':{'max_bones':32,'wind_clip':True}})"
+      "title": "Seamless grass tile",
+      "python": "import aigametools\njob = aigametools.vegetation.ground(preset='meadow', seed=734, size=4, resolution=512)\nprint(job.status, [a.name for a in job.artifacts])"
      }
     ],
     "see_also": [
-     "mesh.lod",
-     "mesh.inspect"
+     "vegetation.create"
     ]
    }
   }
@@ -5825,7 +6083,8 @@
     "mesh.lod",
     "mesh.inspect",
     "mesh.reattach",
-    "vegetation.tree"
+    "vegetation.create",
+    "vegetation.ground"
    ]
   },
   {

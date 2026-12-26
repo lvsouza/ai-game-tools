@@ -22,6 +22,8 @@ EXAMPLE_NAMES = [
     "requirements_offline.py",
     "validation_loop.py",
     "tree_generate.py",
+    "vegetation_kinds.py",
+    "vegetation_features.py",
 ]
 
 

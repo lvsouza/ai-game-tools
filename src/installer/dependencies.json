@@ -629,15 +629,15 @@
     },
     "treegen": {
       "label": "TreeGen Studio (ProcThreeTree)",
-      "description": "Procedural trees, shrubs, grasses, flowers and scenery recipes with headless TreeGen exports (LODs, TGE1, PBR maps, rigs, shaders, impostor atlas, sprites and snapshots). Requires the shared Node.js runtime.",
-      "icon": "model3d",
+      "description": "Procedural trees, plants, grasses, rocks and scenic ground tiles with headless TreeGen exports (LODs, TGE1, PBR maps, rigs, shaders, impostor atlas, sprites and snapshots). Requires the shared Node.js runtime.",
+      "icon": "trees",
       "category": "model3d",
       "hardware": {
         "compute": "cpu",
         "min_ram_gb": 4
       },
       "ui_tools": [
-        "vegetation.tree"
+        "vegetation.create"
       ],
       "requires": [
         "nodejs"

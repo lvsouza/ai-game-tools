@@ -205,6 +205,12 @@ Only small wrapper/adaptation files live in the repository:
 - `src/tools/treegen/bundle/ops.mjs`, `host.mjs`, `render.mjs`, `sprites.mjs`,
   `effects.mjs`, `sprite-capture.mjs`, `shim.mjs` - the headless Node/WebGL2
   host, sprite/snapshot adapters and DOM/PNG shim written for AIGameTools.
+  `ops.mjs` also imports upstream `editor/paint/material.js`,
+  `editor/paint/sheets.js`, `src/ground.js` and `src/grass.js` unmodified for
+  paint baking and scenic ground tiles;
+- `src/sdk/aigametools/vegetation_editors.py` and the `vegetation` SDK helpers -
+  Python authoring adapters for TreeGen branch sketches, paint layers and
+  shader graphs (the upstream recipe formats are unchanged).
 
 | Component | Authors | Source | Version | License |
 |---|---|---|---|---|
