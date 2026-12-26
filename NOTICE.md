@@ -191,3 +191,25 @@ adapt parts of its rig solver/editor (MIT code) to run in the browser.
   `src/lib/solvers/`, `src/lib/processes/weight-painting/` and
   `src/lib/processes/edit-skeleton/` of Mesh2Motion. Integration adjustments,
   coordinate space fixes and adaptation to React/TypeScript were made.
+
+## TreeGen Studio / ProcThreeTree
+
+The `treegen` runtime (on-demand dependency) downloads, bundles and executes
+upstream code from **ProcThreeTree / TreeGen Studio** without modifying it.
+Only small wrapper/adaptation files live in the repository:
+
+- `src/tools/treegen/bundle/pack.mjs` - adapted from `editor/engine-pack.js`;
+- `src/tools/treegen/bundle/exports.mjs` - adapted from `editor/export.js`
+  and the export helpers (`editor/model-export.js`, `editor/leaf-files.js`,
+  `editor/shader/files.js`, `editor/paint/wrap.js`, `editor/bark-bake.js`);
+- `src/tools/treegen/bundle/ops.mjs`, `host.mjs`, `shim.mjs` - the headless
+  QuickJS host and browser-surface shim written for AIGameTools.
+
+| Component | Authors | Source | Version | License |
+|---|---|---|---|---|
+| ProcThreeTree / TreeGen Studio | SamG-Coder | https://github.com/SamG-Coder/ProcThreeTree | v2.22.0 | MIT |
+| three.js | three.js authors | https://github.com/mrdoob/three.js | 0.187.0 | MIT |
+| fflate | 101arrowz | https://github.com/101arrowz/fflate | 0.8.2 | MIT |
+| quickjs-ng Python binding | genotrance / quickjs-ng contributors | https://github.com/genotrance/quickjs-ng | 0.18.0.2 | MIT |
+| esbuild (build-time only) | Evan Wallace | https://github.com/evanw/esbuild | 0.28.2 | MIT |
+| @comfyorg/fbx-exporter-three | Comfy-Org | https://github.com/Comfy-Org/fbx-exporter-three | 1.0.2 | MIT |

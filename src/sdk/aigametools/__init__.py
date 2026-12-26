@@ -13,7 +13,7 @@ Advanced usage:
 
 from __future__ import annotations
 
-from . import animation, assets, audio, deps, docs, downloads, image, jobs, mesh, model3d, rig, run
+from . import animation, assets, audio, deps, docs, downloads, image, jobs, mesh, model3d, rig, run, vegetation
 from ._assets import Asset
 from ._client import ApiError, api_base_url, request_json
 from ._downloads import download
@@ -24,7 +24,7 @@ from ._tools import TOOLS, call_tool, tool_names
 
 __all__ = [
     "animation", "assets", "audio", "deps", "docs", "downloads", "image", "jobs",
-    "mesh", "model3d", "rig", "run",
+    "mesh", "model3d", "rig", "run", "vegetation",
     "ApiError", "Artifact", "Asset", "Job", "JobCancelled", "JobError", "NotSupportedError",
     "TOOLS", "call_tool", "tool_names", "request_json", "api_base_url", "inspect",
     "download", "help", "tool_doc",

@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Unit tests for the headless TreeGen runtime helpers (no QuickJS required)."""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "src" / "tools" / "treegen" / "runtime" / "scripts"
+if str(SCRIPTS) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS))
+
+import recipe  # noqa: E402
+
+
+class RecipeBuildTests(unittest.TestCase):
+    def test_inline_recipe_exports_and_options(self) -> None:
+        spec = recipe.build_spec(
+            {
+                "species": "English Oak",
+                "seed": 42,
+                "height": 12,
+                "variant": "old",
+                "growth": {"age": 80},
+                "exports": ["glb", "lods"],
+                "options": {"lod": {"profile": "game", "count": 3}},
+            }
+        )
+        self.assertEqual(spec["recipe"]["species"], "English Oak")
+        self.assertEqual(spec["recipe"]["growth"], {"age": 80})
+        self.assertEqual(spec["exports"], ["glb", "lods"])
+        self.assertEqual(spec["options"]["lod"]["profile"], "game")
+
+    def test_recipe_file_merges_inline_and_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "recipe.json")
+            with open(path, "w", encoding="utf-8") as handle:
+                json.dump(
+                    {
+                        "kind": "treegen-plant",
+                        "version": 1,
+                        "species": "Silver Birch",
+                        "seed": 7,
+                        "leaf": "#112233",
+                        "lod": {"profile": "mobile", "count": 2},
+                    },
+                    handle,
+                )
+            spec = recipe.build_spec(
+                {
+                    "recipe_file": path,
+                    "recipe": {"leaf": "#445566"},
+                    "seed": 99,
+                    "exports": "glb,engine",
+                }
+            )
+        self.assertEqual(spec["recipe"]["species"], "Silver Birch")
+        self.assertEqual(spec["recipe"]["leaf"], "#445566")
+        self.assertEqual(spec["recipe"]["seed"], 99)
+        self.assertEqual(spec["exports"], ["glb", "engine"])
+        self.assertEqual(spec["options"]["lod"], {"profile": "mobile", "count": 2})
+
+    def test_exports_json_string_and_default(self) -> None:
+        self.assertEqual(recipe.build_spec({"species": "English Oak"})["exports"], ["glb"])
+        spec = recipe.build_spec({"species": "English Oak", "exports": '["maps","rig"]'})
+        self.assertEqual(spec["exports"], ["maps", "rig"])
+
+    def test_options_and_section_merge(self) -> None:
+        spec = recipe.build_spec(
+            {
+                "species": "English Oak",
+                "options": {"lod": {"profile": "game"}},
+                "lod": {"count": 4},
+                "wind": {"strength": 0.4},
+                "collision": "branches",
+            }
+        )
+        self.assertEqual(spec["recipe"], {"species": "English Oak"})
+        self.assertEqual(spec["options"]["lod"], {"profile": "game", "count": 4})
+        self.assertEqual(spec["options"]["wind"], {"strength": 0.4})
+        self.assertEqual(spec["options"]["collision"], "branches")
+
+    def test_requires_species(self) -> None:
+        with self.assertRaises(ValueError):
+            recipe.build_spec({"seed": 1})
+        with self.assertRaises(ValueError):
+            recipe.build_spec({"species": "English Oak", "recipe": "[1,2]"})
+        with self.assertRaises(ValueError):
+            recipe.build_spec({"species": "English Oak", "recipe_file": "/missing.json"})
+
+
+if __name__ == "__main__":
+    unittest.main()

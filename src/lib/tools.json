@@ -5506,6 +5506,246 @@
      "rig.create"
     ]
    }
+  },
+  "vegetation.tree": {
+   "label": "TreeGen tree",
+   "category": "model3d",
+   "stage": "model3d",
+   "description": "Procedural trees and plants with ProcThreeTree/TreeGen Studio: full recipe control, mesh LOD plans, TGE1 engine packs, PBR texture maps, skeletal rigs with wind clips, shader graphs, leaf transforms and PTT1.",
+   "command": [
+    "vegetation",
+    "tree"
+   ],
+   "exec": {
+    "tool": "treegen",
+    "args": [
+     "generate"
+    ]
+   },
+   "output": {
+    "ext": "glb",
+    "globs": [
+     "model.glb",
+     "model.gltf",
+     "LOD0.glb",
+     "LOD0.gltf",
+     "model-rig.glb",
+     "model-rig.gltf",
+     "model.obj",
+     "model.ply",
+     "model.stl",
+     "model.fbx",
+     "model.usdz",
+     "model.ptt",
+     "model.treegen",
+     "model-maps.zip",
+     "model-shader-wind.zip",
+     "model-lod.zip",
+     "model-shader.zip",
+     "model-obj.zip",
+     "model-leaves.json",
+     "model-growth.json",
+     "model-collision.json",
+     "lod.json"
+    ]
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "model.glb"
+    },
+    {
+     "type": "model",
+     "glob": "model.gltf"
+    },
+    {
+     "type": "model",
+     "glob": "LOD*.glb"
+    },
+    {
+     "type": "model",
+     "glob": "LOD*.gltf"
+    },
+    {
+     "type": "model",
+     "glob": "model-rig.glb"
+    },
+    {
+     "type": "model",
+     "glob": "model-rig.gltf"
+    },
+    {
+     "type": "model",
+     "glob": "model.obj"
+    },
+    {
+     "type": "model",
+     "glob": "model.fbx"
+    },
+    {
+     "type": "model",
+     "glob": "model.usdz"
+    },
+    {
+     "type": "file",
+     "glob": "model.ply"
+    },
+    {
+     "type": "file",
+     "glob": "model.stl"
+    },
+    {
+     "type": "file",
+     "glob": "model.ptt"
+    },
+    {
+     "type": "file",
+     "glob": "model.treegen"
+    },
+    {
+     "type": "file",
+     "glob": "*.zip"
+    },
+    {
+     "type": "file",
+     "glob": "lod.json"
+    },
+    {
+     "type": "file",
+     "glob": "collision.json"
+    },
+    {
+     "type": "file",
+     "glob": "model-leaves.json"
+    },
+    {
+     "type": "file",
+     "glob": "model-growth.json"
+    },
+    {
+     "type": "file",
+     "glob": "model-collision.json"
+    },
+    {
+     "type": "file",
+     "glob": "recipe.json",
+     "internal": true
+    },
+    {
+     "type": "file",
+     "glob": "summary.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "species",
+     "label": "Species name",
+     "type": "text",
+     "placeholder": "English Oak",
+     "group": "primary",
+     "tooltip": "Catalog species name (see aigametools.vegetation.catalog). Not required when recipe or recipe_file provides it."
+    },
+    {
+     "name": "seed",
+     "label": "Seed",
+     "type": "integer",
+     "default": 42,
+     "min": 0,
+     "max": 999999,
+     "group": "primary",
+     "tooltip": "Deterministic random seed."
+    },
+    {
+     "name": "height",
+     "label": "Height (m)",
+     "type": "number",
+     "default": 10,
+     "min": 0.08,
+     "max": 100,
+     "group": "primary",
+     "tooltip": "Tree/plant height in metres (limits depend on the species kind)."
+    },
+    {
+     "name": "variant",
+     "label": "Variant",
+     "type": "text",
+     "group": "primary",
+     "tooltip": "Tree habit or plant variant from the catalog (natural, old, windswept, winter, dead, sapling...)."
+    },
+    {
+     "name": "exports",
+     "label": "Exports (JSON list)",
+     "type": "textarea",
+     "default": "[\"glb\"]",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision."
+    },
+    {
+     "name": "options",
+     "label": "Operation options (JSON)",
+     "type": "textarea",
+     "hidden": true,
+     "group": "advanced",
+     "tooltip": "Nested options for lod/engine/rig/shader_wind/leaves/growth and wind/collision/cutout."
+    },
+    {
+     "name": "recipe",
+     "label": "Recipe controls (JSON object)",
+     "type": "textarea",
+     "hidden": true,
+     "group": "advanced",
+     "tooltip": "Any TreeGen recipe control: growth, phenology, epiphytes, deadStubs, branchSketch, rootSite, images, shader, paint, leafSource, barkSource, colors..."
+    },
+    {
+     "name": "recipe_file",
+     "label": "Recipe file (.json)",
+     "type": "file",
+     "accept": ".json",
+     "hidden": true,
+     "group": "advanced",
+     "tooltip": "JSON project/recipe file for large recipes (embedded images or paint). Overrides inline recipe."
+    }
+   ],
+   "ui": {
+    "icon": "vegetation",
+    "tagline": "Generates procedural trees, plants and vegetation assets with TreeGen Studio.",
+    "source": {
+     "label": "ProcThreeTree / TreeGen Studio",
+     "url": "https://github.com/SamG-Coder/ProcThreeTree"
+    },
+    "hidden": true
+   },
+   "docs": {
+    "notes": [
+     "Driven by ProcThreeTree recipes: any rule field is accepted as a keyword or inside recipe={...}.",
+     "Use aigametools.vegetation.schema(species) for limits, options and defaults; catalog() to find species/variants.",
+     "exports run in one job: glb, gltf, obj (ZIP), obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision.",
+     "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. Impostor systems (depth/ring/...) require a WebGL renderer and are not available headlessly.",
+     "engine produces .treegen (TGE1) with LODs, materials, wind, collision capsules and optional Unreal Nanite layout.",
+     "Rigs are skinned GLB/glTF models; rig={wind_clip:True, wind:{strength,speed,direction}} bakes a wind animation clip.",
+     "Large recipes with embedded images/paint: pass recipe_file='recipe.json' (a previous job's recipe.json artifact works)."
+    ],
+    "examples": [
+     {
+      "title": "Full control",
+      "python": "import aigametools\njob = aigametools.vegetation.tree(species='English Oak', seed=42, height=12, variant='old', exports=['glb','lods','maps'], lod={'profile':'game','count':3,'collision':'branches'})\nprint(job.status, [(a.name, a.path) for a in job.artifacts])"
+     },
+     {
+      "title": "Discover species and controls",
+      "python": "import aigametools\nprint(aigametools.vegetation.catalog(query='oak', kind='tree')[:3])\nprint(aigametools.vegetation.schema('English Oak')['lod'])"
+     },
+     {
+      "title": "LOD bundle + engine pack + rig",
+      "python": "job = aigametools.vegetation.tree(species='Blue Spruce', seed=7, height=14, exports=['lods','engine','rig'], options={'lod':{'profile':'game','count':4,'collision':'trunk'},'rig':{'max_bones':32,'wind_clip':True}})"
+     }
+    ],
+    "see_also": [
+     "mesh.lod",
+     "mesh.inspect"
+    ]
+   }
   }
  },
  "types": [
@@ -5543,7 +5783,8 @@
     "mesh.postprocess",
     "mesh.lod",
     "mesh.inspect",
-    "mesh.reattach"
+    "mesh.reattach",
+    "vegetation.tree"
    ]
   },
   {

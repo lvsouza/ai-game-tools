@@ -21,6 +21,7 @@ TOOL_IDS = (
     "skintokensrig",
     "trellis2model",
     "meshtools",
+    "treegen",
 )
 
 

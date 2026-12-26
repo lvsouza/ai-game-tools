@@ -328,6 +328,7 @@ Additional Python modules:
   requests materialized by the CLI `py` command;
 - `aigametools.docs` — `packages()` and `show("PIL.Image")` inline docs;
 - `aigametools.jobs` — global job list/get/cancel/delete.
+- `aigametools.vegetation` — TreeGen Studio: `catalog`/`schema`/`preset` and `tree`/`lods`/`engine`/`maps`/`rig`/`shader_graph`/`leaves`/`growth`/`collision` jobs (`deps.ensure("treegen", parts="runtime")`).
 `Asset`/`Artifact`/`Job` objects are accepted directly in tool file/job fields.
 
 ## Dependencies

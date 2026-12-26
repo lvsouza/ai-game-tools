@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=_common.sh
+source "$HERE/_common.sh"
+
+TREEGEN_VERSION="${TREEGEN_VERSION:-2.22.0}"
+PROC_URL="${PROC_URL:-https://github.com/SamG-Coder/ProcThreeTree/archive/refs/tags/v${TREEGEN_VERSION}.tar.gz}"
+PROC_SIZE="${PROC_SIZE:-105680177}"
+PROC_SHA256="${PROC_SHA256:-e506b12f34ad61dcaeee58ca3019e39044d1c39113b76f1472a449977cfd88b6}"
+THREE_URL="${THREE_URL:-https://registry.npmjs.org/three/-/three-0.187.0.tgz}"
+THREE_SIZE="${THREE_SIZE:-4795351}"
+THREE_SHA256="${THREE_SHA256:-ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728}"
+FFLATE_URL="${FFLATE_URL:-https://registry.npmjs.org/fflate/-/fflate-0.8.2.tgz}"
+FFLATE_SIZE="${FFLATE_SIZE:-168507}"
+FFLATE_SHA256="${FFLATE_SHA256:-61fd5061e2fc8e5e3e3129f7f2fec7bd78a313e1bf4becbf1cc1cc9998d141dc}"
+ESBUILD_URL="${ESBUILD_URL:-https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz}"
+ESBUILD_SIZE="${ESBUILD_SIZE:-4741809}"
+ESBUILD_SHA256="${ESBUILD_SHA256:-9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6}"
+FBX_URL="${FBX_URL:-https://registry.npmjs.org/@comfyorg/fbx-exporter-three/-/fbx-exporter-three-1.0.2.tgz}"
+FBX_SIZE="${FBX_SIZE:-94203}"
+FBX_SHA256="${FBX_SHA256:-3cc566a65b8115666c021341a51481b79be198af87a71f454e6c4e3bc6769efd}"
+QUICKJS_VERSION="${QUICKJS_VERSION:-0.18.0.2}"
+
+PAYLOAD="$TARGET/usr/share/treegen"
+PY="$TARGET/usr/python"
+PYLIB="$TARGET/usr/pylib"
+WORK="$CACHE/treegen-work"
+
+step "TreeGen: system dependencies"
+apt_install python3 python3-venv ca-certificates curl tar xz-utils
+
+step "TreeGen: Python 3.12 + quickjs-ng $QUICKJS_VERSION"
+python_venv 3.12 "$PY"
+mkdir -p "$PYLIB" "$PAYLOAD/scripts"
+"$PY/bin/python3" -m pip install --no-cache-dir --disable-pip-version-check \
+  --target "$PYLIB" "quickjs-ng==$QUICKJS_VERSION"
+
+step "TreeGen: pinned sources (ProcThreeTree v$TREEGEN_VERSION)"
+mkdir -p "$CACHE"
+fetch_file "$PROC_URL" "$CACHE/procthree-$TREEGEN_VERSION.tar.gz" "$PROC_SIZE" "$PROC_SHA256"
+fetch_file "$THREE_URL" "$CACHE/three-0.187.0.tgz" "$THREE_SIZE" "$THREE_SHA256"
+fetch_file "$FFLATE_URL" "$CACHE/fflate-0.8.2.tgz" "$FFLATE_SIZE" "$FFLATE_SHA256"
+fetch_file "$ESBUILD_URL" "$CACHE/esbuild-linux-x64-0.28.2.tgz" "$ESBUILD_SIZE" "$ESBUILD_SHA256"
+fetch_file "$FBX_URL" "$CACHE/fbx-exporter-three-1.0.2.tgz" "$FBX_SIZE" "$FBX_SHA256"
+
+step "TreeGen: assemble bundle workdir"
+rm -rf "$WORK"
+mkdir -p "$WORK/.upstream" \
+  "$WORK/node_modules/three" "$WORK/node_modules/fflate" \
+  "$WORK/node_modules/@comfyorg/fbx-exporter-three" "$WORK/esbuild"
+tar xzf "$CACHE/procthree-$TREEGEN_VERSION.tar.gz" -C "$WORK/.upstream"
+mv "$WORK/.upstream/ProcThreeTree-$TREEGEN_VERSION" "$WORK/.upstream/v$TREEGEN_VERSION"
+tar xzf "$CACHE/three-0.187.0.tgz" -C "$WORK/node_modules/three" --strip-components=1
+tar xzf "$CACHE/fflate-0.8.2.tgz" -C "$WORK/node_modules/fflate" --strip-components=1
+tar xzf "$CACHE/fbx-exporter-three-1.0.2.tgz" \
+  -C "$WORK/node_modules/@comfyorg/fbx-exporter-three" --strip-components=1
+tar xzf "$CACHE/esbuild-linux-x64-0.28.2.tgz" -C "$WORK/esbuild" --strip-components=1
+chmod +x "$WORK/esbuild/bin/esbuild"
+cp -a "$ASSETS/treegen/bundle/." "$WORK/"
+cp "$WORK/.upstream/v$TREEGEN_VERSION/src/wind.js" "$WORK/wind-source.txt"
+
+step "TreeGen: esbuild host bundle"
+(cd "$WORK" && ./esbuild/bin/esbuild host.mjs \
+  --bundle --format=iife --global-name=TreeGenHost --platform=neutral \
+  --loader:.txt=text --outfile="$PAYLOAD/host.js") >/dev/null
+[ -s "$PAYLOAD/host.js" ] || die "TreeGen host.js missing"
+
+step "TreeGen: runtime scripts and catalog/schema"
+cp -a "$ASSETS/treegen/scripts/." "$PAYLOAD/scripts/"
+PYTHONPATH="$PYLIB" "$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
+  --host "$PAYLOAD/host.js" --build-data "$PAYLOAD" >/dev/null
+
+step "TreeGen: smoke test"
+rm -rf "$CACHE/treegen-smoke"
+PYTHONPATH="$PYLIB" "$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
+  --host "$PAYLOAD/host.js" --smoke "$CACHE/treegen-smoke" >/dev/null
+rm -rf "$WORK" "$CACHE/treegen-smoke"
+
+progress 100 "runtime installed"

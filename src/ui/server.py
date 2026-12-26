@@ -2428,6 +2428,7 @@ class JobManager:
         return kind, animation_id, requested, animation_index
 
     _RUNTIME_ASSET_TOOLS = {
+        "vegetation.tree": ("treegen",),
         "animation.ardy": ("ardy", "meshtools"),
         "animation.retarget": ("meshtools",),
         "mesh.cleanup": ("meshtools",),
@@ -2437,6 +2438,117 @@ class JobManager:
         "mesh.inspect": ("meshtools",),
         "mesh.reattach": ("meshtools",),
     }
+
+    # ------------------------------------------------------------ vegetation
+    def _vegetation_payload_file(self, name: str) -> str:
+        payload = self.runtime.payload("treegen")
+        path = os.path.join(payload, name)
+        if not os.path.isfile(path):
+            raise RuntimeError(
+                "treegen runtime is not installed "
+                "(run `aigametools deps install treegen --parts runtime`)"
+            )
+        return path
+
+    def _vegetation_json(self, name: str) -> Any:
+        path = self._vegetation_payload_file(name)
+        with open(path, encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def vegetation_catalog(self, query: dict[str, Any] | None = None) -> dict[str, Any]:
+        params = query or {}
+        records = self._vegetation_json("catalog.json")
+        if not isinstance(records, list):
+            raise RuntimeError("invalid treegen catalog data")
+        kind = str(params.get("kind") or "").strip().lower()
+        variant = str(params.get("variant") or "").strip().lower()
+        tags = params.get("tags") or []
+        if isinstance(tags, str):
+            tags = [part.strip().lower() for part in tags.split(",") if part.strip()]
+        else:
+            tags = [str(tag).strip().lower() for tag in tags if str(tag).strip()]
+        text = str(params.get("q") or params.get("query") or params.get("search") or "").strip().lower()
+        terms = [part for part in text.replace("-", " ").split() if part]
+        matched: list[dict[str, Any]] = []
+        for item in records:
+            if not isinstance(item, dict):
+                continue
+            if kind and str(item.get("kind") or "").lower() != kind:
+                continue
+            if variant and variant not in [str(var).lower() for var in item.get("variants") or []]:
+                continue
+            item_tags = [str(tag).lower() for tag in item.get("tags") or []]
+            if tags and not all(tag in item_tags for tag in tags):
+                continue
+            if terms:
+                haystack = " ".join(
+                    str(part or "")
+                    for part in [
+                        item.get("name"),
+                        item.get("botanicalName"),
+                        item.get("type"),
+                        item.get("alias"),
+                        " ".join(str(tag) for tag in item_tags),
+                        " ".join(str(part) for part in item.get("regions") or []),
+                        " ".join(str(part) for part in item.get("habitats") or []),
+                        " ".join(str(part) for part in item.get("traits") or []),
+                    ]
+                ).lower()
+                if not all(term in haystack for term in terms):
+                    continue
+            matched.append(item)
+        try:
+            offset = max(0, int(params.get("offset") or 0))
+            limit = int(params["limit"]) if params.get("limit") not in (None, "") else None
+        except (TypeError, ValueError):
+            offset, limit = 0, None
+        total = len(matched)
+        if limit is not None:
+            matched = matched[offset : offset + max(0, limit)]
+        elif offset:
+            matched = matched[offset:]
+        return {"items": matched, "count": total}
+
+    def vegetation_schema(self, species: str | None = None) -> dict[str, Any]:
+        schema_data = self._vegetation_json("schema.json")
+        if not isinstance(schema_data, dict):
+            raise RuntimeError("invalid treegen schema data")
+        name = str(species or "").strip()
+        if not name:
+            return schema_data
+        try:
+            presets = self._vegetation_json("presets.json")
+        except RuntimeError:
+            presets = {}
+        recipe = None
+        exact = None
+        if isinstance(presets, dict):
+            if name in presets:
+                recipe = presets[name]
+                exact = name
+            else:
+                lowered = name.lower()
+                for key, value in presets.items():
+                    if key.lower() == lowered:
+                        recipe, exact = value, key
+                        break
+        if recipe is None:
+            matches = []
+            if isinstance(presets, dict):
+                matches = [key for key in presets if name.lower() in key.lower()][:8]
+            raise ValueError(
+                f"Unknown species: {name}."
+                + (f" Try: {', '.join(matches)}" if matches else " Use /api/vegetation/catalog to search.")
+            )
+        merged = dict(schema_data)
+        merged["species"] = exact
+        merged["preset"] = recipe
+        return merged
+
+    def vegetation_preset(self, species: str) -> dict[str, Any]:
+        if not str(species or "").strip():
+            raise ValueError("species is required")
+        return self.vegetation_schema(species)
 
     def _sync_runtime_assets(self, tool_id: str) -> None:
         if self.mock:
@@ -4271,7 +4383,9 @@ class JobManager:
             artifact_type = str(spec.get("type") or "file")
             internal = self._artifact_internal_for(rel, patterns) and not is_primary
             if is_primary and artifact_type == "file":
-                out_ext = "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
+                out_ext = os.path.splitext(rel)[1].lower() or (
+                    "." + str(output_cfg.get("ext") or "").lstrip(".").lower()
+                )
                 if out_ext in {".glb", ".gltf", ".obj", ".fbx"}:
                     artifact_type = "model"
                 elif out_ext in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"}:
@@ -7017,6 +7131,31 @@ class UIHandler(BaseHTTPRequestHandler):
                         self._send_error_json(str(exc), 400)
                         return
                     self._send_json(payload)
+                    return
+                if path == "/api/vegetation/catalog":
+                    try:
+                        params = {
+                            key: values[0]
+                            for key, values in query.items()
+                            if values
+                        }
+                        self._send_json(self.manager.vegetation_catalog(params))
+                    except (RuntimeError, ValueError) as exc:
+                        self._send_error_json(str(exc), 400)
+                    return
+                if path == "/api/vegetation/schema":
+                    try:
+                        species = (query.get("species") or [""])[0]
+                        self._send_json(self.manager.vegetation_schema(species))
+                    except (RuntimeError, ValueError) as exc:
+                        self._send_error_json(str(exc), 400)
+                    return
+                if path == "/api/vegetation/preset":
+                    try:
+                        species = (query.get("species") or [""])[0]
+                        self._send_json(self.manager.vegetation_preset(species))
+                    except (RuntimeError, ValueError) as exc:
+                        self._send_error_json(str(exc), 400)
                     return
                 if path == "/api/jobs":
                     limit = query.get("limit", [None])[0]

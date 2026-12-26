@@ -646,7 +646,7 @@ def _inspect_fbx_binary(path: str, size: int) -> dict[str, Any]:
                     if not name:
                         raise AssetInspectError("empty FBX node name")
                     prop_start = handle.tell()
-                    if end <= prop_start or end > size or end < prop_start + prop_len:
+                    if end < prop_start or end > size or end < prop_start + prop_len:
                         raise AssetInspectError("invalid FBX node offset")
                     strings: list[str] = []
                     prop_end = prop_start + prop_len

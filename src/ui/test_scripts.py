@@ -272,6 +272,10 @@ class ScriptRunnerTestCase(unittest.TestCase):
                 "aigametools.animation.create(target='rigged.glb', animation_source='animated.glb', mock_sleep=0.01)",
                 {},
             ),
+            "vegetation.tree": (
+                "aigametools.vegetation.tree(species='English Oak', seed=42, mock_sleep=0.01)",
+                {},
+            ),
         }
         client_tools: dict[str, str] = {}
         for tool_id in TOOLS:

@@ -86,7 +86,7 @@ class AdapterTestCase(unittest.TestCase):
     def test_every_runtime_tool_has_an_adapter(self) -> None:
         for tool in (
             "pipertts", "mosssfx", "acestepmusic", "skintokensrig",
-            "trellis2model", "fluximage", "meshtools", "ardy",
+            "trellis2model", "fluximage", "meshtools", "ardy", "treegen",
         ):
             self.assertIsNotNone(native_adapter_for(tool), tool)
 
@@ -724,6 +724,31 @@ class AdapterTestCase(unittest.TestCase):
             {"fields": ["resolution"]},
         )[0]
         self.assertIn("resolution=512", emergency.argv)
+
+    def test_treegen_adapter_builds_stdin_spec(self) -> None:
+        payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")
+        touch_executable(os.path.join(self.runtimes, "treegen", "usr", "python", "bin", "python3"))
+        touch(os.path.join(payload, "scripts", "generate.py"))
+        touch(os.path.join(payload, "host.js"))
+        commands = self.run_adapter(
+            "treegen",
+            "vegetation.tree",
+            {
+                "species": "English Oak",
+                "seed": 42,
+                "exports": ["glb", "lods"],
+                "options": {"lod": {"profile": "game"}},
+            },
+        )
+        self.assertEqual(len(commands), 1)
+        command = commands[0]
+        self.assertTrue(command.argv[1].endswith("generate.py"))
+        self.assertIn("--host", command.argv)
+        self.assertIn("--job-dir", command.argv)
+        self.assertEqual(command.env.get("PYTHONPATH"), os.path.join(self.runtimes, "treegen", "usr", "pylib"))
+        payload = json.loads(command.stdin or "{}")
+        self.assertEqual(payload["values"]["species"], "English Oak")
+        self.assertEqual(payload["values"]["exports"], ["glb", "lods"])
 
 
 if __name__ == "__main__":

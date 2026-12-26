@@ -31,6 +31,11 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   animationcatalog CC0 Mesh2Motion clips                 animation.create (browser only)
 
 Important notes:
+- `vegetation.tree` runs ProcThreeTree recipes headlessly through QuickJS:
+  full recipe control plus GLB/glTF/OBJ/PTT/PLY/STL/FBX exports, mesh LOD
+  bundles, TGE1 engine packs, PBR maps, rigs with wind clips, shader graphs
+  and leaf transforms. Impostor atlas/sprites/viewport snapshots need a WebGL
+  renderer and are not available in this runtime.
 - Tools using CUDA/ROCm need a compatible GPU; CPU fallback depends on the
   specific engine. GPU tasks run one at a time through the serialized queue.
 - `mesh.*`, `animation.retarget` and `run.blender` use Blender inside the

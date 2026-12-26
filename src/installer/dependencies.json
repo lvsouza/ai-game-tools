@@ -594,6 +594,51 @@
           "to": "ardy/scripts"
         }
       ]
+    },
+    "treegen": {
+      "label": "TreeGen Studio (ProcThreeTree)",
+      "description": "Procedural trees, shrubs, grasses, flowers and scenery recipes with headless TreeGen exports (LODs, TGE1, PBR maps, rigs, shaders).",
+      "icon": "model3d",
+      "category": "model3d",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 4
+      },
+      "ui_tools": [
+        "vegetation.tree"
+      ],
+      "model": {
+        "name": "ProcThreeTree / TreeGen Studio v2.22.0 (no AI weights)",
+        "repo": "https://github.com/SamG-Coder/ProcThreeTree",
+        "license": "ProcThreeTree MIT; three.js MIT; fflate MIT; quickjs-ng MIT; esbuild MIT; @comfyorg/fbx-exporter-three MIT"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "TreeGen runtime",
+        "size": 160000000,
+        "recipe": "treegen-runtime.sh",
+        "target": "runtimes/treegen",
+        "required": [
+          "usr/python/bin/python3",
+          "usr/pylib/quickjs",
+          "usr/share/treegen/host.js",
+          "usr/share/treegen/scripts/generate.py",
+          "usr/share/treegen/catalog.json",
+          "usr/share/treegen/schema.json",
+          "usr/share/treegen/presets.json"
+        ]
+      },
+      "models": null,
+      "assets": [
+        {
+          "from": "src/tools/treegen/bundle",
+          "to": "treegen/bundle"
+        },
+        {
+          "from": "src/tools/treegen/runtime/scripts",
+          "to": "treegen/scripts"
+        }
+      ]
     }
   }
 }

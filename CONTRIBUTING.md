@@ -64,6 +64,7 @@ need to follow Conventional Commits so Semantic Release can version them.
 python3 src/ui/test_server.py
 python3 src/ui/test_adapters.py
 python3 src/ui/test_scripts.py      # Python-in-container scripts/SDK/help
+python3 src/ui/test_treegen.py      # TreeGen recipe/spec helpers
 (cd src/cli && cargo test)
 (cd src/ui/web && npm ci && npm run build)
 

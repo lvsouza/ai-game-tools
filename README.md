@@ -65,6 +65,7 @@ flowchart LR
 | Work profiles (quality-preserving / low VRAM) | TRELLIS.2 `work_profile` (auto, current, economy, emergency) | GPU |
 | Mesh repair and simplification | CuMesh (TRELLIS runtime) | GPU |
 | Cleanup, retopology, LODs and inspection | Blender headless | CPU |
+| Procedural trees and vegetation | TreeGen Studio (ProcThreeTree) | CPU |
 | Automatic and manual rigging | SkinTokens + browser rig workspace | GPU / browser |
 | Animation retargeting and text-to-motion | Mesh2Motion catalog, Blender, ARDY (NVIDIA) | CPU / GPU |
 

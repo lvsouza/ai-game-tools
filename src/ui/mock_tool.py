@@ -499,6 +499,16 @@ def main(argv: list[str]) -> int:
         warn(f"mock: ferramenta de malha desconhecida: {tool}")
         return 2
 
+    if tool == "vegetation.tree":
+        target = os.path.join(job_dir, "model.glb")
+        write_glb(target)
+        with open(os.path.join(job_dir, "recipe.json"), "w", encoding="utf-8") as handle:
+            json.dump({"kind": "treegen-plant", "version": 1, "species": "English Oak"}, handle)
+        with open(os.path.join(job_dir, "summary.json"), "w", encoding="utf-8") as handle:
+            json.dump({"species": "English Oak", "exports": [{"op": "glb", "file": "model.glb"}]}, handle)
+        log(f"mock: wrote {target}")
+        return 0
+
     if tool.startswith("model3d.") or tool.startswith("rig."):
         target = os.path.join(job_dir, "output.glb")
         write_glb(target, rigged=tool.startswith("rig."))

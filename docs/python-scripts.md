@@ -38,6 +38,12 @@ Key points:
 - Tool functions are generated from `tools.json`: `audio`, `image`, `model3d`,
   `mesh`, `rig`, `animation`, plus `run` for `python`/`ffmpeg`/`blender` steps,
   `publish`, `inspect` and `list_jobs`.
+- `aigametools.vegetation` controls TreeGen Studio (ProcThreeTree): `catalog`,
+  `schema`, `preset` for discovery and `tree`/`lods`/`engine`/`maps`/`rig`/
+  `shader_graph`/`leaves`/`growth`/`collision` for generation jobs. Install its
+  runtime with `aigametools.deps.ensure("treegen", parts="runtime")`.
+  Example: `aigametools.vegetation.tree(species="English Oak", seed=42,
+  height=12, exports=["glb","lods","engine"])`.
 - Real tool jobs appear in job history/assets with `pipeline_id = run_id`;
   script runs and internal steps do not.
 - Steps share the same FIFO serialized queue and execute in arrival order.

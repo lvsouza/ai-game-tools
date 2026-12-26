@@ -21,6 +21,7 @@ EXAMPLE_NAMES = [
     "queue_fifo.py",
     "requirements_offline.py",
     "validation_loop.py",
+    "tree_generate.py",
 ]
 
 
@@ -173,12 +174,12 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
         text = tool_doc(target)
         print(text)
         return text
-    if isinstance(target, str) and target in ("deps", "assets", "downloads", "jobs", "docs", "run"):
+    if isinstance(target, str) and target in ("deps", "assets", "downloads", "jobs", "docs", "run", "vegetation"):
         import pydoc
-        from . import assets, deps, docs, downloads, jobs, run
+        from . import assets, deps, docs, downloads, jobs, run, vegetation
         module = {
             "deps": deps, "assets": assets, "downloads": downloads,
-            "jobs": jobs, "docs": docs, "run": run,
+            "jobs": jobs, "docs": docs, "run": run, "vegetation": vegetation,
         }[target]
         text = pydoc.render_doc(module, renderer=pydoc.plaintext)
         print(text)
@@ -197,7 +198,7 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
             "  help('image.create')        full generated tool reference",
             "  help()                      this index",
             "",
-            "Modules: deps, assets, downloads, jobs, docs, run, audio, image, model3d, mesh, rig, animation",
+            "Modules: deps, assets, downloads, jobs, docs, run, vegetation, audio, image, model3d, mesh, rig, animation",
             "Topics: " + ", ".join(TOPICS),
             "Examples: " + ", ".join(EXAMPLE_NAMES),
             "  help('examples')",
