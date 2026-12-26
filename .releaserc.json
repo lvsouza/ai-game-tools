@@ -159,24 +159,19 @@
       {
         "assets": [
           {
-            "path": "dist/aigametools-*-linux-x86_64.appimage",
-            "label": "Linux x86_64 AppImage"
+            "path": "dist/aigametools-*-linux-x86_64.appimage"
           },
           {
-            "path": "dist/aigametools-*-linux-x86_64.appimage.sha256",
-            "label": "Linux x86_64 AppImage SHA-256 checksum"
+            "path": "dist/aigametools-*-linux-x86_64.appimage.sha256"
           },
           {
-            "path": "dist/aigametools-*-linux-x86_64.deb",
-            "label": "Linux x86_64 .deb package"
+            "path": "dist/aigametools-*-linux-x86_64.deb"
           },
           {
-            "path": "dist/aigametools-*-linux-x86_64.deb.sha256",
-            "label": "Linux x86_64 .deb SHA-256 checksum"
+            "path": "dist/aigametools-*-linux-x86_64.deb.sha256"
           },
           {
-            "path": "LICENSE",
-            "label": "License (Apache-2.0)"
+            "path": "LICENSE"
           }
         ]
       }
