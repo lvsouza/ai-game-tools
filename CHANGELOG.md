@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.3](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.2...v1.0.0-alpha.3) (2026-12-26)
+
+### Features
+
+* **audio:** add timeline audio editor ([e19e872](https://github.com/lvsouza/ai-game-tools/commit/e19e872c42a4ba71194fe5f66c4bf905b4337be6))
+* **cli:** refresh PATH and container during update ([451d8ff](https://github.com/lvsouza/ai-game-tools/commit/451d8ff92a4dfc1603843fdb6426c8cdcb9af58c))
+* **scripts:** make py canonical and add deps, asset history and host downloads ([da7dd77](https://github.com/lvsouza/ai-game-tools/commit/da7dd779707d99d1ff2f3f05566de9b8b92a2c32))
+
+### Bug Fixes
+
+* **ci:** use Intel macOS runner and release-only native builds ([b7c180d](https://github.com/lvsouza/ai-game-tools/commit/b7c180d4c9bf1b87654cd713ed9d954a327658b2))
+* **ui:** anchor update modal and add installer and docker tabs ([f8744ad](https://github.com/lvsouza/ai-game-tools/commit/f8744ad76906f15bd78e4f8bfda85fd3e43c0f75))
+
+### Documentation
+
+* **cli:** add offline help topics, generated tool references and SDK help ([7530dab](https://github.com/lvsouza/ai-game-tools/commit/7530dab91a4775f58d7fb9c4fa4fb924ca825be4))
+
 ## [1.0.0-alpha.2](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.1...v1.0.0-alpha.2) (2026-12-25)
 
 ### Features
