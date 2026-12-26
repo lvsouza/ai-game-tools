@@ -6,6 +6,9 @@
   "image": {
    "label": "Imagem"
   },
+  "model3d": {
+   "label": "3D"
+  },
   "mesh": {
    "label": "Malha"
   },
@@ -19,6 +22,9 @@
   },
   "image": {
    "label": "Imagem"
+  },
+  "3d": {
+   "label": "3D"
   },
   "animation": {
    "label": "Animação"
@@ -442,6 +448,45 @@
     "26": "Fixo no local (remover root motion horizontal)",
     "27": "Alinhar ao chão",
     "28": "Duração máxima do prompt (s)"
+   }
+  },
+  "vegetation.create": {
+   "label": "Árvores",
+   "description": "Ativos procedurais individuais do ProcThreeTree/TreeGen Studio: árvores, arbustos, gramíneas, flores, samambaias, cactos, cogumelos, rochas e outros itens do catálogo. Receita completa, galhos, pintura de casca/folhas, shader graph, LODs, mapas PBR, rig, impostor, sprites e snapshots.",
+   "tagline": "Cria árvores, plantas, gramas e rochas procedurais com TreeGen Studio.",
+   "fieldLabels": {
+    "0": "Tipo de objeto",
+    "1": "Espécie ou modelo",
+    "2": "Seed",
+    "3": "Altura (m)",
+    "4": "Variante",
+    "5": "Exports (lista JSON)",
+    "6": "Opções das operações (JSON)",
+    "7": "Controles da receita (JSON)",
+    "8": "Arquivo de receita (.json)"
+   }
+  },
+  "vegetation.ground": {
+   "label": "Chão de grama",
+   "description": "Tile cenográfico contínuo de chão e grama com geometria, mapas PBR e configurações. Uso via Python/CLI, sem scatter de cena.",
+   "tagline": "Gera tiles contínuos de chão e grama com mapas PBR.",
+   "fieldLabels": {
+    "1": "Preset de grama",
+    "2": "Solo",
+    "3": "Qualidade",
+    "4": "Seed",
+    "5": "Tamanho do tile (m)",
+    "6": "Resolução dos mapas",
+    "7": "Densidade",
+    "8": "Altura da grama (m)",
+    "9": "Largura das lâminas (m)",
+    "10": "Curvatura",
+    "11": "Manchas",
+    "12": "Secura",
+    "13": "Variação",
+    "14": "Vento",
+    "15": "Verde base",
+    "16": "Cor das pontas"
    }
   }
  }

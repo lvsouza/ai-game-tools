@@ -84,6 +84,27 @@ export const api = {
 
   getPromptDefaults: () => request<PromptDefaults>("/api/prompts/defaults"),
 
+  getVegetationCatalog: (params: Record<string, string | number | undefined> = {}) => {
+    const query = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== "") query.set(key, String(value));
+    }
+    const suffix = query.toString();
+    return request<import("../types").VegetationCatalogResponse>(
+      `/api/vegetation/catalog${suffix ? `?${suffix}` : ""}`
+    );
+  },
+
+  getVegetationSchema: (species?: string) => {
+    const query = species ? `?species=${encodeURIComponent(species)}` : "";
+    return request<import("../types").VegetationSchema>(`/api/vegetation/schema${query}`);
+  },
+
+  getVegetationPreset: (species: string) =>
+    request<import("../types").VegetationSchema>(
+      `/api/vegetation/preset?species=${encodeURIComponent(species)}`
+    ),
+
   getHealth: () => request<HealthInfo>("/api/health"),
 
   getSystemMetrics: () => request<SystemMetrics>("/api/system"),

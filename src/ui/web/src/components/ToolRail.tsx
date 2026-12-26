@@ -22,6 +22,8 @@ import {
   Shapes,
   SlidersHorizontal,
   Sparkles,
+  Sprout,
+  TreePine,
   WandSparkles,
   Waypoints,
   Wrench,
@@ -52,6 +54,9 @@ const ICONS: Record<string, LucideIcon> = {
   animation: PersonStanding,
   ardy: Footprints,
   retarget: ArrowLeftRight,
+  trees: TreePine,
+  vegetation: TreePine,
+  grass: Sprout,
 };
 
 export function iconFor(_toolId: string, iconName?: string): LucideIcon {

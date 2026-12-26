@@ -20,6 +20,7 @@ import { ArdyTool } from "./ArdyTool";
 import { RigTool } from "./RigTool";
 import { AnimationTool } from "./AnimationTool";
 import { ManualRigTool } from "./ManualRigTool";
+import { VegetationTool } from "./VegetationTool";
 
 /** Maps tool ids (tools.json) to their dedicated screen component. */
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
@@ -44,4 +45,5 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "rig.create": RigTool,
   "animation.create": AnimationTool,
   "rig.manual": ManualRigTool,
+  "vegetation.create": VegetationTool,
 };

@@ -154,6 +154,46 @@ export interface PromptDefaults {
   improve: Record<string, string>;
 }
 
+export interface VegetationCatalogItem {
+  id?: number;
+  name: string;
+  botanicalName?: string;
+  kind?: string;
+  type?: string;
+  variants?: string[];
+  height?: number;
+  shape?: string;
+  barkType?: string;
+  alias?: string;
+  tags?: string[];
+  regions?: string[];
+  habitats?: string[];
+  traits?: string[];
+}
+
+export interface VegetationCatalogResponse {
+  items: VegetationCatalogItem[];
+  count: number;
+  kinds?: string[];
+}
+
+export interface VegetationSchema {
+  version?: number;
+  species?: string | null;
+  kind?: string;
+  preset?: Record<string, unknown>;
+  limits?: Record<string, [number, number]>;
+  limitsByKind?: Record<string, Record<string, [number, number]>>;
+  limitsBySpecies?: Record<string, [number, number]>;
+  options?: Record<string, unknown[]>;
+  kinds?: string[];
+  assetVariants?: Record<string, string[]>;
+  variantChoices?: string[];
+  capabilities?: Record<string, string[]>;
+  ground?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
 export interface ToolsConfig {
   version: string;
   default_port: number;
