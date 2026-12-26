@@ -17,7 +17,7 @@ USAGE
 
 FIRST RUN
   aigametools setup
-      Creates ~/.aigametools, starts the container and links this binary on PATH.
+      Creates ~/.aigametools, starts the container, links this binary and adds it to PATH.
 
 GROUPS
   audio speak|music|effect          speech, music and sound effects
@@ -48,7 +48,7 @@ OTHER
   aigametools devices               GPU visible to the container
   aigametools ui [--open]           open the web interface in the browser
   aigametools setup [--image IMG] [--port N]
-  aigametools update [--image IMG]  pull the matching image and recreate the container
+  aigametools update [--image IMG]  refresh PATH, pull the matching image and recreate the container
   aigametools unsetup [--purge]
   aigametools version              client version and build commit
 

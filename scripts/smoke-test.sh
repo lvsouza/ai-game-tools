@@ -54,6 +54,7 @@ docker run --rm --entrypoint python3 "$IMAGE_REF" \
 echo "==> CLI + container integration"
 export AIGAMETOOLS_DIR="$WORK_DIR/home/.aigametools"
 export AIGAMETOOLS_BIN_DIR="$WORK_DIR/home/bin"
+export AIGAMETOOLS_SKIP_PATH_UPDATE=1
 export APPIMAGE="$APPIMAGE_BIN"
 CLEANUP_APPIMAGE=1
 "$APPIMAGE_BIN" setup --image "$IMAGE_REF" --port "$PORT"

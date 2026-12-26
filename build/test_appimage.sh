@@ -24,6 +24,7 @@ KEEP=0
 
 export AIGAMETOOLS_DIR="$HOME_DIR/.aigametools"
 export AIGAMETOOLS_BIN_DIR="$HOME_DIR/bin"
+export AIGAMETOOLS_SKIP_PATH_UPDATE=1
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }

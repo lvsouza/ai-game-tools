@@ -187,6 +187,49 @@ pub struct SetupOptions {
     pub port: Option<u16>,
 }
 
+fn default_bin_dir() -> PathBuf {
+    std::env::var_os("AIGAMETOOLS_BIN_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| platform::home_dir().join(".local").join("bin"))
+}
+
+fn cli_target() -> PathBuf {
+    std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::current_exe().ok())
+        .unwrap_or_else(|| PathBuf::from("aigametools"))
+}
+
+fn link_cli_path() -> Result<PathBuf> {
+    let bin_dir = default_bin_dir();
+    let target = cli_target();
+    let link = platform::create_path_link(&bin_dir, &target)?;
+    match platform::ensure_path_entry(&bin_dir) {
+        Ok(status) => {
+            if status.updated {
+                println!("==> PATH updated for new shells: {}", bin_dir.display());
+                for file in status.files {
+                    println!("    {}", file.display());
+                }
+                println!("    open a new terminal if `aigametools` is not found immediately");
+            } else if status.already_configured {
+                println!(
+                    "==> {} is already configured on PATH; open a new terminal if needed",
+                    bin_dir.display()
+                );
+            }
+        }
+        Err(error) => {
+            eprintln!(
+                "warning: could not add {} to PATH automatically: {error}",
+                bin_dir.display()
+            );
+            eprintln!("         add {} to PATH manually", bin_dir.display());
+        }
+    }
+    Ok(link)
+}
+
 pub fn setup(options: &SetupOptions) -> Result<()> {
     docker_ready()?;
     let install = config::install_dir();
@@ -228,24 +271,13 @@ pub fn setup(options: &SetupOptions) -> Result<()> {
         wait_health(port)?;
     }
 
-    let bin_dir = std::env::var_os("AIGAMETOOLS_BIN_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| platform::home_dir().join(".local").join("bin"));
-    let target = std::env::var_os("APPIMAGE")
-        .map(PathBuf::from)
-        .or_else(|| std::env::current_exe().ok())
-        .unwrap_or_else(|| PathBuf::from("aigametools"));
-    let link = platform::create_path_link(&bin_dir, &target)?;
+    let link = link_cli_path()?;
 
     println!("\nready:");
     println!("  install: {}", install.display());
     println!("  api:     http://127.0.0.1:{port}");
     println!("  ui:      http://127.0.0.1:{port}");
     println!("  command: {}", link.display());
-    let path = std::env::var("PATH").unwrap_or_default();
-    if !path.split(':').any(|item| Path::new(item) == bin_dir) {
-        println!("\nwarning: {} is not on PATH", bin_dir.display());
-    }
     Ok(())
 }
 
@@ -306,13 +338,27 @@ pub fn update(image_override: Option<&str>) -> Result<()> {
     let env_path = config::env_path(&install);
     let mut env = config::read_env(&env_path);
     let image = resolve_image(image_override);
+    let port = env
+        .get("AIGAMETOOLS_PORT")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or_else(|| config::DEFAULT_PORT.parse().unwrap_or(7860));
     env.insert("AIGAMETOOLS_IMAGE".to_string(), image.clone());
     write_env(&env_path, &env)?;
     std::fs::write(&compose_path, compose_yaml(&image))
         .with_context(|| format!("writing {}", compose_path.display()))?;
+    let link = link_cli_path()?;
     println!("==> pulling {image}");
     compose(&install, &compose_path, &["pull"])?;
-    compose(&install, &compose_path, &["up", "-d", "--wait"])
+    println!("==> recreating the container");
+    if compose(&install, &compose_path, &["up", "-d", "--wait"]).is_err() {
+        compose(&install, &compose_path, &["up", "-d"])?;
+        wait_health(port)?;
+    }
+    println!("\nupdated:");
+    println!("  version: {}", CLIENT_VERSION);
+    println!("  image:   {image}");
+    println!("  command: {}", link.display());
+    Ok(())
 }
 
 #[cfg(test)]
@@ -351,11 +397,17 @@ pub fn unsetup(purge: bool) -> Result<()> {
         println!("==> stopping the container");
         let _ = compose(&install, &compose_path, &["down"]);
     }
-    let bin_dir = std::env::var_os("AIGAMETOOLS_BIN_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| platform::home_dir().join(".local").join("bin"));
+    let bin_dir = default_bin_dir();
     if let Some(link) = platform::remove_path_link(&bin_dir)? {
         println!("removed: {}", link.display());
+    }
+    match platform::remove_path_entry(&bin_dir) {
+        Ok(true) => println!("removed PATH entry for {}", bin_dir.display()),
+        Ok(false) => {}
+        Err(error) => eprintln!(
+            "warning: could not remove {} from PATH automatically: {error}",
+            bin_dir.display()
+        ),
     }
     if purge {
         std::fs::remove_dir_all(&install).ok();

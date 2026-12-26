@@ -224,18 +224,25 @@ docker run --rm --name aigametools \
    (`ghcr.io/lvsouza/ai-game-tools:<version>`) unless `--image` or
    `AIGAMETOOLS_IMAGE` is provided, and pulls it;
 3. starts the container and waits for `/api/health`;
-4. links the AppImage/binary as `aigametools` on `PATH` (warns if the bin
-   directory is not on `PATH`).
+4. links the AppImage/binary as `aigametools` and adds `~/.local/bin` to `PATH`
+   (shell profiles on Linux/macOS, user `Path` on Windows).
 
 Useful commands:
 
 ```bash
-aigametools update              # pull the image matching this CLI and recreate the container
-aigametools unsetup             # stop the container and remove the PATH link
+aigametools update              # refresh PATH, pull the matching image and recreate the container
+aigametools unsetup             # stop the container and remove the PATH link/entry
 aigametools unsetup --purge     # also delete ~/.aigametools (state, weights, workspace)
 aigametools version             # CLI version + build commit
 aigametools info                # client and container versions, API, disk and GPU
 ```
+
+After downloading a newer release, run `<new-executable> update`. It replaces
+the PATH link/shim with the new binary, adds the bin directory to `PATH` when
+needed, pulls the container image matching the new CLI version and recreates
+the container while preserving `~/.aigametools` data, workspace and installed
+tools. Open a new terminal if `aigametools` is not found immediately after
+`PATH` changes.
 
 ## Quick start
 

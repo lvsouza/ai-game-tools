@@ -20,6 +20,7 @@ TOKEN="${HF_TOKEN:-}"
 
 export AIGAMETOOLS_DIR="$WORK/home/.aigametools"
 export AIGAMETOOLS_BIN_DIR="$WORK/home/bin"
+export AIGAMETOOLS_SKIP_PATH_UPDATE=1
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
