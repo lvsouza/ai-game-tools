@@ -64,6 +64,11 @@
    "label": "Speech",
    "category": "audio",
    "description": "Text to WAV audio using Piper. Works on CPU.",
+   "naming": {
+    "primary": [
+     "text"
+    ]
+   },
    "command": [
     "audio",
     "speak"
@@ -5513,6 +5518,15 @@
    "category": "model3d",
    "stage": "model3d",
    "description": "Procedural single-object nature assets with ProcThreeTree/TreeGen Studio: trees, shrubs, grasses, flowers, ferns, cacti, fungi, rocks and other catalog items. Full recipe control, branch sketches, bark/leaf paint, shader graphs, LODs, PBR maps, rigs, impostors, sprites and snapshots.",
+   "naming": {
+    "primary": [
+     "species",
+     "kind"
+    ],
+    "modifiers": [
+     "variant"
+    ]
+   },
    "command": [
     "vegetation",
     "create"
@@ -5803,6 +5817,14 @@
    "category": "model3d",
    "stage": "model3d",
    "description": "Seamless scenic ground and grass tile with geometry, PBR maps and settings. Intended for Python/CLI use; no scene scatter.",
+   "naming": {
+    "primary": [
+     "preset"
+    ],
+    "modifiers": [
+     "soil"
+    ]
+   },
    "command": [
     "vegetation",
     "ground"

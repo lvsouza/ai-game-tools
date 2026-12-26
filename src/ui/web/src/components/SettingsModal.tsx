@@ -446,10 +446,10 @@ export function SettingsModal() {
                     onChange={(event) => void toggleNaming(event.target.checked)}
                   />
                   <span>
-                    <b>{t("Name automatically with local AI")}</b>
+                    <b>{t("Name automatically (programmatic + local AI)")}</b>
                     <span className="muted">
                       {t(
-                        "After generating the asset, uses the local Qwen3-4B to create English (snake_case) names for the job and for each asset. When off or without the packages, names follow the current behavior."
+                        "Builds a natural job/asset title from the tool fields and context, then optionally refines it with the local Qwen3-4B. Filenames stay in snake_case. When off, the legacy prompt title and default filenames are kept."
                       )}
                     </span>
                   </span>

@@ -1314,6 +1314,22 @@ class JobManager:
     def _derive_job_title(self, tool_id: str, values: dict[str, Any]) -> str:
         tool_cfg = self.tools.get(tool_id) or {}
         raw_values = values if isinstance(values, dict) else {}
+        with self.lock:
+            auto_naming = bool((self.ui_state.get("naming") or {}).get("auto", True))
+        module = self._naming_module() if auto_naming else None
+        if module is not None:
+            try:
+                title = module.derive_job_title(
+                    tool_id,
+                    tool_cfg,
+                    raw_values,
+                    [],
+                    self._job_context_for(tool_cfg, raw_values),
+                )
+                if title:
+                    return clean_job_title(title)
+            except Exception:
+                pass
         for name in ("prompt", "text", "sample_query", "lyrics"):
             value = raw_values.get(name)
             if isinstance(value, (str, int, float)) and str(value).strip():
@@ -4299,7 +4315,7 @@ class JobManager:
         planned: list[dict[str, Any]],
         used: set[str] | None = None,
         skip_rels: set[str] | None = None,
-    ) -> dict[str, str]:
+    ) -> dict[str, Any]:
         with self.lock:
             auto = bool((self.ui_state.get("naming") or {}).get("auto", True))
         if not auto:
@@ -4313,6 +4329,7 @@ class JobManager:
         with self.lock:
             prompts = dict((self.ui_state.get("prompts") or {}).get("naming") or {})
             base_name = str(job.get("ai_base_name") or "")
+            base_title = str(job.get("ai_base_title") or "")
         try:
             job_name, asset_names = module.generate_names(
                 str(job.get("tool") or ""),
@@ -4330,17 +4347,23 @@ class JobManager:
                 prompts=prompts,
                 job_context=self._job_context_for(tool_cfg, job.get("values") or {}),
                 base_name=base_name,
+                base_title=base_title,
             )
         except Exception as exc:
             self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
             return {}
-        if job_name:
+        if isinstance(job_name, dict) and job_name.get("title"):
             with self.lock:
-                job["title"] = job_name
-                job["title_source"] = "ai"
+                job["title"] = str(job_name["title"])
+                job["title_source"] = str(job_name.get("source") or "programmatic")
         if not base_name and asset_names:
+            first = next(iter(asset_names.values()))
             with self.lock:
-                job["ai_base_name"] = next(iter(asset_names.values()))
+                if isinstance(first, dict):
+                    job["ai_base_name"] = str(first.get("stem") or "")
+                    job["ai_base_title"] = str(first.get("title") or "")
+                else:
+                    job["ai_base_name"] = str(first)
         return asset_names
 
     @staticmethod
@@ -4446,7 +4469,9 @@ class JobManager:
                     artifact_type = "audio"
             ext = os.path.splitext(path)[1]
             nameable = bool(
-                module and module.nameable_asset(tool_id, rel, artifact_type)
+                module
+                and not internal
+                and module.nameable_asset(tool_id, rel, artifact_type)
             )
             planned.append(
                 {
@@ -4467,7 +4492,7 @@ class JobManager:
         job: dict[str, Any],
         tool_cfg: dict[str, Any],
         planned: list[dict[str, Any]] | None = None,
-        asset_names: dict[str, str] | None = None,
+        asset_names: dict[str, Any] | None = None,
         move: bool | None = None,
     ) -> tuple[list[dict[str, Any]], list[str]]:
         if planned is None:
@@ -4485,7 +4510,17 @@ class JobManager:
             is_primary = bool(item.get("primary"))
             artifact_type = str(item.get("artifact_type") or "file")
             ext = str(item.get("ext") or os.path.splitext(path)[1])
-            asset_slug = names.get(rel) if item.get("nameable") else None
+            name_entry = names.get(rel) if item.get("nameable") else None
+            asset_slug = None
+            asset_title = None
+            asset_source = "ai"
+            if isinstance(name_entry, dict):
+                asset_slug = str(name_entry.get("stem") or "")
+                asset_title = str(name_entry.get("title") or "") or None
+                asset_source = str(name_entry.get("source") or "programmatic")
+            elif isinstance(name_entry, str) and name_entry:
+                asset_slug = name_entry
+                asset_title = name_entry
             artifact_prefix = str(job.get("artifact_prefix") or "")
             if asset_slug:
                 final_name = f"{asset_slug}{ext}" if ext else asset_slug
@@ -4523,8 +4558,8 @@ class JobManager:
                 "capabilities": list(analysis.get("capabilities") or []),
             }
             if asset_slug and moved:
-                artifact["title"] = asset_slug
-                artifact["title_source"] = "ai"
+                artifact["title"] = asset_title or asset_slug
+                artifact["title_source"] = asset_source
             artifacts.append(artifact)
         artifacts.sort(key=lambda item: (not item.get("primary"), item["name"]))
         return artifacts, errors
@@ -4893,7 +4928,7 @@ class JobManager:
         used_names: set[str],
     ) -> None:
         rel = str(item.get("rel") or "")
-        asset_names: dict[str, str] = {}
+        asset_names: dict[str, Any] = {}
         if item.get("nameable"):
             name = self._name_partial_asset(job, tool_cfg, planned, item, used_names)
             if name:
@@ -4924,7 +4959,7 @@ class JobManager:
         planned: list[dict[str, Any]],
         descriptor: dict[str, Any],
         used_names: set[str],
-    ) -> str | None:
+    ) -> dict[str, Any] | None:
         with self.lock:
             auto = bool((self.ui_state.get("naming") or {}).get("auto", True))
         if not auto:
@@ -4936,6 +4971,7 @@ class JobManager:
         with self.lock:
             prompts = dict((self.ui_state.get("prompts") or {}).get("naming") or {})
             base_name = str(job.get("ai_base_name") or "")
+            base_title = str(job.get("ai_base_title") or "")
             job_name = str(job.get("title") or "")
         try:
             name = module.generate_asset_name(
@@ -4955,13 +4991,18 @@ class JobManager:
                 job_context=self._job_context_for(tool_cfg, job.get("values") or {}),
                 job_name=job_name,
                 base_name=base_name,
+                base_title=base_title,
             )
         except Exception as exc:
             self._append_log(job, "stderr", f"AI naming unavailable: {exc}")
             return None
         if name and not base_name:
             with self.lock:
-                job["ai_base_name"] = name
+                if isinstance(name, dict):
+                    job["ai_base_name"] = str(name.get("stem") or "")
+                    job["ai_base_title"] = str(name.get("title") or "")
+                else:
+                    job["ai_base_name"] = str(name)
         return name
 
     def _merge_published_artifacts(
@@ -5315,7 +5356,7 @@ class JobManager:
 
         try:
             planned = self._plan_artifacts(job, tool_cfg)
-            asset_names: dict[str, str] = {}
+            asset_names: dict[str, Any] = {}
             if rc == 0 and err is None and not job.get("cancel_requested"):
                 asset_names = self._apply_ai_names(
                     job,

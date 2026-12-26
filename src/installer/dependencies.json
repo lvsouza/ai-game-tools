@@ -442,7 +442,7 @@
     },
     "localai": {
       "label": "Local AI runtime (llama.cpp)",
-      "description": "CPU llama.cpp runtime used to translate and improve prompts and to generate English (snake_case) names for jobs and assets. Uses the shared Qwen3-4B model. Optional: without it, prompts and names keep the default behavior.",
+      "description": "CPU llama.cpp runtime used to translate and improve prompts and to refine human-readable titles for jobs and assets. Uses the shared Qwen3-4B model. Optional: without it, the deterministic programmatic naming still produces titles and snake_case file names.",
       "icon": "texture",
       "category": "utility",
       "hardware": {

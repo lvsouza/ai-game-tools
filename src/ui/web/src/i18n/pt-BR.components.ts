@@ -15,12 +15,12 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Adjust the seed and click Generate.": "Ajuste a seed e clique em Gerar.",
   "Advanced parameters": "Parâmetros avançados",
   "Advanced settings": "Configurações avançadas",
-  "After generating the asset, uses the local Qwen3-4B to create English (snake_case) names for the job and for each asset. When off or without the packages, names follow the current behavior.":
-    "Após gerar o asset, usa o Qwen3-4B local para criar nomes em inglês (snake_case) para o job e para cada asset. Desligado ou sem os pacotes, os nomes seguem o comportamento atual.",
   "Align automatically": "Alinhar automaticamente",
   "Alignment is non-destructive: it is meant for visualizing and mapping bones; the exported GLB keeps the original target model.":
     "O alinhamento é não destrutivo: serve para visualizar e mapear os ossos; o GLB exportado mantém o modelo alvo original.",
   "All": "Todos",
+  "Builds a natural job/asset title from the tool fields and context, then optionally refines it with the local Qwen3-4B. Filenames stay in snake_case. When off, the legacy prompt title and default filenames are kept.":
+    "Monta um título natural para o job/asset a partir dos campos e do contexto da ferramenta e, opcionalmente, refina com o Qwen3-4B local. Os arquivos continuam em snake_case. Desligado, mantém o título legado do prompt e os nomes de arquivo padrão.",
   "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in":
     "Todos os jobs (UI e CLI) são serializados — nunca há duas ferramentas usando a GPU ao mesmo tempo. Downloads rodam em paralelo em segundo plano. Créditos, modelos e licenças estão em",
   "Also delete the files related to the job": "Excluir também os arquivos relacionados ao job",
@@ -299,7 +299,7 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "Move o esqueleto de origem para o osso de origem selecionado coincidir com o destino",
   "Mute": "Silenciar",
   "{name} applied from the assets panel.": "{name} aplicado do painel de assets.",
-  "Name automatically with local AI": "Nomear automaticamente com IA local",
+  "Name automatically (programmatic + local AI)": "Nomear automaticamente (programático + IA local)",
   "Names": "Nomes",
   "Neutral": "Neutro",
   "No": "Não",

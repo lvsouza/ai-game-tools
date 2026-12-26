@@ -339,11 +339,12 @@ Mandatory rules:
   `artifact.title` of the highlighted asset when local naming is active,
   with fallback to `job.title` (previous behavior), keeping the real filename
   (`artifact.name`) as subtitle/detail.
-- **Local AI names**: `job.title` (job name) appears in queue/history/
-  details and `artifact.title` (asset name) in players, model/image
-  selectors and asset details. `artifact.name` remains the real filename
-  (`<asset_slug>.<ext>` for named media assets; internal files such as
-  thumbnails, `lods.json` and `*.report.json` don't receive a generated name).
+- **Local AI names**: `job.title` (natural human-readable title in the input
+  language) appears in queue/history/details and `artifact.title` (asset title)
+  in players, model/image selectors and asset details. `artifact.name` remains
+  the snake_case filename (`<asset_slug>.<ext>` for named media assets;
+  internal files such as thumbnails, `lods.json` and `*.report.json` don't
+  receive a generated name).
 - Assets are media only (`image`/`audio`/`model`). The card counter and the
   Assets grid consider only these artifacts; `type: "file"` files and
   JSONs/metadata neither count nor appear there. The viewport shows the media
@@ -512,9 +513,14 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   container it allows downloading/removing the runtime (`llama.cpp` CPU); in the
   AppImage it appears as "Included". The **`qwen3`** shared text model
   (`Qwen3-4B-Q8_0.gguf`) is used by FLUX, TRELLIS and prompt/naming and is listed
-  in every card that requires it. Without the runtime/model or with
-  `naming.auto=false`, the server/CLI keeps the current names (prompt title and
-  files `<tool>-<jobid>.<ext>`) without trying to download anything.
+  in every card that requires it. With `naming.auto=true`, the deterministic
+  programmatic composer always derives a faithful title (same language as the
+  input) and a separate snake_case file stem from the tool fields/context; the
+  local model only refines job/base titles when available, and invalid or
+  unrelated replies fall back to the programmatic title. Without the model,
+  naming still works through the programmatic composer. With
+  `naming.auto=false`, the server keeps the legacy prompt-derived title and
+  files `<tool>-<jobid>.<ext>` without trying to download anything.
 
 ### AI prompts (Settings → AI prompts)
 
@@ -525,17 +531,30 @@ The Topbar gear opens `SettingsModal` (modal, never popover):
   the override and restores the built-in prompt.
 - The naming templates (`src/lib/naming.py`) are rendered with placeholders:
   `{tool_id}`, `{tool_label}`, `{tool_description}`, `{tool_family}`,
-  `{inputs}`, `{params}`, `{outputs}`, `{examples}`; asset prompts also receive
-  `{job_name}`, `{base_name}`, `{base_instruction}`, `{base_rule}`,
-  `{asset_kind}`, `{asset_role}`, `{asset_ext}`, `{asset_index}`,
-  `{asset_total}` and `{asset_primary}`. Unknown placeholders become empty.
-- Inputs are summarized for the model: the tool description, text fields,
-  selects/checkboxes, meaningful numeric parameters (quality knobs such as
-  steps/cfg are omitted) and referenced jobs resolved to their title/prompt
-  (never the raw UUID).
-- The first named asset defines the base stem; later assets must reuse it and
-  only add a suffix (LOD index, normal map, texture, format or ordinal). The
-  server enforces the stem in code even if the model ignores the instruction.
+  `{inputs}`, `{params}`, `{outputs}`, `{examples}`, `{candidate_title}`; asset
+  prompts also receive `{job_name}`, `{base_name}`, `{base_title}`,
+  `{base_instruction}`, `{base_rule}`, `{asset_kind}`, `{asset_role}`,
+  `{asset_ext}`, `{asset_index}`, `{asset_total}` and `{asset_primary}`.
+  Unknown placeholders become empty. Default templates ask for natural titles
+  (not snake_case) in the input language and pass the programmatic suggested
+  title as an anchor.
+- Inputs are summarized for the model from structured tool metadata (`naming`
+  hints such as `primary`/`modifiers` fields), the tool description, text
+  fields, selects/checkboxes, meaningful numeric parameters (quality knobs such
+  as steps/cfg are omitted) and referenced jobs resolved to their title/prompt
+  (never the raw UUID). Unknown/legacy tool ids still derive context from the
+  raw values.
+- The first named asset defines the base title and base file stem; later assets
+  reuse them and receive deterministic natural suffixes in the title (LOD index,
+  normal map, texture, format) and snake_case suffixes in the filename. Only
+  the job and base asset call the model to refine their titles; sibling outputs
+  are named programmatically.
+- Programmatic titles are preferred over model output unless it normalizes to a
+  readable title and shares meaningful content tokens with the job context;
+  random strings, snake_case identifiers, extensions and unrelated subjects are
+  rejected. The filename stem is always derived separately with `slugify`
+  (ASCII snake_case), so displaying `Golden Trumpet Tree` publishes
+  `golden_trumpet_tree.glb`.
 - `GET /api/prompts/defaults` returns the built-in templates, their supported
   placeholders and every improvement guide; saving reuses `POST /api/ui-state`.
   The server validates types, a 4000-character limit and guide keys before

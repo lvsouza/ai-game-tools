@@ -2,9 +2,9 @@
 #
 # assetnamer - small wrapper around llama.cpp for asset/job naming.
 #
-# Reads the naming prompt from stdin and writes the generated identifier to
-# stdout. Runs the model on CPU only and constrains the reply with a GBNF
-# grammar so callers receive a single snake_case token.
+# Reads the naming prompt from stdin and writes a natural-language title to
+# stdout. Runs the model on CPU only; callers validate the reply and fall back
+# to the deterministic programmatic title when it is unusable.
 #
 set -euo pipefail
 
@@ -43,27 +43,26 @@ export LD_LIBRARY_PATH="$SELF_DIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export LC_ALL=C
 
 PROMPT="$(cat)"
-GRAMMAR='root ::= [a-z][a-z0-9_]{0,39}'
-SYSTEM='You name game assets. Reply with only one lowercase English snake_case identifier of 1 to 4 words using ASCII letters, digits and underscores. No quotes, punctuation, explanation or file extension. /no_think'
+SYSTEM='You write concise, human-readable display titles for generated game assets. Reply with only one title on a single line: natural capitalization, 2 to 6 words, at most 60 characters. Use the same language as the input/name and preserve proper nouns and species names. Never use snake_case, underscores, file extensions, tool names, quotes, explanation or markdown. If a suggested title is given and is accurate, repeat it unchanged. /no_think'
 THREADS="${ASSETNAMER_THREADS:-8}"
+CTX="${ASSETNAMER_CTX:-2048}"
 
 exec "$LLAMA" \
   -m "$MODEL" \
   -ngl 0 \
-  -c 512 \
-  -n 24 \
+  -c "$CTX" \
+  -n 48 \
   -t "$THREADS" \
   -nr \
   -cnv -st \
   -p "$PROMPT" \
   -sys "$SYSTEM" \
-  --grammar "$GRAMMAR" \
-  --temp 0.7 \
+  --temp 0.3 \
   --top-p 0.8 \
   --top-k 20 \
   --min-p 0 \
-  --presence-penalty 1.5 \
-  --repeat-penalty 1.0 \
+  --presence-penalty 0.5 \
+  --repeat-penalty 1.05 \
   --repeat-last-n 64 \
   --reasoning off \
   --reasoning-budget 0 \

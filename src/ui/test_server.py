@@ -1760,24 +1760,27 @@ if mode == "fail":
 if mode == "invalid":
     print("not a valid name!")
     sys.exit(0)
+if mode == "gibberish":
+    print("acienciasesguesesguesssgegssesgsgegsgegj")
+    sys.exit(0)
 if mode == "fail_assets" and "Asset:" in prompt:
     sys.exit(4)
+candidate_match = re.search(r"Suggested faithful title: (.+)", prompt)
+candidate = candidate_match.group(1).strip() if candidate_match else ""
+if candidate.startswith("("):
+    candidate = ""
 if "Asset:" in prompt:
-    match = re.search(r"Asset: (\\d+) of", prompt)
-    index = int(match.group(1)) if match else 1
-    base_match = re.search(r"Base asset name: (\\w+)", prompt)
-    base = base_match.group(1) if base_match else ""
-    if mode == "duplicate":
-        print(base or "brown_cow")
-    elif base:
-        print(f"{base}_part{index}")
+    print(candidate or "Brown Cow")
+    sys.exit(0)
+if "Job title:" in prompt or "Job identifier:" in prompt:
+    if candidate:
+        print(candidate)
+    elif "mesh.lod" in prompt:
+        print("Mesh LOD")
     else:
-        print("brown_cow")
+        print("Green Dragon")
     sys.exit(0)
-if "Job identifier:" in prompt:
-    print("lunar_cow_herd")
-    sys.exit(0)
-print("fallback_name")
+print(candidate or "Fallback Title")
 """
         with open(script, "w", encoding="utf-8") as handle:
             handle.write(source)
@@ -1863,25 +1866,26 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
 
     def test_ai_naming_names_job_and_each_media_asset(self) -> None:
         script, model, count, base = self.make_fake_namer()
-        mesh = self.upload_mesh()
+        mesh = self.upload_mesh("brown cow.glb")
         env = self.naming_env(script, model, count)
         try:
             with mock.patch.dict(os.environ, env, clear=False):
                 job = self.submit("mesh.lod", {"mesh": mesh, "mock_sleep": 0.05})
                 done = self.wait_status(job, {"done", "error", "canceled"})
             self.assertEqual(done["status"], "done", done.get("error"))
-            self.assertEqual(done["title"], "lunar_cow_herd")
+            self.assertEqual(done["title"], "Brown Cow")
             self.assertEqual(done["title_source"], "ai")
 
             by_name = {str(item["name"]): item for item in done["artifacts"]}
             self.assertIn("brown_cow.glb", by_name)
-            self.assertIn("brown_cow_part2.glb", by_name)
-            self.assertIn("brown_cow_part3.png", by_name)
-            self.assertTrue(
-                all(
-                    by_name[name].get("title")
-                    for name in ("brown_cow.glb", "brown_cow_part2.glb", "brown_cow_part3.png")
-                )
+            self.assertIn("brown_cow_lod1.glb", by_name)
+            self.assertIn("brown_cow_normal_map.png", by_name)
+            self.assertEqual(by_name["brown_cow.glb"].get("title"), "Brown Cow")
+            self.assertEqual(
+                by_name["brown_cow_lod1.glb"].get("title"), "Brown Cow (LOD 1)"
+            )
+            self.assertEqual(
+                by_name["brown_cow_normal_map.png"].get("title"), "Brown Cow (Normal Map)"
             )
             lods = next(item for item in done["artifacts"] if item["name"].endswith("lods.json"))
             self.assertIsNone(lods.get("title"))
@@ -1891,13 +1895,18 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             calls = []
             with open(count, encoding="utf-8") as handle:
                 calls = [json.loads(line) for line in handle if line.strip()]
-            self.assertEqual(len(calls), 4, calls)  # 1 job + 3 media assets
-            job_calls = [item for item in calls if "Job identifier:" in item["prompt"]]
+            self.assertEqual(len(calls), 2, calls)  # job + base asset; siblings are deterministic
+            job_calls = [
+                item
+                for item in calls
+                if item["prompt"].rstrip().endswith("Job title:")
+                and "Asset:" not in item["prompt"]
+            ]
             self.assertEqual(len(job_calls), 1)
             self.assertIn("Generates LOD levels", job_calls[0]["prompt"])
+            self.assertIn("Suggested faithful title: Brown Cow", job_calls[0]["prompt"])
             asset_calls = [item for item in calls if "Asset:" in item["prompt"]]
-            self.assertEqual(len(asset_calls), 3)
-            self.assertIn("Base asset name: brown_cow", asset_calls[1]["prompt"])
+            self.assertEqual(len(asset_calls), 1)
             self.assertFalse(any("lods.json: " in item["prompt"] for item in asset_calls))
         finally:
             shutil.rmtree(base, ignore_errors=True)
@@ -1927,7 +1936,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             self.request_json("POST", "/api/ui-state", payload={"naming": {"auto": True}})
             shutil.rmtree(base, ignore_errors=True)
 
-        # sem runtime/modelo instalado: comportamento atual, sem erro
+        # sem runtime/modelo instalado: usa o compositor programático, sem erro
         env = {
             "AIGAMETOOLS_NAMER_BIN": "/nonexistent/assetnamer",
             "AIGAMETOOLS_NAMER_MODEL": "/nonexistent/model.gguf",
@@ -1936,8 +1945,11 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             job = self.submit("image.create", {"prompt": "a blue whale", "mock_sleep": 0.05})
             done = self.wait_status(job, {"done", "error", "canceled"})
         self.assertEqual(done["status"], "done", done.get("error"))
-        self.assertEqual(done["title"], "a blue whale")
-        self.assertIsNone(done["artifacts"][0].get("title"))
+        self.assertEqual(done["title"], "Blue Whale")
+        self.assertEqual(done["title_source"], "programmatic")
+        self.assertEqual(done["artifacts"][0].get("title"), "Blue Whale")
+        self.assertEqual(done["artifacts"][0].get("title_source"), "programmatic")
+        self.assertEqual(done["artifacts"][0]["name"], "blue_whale.png")
 
     def test_ai_naming_partial_failure_keeps_asset_fallback(self) -> None:
         script, model, count, base = self.make_fake_namer("fail_assets")
@@ -1950,17 +1962,18 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 )
                 done = self.wait_status(job, {"done", "error", "canceled"})
             self.assertEqual(done["status"], "done", done.get("error"))
-            self.assertEqual(done["title"], "lunar_cow_herd")
+            self.assertEqual(done["title"], "Green Dragon")
             self.assertEqual(done["title_source"], "ai")
             artifact = done["artifacts"][0]
-            self.assertIsNone(artifact.get("title"))
-            self.assertTrue(artifact["name"].startswith(f"image-create-{done['id']}"))
+            self.assertEqual(artifact.get("title"), "Green Dragon")
+            self.assertEqual(artifact.get("title_source"), "programmatic")
+            self.assertEqual(artifact["name"], "green_dragon.png")
         finally:
             shutil.rmtree(base, ignore_errors=True)
 
     def test_ai_naming_duplicate_asset_slugs_are_deduplicated(self) -> None:
         script, model, count, base = self.make_fake_namer("duplicate")
-        mesh = self.upload_mesh()
+        mesh = self.upload_mesh("brown cow.glb")
         try:
             with mock.patch.dict(
                 os.environ, self.naming_env(script, model, count, "duplicate"), clear=False
@@ -1971,7 +1984,10 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
             titles = sorted(
                 str(item["title"]) for item in done["artifacts"] if item.get("title")
             )
-            self.assertEqual(titles, ["brown_cow", "brown_cow_lod1", "brown_cow_normal_map"])
+            self.assertEqual(
+                titles,
+                ["Brown Cow", "Brown Cow (LOD 1)", "Brown Cow (Normal Map)"],
+            )
             names = sorted(str(item["name"]) for item in done["artifacts"])
             self.assertIn("brown_cow.glb", names)
             self.assertIn("brown_cow_lod1.glb", names)
@@ -1993,6 +2009,29 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertIsNone(module.normalize_name("too_many_words_here_again"))
         self.assertIsNone(module.normalize_name("123"))
         self.assertIsNone(module.normalize_name("a"))
+        self.assertEqual(module.normalize_title("Golden_Trumpet_Tree"), "Golden Trumpet Tree")
+        self.assertEqual(module.normalize_title('"Red Fox in Snow"'), "Red Fox in Snow")
+        self.assertIsNone(
+            module.normalize_title("acienciasesguesesguesssgegssesgsgegsgegj")
+        )
+        self.assertEqual(module.slugify("Golden Trumpet Tree"), "golden_trumpet_tree")
+        self.assertEqual(module.slugify("Ipê Amarelo"), "ipe_amarelo")
+        self.assertEqual(module.humanize_slug("golden_trumpet_tree"), "Golden Trumpet Tree")
+        self.assertIsNone(
+            module.validate_title(
+                "acienciasesguesesguesssgegssesgsgegsgegj",
+                "Golden Trumpet Tree",
+                "Species: Golden Trumpet Tree",
+            )
+        )
+        self.assertEqual(
+            module.validate_title(
+                "Golden Trumpet Sapling",
+                "Golden Trumpet Tree",
+                "Species: Golden Trumpet Tree",
+            ),
+            "Golden Trumpet Sapling",
+        )
         self.assertTrue(module.nameable_asset("image.create", "output.png", "image"))
         self.assertTrue(module.nameable_asset("mesh.lod", "model_lod0.glb", "model"))
         self.assertFalse(module.nameable_asset("model3d.shape", "shape/x/thumbnail.png", "image"))
@@ -2054,9 +2093,69 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         )
         self.assertIn("Tool: Image creation (image.create)", job_prompt)
         self.assertIn("Text to image.", job_prompt)
-        self.assertIn("Job identifier:", job_prompt)
+        self.assertIn("Job title:", job_prompt)
+        self.assertIn("Suggested faithful title: (not available)", job_prompt)
         self.assertNotIn("Steps", job_prompt)
-        self.assertIn("red_fox_snow_forest", job_prompt)
+        self.assertIn("Red Fox Sleeping in a Snowy Forest", job_prompt)
+        self.assertNotIn("snake_case identifiers", job_prompt)
+
+        tool_cfg = {
+            "label": "Trees",
+            "category": "model3d",
+            "naming": {"primary": ["species"], "modifiers": ["variant"]},
+            "fields": [
+                {"name": "species", "type": "text", "label": "Species or model"},
+                {"name": "variant", "type": "text", "label": "Variant"},
+            ],
+        }
+        self.assertEqual(
+            module.compose_programmatic_title(
+                "vegetation.create",
+                tool_cfg,
+                {"species": "Golden Trumpet Tree", "variant": "natural"},
+            ),
+            "Golden Trumpet Tree",
+        )
+        self.assertEqual(
+            module.compose_programmatic_title(
+                "vegetation.create",
+                tool_cfg,
+                {"species": "Golden Trumpet Tree", "variant": "sapling"},
+            ),
+            "Golden Trumpet Tree (Sapling)",
+        )
+        self.assertEqual(
+            module.compose_programmatic_title(
+                "vegetation.tree",
+                {},
+                {"species": "Golden Trumpet Tree", "variant": "natural"},
+            ),
+            "Golden Trumpet Tree",
+        )
+        self.assertEqual(
+            module.compose_programmatic_title(
+                "image.create",
+                {"label": "Image creation", "category": "image"},
+                {"prompt": "um gato laranja dormindo em uma almofada azul"},
+            ),
+            "Gato laranja dormindo em uma almofada azul",
+        )
+        self.assertEqual(
+            module.compose_programmatic_title(
+                "image.create",
+                {"label": "Image creation", "category": "image"},
+                {"prompt": "a red fox sleeping in a snowy forest at night"},
+            ),
+            "Red Fox Sleeping in a Snowy Forest",
+        )
+        self.assertEqual(
+            module.derive_job_title(
+                "vegetation.create",
+                tool_cfg,
+                {"species": "Golden Trumpet Tree"},
+            ),
+            "Golden Trumpet Tree",
+        )
 
     def test_prompt_defaults_and_overrides(self) -> None:
         status, defaults = self.request_json("GET", "/api/prompts/defaults")
@@ -2327,8 +2426,40 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         )
         done = self.wait_status(job, {"done", "error", "canceled"})
         self.assertEqual(done["status"], "done", done.get("error"))
-        self.assertEqual(done["title"], "um gato laranja dormindo em uma almofada azul")
+        self.assertEqual(done["title"], "Gato laranja dormindo em uma almofada azul")
         self.assertTrue(done["artifacts"][0].get("path"))
+
+    def test_programmatic_naming_vegetation_and_gibberish_fallback(self) -> None:
+        script, model, count, base = self.make_fake_namer("gibberish")
+        try:
+            with mock.patch.dict(
+                os.environ, self.naming_env(script, model, count, "gibberish"), clear=False
+            ):
+                job = self.submit(
+                    "vegetation.create",
+                    {
+                        "species": "Golden Trumpet Tree",
+                        "variant": "natural",
+                        "mock_sleep": 0.05,
+                    },
+                )
+                done = self.wait_status(job, {"done", "error", "canceled"})
+            self.assertEqual(done["status"], "done", done.get("error"))
+            self.assertEqual(done["title"], "Golden Trumpet Tree")
+            self.assertEqual(done["title_source"], "programmatic")
+            by_name = {str(item["name"]): item for item in done["artifacts"]}
+            self.assertIn("golden_trumpet_tree.glb", by_name)
+            self.assertEqual(by_name["golden_trumpet_tree.glb"].get("title"), "Golden Trumpet Tree")
+            self.assertEqual(
+                by_name["golden_trumpet_tree.glb"].get("title_source"), "programmatic"
+            )
+            self.assertIn("golden_trumpet_tree_png.png", by_name)
+            self.assertEqual(
+                by_name["golden_trumpet_tree_png.png"].get("title"),
+                "Golden Trumpet Tree (PNG)",
+            )
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
 
     def test_music_reference_audio_command_and_playback(self) -> None:
         fields = {
@@ -2393,11 +2524,11 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 )
             self.assertEqual(status, 201, data)
             data = cast(dict[str, Any], data)
-            self.assertEqual(data["title"], "lunar_cow_herd")
+            self.assertEqual(data["title"], "Human Walk")
             self.assertEqual(data["title_source"], "ai")
             artifact = data["artifacts"][0]
-            self.assertEqual(artifact["name"], "brown_cow.glb")
-            self.assertEqual(artifact["title"], "brown_cow")
+            self.assertEqual(artifact["name"], "human_walk.glb")
+            self.assertEqual(artifact["title"], "Human Walk")
             with open(count, encoding="utf-8") as handle:
                 self.assertEqual(len([line for line in handle if line.strip()]), 2)
         finally:
@@ -2759,10 +2890,10 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         names = [a["name"] for a in lod["artifacts"]]
         self.assertGreaterEqual(sum(1 for n in names if n.endswith(".glb")), 2, names)
         self.assertTrue(any(n.endswith("lods.json") for n in names), names)
-        self.assertTrue(any(n.endswith("_normal.png") for n in names), names)
+        self.assertTrue(any(n.endswith("_normal_map.png") for n in names), names)
         lods_meta = next(a for a in lod["artifacts"] if a["name"].endswith("lods.json"))
         self.assertTrue(lods_meta.get("internal"), lods_meta)
-        normal = next(a for a in lod["artifacts"] if a["name"].endswith("_normal.png"))
+        normal = next(a for a in lod["artifacts"] if a["name"].endswith("_normal_map.png"))
         self.assertFalse(normal.get("internal"), normal)
 
     def test_client_artifact_import_and_bone_presets(self) -> None:
@@ -2857,10 +2988,14 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         self.assertEqual(job["status"], "done", job.get("error"))
 
         names = [a["name"] for a in job["artifacts"]]
-        self.assertTrue(any(name.endswith(".glb") for name in names))
-        self.assertTrue(any("preview" in name for name in names))
-        self.assertTrue(any(a.get("primary") for a in job["artifacts"]))
-        self.assertTrue(all(name.startswith("model3d-create-") for name in names))
+        primary = next(a for a in job["artifacts"] if a.get("primary"))
+        preview = next(a for a in job["artifacts"] if a.get("internal"))
+        self.assertTrue(primary["name"].endswith(".glb"), primary)
+        self.assertEqual(primary.get("title"), "Fast 3D")
+        self.assertEqual(primary.get("title_source"), "programmatic")
+        self.assertTrue(preview["name"].startswith("model3d-create-"), preview)
+        self.assertTrue(preview["name"].endswith(".png"), preview)
+        self.assertIsNone(preview.get("title"))
 
     def test_background_tool_publishes_only_cutout(self) -> None:
         job_dir = tempfile.mkdtemp(prefix="ui-bg-", dir=self.data_dir)
