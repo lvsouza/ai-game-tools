@@ -1,4 +1,4 @@
-"""Native adapter for the headless TreeGen runtime (QuickJS)."""
+"""Native adapter for the headless TreeGen runtime (Node + headless-gl)."""
 
 from __future__ import annotations
 
@@ -19,7 +19,9 @@ class TreegenAdapter(ToolAdapter):
         payload = ctx.runtime.payload("treegen")
         python = find_python(prefix, "usr/python")
         script = os.path.join(payload, "scripts", "generate.py")
-        host = os.path.join(payload, "host.js")
+        host = os.path.join(payload, "node", "host.mjs")
+        node_root = ctx.runtime.root("nodejs")
+        node = os.path.join(node_root, "usr", "bin", "node")
         if not (
             os.access(python, os.X_OK)
             and os.path.isfile(script)
@@ -29,10 +31,16 @@ class TreegenAdapter(ToolAdapter):
                 "treegen runtime is not installed "
                 "(run `aigametools deps install treegen --parts runtime`)"
             )
-        pylib = os.path.join(prefix, "usr", "pylib")
+        if not os.access(node, os.X_OK):
+            raise RuntimeError(
+                "nodejs runtime is not installed "
+                "(run `aigametools deps install nodejs --parts runtime`)"
+            )
         argv = [
             python,
             script,
+            "--node",
+            node,
             "--host",
             host,
             "--job-dir",
@@ -41,7 +49,11 @@ class TreegenAdapter(ToolAdapter):
             ctx.output,
         ]
         values = dict(ctx.values or {})
-        env = {"PYTHONPATH": pylib}
+        env = {}
+        if os.environ.get("TREEGEN_RENDERER"):
+            env["TREEGEN_RENDERER"] = os.environ["TREEGEN_RENDERER"]
+        if os.environ.get("TREEGEN_NODE_MEMORY_MB"):
+            env["TREEGEN_NODE_MEMORY_MB"] = os.environ["TREEGEN_NODE_MEMORY_MB"]
         if os.environ.get("TREEGEN_MEMORY_MB"):
             env["TREEGEN_MEMORY_MB"] = os.environ["TREEGEN_MEMORY_MB"]
         if os.environ.get("TREEGEN_TIMEOUT"):

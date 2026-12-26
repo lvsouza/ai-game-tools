@@ -729,7 +729,9 @@ class AdapterTestCase(unittest.TestCase):
         payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")
         touch_executable(os.path.join(self.runtimes, "treegen", "usr", "python", "bin", "python3"))
         touch(os.path.join(payload, "scripts", "generate.py"))
-        touch(os.path.join(payload, "host.js"))
+        touch(os.path.join(payload, "node", "host.mjs"))
+        node = os.path.join(self.runtimes, "nodejs", "usr", "bin", "node")
+        touch_executable(node)
         commands = self.run_adapter(
             "treegen",
             "vegetation.tree",
@@ -743,12 +745,25 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(len(commands), 1)
         command = commands[0]
         self.assertTrue(command.argv[1].endswith("generate.py"))
+        self.assertIn("--node", command.argv)
+        self.assertIn(node, command.argv)
         self.assertIn("--host", command.argv)
+        self.assertTrue(command.argv[command.argv.index("--host") + 1].endswith("host.mjs"))
         self.assertIn("--job-dir", command.argv)
-        self.assertEqual(command.env.get("PYTHONPATH"), os.path.join(self.runtimes, "treegen", "usr", "pylib"))
+        self.assertNotIn("PYTHONPATH", command.env)
         payload = json.loads(command.stdin or "{}")
         self.assertEqual(payload["values"]["species"], "English Oak")
         self.assertEqual(payload["values"]["exports"], ["glb", "lods"])
+
+    def test_treegen_adapter_requires_nodejs_runtime(self) -> None:
+        payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")
+        touch_executable(os.path.join(self.runtimes, "treegen", "usr", "python", "bin", "python3"))
+        touch(os.path.join(payload, "scripts", "generate.py"))
+        touch(os.path.join(payload, "node", "host.mjs"))
+        adapter = native_adapter_for("treegen")
+        ctx = self.context("vegetation.tree", {"species": "English Oak"})
+        with self.assertRaisesRegex(RuntimeError, "nodejs runtime is not installed"):
+            adapter.commands_for_step(ctx, {"tool": "treegen", "args": ["generate"]}, {}, [])
 
 
 if __name__ == "__main__":

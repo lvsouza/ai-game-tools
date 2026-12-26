@@ -1,5 +1,5 @@
 // Adapted from ProcThreeTree editor/export.js (MIT, SamG-Coder) for the
-// headless treegen runtime. Renderer-dependent atlas baking is excluded.
+// headless TreeGen runtime.
 import { shaderFiles } from './.upstream/v2.22.0/editor/shader/files.js'
 import { bakeCollars } from './.upstream/v2.22.0/editor/bark-bake.js'
 import { flatten } from './.upstream/v2.22.0/editor/paint/wrap.js'
@@ -258,6 +258,61 @@ async function textureEntries(tree, separateOpacity = false) {
   )
   return files
 }
+async function atlasEntries(renderer, atlas, recipe) {
+  const { grid, tile, size, radius, center, target } = atlas
+  const files = {
+    'atlas.json': strToU8(
+      JSON.stringify(
+        {
+          version: 1,
+          system: atlas.system,
+          settings: atlas.settings,
+          ...(atlas.settings?.channels === 'separate' && {
+            maps: {
+              albedo: 'sRGB',
+              normal: 'object-space XYZ',
+              coverage: 'linear',
+              roughness: 'linear',
+              depth: 'linear near 0 far 1',
+            },
+          }),
+          grid,
+          tile,
+          size,
+          radius,
+          center: center.toArray(),
+          origin: 'bottom-left',
+          recipe,
+        },
+        null,
+        2,
+      ),
+    ),
+  }
+  for (let i = 0; i < 2; i++) {
+    // Raw bytes allow exact reuse without browser alpha premultiplication.
+    const data = new Uint8Array(size * size * 4)
+    renderer.readRenderTargetPixels(target, 0, 0, size, size, data, 0, i)
+    const name = i ? 'surface' : 'colour'
+    files[name + '.rgba'] = data
+    const view = data.slice()
+    for (let j = 3; j < view.length; j += 4) view[j] = 255
+    const blob = await png(canvasFrom({ data: view, width: size, height: size }, true))
+    files[name + '-preview.png'] = new Uint8Array(await blob.arrayBuffer())
+  }
+  if (atlas.settings?.channels === 'separate') {
+    const data = new Uint8ClampedArray(size * size * 4)
+    for (const name of mapNames) {
+      unpackAtlasMap(name, files['colour.rgba'], files['surface.rgba'], data)
+      const canvas = canvasFrom({ width: size, height: size, data }, true)
+      const blob = await png(canvas)
+      files[name + '.png'] = new Uint8Array(await blob.arrayBuffer())
+      canvas.width = canvas.height = 1
+    }
+  }
+  return files
+}
+
 export async function textures(tree) {
   const files = await textureEntries(tree)
   if (tree.recipe.paint) {
@@ -270,6 +325,10 @@ export async function textures(tree) {
   }
   return zipSync(files, { level: 0 })
 }
+export async function atlasFiles(renderer, atlas, recipe) {
+  return zipSync(await atlasEntries(renderer, atlas, recipe), { level: 1 })
+}
+
 async function objMaterials(tree) {
   const files = await textureEntries(tree, true)
   if (tree.recipe.asset !== 'rock') {
@@ -348,7 +407,7 @@ async function objLevel(tree, source, files, prefix = '') {
 
 // Serialize one level at a time. The editor retains the original tree, and
 // each temporary mesh is released before creating the next one.
-export async function lodBundle(tree, options = {}, progress = () => {}) {
+export async function lodBundle(renderer, tree, atlas, options = {}, progress = () => {}) {
   const plan = planTreeLODs(tree, options)
   const format = options.format ?? 'glb'
   const shared = format === 'glb-scenes'
@@ -361,7 +420,10 @@ export async function lodBundle(tree, options = {}, progress = () => {}) {
   const materials = new Map()
   for (const level of plan.levels) {
     if (level.impostor) {
-      throw Error('Impostor atlas requires a WebGL renderer (not available in the headless treegen runtime)')
+      if (!atlas || atlas.system !== level.impostor) throw Error('Missing matching atlas')
+      Object.assign(files, await atlasEntries(renderer, atlas, tree.recipe))
+      level.file = 'atlas.json'
+      continue
     }
     progress(level.level + 1, plan.count)
     const model = level.factor === 1 ? base : createMeshLOD(tree, level.factor)

@@ -38,6 +38,10 @@ OPTION_KEYS = {
     "cutout",
     "maps",
     "shader_graph",
+    "atlas",
+    "sprites",
+    "snapshot",
+    "impostor",
 }
 
 DEFAULT_EXPORTS = ["glb"]

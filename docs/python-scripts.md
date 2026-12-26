@@ -40,8 +40,11 @@ Key points:
   `publish`, `inspect` and `list_jobs`.
 - `aigametools.vegetation` controls TreeGen Studio (ProcThreeTree): `catalog`,
   `schema`, `preset` for discovery and `tree`/`lods`/`engine`/`maps`/`rig`/
-  `shader_graph`/`leaves`/`growth`/`collision` for generation jobs. Install its
-  runtime with `aigametools.deps.ensure("treegen", parts="runtime")`.
+  `shader_graph`/`leaves`/`growth`/`collision`/`atlas`/`sprites`/`snapshot` for
+  generation jobs. Install its runtime with
+  `aigametools.deps.ensure("treegen", parts="runtime")` (pulls the shared
+  `nodejs` runtime automatically; WebGL ops use headless-gl with
+  `TREEGEN_RENDERER=auto|gpu|cpu`).
   Example: `aigametools.vegetation.tree(species="English Oak", seed=42,
   height=12, exports=["glb","lods","engine"])`.
 - Real tool jobs appear in job history/assets with `pipeline_id = run_id`;

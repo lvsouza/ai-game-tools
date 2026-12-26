@@ -1,65 +1,118 @@
-// Entry point of the headless TreeGen host bundle (evaluated by QuickJS).
-// Python talks to this module through globalThis.__TreeGen* functions.
+// Node host for the TreeGen runtime. Reads a spec from stdin (or serves CLI
+// RPC modes), runs the requested exports and writes files into --job-dir.
+import fs from 'node:fs'
+import path from 'node:path'
 import * as ops from './ops.mjs'
 import { installShim } from './shim.mjs'
 
 installShim()
 
-function reply(fn, payload) {
+function arg(name) {
+  const index = process.argv.indexOf(name)
+  if (index < 0) return undefined
+  const value = process.argv[index + 1]
+  return value === undefined || value.startsWith('--') ? '' : value
+}
+
+function has(name) {
+  return process.argv.includes(name)
+}
+
+function safeName(name) {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(String(name || ''))
+}
+
+async function runJob(jobDir, spec) {
+  fs.mkdirSync(jobDir, { recursive: true })
+  const created = []
+  ops.setFileSink((name, bytes) => {
+    if (!safeName(name)) throw Error('Unsafe output name: ' + name)
+    const target = path.join(jobDir, name)
+    fs.writeFileSync(target, bytes)
+    created.push(target)
+  })
   try {
-    const value = fn(payload)
-    return JSON.stringify({ ok: true, result: value })
+    return await ops.run(spec)
   } catch (error) {
-    return JSON.stringify({ ok: false, error: error?.message || String(error) })
+    for (const target of created) {
+      try {
+        fs.rmSync(target, { force: true })
+      } catch {}
+    }
+    throw error
   }
 }
 
-globalThis.__TreeGenRPC = {
-  version: 1,
-  catalog(json) {
-    return reply((text) => ops.catalog(text ? JSON.parse(text) : {}), json || '{}')
-  },
-  schema(json) {
-    return reply((text) => {
-      const value = text ? JSON.parse(text) : {}
-      return ops.schema(value?.species)
-    }, json || '{}')
-  },
-  preset(json) {
-    return reply((text) => ops.preset(JSON.parse(text).species), json || '{}')
-  },
-  resolve(json) {
-    return reply((text) => ops.resolve(JSON.parse(text)), json || '{}')
-  },
-  presets() {
-    return reply(() => ops.allPresets(), {})
-  },
-  exports() {
-    return JSON.stringify({ ok: true, result: ops.exportsList })
-  },
-  run(specJson) {
-    globalThis.__tg_done = null
-    let spec
-    try {
-      spec = JSON.parse(specJson)
-    } catch (error) {
-      globalThis.__tg_done = { ok: false, error: 'Invalid spec JSON: ' + error.message }
-      return
+async function main() {
+  if (has('--build-data')) {
+    const out = arg('--build-data')
+    if (!out) throw Error('--build-data requires an output directory')
+    fs.mkdirSync(out, { recursive: true })
+    const catalog = ops.catalog({ scope: 'all' })
+    const schema = ops.schema()
+    const presets = ops.allPresets()
+    fs.writeFileSync(path.join(out, 'catalog.json'), JSON.stringify(catalog))
+    fs.writeFileSync(path.join(out, 'schema.json'), JSON.stringify(schema))
+    fs.writeFileSync(path.join(out, 'presets.json'), JSON.stringify(presets))
+    console.log(
+      JSON.stringify({
+        ok: true,
+        build_data: { catalog: catalog.length, presets: Object.keys(presets).length, files: ['catalog.json', 'schema.json', 'presets.json'] },
+      }),
+    )
+    return
+  }
+  if (has('--schema')) {
+    const species = arg('--schema')
+    console.log(JSON.stringify(ops.schema(species || undefined), null, 1))
+    return
+  }
+  if (has('--catalog')) {
+    const raw = arg('--catalog')
+    let query = {}
+    if (raw) query = JSON.parse(raw)
+    console.log(JSON.stringify(ops.catalog(query), null, 1))
+    return
+  }
+  if (has('--preset')) {
+    const species = arg('--preset')
+    if (!species) throw Error('--preset requires a species')
+    console.log(JSON.stringify(ops.preset(species), null, 1))
+    return
+  }
+  if (has('--smoke')) {
+    const out = arg('--smoke')
+    if (!out) throw Error('--smoke requires a directory')
+    const spec = {
+      recipe: { species: 'Blue Fescue', seed: 1, height: 0.5, resolution: 128, barkResolution: 0 },
+      exports: has('--cpu-only') ? ['engine'] : ['engine', 'atlas', 'snapshot'],
+      options: has('--cpu-only')
+        ? { engine: { profile: 'mobile', count: 1, collision: 'none' } }
+        : {
+            engine: { profile: 'mobile', count: 1, collision: 'none' },
+            atlas: { system: 'depth', grid: 3, tile: 32, supersample: 1 },
+            snapshot: { width: 64, height: 64 },
+          },
     }
-    Promise.resolve()
-      .then(() => ops.run(spec))
-      .then(
-        (result) => {
-          globalThis.__tg_done = { ok: true, result }
-        },
-        (error) => {
-          globalThis.__tg_done = {
-            ok: false,
-            error: error?.message ? String(error.message) : String(error),
-            stack: error?.stack ? String(error.stack).split('\n').slice(0, 6).join('\n') : undefined,
-          }
-        },
-      )
-  },
+    const summary = await runJob(out, spec)
+    console.log(
+      JSON.stringify({
+        ok: true,
+        smoke: summary.species,
+        renderer: summary.renderer,
+        exports: summary.exports.map((item) => item.op),
+      }),
+    )
+    return
+  }
+  const jobDir = arg('--job-dir')
+  if (!jobDir) throw Error('--job-dir is required')
+  const spec = JSON.parse(fs.readFileSync(0, 'utf8') || '{}')
+  const summary = await runJob(jobDir, spec)
+  console.log(JSON.stringify(summary))
 }
-globalThis.__TreeGenReady = true
+
+main().catch((error) => {
+  console.error('treegen: ' + (error?.message || String(error)))
+  process.exitCode = 1
+})

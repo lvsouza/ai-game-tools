@@ -1,4 +1,4 @@
-// Minimal browser shim for running the TreeGen exporters inside QuickJS.
+// Minimal DOM/canvas shim for running the TreeGen exporters inside Node.
 // Implements only the canvas/PNG/Blob/FileReader surface used by three.js
 // exporters and the upstream editor export routines.
 import { zlibSync, unzlibSync } from 'fflate'
@@ -376,6 +376,7 @@ export class CanvasShim {
     this._height = height
     this._data = new Uint8ClampedArray(width * height * 4)
     this._ctx = null
+    this.style = {}
   }
   get width() {
     return this._width
@@ -523,6 +524,10 @@ export class FileReaderShim {
 }
 
 export function installShim(global = globalThis) {
+  const isNode =
+    typeof process !== 'undefined' &&
+    !!(process.versions && process.versions.node) &&
+    typeof process.versions.bun === 'undefined'
   if (!global.console) {
     const noop = () => {}
     global.console = { log: noop, warn: noop, error: noop, info: noop, debug: noop }
@@ -570,13 +575,13 @@ export function installShim(global = globalThis) {
       }
     }
   }
-  if (!global.ImageData) global.ImageData = ImageDataShim
-  if (!global.HTMLCanvasElement) global.HTMLCanvasElement = CanvasShim
-  if (!global.HTMLImageElement) global.HTMLImageElement = class HTMLImageElement {}
-  if (!global.ImageBitmap) global.ImageBitmap = class ImageBitmap {}
-  if (!global.Blob) global.Blob = BlobShim
-  if (!global.FileReader) global.FileReader = FileReaderShim
-  if (!global.document) {
+  if (isNode || !global.ImageData) global.ImageData = ImageDataShim
+  if (isNode || !global.HTMLCanvasElement) global.HTMLCanvasElement = CanvasShim
+  if (isNode || !global.HTMLImageElement) global.HTMLImageElement = class HTMLImageElement {}
+  if (isNode || !global.ImageBitmap) global.ImageBitmap = class ImageBitmap {}
+  if (isNode || !global.Blob) global.Blob = BlobShim
+  if (isNode || !global.FileReader) global.FileReader = FileReaderShim
+  if (isNode || !global.document) {
     global.document = {
       createElement(tag) {
         if (String(tag).toLowerCase() === 'canvas') return new CanvasShim()
@@ -589,6 +594,10 @@ export function installShim(global = globalThis) {
     }
   }
   if (!global.window) global.window = global
+  if (!global.requestAnimationFrame) {
+    global.requestAnimationFrame = (callback) => setTimeout(() => callback(Date.now()), 0)
+    global.cancelAnimationFrame = (handle) => clearTimeout(handle)
+  }
 }
 
 export { zlibSync, unzlibSync }

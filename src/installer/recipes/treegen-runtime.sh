@@ -20,21 +20,29 @@ ESBUILD_SHA256="${ESBUILD_SHA256:-9573bb2233aab0f9ea7647d5cca9726113cc1768de61d6
 FBX_URL="${FBX_URL:-https://registry.npmjs.org/@comfyorg/fbx-exporter-three/-/fbx-exporter-three-1.0.2.tgz}"
 FBX_SIZE="${FBX_SIZE:-94203}"
 FBX_SHA256="${FBX_SHA256:-3cc566a65b8115666c021341a51481b79be198af87a71f454e6c4e3bc6769efd}"
-QUICKJS_VERSION="${QUICKJS_VERSION:-0.18.0.2}"
+GL_VERSION="${GL_VERSION:-10.0.0-rc.3}"
+GL_PREBUILT_URL="${GL_PREBUILT_URL:-https://github.com/stackgl/headless-gl/releases/download/v${GL_VERSION}/gl-v${GL_VERSION}-node-v137-linux-x64.tar.gz}"
+GL_PREBUILT_SIZE="${GL_PREBUILT_SIZE:-4764804}"
+GL_PREBUILT_SHA256="${GL_PREBUILT_SHA256:-f993baf053403fb0a0182ebde22f02958ba451a013970bfe19d4b0a545af9b4a}"
 
 PAYLOAD="$TARGET/usr/share/treegen"
 PY="$TARGET/usr/python"
-PYLIB="$TARGET/usr/pylib"
+NODE_DIR="$PAYLOAD/node"
 WORK="$CACHE/treegen-work"
+RUNTIMES_DIR="${AIGAMETOOLS_RUNTIMES_DIR:-$(dirname "$TARGET")}"
+NODE_HOME="$RUNTIMES_DIR/nodejs"
+NODE="$NODE_HOME/usr/bin/node"
+NPM_CLI="$NODE_HOME/usr/lib/node_modules/npm/bin/npm-cli.js"
+if [ ! -x "$NODE" ] || [ ! -f "$NPM_CLI" ]; then
+  die "nodejs runtime is not installed (install the shared nodejs dependency first)"
+fi
 
 step "TreeGen: system dependencies"
-apt_install python3 python3-venv ca-certificates curl tar xz-utils
+apt_install python3 python3-venv ca-certificates curl tar xz-utils \
+  libx11-6 libxext6 libxcb1 libegl1 libgles2 libgl1-mesa-dri libgbm1 libvulkan1
 
-step "TreeGen: Python 3.12 + quickjs-ng $QUICKJS_VERSION"
+step "TreeGen: Python 3.12 orchestrator (stdlib only)"
 python_venv 3.12 "$PY"
-mkdir -p "$PYLIB" "$PAYLOAD/scripts"
-"$PY/bin/python3" -m pip install --no-cache-dir --disable-pip-version-check \
-  --target "$PYLIB" "quickjs-ng==$QUICKJS_VERSION"
 
 step "TreeGen: pinned sources (ProcThreeTree v$TREEGEN_VERSION)"
 mkdir -p "$CACHE"
@@ -43,8 +51,9 @@ fetch_file "$THREE_URL" "$CACHE/three-0.187.0.tgz" "$THREE_SIZE" "$THREE_SHA256"
 fetch_file "$FFLATE_URL" "$CACHE/fflate-0.8.2.tgz" "$FFLATE_SIZE" "$FFLATE_SHA256"
 fetch_file "$ESBUILD_URL" "$CACHE/esbuild-linux-x64-0.28.2.tgz" "$ESBUILD_SIZE" "$ESBUILD_SHA256"
 fetch_file "$FBX_URL" "$CACHE/fbx-exporter-three-1.0.2.tgz" "$FBX_SIZE" "$FBX_SHA256"
+fetch_file "$GL_PREBUILT_URL" "$CACHE/gl-v$GL_VERSION-node-v137-linux-x64.tar.gz" "$GL_PREBUILT_SIZE" "$GL_PREBUILT_SHA256"
 
-step "TreeGen: assemble bundle workdir"
+step "TreeGen: Node dependencies (headless-gl $GL_VERSION)"
 rm -rf "$WORK"
 mkdir -p "$WORK/.upstream" \
   "$WORK/node_modules/three" "$WORK/node_modules/fflate" \
@@ -60,21 +69,34 @@ chmod +x "$WORK/esbuild/bin/esbuild"
 cp -a "$ASSETS/treegen/bundle/." "$WORK/"
 cp "$WORK/.upstream/v$TREEGEN_VERSION/src/wind.js" "$WORK/wind-source.txt"
 
-step "TreeGen: esbuild host bundle"
+mkdir -p "$NODE_DIR"
+cp -a "$ASSETS/treegen/node/package.json" "$ASSETS/treegen/node/package-lock.json" "$NODE_DIR/"
+(
+  cd "$NODE_DIR"
+  PATH="$NODE_HOME/usr/bin:$PATH" npm_config_cache="$CACHE/npm" \
+    "$NODE" "$NPM_CLI" ci --omit=dev --ignore-scripts --no-audit --no-fund >/dev/null
+)
+mkdir -p "$NODE_DIR/node_modules/gl/build"
+tar xzf "$CACHE/gl-v$GL_VERSION-node-v137-linux-x64.tar.gz" -C "$NODE_DIR/node_modules/gl"
+[ -f "$NODE_DIR/node_modules/gl/build/Release/webgl.node" ] || die "headless-gl prebuilt binary missing"
+
+step "TreeGen: esbuild Node host bundle"
 (cd "$WORK" && ./esbuild/bin/esbuild host.mjs \
-  --bundle --format=iife --global-name=TreeGenHost --platform=neutral \
-  --loader:.txt=text --outfile="$PAYLOAD/host.js") >/dev/null
-[ -s "$PAYLOAD/host.js" ] || die "TreeGen host.js missing"
+  --bundle --format=esm --platform=node --external:gl \
+  --loader:.txt=text --loader:.glsl=text --loader:.css=empty \
+  --outfile="$NODE_DIR/host.mjs") >/dev/null
+[ -s "$NODE_DIR/host.mjs" ] || die "TreeGen node host missing"
 
 step "TreeGen: runtime scripts and catalog/schema"
+mkdir -p "$PAYLOAD/scripts"
 cp -a "$ASSETS/treegen/scripts/." "$PAYLOAD/scripts/"
-PYTHONPATH="$PYLIB" "$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
-  --host "$PAYLOAD/host.js" --build-data "$PAYLOAD" >/dev/null
+"$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
+  --node "$NODE" --host "$NODE_DIR/host.mjs" --build-data "$PAYLOAD" >/dev/null
 
-step "TreeGen: smoke test"
+step "TreeGen: smoke test (SwiftShader)"
 rm -rf "$CACHE/treegen-smoke"
-PYTHONPATH="$PYLIB" "$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
-  --host "$PAYLOAD/host.js" --smoke "$CACHE/treegen-smoke" >/dev/null
+TREEGEN_RENDERER=cpu "$PY/bin/python3" "$PAYLOAD/scripts/generate.py" \
+  --node "$NODE" --host "$NODE_DIR/host.mjs" --smoke "$CACHE/treegen-smoke" >/dev/null
 rm -rf "$WORK" "$CACHE/treegen-smoke"
 
 progress 100 "runtime installed"

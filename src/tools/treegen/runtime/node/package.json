@@ -1,0 +1,8 @@
+{
+  "name": "treegen-runtime-node",
+  "private": true,
+  "description": "Runtime node modules for the TreeGen host (headless-gl).",
+  "dependencies": {
+    "gl": "10.0.0-rc.3"
+  }
+}

@@ -26,7 +26,7 @@ from ._tools import call_tool
 SUPPORTED_EXPORTS = [
     "glb", "gltf", "obj", "obj_mesh", "ptt", "ply", "stl", "fbx", "usdz",
     "shader_wind", "lods", "engine", "maps", "rig", "shader_graph", "leaves",
-    "growth", "collision",
+    "growth", "collision", "atlas", "sprites", "snapshot",
 ]
 
 
@@ -182,6 +182,8 @@ def tree(
     `controls` are recipe overrides (species, seed, height, variant, growth,
     phenology, epiphytes, deadStubs, branchSketch, rootSite, images, shader,
     paint, leafSource, barkSource, colors, numeric shape controls...).
+    `exports` also includes atlas, lods (with impostor system), sprites and
+    snapshot; these use headless-gl WebGL2 (TREEGEN_RENDERER=auto|gpu|cpu).
     """
     return _submit(
         recipe=recipe,
@@ -209,6 +211,7 @@ def lods(
     collision: str = "none",
     format: str = "glb",
     zip: bool = False,
+    impostor: dict[str, Any] | None = None,
     recipe: dict[str, Any] | None = None,
     recipe_file: Any = None,
     job: Any = None,
@@ -221,13 +224,19 @@ def lods(
     pipeline_id: str | None = None,
     **controls: Any,
 ):
-    """Generate a mesh LOD bundle (LOD0..N files, lod.json, collision.json)."""
+    """Generate a LOD bundle (mesh levels + optional impostor atlas).
+
+    system: none (mesh levels only) or depth/ring/sphere/latitude/nearest/
+    billboard/ringBlend (bakes the impostor atlas in the same job).
+    impostor: optional impostor settings (grid, tile, supersample, yaw, pitch...).
+    """
     merged = dict(options or {})
     lod = dict(merged.get("lod") or {})
     lod.update(
         {
             key: value
             for key, value in {
+                **(impostor or {}),
                 "profile": profile,
                 "count": count,
                 "system": system,
@@ -483,6 +492,146 @@ def collision(
     merged["collision"] = mode
     return _submit(
         recipe=recipe, recipe_file=recipe_file, job=job, exports=["collision"], options=merged,
+        controls=controls, wait=wait, quiet=quiet, timeout=timeout, advanced=advanced,
+        raise_on_error=raise_on_error, pipeline_id=pipeline_id,
+    )
+
+
+def atlas(
+    *,
+    impostor: dict[str, Any] | None = None,
+    recipe: dict[str, Any] | None = None,
+    recipe_file: Any = None,
+    job: Any = None,
+    options: dict[str, Any] | None = None,
+    wait: bool = True,
+    quiet: bool | None = None,
+    timeout: float | None = None,
+    advanced: str | None = None,
+    raise_on_error: bool = True,
+    pipeline_id: str | None = None,
+    **controls: Any,
+):
+    """Bake and export the TreeGen impostor atlas ZIP (colour/surface/preview)."""
+    merged = dict(options or {})
+    atlas_opts = dict(merged.get("atlas") or {})
+    atlas_opts.update(impostor or {})
+    merged["atlas"] = atlas_opts
+    return _submit(
+        recipe=recipe, recipe_file=recipe_file, job=job, exports=["atlas"], options=merged,
+        controls=controls, wait=wait, quiet=quiet, timeout=timeout, advanced=advanced,
+        raise_on_error=raise_on_error, pipeline_id=pipeline_id,
+    )
+
+
+def sprites(
+    *,
+    target: str = "generic",
+    mode: str | None = None,
+    frame_width: int | None = None,
+    frame_height: int | None = None,
+    count: int | None = None,
+    columns: int | None = None,
+    fps: int | None = None,
+    azimuth: float | None = None,
+    elevation: float | None = None,
+    padding: float | None = None,
+    style: str | None = None,
+    filter: str | None = None,
+    pixel_step: int | None = None,
+    maps: bool = False,
+    particles: bool | None = None,
+    effects: list[list[float]] | None = None,
+    wind: dict[str, Any] | int | None = None,
+    pack: bool = True,
+    png: bool = False,
+    sprite: dict[str, Any] | None = None,
+    recipe: dict[str, Any] | None = None,
+    recipe_file: Any = None,
+    job: Any = None,
+    options: dict[str, Any] | None = None,
+    wait: bool = True,
+    quiet: bool | None = None,
+    timeout: float | None = None,
+    advanced: str | None = None,
+    raise_on_error: bool = True,
+    pipeline_id: str | None = None,
+    **controls: Any,
+):
+    """Export sprite sheet / engine bundle (generic, rpg, godot, gamemaker, phaser, unity, sequence)."""
+    merged = dict(options or {})
+    sp = dict(merged.get("sprites") or {})
+    sp.update(dict(sprite or {}))
+    sp.update(
+        {
+            key: value
+            for key, value in {
+                "target": target, "mode": mode, "frame_width": frame_width,
+                "frame_height": frame_height, "count": count, "columns": columns,
+                "fps": fps, "azimuth": azimuth, "elevation": elevation,
+                "padding": padding, "style": style, "filter": filter,
+                "pixel_step": pixel_step, "maps": True if maps else None,
+                "particles": particles, "effects": effects, "wind": wind,
+                "pack": pack, "png": True if png else None,
+            }.items()
+            if value is not None
+        }
+    )
+    merged["sprites"] = sp
+    return _submit(
+        recipe=recipe, recipe_file=recipe_file, job=job, exports=["sprites"], options=merged,
+        controls=controls, wait=wait, quiet=quiet, timeout=timeout, advanced=advanced,
+        raise_on_error=raise_on_error, pipeline_id=pipeline_id,
+    )
+
+
+def snapshot(
+    *,
+    image_width: int = 1024,
+    image_height: int | None = None,
+    azimuth: float = 0,
+    elevation: float = 0,
+    padding: float = 5,
+    style: str = "lit",
+    filter: str = "area",
+    pixel_step: int = 1,
+    particles: bool = False,
+    wind: dict[str, Any] | int | None = None,
+    effects: list[list[float]] | None = None,
+    background: str | list[int] | None = None,
+    recipe: dict[str, Any] | None = None,
+    recipe_file: Any = None,
+    job: Any = None,
+    options: dict[str, Any] | None = None,
+    wait: bool = True,
+    quiet: bool | None = None,
+    timeout: float | None = None,
+    advanced: str | None = None,
+    raise_on_error: bool = True,
+    pipeline_id: str | None = None,
+    **controls: Any,
+):
+    """Render a Studio-style PNG snapshot of the tree.
+
+    Use image_width/image_height for the PNG size (height= remains a recipe control).
+    """
+    merged = dict(options or {})
+    snap = dict(merged.get("snapshot") or {})
+    snap.update(
+        {
+            key: value
+            for key, value in {
+                "width": image_width, "height": image_height, "azimuth": azimuth,
+                "elevation": elevation, "padding": padding, "style": style,
+                "filter": filter, "pixel_step": pixel_step, "particles": particles,
+                "wind": wind, "effects": effects, "background": background,
+            }.items()
+            if value is not None
+        }
+    )
+    merged["snapshot"] = snap
+    return _submit(
+        recipe=recipe, recipe_file=recipe_file, job=job, exports=["snapshot"], options=merged,
         controls=controls, wait=wait, quiet=quiet, timeout=timeout, advanced=advanced,
         raise_on_error=raise_on_error, pipeline_id=pipeline_id,
     )

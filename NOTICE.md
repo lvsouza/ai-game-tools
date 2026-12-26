@@ -202,14 +202,17 @@ Only small wrapper/adaptation files live in the repository:
 - `src/tools/treegen/bundle/exports.mjs` - adapted from `editor/export.js`
   and the export helpers (`editor/model-export.js`, `editor/leaf-files.js`,
   `editor/shader/files.js`, `editor/paint/wrap.js`, `editor/bark-bake.js`);
-- `src/tools/treegen/bundle/ops.mjs`, `host.mjs`, `shim.mjs` - the headless
-  QuickJS host and browser-surface shim written for AIGameTools.
+- `src/tools/treegen/bundle/ops.mjs`, `host.mjs`, `render.mjs`, `sprites.mjs`,
+  `effects.mjs`, `sprite-capture.mjs`, `shim.mjs` - the headless Node/WebGL2
+  host, sprite/snapshot adapters and DOM/PNG shim written for AIGameTools.
 
 | Component | Authors | Source | Version | License |
 |---|---|---|---|---|
 | ProcThreeTree / TreeGen Studio | SamG-Coder | https://github.com/SamG-Coder/ProcThreeTree | v2.22.0 | MIT |
 | three.js | three.js authors | https://github.com/mrdoob/three.js | 0.187.0 | MIT |
 | fflate | 101arrowz | https://github.com/101arrowz/fflate | 0.8.2 | MIT |
-| quickjs-ng Python binding | genotrance / quickjs-ng contributors | https://github.com/genotrance/quickjs-ng | 0.18.0.2 | MIT |
+| Node.js (shared `nodejs` runtime) | OpenJS Foundation / Node.js contributors | https://github.com/nodejs/node | 24.24.0 LTS | MIT |
+| headless-gl (`gl`) | stackgl contributors | https://github.com/stackgl/headless-gl | 10.0.0-rc.3 | MIT |
+| ANGLE / SwiftShader (bundled in headless-gl prebuilt) | The ANGLE Project / Google | https://chromium.googlesource.com/angle/angle | Chromium 150 / Electron 43.8.6 | BSD-3-Clause / Apache-2.0 |
 | esbuild (build-time only) | Evan Wallace | https://github.com/evanw/esbuild | 0.28.2 | MIT |
 | @comfyorg/fbx-exporter-three | Comfy-Org | https://github.com/Comfy-Org/fbx-exporter-three | 1.0.2 | MIT |

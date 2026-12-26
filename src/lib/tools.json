@@ -5511,7 +5511,7 @@
    "label": "TreeGen tree",
    "category": "model3d",
    "stage": "model3d",
-   "description": "Procedural trees and plants with ProcThreeTree/TreeGen Studio: full recipe control, mesh LOD plans, TGE1 engine packs, PBR texture maps, skeletal rigs with wind clips, shader graphs, leaf transforms and PTT1.",
+   "description": "Procedural trees and plants with ProcThreeTree/TreeGen Studio: full recipe control, mesh LODs, TGE1 engine packs, PBR maps, rigs/wind, shader graphs, impostor atlas, sprites and snapshots.",
    "command": [
     "vegetation",
     "tree"
@@ -5539,6 +5539,7 @@
      "model.ptt",
      "model.treegen",
      "model-maps.zip",
+     "model-atlas.zip",
      "model-shader-wind.zip",
      "model-lod.zip",
      "model-shader.zip",
@@ -5546,6 +5547,9 @@
      "model-leaves.json",
      "model-growth.json",
      "model-collision.json",
+     "model-sprites.zip",
+     "model-sprites.png",
+     "model-snapshot.png",
      "lod.json"
     ]
    },
@@ -5628,6 +5632,38 @@
     },
     {
      "type": "file",
+     "glob": "model-atlas.zip"
+    },
+    {
+     "type": "file",
+     "glob": "model-sprites.zip"
+    },
+    {
+     "type": "image",
+     "glob": "model-sprites.png"
+    },
+    {
+     "type": "image",
+     "glob": "model-snapshot.png"
+    },
+    {
+     "type": "image",
+     "glob": "colour-preview.png"
+    },
+    {
+     "type": "image",
+     "glob": "surface-preview.png"
+    },
+    {
+     "type": "file",
+     "glob": "atlas.json"
+    },
+    {
+     "type": "file",
+     "glob": "*.rgba"
+    },
+    {
+     "type": "file",
      "glob": "recipe.json",
      "internal": true
     },
@@ -5680,7 +5716,7 @@
      "default": "[\"glb\"]",
      "group": "advanced",
      "hidden": true,
-     "tooltip": "glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision."
+     "tooltip": "glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision, atlas, sprites, snapshot."
     },
     {
      "name": "options",
@@ -5688,7 +5724,7 @@
      "type": "textarea",
      "hidden": true,
      "group": "advanced",
-     "tooltip": "Nested options for lod/engine/rig/shader_wind/leaves/growth and wind/collision/cutout."
+     "tooltip": "Nested options for lod/engine/rig/shader_wind/atlas/sprites/snapshot/leaves/growth and wind/collision/cutout."
     },
     {
      "name": "recipe",
@@ -5721,16 +5757,21 @@
     "notes": [
      "Driven by ProcThreeTree recipes: any rule field is accepted as a keyword or inside recipe={...}.",
      "Use aigametools.vegetation.schema(species) for limits, options and defaults; catalog() to find species/variants.",
-     "exports run in one job: glb, gltf, obj (ZIP), obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision.",
-     "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. Impostor systems (depth/ring/...) require a WebGL renderer and are not available headlessly.",
-     "engine produces .treegen (TGE1) with LODs, materials, wind, collision capsules and optional Unreal Nanite layout.",
-     "Rigs are skinned GLB/glTF models; rig={wind_clip:True, wind:{strength,speed,direction}} bakes a wind animation clip.",
+     "exports run in one job: glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision, atlas, sprites, snapshot.",
+     "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. system 'depth'/'ring'/'sphere'/'latitude'/'nearest'/'billboard' bakes an impostor atlas in the same job; system 'none' keeps mesh levels only.",
+     "atlas bakes and exports the TreeGen impostor atlas ZIP (colour/surface raw RGBA, previews, atlas.json). sprites exports sprite sheets/engine bundles (generic, rpg, godot, gamemaker, phaser, unity, sequence). snapshot renders a studio PNG.",
+     "The runtime requires the shared Node.js dependency and uses headless-gl WebGL2. TREEGEN_RENDERER=auto tries Mesa GPU (opengles) when /dev/dri exists then SwiftShader CPU; gpu/cpu force a backend.",
+     "engine produces .treegen (TGE1) with LODs, materials, wind, collision capsules and optional Unreal Nanite layout. Painted/sprites/atlas outputs follow the Studio renderer.",
      "Large recipes with embedded images/paint: pass recipe_file='recipe.json' (a previous job's recipe.json artifact works)."
     ],
     "examples": [
      {
       "title": "Full control",
-      "python": "import aigametools\njob = aigametools.vegetation.tree(species='English Oak', seed=42, height=12, variant='old', exports=['glb','lods','maps'], lod={'profile':'game','count':3,'collision':'branches'})\nprint(job.status, [(a.name, a.path) for a in job.artifacts])"
+      "python": "import aigametools\njob = aigametools.vegetation.tree(species='English Oak', seed=42, height=12, variant='old', exports=['glb','lods','maps'], options={'lod':{'profile':'game','count':3,'collision':'branches'}})\nprint(job.status, [(a.name, a.path) for a in job.artifacts])"
+     },
+     {
+      "title": "Renderer operations",
+      "python": "job = aigametools.vegetation.tree(species='Blue Spruce', seed=7, height=14, exports=['atlas','lods','sprites','snapshot'], options={'lod':{'system':'depth','grid':5,'tile':128},'sprites':{'target':'godot','mode':'loop','frame_width':128,'frame_height':128},'snapshot':{'width':512,'height':512}})\nprint(job.status, [a.name for a in job.artifacts])"
      },
      {
       "title": "Discover species and controls",

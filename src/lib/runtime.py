@@ -22,6 +22,7 @@ TOOL_IDS = (
     "trellis2model",
     "meshtools",
     "treegen",
+    "nodejs",
 )
 
 

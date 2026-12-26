@@ -14,10 +14,12 @@ job = aigametools.vegetation.tree(
     height=12,
     variant="old",
     growth={"age": 80, "soil": "loam", "wind": 40},
-    exports=["glb", "lods", "engine", "maps", "leaves"],
+    exports=["glb", "lods", "engine", "maps", "leaves", "atlas", "snapshot"],
     options={
-        "lod": {"profile": "game", "count": 3, "collision": "branches"},
+        "lod": {"profile": "game", "count": 3, "system": "depth", "collision": "branches"},
         "engine": {"collision": "branches", "wind": {"strength": 0.8}},
+        "atlas": {"grid": 5, "tile": 128, "supersample": 1},
+        "snapshot": {"width": 512, "height": 512},
     },
     quiet=True,
 )

@@ -595,9 +595,41 @@
         }
       ]
     },
+    "nodejs": {
+      "label": "Node.js 24 (shared runtime)",
+      "description": "Shared Node.js runtime (node, npm, npx, corepack) used by TreeGen headless WebGL/JS exports and available to future JS-powered tools.",
+      "icon": "texture",
+      "category": "utility",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 1
+      },
+      "ui_tools": [],
+      "requires_token": false,
+      "model": {
+        "name": "Node.js 24.24.0 LTS (linux-x64)",
+        "repo": "https://nodejs.org",
+        "license": "Node.js MIT; bundled npm MIT; OpenSSL Apache-2.0"
+      },
+      "runtime": {
+        "label": "Node.js runtime",
+        "size": 140000000,
+        "recipe": "nodejs-runtime.sh",
+        "target": "runtimes/nodejs",
+        "required": [
+          "usr/bin/node",
+          "usr/bin/npm",
+          "usr/bin/npx",
+          "usr/lib/node_modules/npm/bin/npm-cli.js",
+          "usr/LICENSE"
+        ]
+      },
+      "models": null,
+      "assets": []
+    },
     "treegen": {
       "label": "TreeGen Studio (ProcThreeTree)",
-      "description": "Procedural trees, shrubs, grasses, flowers and scenery recipes with headless TreeGen exports (LODs, TGE1, PBR maps, rigs, shaders).",
+      "description": "Procedural trees, shrubs, grasses, flowers and scenery recipes with headless TreeGen exports (LODs, TGE1, PBR maps, rigs, shaders, impostor atlas, sprites and snapshots). Requires the shared Node.js runtime.",
       "icon": "model3d",
       "category": "model3d",
       "hardware": {
@@ -607,21 +639,24 @@
       "ui_tools": [
         "vegetation.tree"
       ],
+      "requires": [
+        "nodejs"
+      ],
       "model": {
         "name": "ProcThreeTree / TreeGen Studio v2.22.0 (no AI weights)",
         "repo": "https://github.com/SamG-Coder/ProcThreeTree",
-        "license": "ProcThreeTree MIT; three.js MIT; fflate MIT; quickjs-ng MIT; esbuild MIT; @comfyorg/fbx-exporter-three MIT"
+        "license": "ProcThreeTree MIT; three.js MIT; fflate MIT; headless-gl MIT; ANGLE BSD-3-Clause; SwiftShader Apache-2.0; esbuild MIT; @comfyorg/fbx-exporter-three MIT"
       },
       "requires_token": false,
       "runtime": {
         "label": "TreeGen runtime",
-        "size": 160000000,
+        "size": 32000000,
         "recipe": "treegen-runtime.sh",
         "target": "runtimes/treegen",
         "required": [
           "usr/python/bin/python3",
-          "usr/pylib/quickjs",
-          "usr/share/treegen/host.js",
+          "usr/share/treegen/node/host.mjs",
+          "usr/share/treegen/node/node_modules/gl/build/Release/webgl.node",
           "usr/share/treegen/scripts/generate.py",
           "usr/share/treegen/catalog.json",
           "usr/share/treegen/schema.json",
@@ -633,6 +668,10 @@
         {
           "from": "src/tools/treegen/bundle",
           "to": "treegen/bundle"
+        },
+        {
+          "from": "src/tools/treegen/runtime/node",
+          "to": "treegen/node"
         },
         {
           "from": "src/tools/treegen/runtime/scripts",

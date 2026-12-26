@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the headless TreeGen runtime helpers (no QuickJS required)."""
+"""Unit tests for the headless TreeGen runtime helpers (no Node required)."""
 
 from __future__ import annotations
 
@@ -84,6 +84,25 @@ class RecipeBuildTests(unittest.TestCase):
         self.assertEqual(spec["options"]["lod"], {"profile": "game", "count": 4})
         self.assertEqual(spec["options"]["wind"], {"strength": 0.4})
         self.assertEqual(spec["options"]["collision"], "branches")
+
+    def test_render_options_pass_through(self) -> None:
+        spec = recipe.build_spec(
+            {
+                "species": "Blue Fescue",
+                "exports": ["atlas", "sprites", "snapshot", "lods"],
+                "options": {
+                    "atlas": {"grid": 3, "tile": 32},
+                    "sprites": {"target": "godot"},
+                    "snapshot": {"width": 64, "height": 64},
+                    "lod": {"system": "depth", "grid": 3},
+                },
+            }
+        )
+        self.assertEqual(spec["exports"], ["atlas", "sprites", "snapshot", "lods"])
+        self.assertEqual(spec["options"]["atlas"], {"grid": 3, "tile": 32})
+        self.assertEqual(spec["options"]["sprites"], {"target": "godot"})
+        self.assertEqual(spec["options"]["snapshot"], {"width": 64, "height": 64})
+        self.assertEqual(spec["options"]["lod"]["system"], "depth")
 
     def test_requires_species(self) -> None:
         with self.assertRaises(ValueError):

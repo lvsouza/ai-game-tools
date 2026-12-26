@@ -1,6 +1,6 @@
 // Headless TreeGen operations: full recipe control, catalog/schema discovery
 // and every CPU-only upstream export (no WebGL renderer required).
-import { installShim, bytesToBase64, strToBytes, bytesToStr } from './shim.mjs'
+import { installShim, strToBytes, bytesToStr } from './shim.mjs'
 import * as T from 'three'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import {
@@ -60,16 +60,17 @@ import { shaderFiles, graphArchive } from './.upstream/v2.22.0/editor/shader/fil
 import { leafDocument } from './.upstream/v2.22.0/editor/leaf-files.js'
 import * as EX from './exports.mjs'
 import { enginePack, ptt } from './pack.mjs'
+import * as RENDER from './render.mjs'
 import windSource from './wind-source.txt'
 
 installShim()
 
 const VERSION = 1
-const CHUNK = 512 * 1024
 const MODEL_EXPORTS = ['glb', 'gltf', 'obj', 'obj_mesh', 'ptt', 'ply', 'stl', 'fbx', 'usdz', 'shader_wind']
 const SUPPORTED_EXPORTS = [
   'glb', 'gltf', 'obj', 'obj_mesh', 'ptt', 'ply', 'stl', 'fbx', 'usdz', 'shader_wind',
   'lods', 'engine', 'maps', 'rig', 'shader_graph', 'leaves', 'growth', 'collision',
+  'atlas', 'sprites', 'snapshot',
 ]
 const CONDITIONAL_RECIPE_KEYS = [
   'growth', 'phenology', 'epiphytes', 'deadStubs', 'rootSite', 'branchSketch',
@@ -78,14 +79,16 @@ const CONDITIONAL_RECIPE_KEYS = [
 const IGNORED_PROJECT_KEYS = ['kind', 'version', 'name', 'lod']
 const WIND_KEYS = ['strength', 'direction', 'flutter', 'flutterHz', 'speed']
 
-let emitStarted = false
+let fileSink = null
 const emitted = []
 
+export function setFileSink(sink) {
+  fileSink = sink
+}
+
 function installEmitter() {
-  if (emitStarted) return
-  emitStarted = true
-  if (typeof globalThis.__tg_start !== 'function' || typeof globalThis.__tg_write !== 'function') {
-    throw Error('Host file emitter is not registered')
+  if (typeof fileSink !== 'function') {
+    throw Error('Host file sink is not configured')
   }
 }
 
@@ -101,14 +104,10 @@ function toBytes(data) {
 
 function emitFile(name, data) {
   installEmitter()
-  if (!name || name.includes('..') || name.startsWith('/') || name.includes('\\'))
+  if (!name || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name))
     throw Error('Unsafe output name: ' + name)
   const bytes = toBytes(data)
-  globalThis.__tg_start(name)
-  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
-    const part = bytes.subarray(offset, Math.min(bytes.length, offset + CHUNK))
-    globalThis.__tg_write(name, bytesToBase64(part))
-  }
+  fileSink(name, bytes)
   emitted.push({ name, size: bytes.length })
   return bytes.length
 }
@@ -293,8 +292,32 @@ export function schema(species) {
     },
     wind: { defaults: { strength: 0.78, direction: 0, flutter: 1, flutterHz: 0, speed: 1 }, keys: WIND_KEYS },
     shader: { stages: shaderStages, nodes: shaderNodes, presets: shaderPresets, mapSizes: [128, 256, 512, 1024, 2048, 4096] },
+    renderer: {
+      env: 'TREEGEN_RENDERER',
+      modes: ['auto', 'gpu', 'cpu'],
+      backends: ['opengles', 'opengl', 'swiftshader'],
+      note: 'auto tries Mesa GLES (GPU) when /dev/dri exists, then SwiftShader (CPU).',
+    },
+    snapshot: {
+      width: [16, 4096],
+      height: [16, 4096],
+      style: ['lit', 'pixel', 'ink', 'cel'],
+      background: 'transparent or #rrggbb',
+      defaults: { width: 1024, azimuth: 0, elevation: 0, padding: 5, style: 'lit', particles: false },
+    },
+    sprites: {
+      targets: ['generic', 'rpg', 'godot', 'gamemaker', 'phaser', 'unity', 'sequence'],
+      modes: ['sprite', 'loop', 'views'],
+      styles: ['lit', 'pixel', 'ink', 'cel'],
+      filters: ['area', 'nearest', 'bilinear', 'bicubic', 'lanczos'],
+      defaults: {
+        target: 'generic', mode: 'sprite', frame_width: 512, frame_height: 512,
+        count: 1, columns: 0, fps: 1, azimuth: 0, elevation: 0, padding: 5,
+        style: 'lit', filter: 'area', pixel_step: 1, particles: false, maps: false, pack: true,
+      },
+    },
     exports: SUPPORTED_EXPORTS,
-    note: 'Impostor atlas, sprites, viewport snapshots and forest/scene exports require a WebGL renderer and are not available headlessly.',
+    note: 'Single-tree operations only. Scene Designer, forest and ground exports are not part of this runtime.',
   }
 }
 
@@ -312,10 +335,7 @@ function normalizeWind(value, fallback) {
 
 function lodConfig(options, defaults) {
   const raw = options.lod && typeof options.lod === 'object' ? options.lod : {}
-  const cfg = { ...defaults }
-  for (const key of ['profile', 'count', 'system', 'hysteresis', 'collision', 'format', 'thresholds', 'zip']) {
-    if (raw[key] !== undefined) cfg[key] = raw[key]
-  }
+  const cfg = { ...defaults, ...raw }
   if (options.profile !== undefined) cfg.profile = options.profile
   if (options.count !== undefined) cfg.count = options.count
   if (options.system !== undefined) cfg.system = options.system
@@ -464,7 +484,7 @@ the rest pose.
   return zipSync(files, { level: 1 })
 }
 
-async function exportLods(tree, opts, summary) {
+async function exportLods(tree, opts, summary, renderState) {
   const cfg = lodConfig(opts, {
     profile: 'game',
     count: 3,
@@ -473,39 +493,59 @@ async function exportLods(tree, opts, summary) {
     collision: 'none',
     format: 'glb',
   })
-  const optionsForBundle = planOptions(cfg, { strictSystem: true })
+  const system = cfg.system ?? 'none'
+  if (!impostorSystems.includes(system) && system !== 'none')
+    throw Error(`Unknown LOD impostor system: ${system}`)
+  const optionsForBundle = planOptions(cfg, { strictSystem: system === 'none' })
   optionsForBundle.format = cfg.format ?? 'glb'
   optionsForBundle.collision = cfg.collision ?? 'none'
-  const zip = await EX.lodBundle(tree, optionsForBundle)
-  const files = unzipSync(zip)
-  const names = []
-  for (const name of Object.keys(files).sort()) {
-    if (!/^[A-Za-z0-9._-]+$/.test(name)) throw Error('Unsafe bundle file name: ' + name)
-    if (name === 'recipe.json') continue
-    emitFile(name, files[name])
-    names.push(name)
+  const gl = system === 'none' ? null : getRenderer(renderState)
+  let atlas = null
+  try {
+    if (gl) {
+      const atlasOptions = {
+        ...(opts.atlas && typeof opts.atlas === 'object' ? opts.atlas : {}),
+        ...cfg,
+        ...(opts.impostor && typeof opts.impostor === 'object' ? opts.impostor : {}),
+        system,
+      }
+      atlas = RENDER.bakeLodAtlas({ tree, gl, cfg: atlasOptions })
+      optionsForBundle.system = system
+    }
+    const zip = await EX.lodBundle(gl ? gl.renderer : null, tree, atlas, optionsForBundle)
+    const files = unzipSync(zip)
+    const names = []
+    for (const name of Object.keys(files).sort()) {
+      if (!/^[A-Za-z0-9._-]+$/.test(name)) throw Error('Unsafe bundle file name: ' + name)
+      if (name === 'recipe.json') continue
+      emitFile(name, files[name])
+      names.push(name)
+    }
+    if (cfg.zip === true) {
+      emitFile('model-lod.zip', zip)
+      names.push('model-lod.zip')
+    }
+    const lodJson = JSON.parse(bytesToStr(files['lod.json']))
+    summary.exports.push({
+      op: 'lods',
+      files: names,
+      profile: lodJson.profile,
+      count: lodJson.count,
+      system: lodJson.system,
+      thresholds: lodJson.thresholds,
+      hysteresis: lodJson.hysteresis,
+      levels: (lodJson.levels || []).map((level) => ({
+        level: level.level,
+        factor: level.factor,
+        impostor: level.impostor ?? null,
+        triangles: level.triangles,
+        below: level.below,
+      })),
+      ...(gl ? { atlas: { size: atlas?.size, grid: atlas?.grid, tile: atlas?.tile, renderer: gl.rendererString } } : {}),
+    })
+  } finally {
+    atlas?.dispose?.()
   }
-  if (cfg.zip === true) {
-    emitFile('model-lod.zip', zip)
-    names.push('model-lod.zip')
-  }
-  const lodJson = JSON.parse(bytesToStr(files['lod.json']))
-  summary.exports.push({
-    op: 'lods',
-    files: names,
-    profile: lodJson.profile,
-    count: lodJson.count,
-    system: lodJson.system,
-    thresholds: lodJson.thresholds,
-    hysteresis: lodJson.hysteresis,
-    levels: (lodJson.levels || []).map((level) => ({
-      level: level.level,
-      factor: level.factor,
-      impostor: level.impostor ?? null,
-      triangles: level.triangles,
-      below: level.below,
-    })),
-  })
 }
 
 function exportEngine(tree, opts, summary) {
@@ -609,6 +649,7 @@ function exportShaderGraph(recipe, summary) {
 
 function exportLeaves(tree, opts, summary) {
   const cfg = lodConfig(opts, { profile: 'full', count: 1, system: 'none', hysteresis: 8 })
+  cfg.system = 'none'
   const planOptionsForLeaves = planOptions(cfg, { strictSystem: true })
   const doc = leafDocument(tree, planOptionsForLeaves)
   emitFile('model-leaves.json', jsonBytes(doc))
@@ -653,6 +694,37 @@ function exportCollision(tree, opts, summary) {
   })
 }
 
+function getRenderer(state) {
+  if (!state.gl) {
+    state.gl = RENDER.createRenderer()
+  }
+  return state.gl
+}
+
+async function exportAtlas(tree, opts, summary, renderState) {
+  const gl = getRenderer(renderState)
+  const raw = opts.atlas && typeof opts.atlas === 'object' ? opts.atlas : opts.impostor
+  const result = await RENDER.renderAtlas({ tree, gl, raw: raw || {} })
+  for (const file of result.files) emitFile(file.name, file.bytes)
+  summary.exports.push({ ...result.info })
+}
+
+async function exportSprites(tree, opts, summary, renderState, name) {
+  const gl = getRenderer(renderState)
+  const raw = opts.sprites && typeof opts.sprites === 'object' ? opts.sprites : {}
+  const result = await RENDER.renderSpritesExport({ tree, gl, raw, name })
+  for (const file of result.files) emitFile(file.name, file.bytes)
+  summary.exports.push(result.info)
+}
+
+async function exportSnapshot(tree, opts, summary, renderState) {
+  const gl = getRenderer(renderState)
+  const raw = opts.snapshot && typeof opts.snapshot === 'object' ? opts.snapshot : {}
+  const result = await RENDER.renderSnapshotExport({ tree, gl, raw })
+  for (const file of result.files) emitFile(file.name, file.bytes)
+  summary.exports.push(result.info)
+}
+
 export async function run(spec) {
   installEmitter()
   emitted.length = 0
@@ -680,14 +752,16 @@ export async function run(spec) {
     lod: null,
     exports: [],
     files: [],
+    renderer: null,
   }
+  const renderState = { gl: null }
   try {
     for (const name of forExport) {
       if (name === 'recipe') continue
       if (MODEL_EXPORTS.includes(name)) {
         await exportModel(tree, name, opts, summary)
       } else if (name === 'lods') {
-        await exportLods(tree, opts, summary)
+        await exportLods(tree, opts, summary, renderState)
       } else if (name === 'engine') {
         exportEngine(tree, opts, summary)
       } else if (name === 'maps') {
@@ -702,10 +776,23 @@ export async function run(spec) {
         exportGrowth(tree, opts, summary)
       } else if (name === 'collision') {
         exportCollision(tree, opts, summary)
+      } else if (name === 'atlas') {
+        await exportAtlas(tree, opts, summary, renderState)
+      } else if (name === 'sprites') {
+        await exportSprites(tree, opts, summary, renderState)
+      } else if (name === 'snapshot') {
+        await exportSnapshot(tree, opts, summary, renderState)
       }
     }
   } finally {
     tree.dispose?.()
+    if (renderState.gl) {
+      summary.renderer = {
+        backend: renderState.gl.backend,
+        renderer: renderState.gl.rendererString || null,
+      }
+      renderState.gl.dispose()
+    }
   }
   summary.files = emitted.slice()
   emitFile('summary.json', jsonBytes(summary))
