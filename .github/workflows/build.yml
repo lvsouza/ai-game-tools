@@ -173,12 +173,12 @@ jobs:
     if: >-
       always() &&
       needs.build.result == 'success' &&
-      (needs.build.outputs.published == 'true' || github.event_name == 'pull_request')
+      needs.build.outputs.published == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-15-intel
             target: universal-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc

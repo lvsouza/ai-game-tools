@@ -106,7 +106,14 @@ against a local container image.
   (`x86_64-pc-windows-msvc`) are built from the release tag by the `native`
   matrix job and uploaded to the same release, each with a `.sha256` checksum
   file. Executables are stored as GitHub Release assets, never committed to
-  git.
+  git. The job runs only for published releases (not on pull requests); macOS
+  uses the `macos-15-intel` runner label to avoid the constrained arm64 pool
+  while still producing a universal binary.
+- If a macOS job is cancelled with
+  `The job was not acquired by Runner of type hosted`, the build never started
+  because of GitHub-hosted runner capacity. Re-run the failed job (prefer
+  `gh run rerun --job <job-id>` or "Re-run failed jobs") after a few minutes;
+  no new version or commit is needed.
 - Release commits are created as
   `chore(release): <version> [skip ci]`; the `[skip ci]` marker prevents a
   release loop.
@@ -124,9 +131,9 @@ against a local container image.
 1. Runs frontend build, backend tests and CLI tests.
 2. On pull requests it builds the AppImage and container and runs smoke tests
    without publishing anything.
-3. The `native` job builds and smoke-tests the macOS/Windows CLI executables
-   on pull requests (no upload) and, on releases, builds them from the release
-   tag and uploads them to the GitHub release.
+3. On releases, the `native` job builds and smoke-tests the macOS/Windows CLI
+   executables from the release tag and uploads them to the GitHub release. It
+   does not run on pull requests.
 4. On the first push to a repository without a semver tag, it bootstraps
    `v1.0.0-alpha.0` (from `VERSION`) and publishes the first pre-release.
 5. On later pushes to `main`, Semantic Release computes the next version,
