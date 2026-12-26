@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { manualRigEngine } from "../rig/rigEngine";
 import { useManualRigState } from "../rig/useManualRig";
 import { useWorkspace } from "../state/store";
@@ -15,7 +14,13 @@ import {
   ViewerControlRail,
 } from "./ViewerControlRail";
 import { AssetLoadingStage } from "./canvas/LoadingStage";
-import { applySceneGrid, applySceneLighting, applyShadingMode } from "./canvas/viewerStage";
+import {
+  applySceneGrid,
+  applySceneLighting,
+  applyShadingMode,
+  attachStageEnvironment,
+  createViewerRenderer,
+} from "./canvas/viewerStage";
 import {
   animateCameraSnap,
   orbitCameraBy,
@@ -78,7 +83,7 @@ export function ManualRigWorkspace() {
     if (!mount) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = createViewerRenderer();
     } catch (error) {
       setWebglError(
         t("WebGL unavailable: {error}", {
@@ -93,10 +98,8 @@ export function ManualRigWorkspace() {
     const camera = new THREE.PerspectiveCamera(45, (mount.clientWidth || 600) / (mount.clientHeight || 400), 0.01, 5000);
     camera.position.set(2.2, 1.6, 2.2);
     cameraRef.current = camera;
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    manualRigEngine.scene.environment = env.texture;
-    manualRigEngine.scene.environmentIntensity = 0.55;
+    const disposeEnvironment = attachStageEnvironment(manualRigEngine.scene, renderer);
+    applySceneLighting(manualRigEngine.scene, viewerPrefs.lighting);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.autoRotate = viewerPrefs.auto_rotate;
@@ -273,9 +276,7 @@ export function ManualRigWorkspace() {
       window.removeEventListener("pointerup", finishPointer);
       observer.disconnect();
       controls.dispose();
-      manualRigEngine.scene.environment = null;
-      env.dispose();
-      pmrem.dispose();
+      disposeEnvironment();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
       cameraRef.current = null;

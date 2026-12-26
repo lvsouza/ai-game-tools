@@ -7,6 +7,7 @@ import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.j
 import type { SkeletonKind } from "./kinds";
 import { parseTrackName, retargetWorldClip, skeletonHeightRatio } from "./retarget";
 import { readStoredLocale, translate } from "../i18n";
+import { ensureStageLights } from "../components/canvas/viewerStage";
 
 export { parseTrackName } from "./retarget";
 
@@ -876,17 +877,7 @@ class AnimationEngine {
   private mappingLinePositions: Float32Array = new Float32Array(0);
 
   constructor() {
-    const ambient = new THREE.AmbientLight(0xffffff, 0.75);
-    ambient.userData.stageLight = "ambient";
-    this.scene.add(ambient);
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
-    key.position.set(3, 5, 2);
-    key.userData.stageLight = "key";
-    this.scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7c6cff, 0.8);
-    rim.position.set(-4, 2, -3);
-    rim.userData.stageLight = "rim";
-    this.scene.add(rim);
+    ensureStageLights(this.scene);
     const grid = new THREE.GridHelper(10, 20, 0x2a3142, 0x171d2a);
     grid.position.y = -0.001;
     grid.userData.stageGrid = true;

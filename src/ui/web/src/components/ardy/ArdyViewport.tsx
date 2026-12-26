@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { Bone, Grid3x3, Magnet, Move, RotateCw, Scan, Sun } from "lucide-react";
 import { useWorkspace } from "../../state/store";
@@ -28,6 +27,9 @@ import {
   applySceneGrid,
   applySceneLighting,
   applyShadingMode,
+  attachStageEnvironment,
+  createViewerRenderer,
+  ensureStageLights,
   frameObject,
 } from "../canvas/viewerStage";
 import {
@@ -210,7 +212,7 @@ export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewpo
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = createViewerRenderer();
     } catch (error) {
       setStatus("error");
       setErrorText(
@@ -225,9 +227,7 @@ export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewpo
     rendererRef.current = renderer;
     mount.appendChild(renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = environment.texture;
+    const disposeEnvironment = attachStageEnvironment(scene, renderer);
     scene.background = new THREE.Color(0x0b0e15);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -237,17 +237,7 @@ export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewpo
     controls.target.set(0, 1, 0);
     controlsRef.current = controls;
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-    ambient.userData.stageLight = "ambient";
-    scene.add(ambient);
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
-    key.position.set(3, 5, 2);
-    key.userData.stageLight = "key";
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7c6cff, 0.8);
-    rim.position.set(-4, 2, -3);
-    rim.userData.stageLight = "rim";
-    scene.add(rim);
+    ensureStageLights(scene);
 
     const grid = new THREE.GridHelper(20, 40, 0x2a3142, 0x171d2a);
     grid.position.y = -0.002;
@@ -362,9 +352,7 @@ export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewpo
       if (pivot.parent === scene) scene.remove(pivot);
       if (alignment.parent === scene) scene.remove(alignment);
       controls.dispose();
-      scene.environment = null;
-      environment.dispose();
-      pmrem.dispose();
+      disposeEnvironment();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);

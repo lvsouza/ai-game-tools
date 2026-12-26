@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { animatedBoneNames, createSkeletonHelper } from "../utils/skeleton";
 import { disposeObjectTree } from "../utils/dispose";
 import { useWorkspace } from "../state/store";
@@ -24,6 +23,9 @@ import {
   applySceneGrid,
   applySceneLighting,
   applyShadingMode,
+  attachStageEnvironment,
+  createViewerRenderer,
+  ensureStageLights,
   frameObject,
 } from "./canvas/viewerStage";
 
@@ -33,14 +35,30 @@ function prepareMesh(object: THREE.Object3D) {
   if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   for (const material of materials) {
-    const standard = material as THREE.MeshStandardMaterial | undefined;
-    if (!standard || standard.map) continue;
-    if (standard.metalness !== undefined) {
-      standard.metalness = 0;
-      standard.roughness = 0.9;
-      standard.side = THREE.DoubleSide;
-      standard.needsUpdate = true;
+    if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+    if (
+      material.map ||
+      material.alphaMap ||
+      material.transparent ||
+      material.alphaTest > 0
+    ) {
+      continue;
     }
+    if (
+      material instanceof THREE.MeshPhysicalMaterial &&
+      (material.transmission > 0 ||
+        material.thickness > 0 ||
+        material.clearcoat > 0 ||
+        material.iridescence > 0 ||
+        material.sheen > 0 ||
+        material.anisotropy > 0)
+    ) {
+      continue;
+    }
+    material.metalness = 0;
+    material.roughness = 0.9;
+    material.side = THREE.DoubleSide;
+    material.needsUpdate = true;
   }
 }
 
@@ -187,7 +205,7 @@ export function Model3DViewer({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = createViewerRenderer();
     } catch (error) {
       setStatus("error");
       setErrorText(
@@ -202,9 +220,7 @@ export function Model3DViewer({
     renderer.setSize(width, height);
     mount.appendChild(renderer.domElement);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environmentTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = environmentTarget.texture;
+    const disposeEnvironment = attachStageEnvironment(scene, renderer);
 
     const controls = new OrbitControls(cameraRef.current, renderer.domElement);
     controls.enableDamping = true;
@@ -212,17 +228,7 @@ export function Model3DViewer({
     controls.autoRotateSpeed = 1.6;
     controlsRef.current = controls;
 
-    const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-    ambient.userData.stageLight = "ambient";
-    scene.add(ambient);
-    const key = new THREE.DirectionalLight(0xffffff, 2.1);
-    key.position.set(3, 5, 2);
-    key.userData.stageLight = "key";
-    scene.add(key);
-    const rim = new THREE.DirectionalLight(0x7c6cff, 0.8);
-    rim.position.set(-4, 2, -3);
-    rim.userData.stageLight = "rim";
-    scene.add(rim);
+    ensureStageLights(scene);
 
     const grid = new THREE.GridHelper(10, 20, 0x2a3142, 0x171d2a);
     grid.position.y = -0.001;
@@ -370,8 +376,7 @@ export function Model3DViewer({
       mixerRef.current = null;
       actionsRef.current.clear();
       activeClipRef.current = null;
-      environmentTarget.dispose();
-      pmrem.dispose();
+      disposeEnvironment();
       renderer.dispose();
       [rootRef.current, compareRootRef.current].forEach((root) => {
         disposeObjectTree(root);

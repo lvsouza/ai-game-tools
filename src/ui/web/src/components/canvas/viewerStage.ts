@@ -1,16 +1,89 @@
 import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { ViewerLighting, ViewerShading } from "../../types";
 
 const LIGHTING_PRESETS: Record<
   ViewerLighting,
   { ambient: number; key: number; rim: number; environment: number }
 > = {
-  studio: { ambient: 0.55, key: 2.1, rim: 0.8, environment: 0.6 },
-  neutral: { ambient: 1.15, key: 1.25, rim: 0.25, environment: 0.75 },
-  contrast: { ambient: 0.22, key: 2.9, rim: 1.15, environment: 0.4 },
+  studio: { ambient: 0.35, key: 1.7, rim: 0.35, environment: 0.55 },
+  neutral: { ambient: 0.75, key: 1.15, rim: 0.12, environment: 0.8 },
+  contrast: { ambient: 0.12, key: 2.4, rim: 0.35, environment: 0.35 },
 };
 
+const STAGE_LIGHT_COLOR = 0xffffff;
+
+export function createViewerRenderer() {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  return renderer;
+}
+
+export function ensureStageLights(scene: THREE.Scene) {
+  const existing = new Map<string, THREE.Object3D>();
+  scene.traverse((object) => {
+    const id = object.userData?.stageLight as string | undefined;
+    if (id && !existing.has(id)) existing.set(id, object);
+  });
+  const preset = LIGHTING_PRESETS.studio;
+
+  const existingAmbient = existing.get("ambient");
+  const ambient =
+    existingAmbient instanceof THREE.AmbientLight
+      ? existingAmbient
+      : new THREE.AmbientLight(STAGE_LIGHT_COLOR, preset.ambient);
+  if (ambient !== existingAmbient) {
+    existingAmbient?.removeFromParent();
+    ambient.name = "stage-ambient";
+    ambient.userData.stageLight = "ambient";
+    scene.add(ambient);
+  }
+  ambient.color.setHex(STAGE_LIGHT_COLOR);
+
+  const existingKey = existing.get("key");
+  const key =
+    existingKey instanceof THREE.DirectionalLight
+      ? existingKey
+      : new THREE.DirectionalLight(STAGE_LIGHT_COLOR, preset.key);
+  if (key !== existingKey) {
+    existingKey?.removeFromParent();
+    key.name = "stage-key";
+    key.userData.stageLight = "key";
+    scene.add(key);
+  }
+  key.color.setHex(STAGE_LIGHT_COLOR);
+  key.position.set(3, 5, 2);
+
+  const existingRim = existing.get("rim");
+  const rim =
+    existingRim instanceof THREE.DirectionalLight
+      ? existingRim
+      : new THREE.DirectionalLight(STAGE_LIGHT_COLOR, preset.rim);
+  if (rim !== existingRim) {
+    existingRim?.removeFromParent();
+    rim.name = "stage-rim";
+    rim.userData.stageLight = "rim";
+    scene.add(rim);
+  }
+  rim.color.setHex(STAGE_LIGHT_COLOR);
+  rim.position.set(-4, 2, -3);
+}
+
+export function attachStageEnvironment(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const target = pmrem.fromScene(new RoomEnvironment(), 0.04);
+  scene.environment = target.texture;
+  return () => {
+    if (scene.environment === target.texture) scene.environment = null;
+    target.dispose();
+    pmrem.dispose();
+  };
+}
+
 export function applySceneLighting(scene: THREE.Scene, lighting: ViewerLighting) {
+  ensureStageLights(scene);
   const preset = LIGHTING_PRESETS[lighting] || LIGHTING_PRESETS.studio;
   scene.environmentIntensity = preset.environment;
   scene.traverse((object) => {

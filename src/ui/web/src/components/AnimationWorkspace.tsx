@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { animationEngine } from "../animation/engine";
 import { useAnimationState } from "../animation/useAnimation";
 import { useWorkspace } from "../state/store";
@@ -16,7 +15,13 @@ import {
   ViewerControlRail,
 } from "./ViewerControlRail";
 import { AssetLoadingStage } from "./canvas/LoadingStage";
-import { applySceneGrid, applySceneLighting, applyShadingMode } from "./canvas/viewerStage";
+import {
+  applySceneGrid,
+  applySceneLighting,
+  applyShadingMode,
+  attachStageEnvironment,
+  createViewerRenderer,
+} from "./canvas/viewerStage";
 import {
   animateCameraSnap,
   orbitCameraBy,
@@ -137,7 +142,7 @@ export function AnimationWorkspace() {
     if (!mount) return;
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer = createViewerRenderer();
     } catch (error) {
       setWebglError(
         t("WebGL is unavailable in this browser{detail}. Export may still work.", {
@@ -156,10 +161,8 @@ export function AnimationWorkspace() {
     camera.position.set(2.2, 1.6, 2.2);
     cameraRef.current = camera;
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environmentTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    animationEngine.scene.environment = environmentTarget.texture;
-    animationEngine.scene.environmentIntensity = 0.6;
+    const disposeEnvironment = attachStageEnvironment(animationEngine.scene, renderer);
+    applySceneLighting(animationEngine.scene, prefsRef.current.lighting);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -194,9 +197,7 @@ export function AnimationWorkspace() {
       cancelAnimationFrame(raf);
       observer.disconnect();
       controls.dispose();
-      animationEngine.scene.environment = null;
-      environmentTarget.dispose();
-      pmrem.dispose();
+      disposeEnvironment();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) {
         mount.removeChild(renderer.domElement);
