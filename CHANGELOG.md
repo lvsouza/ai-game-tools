@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.6](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.5...v1.0.0-alpha.6) (2026-12-26)
+
+### Features
+
+* **naming:** generate natural titles with hybrid naming ([32a4364](https://github.com/lvsouza/ai-game-tools/commit/32a43642dfb9c063cd8786ae385bc6189a61eba1))
+* **ui:** add Trees workspace for procedural vegetation ([7e4d4a2](https://github.com/lvsouza/ai-game-tools/commit/7e4d4a202c743d19a87cadb1e84588573d15705e))
+* **vegetation:** support all TreeGen objects, ground tiles and Python authoring ([39d8a78](https://github.com/lvsouza/ai-game-tools/commit/39d8a78b47bbdaa83619cafd8ea80d7e9fbd1808))
+
+### Bug Fixes
+
+* **release:** show actual asset filenames on GitHub releases ([e2c27f6](https://github.com/lvsouza/ai-game-tools/commit/e2c27f66b29e4c0dacfec74aa6ea0f960e44cfad))
+
 ## [1.0.0-alpha.5](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.4...v1.0.0-alpha.5) (2026-12-26)
 
 ### Features
