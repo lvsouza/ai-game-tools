@@ -80,16 +80,17 @@ AIGameTools ships two parts:
   Docker image (`ghcr.io/lvsouza/ai-game-tools`). All generation and state live
   inside the container.
 - **CLI (`aigametools`)**: a small native client that manages the container
-  (`setup`, `update`, `unsetup`) and sends jobs/downloads results. Linux also
-  ships it as an AppImage and a `.deb` package.
+  (`setup`, `update`, `unsetup`) and sends jobs/downloads results. Linux ships
+  it as an AppImage and a `.deb` package, macOS as a `.pkg` installer and
+  Windows as a `.exe` installer.
 
 ### Supported platforms
 
 | Host | Native CLI | Container | GPU acceleration |
 |---|---|---|---|
 | **Linux x86_64** | AppImage or `.deb` package | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
-| **macOS Intel / Apple Silicon** | Universal executable | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
-| **Windows x64** | `aigametools.exe` | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
+| **macOS Intel / Apple Silicon** | `.pkg` installer (universal binary) | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
+| **Windows x64** | `.exe` installer | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
 
 > The container image is Linux x86_64. Native CLI builds exist for Linux,
 > macOS and Windows, so you can drive the same container from any host Docker
@@ -103,10 +104,10 @@ repository), together with SHA-256 checksum files and the license:
 
 | Artifact | Platform | Purpose |
 |---|---|---|
-| `aigametools-<version>-linux-x86_64.AppImage` | Linux x86_64 | Single-file CLI executable + `AppRun` |
+| `aigametools-<version>-linux-x86_64.appimage` | Linux x86_64 | Single-file CLI executable + `AppRun` |
 | `aigametools-<version>-linux-x86_64.deb` | Debian/Ubuntu x86_64 | CLI package (`/usr/bin/aigametools` + desktop entry) |
-| `aigametools-<version>-macos-universal` | macOS Intel + Apple Silicon | Raw universal CLI executable |
-| `aigametools-<version>-windows-x86_64.exe` | Windows x64 | Raw CLI executable |
+| `aigametools-<version>-macos-universal.pkg` | macOS Intel + Apple Silicon | Installer (`/usr/local/bin/aigametools` + `PATH` via `/etc/paths.d/aigametools`) |
+| `aigametools-<version>-windows-x86_64.exe` | Windows x64 | Per-user installer (adds install dir to user `PATH`) |
 | `LICENSE` | All | Apache-2.0 license text |
 
 Releases are currently published on the **alpha** channel
@@ -131,12 +132,12 @@ or `Get-FileHash` (Windows).
 
 ```bash
 # Download the AppImage and its checksum from the Releases page
-sha256sum -c aigametools-<version>-linux-x86_64.AppImage.sha256
-chmod +x aigametools-<version>-linux-x86_64.AppImage
+sha256sum -c aigametools-<version>-linux-x86_64.appimage.sha256
+chmod +x aigametools-<version>-linux-x86_64.appimage
 
 # Create ~/.aigametools, pull the matching container image,
 # start it, and link the CLI on PATH
-./aigametools-<version>-linux-x86_64.AppImage setup
+./aigametools-<version>-linux-x86_64.appimage setup
 
 # Open the web UI
 aigametools ui --open
@@ -164,19 +165,30 @@ local port.
 <summary><b>macOS (Intel and Apple Silicon)</b></summary>
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-2. Download the universal CLI executable from Releases and make it executable:
+2. Download the `.pkg` installer and its `.sha256` file from Releases.
+3. Verify and install the package:
 
 ```bash
-chmod +x aigametools-<version>-macos-universal
-xattr -d com.apple.quarantine aigametools-<version>-macos-universal 2>/dev/null || true
-./aigametools-<version>-macos-universal setup
+shasum -a 256 -c aigametools-<version>-macos-universal.pkg.sha256
+sudo installer -allowUntrusted -pkg aigametools-<version>-macos-universal.pkg -target /
+# or double-click the .pkg to use the graphical installer
+```
+
+The installer places `aigametools` in `/usr/local/bin` and registers
+`/usr/local/bin` in `/etc/paths.d/aigametools`, so new terminals resolve the
+command on `PATH`. Open a new terminal and run:
+
+```bash
+aigametools setup
 aigametools ui --open
 ```
 
-The CLI runs natively on both architectures and manages the Linux container
-through Docker Desktop. Apple Silicon runs the amd64 container via emulation;
-GPU runtimes are not available inside Docker Desktop, so generation tools are
-CPU-only/slower. For GPU workflows, run the container on a Linux host.
+While builds are unsigned, Gatekeeper may warn; right-click the `.pkg` and
+choose Open, or use the `installer` command above. The CLI runs natively on both
+architectures and manages the Linux container through Docker Desktop. Apple
+Silicon runs the amd64 container via emulation; GPU runtimes are not available
+inside Docker Desktop, so generation tools are CPU-only/slower. For GPU
+workflows, run the container on a Linux host.
 
 </details>
 
@@ -185,19 +197,20 @@ CPU-only/slower. For GPU workflows, run the container on a Linux host.
 
 1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/)
    with the WSL2 backend.
-2. Download the `.exe` from Releases and run it in PowerShell:
+2. Download the `aigametools-<version>-windows-x86_64.exe` installer and its
+   `.sha256` file from Releases, verify the hash, and run the installer. It
+   installs per-user in `%LOCALAPPDATA%\Programs\AIGameTools` and adds that
+   directory to your user `PATH` without requiring administrator privileges.
+3. Open a new PowerShell terminal and run:
 
 ```powershell
-New-Item -ItemType Directory -Force -Path $HOME\.local\bin\aigametools | Out-Null
-Move-Item .\aigametools-<version>-windows-x86_64.exe $HOME\.local\bin\aigametools\aigametools.exe
-$env:Path += ";$HOME\.local\bin"
-& "$HOME\.local\bin\aigametools\aigametools.exe" setup
+aigametools setup
 aigametools ui --open
 ```
 
-`setup` writes an `aigametools.cmd` shim to `%USERPROFILE%\.local\bin` and
+The installer handles the CLI installation and `PATH`; `setup` configures and
 starts the container through Docker Desktop. Windows may show a SmartScreen
-prompt for unsigned binaries (`More info → Run anyway`). For better Linux
+prompt for unsigned installers (`More info → Run anyway`). For better Linux
 parity and GPU access, use WSL2 with a Linux host-compatible GPU setup.
 
 </details>
@@ -250,12 +263,12 @@ aigametools version             # CLI version + build commit
 aigametools info                # client and container versions, API, disk and GPU
 ```
 
-After downloading a newer release, run `<new-executable> update`. It replaces
-the PATH link/shim with the new binary, adds the bin directory to `PATH` when
-needed, pulls the container image matching the new CLI version and recreates
-the container while preserving `~/.aigametools` data, workspace and installed
+After downloading a newer release, install the new package/binary (or run
+`<new>.appimage update` for the AppImage) and then run `aigametools update`.
+This pulls the container image matching the new CLI version and recreates the
+container while preserving `~/.aigametools` data, workspace and installed
 tools. Open a new terminal if `aigametools` is not found immediately after
-`PATH` changes.
+installation or `PATH` changes.
 
 ## Quick start
 
@@ -434,24 +447,30 @@ python3 scripts/package-deb.py
 ./build-appimage.sh --skip-cli
 ./build-appimage.sh --cpu-limit 16
 
-# Native executables (run on macOS / Windows respectively)
+# Native installers (run on macOS / Windows respectively)
 bash scripts/package-native-cli.sh universal-apple-darwin
 ./scripts/package-native-cli.ps1 -Target x86_64-pc-windows-msvc
 
 # Validate built artifacts
 VERSION="$(tr -d '[:space:]' < VERSION)"
 bash scripts/smoke-test.sh \
-  "./dist/aigametools-${VERSION}-linux-x86_64.AppImage" \
+  "./dist/aigametools-${VERSION}-linux-x86_64.appimage" \
   aigametools:slim \
   "$VERSION" \
   "./dist/aigametools-${VERSION}-linux-x86_64.deb"
 ```
 
-`build-appimage.sh` writes `dist/aigametools-<version>-linux-x86_64.AppImage`
-and `scripts/package-deb.py` writes
-`dist/aigametools-<version>-linux-x86_64.deb`, each with a `.sha256` file
-alongside. Intermediates stay in `.build-aigametools/` (ignored by git); use
-`./build-appimage.sh --clean` to remove them.
+`build-appimage.sh` writes `dist/aigametools-<version>-linux-x86_64.appimage`,
+`scripts/package-deb.py` writes `dist/aigametools-<version>-linux-x86_64.deb`,
+`scripts/package-native-cli.sh` writes
+`dist/aigametools-<version>-macos-universal.pkg`, and
+`scripts/package-native-cli.ps1` writes
+`dist/aigametools-<version>-windows-x86_64.exe`, each with a `.sha256` file
+alongside. The macOS pkg requires `pkgbuild`/`pkgutil` (Xcode Command Line
+Tools); the Windows installer uses Inno Setup 6 or newer (`ISCC.exe`,
+installed via Chocolatey automatically if missing). Intermediates stay in
+`.build-aigametools/` (ignored by git); use `./build-appimage.sh --clean` to
+remove them.
 
 ### Tests
 
@@ -480,9 +499,9 @@ released on the **alpha** channel (`v1.0.0-alpha.N`).
 - Each release updates `VERSION`, `CHANGELOG.md` and the CLI/web manifests,
   creates a GitHub pre-release with generated notes, builds and smoke-tests the
   Linux AppImage, `.deb` package and container **before** tagging, attaches
-  them with the raw macOS/Windows CLI executables, `LICENSE` and checksums, and
-  publishes the container image to GHCR with tags for the exact version,
-  `latest`, `alpha` and the commit SHA.
+  them with the macOS `.pkg` and Windows `.exe` installers, `LICENSE` and
+  checksums, and publishes the container image to GHCR with tags for the exact
+  version, `latest`, `alpha` and the commit SHA.
 - While in alpha, releases stay in the `1.0.0-alpha.N` line; `main` is the
   alpha prerelease branch and `stable` is a dormant release branch reserved
   for promotion. See [CONTRIBUTING.md](CONTRIBUTING.md) for the release

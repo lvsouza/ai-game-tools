@@ -13,7 +13,7 @@ APPIMAGE_SRC="$ROOT_DIR/appimage"
 BUILD_DIR="$ROOT_DIR/.build-aigametools"
 FINAL_APPDIR="$BUILD_DIR/AppDir"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
-OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage}"
+OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.appimage}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage}"
 APPIMAGETOOL="$BUILD_DIR/appimagetool-x86_64.AppImage"
 MUSL_TARGET="x86_64-unknown-linux-musl"
@@ -46,7 +46,7 @@ Options:
   --cpu-limit N      limit mksquashfs to N cores
   --clean            remove .build-aigametools and exit
   --comp zstd|xz|gzip squashfs compression (default: zstd)
-  --output PATH      output AppImage (default: dist/aigametools-<version>-linux-x86_64.AppImage)
+  --output PATH      output AppImage (default: dist/aigametools-<version>-linux-x86_64.appimage)
   --min-free-gb N    minimum free space for the build (default: 2)
   -h, --help         this help
 

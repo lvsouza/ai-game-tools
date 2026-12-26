@@ -27,10 +27,10 @@ python3 "$ROOT_DIR/scripts/package-deb.py"
   --tag "${IMAGE}:${VERSION}" \
   --version "$VERSION" \
   --revision "$REVISION"
-appimage="$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage"
+appimage="$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.appimage"
 deb="$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.deb"
 (cd "$ROOT_DIR/dist" && sha256sum -c \
-  "aigametools-${VERSION}-linux-x86_64.AppImage.sha256" \
+  "aigametools-${VERSION}-linux-x86_64.appimage.sha256" \
   "aigametools-${VERSION}-linux-x86_64.deb.sha256")
 bash "$ROOT_DIR/scripts/smoke-test.sh" \
   "$appimage" \

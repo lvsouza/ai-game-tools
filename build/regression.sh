@@ -19,7 +19,7 @@ BUILD_DIR="$ROOT_DIR/.build-aigametools"
 REG_DIR="$BUILD_DIR/regression"
 BASELINE_FILE="$REG_DIR/baseline.json"
 CURRENT="$REG_DIR/current.json"
-APPIMAGE_DEFAULT="$ROOT_DIR/dist/aigametools-${APPIMAGE_VERSION}-linux-x86_64.AppImage"
+APPIMAGE_DEFAULT="$ROOT_DIR/dist/aigametools-${APPIMAGE_VERSION}-linux-x86_64.appimage"
 
 TOOL_KEYS=(acestepmusic ardy fluximage mosssfx pipertts skintokensrig trellis2model)
 

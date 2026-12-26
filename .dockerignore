@@ -2,6 +2,8 @@
 .build-aigametools
 dist
 AIGameTools-*.AppImage
+*.appimage
+*.pkg
 **/__pycache__
 **/*.pyc
 src/tools

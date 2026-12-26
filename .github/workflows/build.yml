@@ -96,7 +96,7 @@ jobs:
           python3 scripts/package-deb.py
           ./build-container.sh --tag "$IMAGE_TAG" --version "$VERSION"
           bash scripts/smoke-test.sh \
-            "./dist/aigametools-${VERSION}-linux-x86_64.AppImage" \
+            "./dist/aigametools-${VERSION}-linux-x86_64.appimage" \
             "$IMAGE_TAG" \
             "$VERSION" \
             "./dist/aigametools-${VERSION}-linux-x86_64.deb"
@@ -133,18 +133,21 @@ jobs:
 
           This release starts the automated alpha channel. Every subsequent
           push to \`main\` publishes a new \`v1.0.0-alpha.N\` release with the
-          Linux AppImage and .deb package, raw macOS/Windows CLI executables,
-          LICENSE, checksums, container image and generated release notes.
+          Linux AppImage and .deb package, macOS .pkg installer, Windows .exe
+          installer, LICENSE, checksums, container image and generated release
+          notes.
 
-          Download the Linux artifacts from the assets below and verify them
-          with:
-          \`sha256sum -c aigametools-${VERSION}-linux-x86_64.AppImage.sha256\`
+          Download the artifacts from the assets below and verify them with:
+          \`sha256sum -c aigametools-${VERSION}-linux-x86_64.appimage.sha256\`
           \`sha256sum -c aigametools-${VERSION}-linux-x86_64.deb.sha256\`
+          \`shasum -a 256 -c aigametools-${VERSION}-macos-universal.pkg.sha256\`
+          PowerShell: compare \`Get-FileHash\` with
+          \`aigametools-${VERSION}-windows-x86_64.exe.sha256\`
           EOF
           artifact_base="dist/aigametools-${VERSION}-linux-x86_64"
           gh release create "v${VERSION}" \
-            "${artifact_base}.AppImage" \
-            "${artifact_base}.AppImage.sha256" \
+            "${artifact_base}.appimage" \
+            "${artifact_base}.appimage.sha256" \
             "${artifact_base}.deb" \
             "${artifact_base}.deb.sha256" \
             LICENSE \
@@ -214,17 +217,30 @@ jobs:
           workspaces: src/cli
           key: ${{ matrix.target }}
 
-      - name: Build and package native CLI (macOS)
+      - name: Build and package native installer (macOS)
         if: runner.os != 'Windows'
         shell: bash
         run: bash scripts/package-native-cli.sh "${{ matrix.target }}"
 
-      - name: Build and package native CLI (Windows)
+      - name: Smoke test macOS package installer
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          PKG="dist/aigametools-${VERSION}-macos-universal.pkg"
+          (cd dist && shasum -a 256 -c "aigametools-${VERSION}-macos-universal.pkg.sha256")
+          sudo installer -allowUntrusted -pkg "$PKG" -target /
+          command -v aigametools
+          test "$(aigametools version | awk '{print $1}')" = "$VERSION"
+          aigametools help >/dev/null
+
+      - name: Build and package native installer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./scripts/package-native-cli.ps1 -Target "${{ matrix.target }}"
+        run: ./scripts/package-native-cli.ps1 -Target "${{ matrix.target }}" -SmokeTest
 
-      - name: Upload native CLI to release
+      - name: Upload native installer to release
         if: needs.build.outputs.published == 'true'
         shell: bash
         env:

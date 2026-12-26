@@ -159,11 +159,11 @@
       {
         "assets": [
           {
-            "path": "dist/aigametools-*-linux-x86_64.AppImage",
+            "path": "dist/aigametools-*-linux-x86_64.appimage",
             "label": "Linux x86_64 AppImage"
           },
           {
-            "path": "dist/aigametools-*-linux-x86_64.AppImage.sha256",
+            "path": "dist/aigametools-*-linux-x86_64.appimage.sha256",
             "label": "Linux x86_64 AppImage SHA-256 checksum"
           },
           {

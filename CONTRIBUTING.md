@@ -73,18 +73,22 @@ python3 scripts/package-deb.py
 ./build-container.sh --tag aigametools:local
 VERSION="$(tr -d '[:space:]' < VERSION)"
 bash scripts/smoke-test.sh \
-  "./dist/aigametools-${VERSION}-linux-x86_64.AppImage" \
+  "./dist/aigametools-${VERSION}-linux-x86_64.appimage" \
   aigametools:local \
   "$VERSION" \
   "./dist/aigametools-${VERSION}-linux-x86_64.deb"
 
-# native executables (run on macOS / Windows respectively)
+# native installers (run on macOS / Windows respectively)
 bash scripts/package-native-cli.sh universal-apple-darwin
 ./scripts/package-native-cli.ps1 -Target x86_64-pc-windows-msvc
 ```
 
 `./build/test_appimage.sh --shell-only` runs the full setup/info/deps/jobs flow
 against a local container image.
+
+The macOS `.pkg` requires `pkgbuild`/`pkgutil` (Xcode Command Line Tools). The
+Windows `.exe` installer requires Inno Setup 6 or newer (`ISCC.exe`); the
+packaging script installs it through Chocolatey when available and missing.
 
 ## Versioning and releases
 
@@ -108,17 +112,20 @@ against a local container image.
   those versions by hand.
 - Semantic Release updates `CHANGELOG.md`, creates the GitHub pre-release with
   generated notes, attaches the versioned Linux artifacts
-  (`aigametools-<version>-linux-x86_64.AppImage` and
+  (`aigametools-<version>-linux-x86_64.appimage` and
   `aigametools-<version>-linux-x86_64.deb`), their SHA-256 checksums and the
   `LICENSE` file, and pushes the container image to GHCR with the version tag,
   `latest`, the `alpha` channel tag and a short commit tag.
-- Raw native CLI executables for macOS (`universal-apple-darwin`) and Windows
-  (`x86_64-pc-windows-msvc`) are built from the release tag by the `native`
-  matrix job and uploaded to the same release, each with a `.sha256` checksum
-  file. Executables are stored as GitHub Release assets, never committed to
-  git. The job runs only for published releases (not on pull requests); macOS
-  uses the `macos-15-intel` runner label to avoid the constrained arm64 pool
-  while still producing a universal binary.
+- Native installers for macOS (`universal-apple-darwin`, `.pkg`) and Windows
+  (`x86_64-pc-windows-msvc`, `.exe`) are built from the release tag by the
+  `native` matrix job and uploaded to the same release, each with a `.sha256`
+  checksum file. The Windows installer installs per-user and adds its install
+  directory to the user `PATH`; the macOS `.pkg` installs
+  `/usr/local/bin/aigametools` and registers `/usr/local/bin` through
+  `/etc/paths.d/aigametools`. Installers are stored as GitHub Release assets,
+  never committed to git. The job runs only for published releases (not on
+  pull requests); macOS uses the `macos-15-intel` runner label to avoid the
+  constrained arm64 pool while still producing a universal binary.
 - If a macOS job is cancelled with
   `The job was not acquired by Runner of type hosted`, the build never started
   because of GitHub-hosted runner capacity. Re-run the failed job (prefer
@@ -141,9 +148,9 @@ against a local container image.
 1. Runs frontend build, backend tests and CLI tests.
 2. On pull requests it builds the AppImage, `.deb` and container and runs
    smoke tests without publishing anything.
-3. On releases, the `native` job builds and smoke-tests the macOS/Windows CLI
-   executables from the release tag and uploads them to the GitHub release. It
-   does not run on pull requests.
+3. On releases, the `native` job builds and smoke-tests the macOS `.pkg` and
+   Windows `.exe` installers from the release tag and uploads them to the
+   GitHub release. It does not run on pull requests.
 4. On the first push to a repository without a semver tag, it bootstraps
    `v1.0.0-alpha.0` (from `VERSION`) and publishes the first pre-release.
 5. On later pushes to `main`, Semantic Release computes the next version,

@@ -10,7 +10,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
-APPIMAGE="${AIGAMETOOLS_TEST_APPIMAGE:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage}"
+APPIMAGE="${AIGAMETOOLS_TEST_APPIMAGE:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.appimage}"
 IMAGE="${AIGAMETOOLS_TEST_IMAGE:-aigametools:test}"
 WORK="$ROOT_DIR/.build-aigametools/validation-work"
 RESULTS="$ROOT_DIR/validation-results/run"
@@ -31,7 +31,7 @@ usage() {
 Usage: build/validate_tools.sh [options]
 
 Options:
-  --appimage PATH   AppImage to use (default: dist/aigametools-<version>-linux-x86_64.AppImage)
+  --appimage PATH   AppImage to use (default: dist/aigametools-<version>-linux-x86_64.appimage)
   --image IMG       container image (default: aigametools:test)
   --only LIST       piper,mesh,flux,moss,ace,skin,ardy,trellis (comma-separated)
   --results DIR     results directory (default: validation-results/run)

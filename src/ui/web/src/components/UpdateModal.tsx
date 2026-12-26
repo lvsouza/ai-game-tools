@@ -43,10 +43,10 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
 
   const version = info.latest || "";
   const imageTag = version || "latest";
-  const linuxAppImage = `aigametools-${version || "<version>"}-linux-x86_64.AppImage`;
+  const linuxAppImage = `aigametools-${version || "<version>"}-linux-x86_64.appimage`;
   const linuxDeb = `aigametools-${version || "<version>"}-linux-x86_64.deb`;
-  const macFile = `aigametools-${version || "<version>"}-macos-universal`;
-  const windowsFile = `aigametools-${version || "<version>"}-windows-x86_64.exe`;
+  const macPkg = `aigametools-${version || "<version>"}-macos-universal.pkg`;
+  const windowsInstaller = `aigametools-${version || "<version>"}-windows-x86_64.exe`;
   const releaseMeta = [
     info.release_name,
     info.published_at
@@ -68,14 +68,17 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
       "aigametools update",
     ].join("\n"),
     macos: [
-      `shasum -a 256 -c ${macFile}.sha256`,
-      `chmod +x ${macFile}`,
-      `xattr -d com.apple.quarantine ${macFile} 2>/dev/null || true`,
-      `./${macFile} update`,
+      `shasum -a 256 -c ${macPkg}.sha256`,
+      `xattr -d com.apple.quarantine ${macPkg} 2>/dev/null || true`,
+      `sudo installer -allowUntrusted -pkg ${macPkg} -target /`,
+      "# open a new terminal, then:",
+      "aigametools update",
     ].join("\n"),
     windows: [
-      `Unblock-File .\\${windowsFile}`,
-      `.\\${windowsFile} update`,
+      `Unblock-File .\\${windowsInstaller}`,
+      `.\\${windowsInstaller}`,
+      "# open a new terminal, then:",
+      "aigametools update",
     ].join("\n"),
   };
 
