@@ -334,6 +334,12 @@ fn pack_envelope(meta: &Value, archive: &[u8]) -> Result<Vec<u8>> {
 }
 
 pub fn run(api: &Api, rest: &[String], global: &RunOptions) -> Result<i32> {
+    if let Some(first) = rest.first().map(String::as_str) {
+        if matches!(first, "-h" | "--help" | "help") {
+            let config = crate::args::load()?;
+            return crate::help::run_py_help(&rest[1..], &config);
+        }
+    }
     let mut opts = parse_args(rest)?;
     let Some(token) = opts.script_token.clone() else {
         print_py_help();

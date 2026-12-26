@@ -35,7 +35,10 @@ pub fn generate(api: &Api, group: &str, rest: &[String], opts: &RunOptions) -> R
     let mut tool_args: Vec<String> = rest.to_vec();
     tool_args.remove(action_index);
     if tool_args.iter().any(|arg| arg == "-h" || arg == "--help") {
-        help::tool_help(&format!("{group} {action}"), tool);
+        print!(
+            "{}",
+            help::tool_help_text(&format!("{group} {action}"), spec.tool, tool)
+        );
         return Ok(0);
     }
 

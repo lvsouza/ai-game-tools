@@ -655,6 +655,21 @@ else:
         self.assertIn("REJECTED True", self.stdout(result))
         self.assertIn("BADPUBLISH True", self.stdout(result))
 
+    def test_sdk_help_and_generated_docstrings(self) -> None:
+        script = (
+            "import aigametools\n"
+            "assert '--prompt' in aigametools.image.create.__doc__\n"
+            "text = aigametools.help('image.create')\n"
+            "assert 'Examples:' in text and 'RUNTIME' not in text\n"
+            "assert 'FIFO' in aigametools.help('queue')\n"
+            "assert 'audio.speak' in aigametools.help('examples/audio_trim')\n"
+            "assert 'aigametools.audio' in aigametools.help()\n"
+            "print('SDK_DOCS_OK', flush=True)\n"
+        )
+        result = self.run_script(script)
+        self.assertEqual(result["done"]["status"], "done", self.stderr(result))
+        self.assertIn("SDK_DOCS_OK", self.stdout(result))
+
     def test_run_listing_grouping_and_delete(self) -> None:
         result = self.run_script(
             "import aigametools\n"

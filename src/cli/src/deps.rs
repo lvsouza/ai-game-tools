@@ -13,15 +13,24 @@ use crate::RunOptions;
 pub fn run(api: &Api, rest: &[String], opts: &RunOptions) -> Result<i32> {
     let sub = rest.first().map(String::as_str).unwrap_or("status");
     let args = &rest.get(1..).unwrap_or(&[]);
+    if matches!(sub, "help" | "-h" | "--help") {
+        let topic = if sub == "help" {
+            rest.get(1).map(String::as_str)
+        } else {
+            None
+        };
+        help::deps_help(topic);
+        return Ok(0);
+    }
+    if args.iter().any(|arg| arg == "-h" || arg == "--help") {
+        help::deps_help(Some(sub));
+        return Ok(0);
+    }
     match sub {
         "status" | "list" | "ls" => status(api, opts),
         "install" | "add" | "download" => install(api, args, opts),
         "remove" | "rm" | "uninstall" | "delete" => remove(api, args, opts),
         "cancel" | "pause" | "resume" => control(api, sub, args),
-        "help" | "-h" | "--help" => {
-            help::deps_help();
-            Ok(0)
-        }
         other => bail!("unknown deps command: {other} (try `aigametools deps --help`)"),
     }
 }

@@ -25,6 +25,19 @@ fn human_size(value: u64) -> String {
 pub fn run(api: &Api, rest: &[String], opts: &RunOptions) -> Result<i32> {
     let sub = rest.first().map(String::as_str).unwrap_or("list");
     let args = &rest.get(1..).unwrap_or(&[]);
+    if matches!(sub, "help" | "-h" | "--help") {
+        let topic = if sub == "help" {
+            rest.get(1).map(String::as_str)
+        } else {
+            None
+        };
+        help::jobs_help(topic);
+        return Ok(0);
+    }
+    if args.iter().any(|arg| arg == "-h" || arg == "--help") {
+        help::jobs_help(Some(sub));
+        return Ok(0);
+    }
     match sub {
         "list" | "ls" => list(api, args, opts),
         "show" | "info" => show(api, args, opts),
@@ -32,10 +45,6 @@ pub fn run(api: &Api, rest: &[String], opts: &RunOptions) -> Result<i32> {
         "cancel" | "stop" => cancel(api, args),
         "delete" | "rm" | "remove" => delete(api, args),
         "download" | "get" => download(api, args, opts),
-        "help" | "-h" | "--help" => {
-            help::jobs_help();
-            Ok(0)
-        }
         other => bail!("unknown jobs command: {other} (try `aigametools jobs --help`)"),
     }
 }

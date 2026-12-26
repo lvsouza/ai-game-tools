@@ -20,11 +20,27 @@ pub struct ToolConfig {
     #[serde(default)]
     pub label: Option<String>,
     #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub stage: Option<String>,
+    #[serde(default)]
+    pub advanced: Option<bool>,
+    #[serde(default)]
     pub fields: Vec<Field>,
     #[serde(default)]
     pub output: Option<OutputConfig>,
     #[serde(default)]
     pub ui: Option<UiConfig>,
+    #[serde(default)]
+    pub exec: Option<ExecConfig>,
+    #[serde(default)]
+    pub pipeline: Option<Vec<PipelineStep>>,
+    #[serde(default)]
+    pub artifacts: Option<Vec<ArtifactConfig>>,
+    #[serde(default)]
+    pub docs: Option<DocsConfig>,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -42,6 +58,40 @@ pub struct Field {
     pub label: Option<String>,
     #[serde(default)]
     pub repeat: Option<bool>,
+    #[serde(default)]
+    pub help: Option<String>,
+    #[serde(default)]
+    pub tooltip: Option<String>,
+    #[serde(default)]
+    pub placeholder: Option<String>,
+    #[serde(default)]
+    pub default: Option<Value>,
+    #[serde(default)]
+    pub min: Option<Value>,
+    #[serde(default)]
+    pub max: Option<Value>,
+    #[serde(default)]
+    pub step: Option<Value>,
+    #[serde(default)]
+    pub options: Option<Vec<Value>>,
+    #[serde(default, rename = "optionLabels")]
+    pub option_labels: BTreeMap<String, String>,
+    #[serde(default)]
+    pub datalist: Vec<String>,
+    #[serde(default)]
+    pub accept: Option<String>,
+    #[serde(default)]
+    pub requires_capabilities: Vec<String>,
+    #[serde(default)]
+    pub group: Option<String>,
+    #[serde(default)]
+    pub hidden: Option<bool>,
+    #[serde(default)]
+    pub value_prefix: Option<String>,
+    #[serde(default)]
+    pub false_arg: Option<String>,
+    #[serde(default)]
+    pub omit_true: Option<bool>,
 }
 
 fn default_kind() -> String {
@@ -52,6 +102,16 @@ fn default_kind() -> String {
 pub struct OutputConfig {
     #[serde(default)]
     pub arg: Option<String>,
+    #[serde(default)]
+    pub ext: Option<String>,
+    #[serde(default)]
+    pub glob: Option<String>,
+    #[serde(default)]
+    pub globs: Vec<String>,
+    #[serde(default)]
+    pub ext_field: Option<String>,
+    #[serde(default)]
+    pub none: Option<bool>,
 }
 
 #[derive(Deserialize, Clone, Debug, Default)]
@@ -60,6 +120,74 @@ pub struct UiConfig {
     pub client: Option<bool>,
     #[serde(default)]
     pub tagline: Option<String>,
+    #[serde(default)]
+    pub source: Option<SourceConfig>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct SourceConfig {
+    #[serde(default)]
+    pub label: Option<String>,
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct ExecConfig {
+    #[serde(default)]
+    pub tool: Option<String>,
+    #[serde(default)]
+    pub args: Option<Vec<String>>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct PipelineStep {
+    #[serde(default)]
+    pub when: Option<Value>,
+    #[serde(default)]
+    pub when_in: Option<Value>,
+    #[serde(default)]
+    pub when_file: Option<String>,
+    #[serde(default)]
+    pub when_false: Option<String>,
+    #[serde(default)]
+    pub exec: Option<ExecConfig>,
+    #[serde(default)]
+    pub output: Option<OutputConfig>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct ArtifactConfig {
+    #[serde(rename = "type", default)]
+    pub kind: Option<String>,
+    #[serde(default)]
+    pub glob: Option<String>,
+    #[serde(default)]
+    pub internal: Option<bool>,
+    #[serde(default)]
+    pub role: Option<String>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct DocsConfig {
+    #[serde(default)]
+    pub notes: Vec<String>,
+    #[serde(default)]
+    pub examples: Vec<ToolExample>,
+    #[serde(default)]
+    pub see_also: Vec<String>,
+}
+
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct ToolExample {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub cli: Option<String>,
+    #[serde(default)]
+    pub python: Option<String>,
+    #[serde(default)]
+    pub advanced: Option<String>,
 }
 
 impl ToolConfig {

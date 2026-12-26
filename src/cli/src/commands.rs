@@ -29,6 +29,12 @@ pub const COMMANDS: &[CommandSpec] = &[
         aliases: &["sfx", "sound-effect"],
     },
     CommandSpec {
+        group: "audio",
+        action: "editor",
+        tool: "audio.editor",
+        aliases: &["edit", "trim"],
+    },
+    CommandSpec {
         group: "image",
         action: "create",
         tool: "image.create",

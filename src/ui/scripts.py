@@ -502,6 +502,7 @@ class ScriptManager:
         env["AIGAMETOOLS_OUTPUTS_DIR"] = self.outputs_dir
         env["AIGAMETOOLS_SDK_DIR"] = self.sdk_dir
         env["AIGAMETOOLS_TOOLS_JSON"] = os.path.join(self.manager.lib_dir, "tools.json")
+        env["AIGAMETOOLS_HELP_DIR"] = os.path.join(self.manager.lib_dir, "help")
         env["AIGAMETOOLS_QUIET"] = "1" if run.get("quiet") else "0"
         env["HOME"] = os.path.join(run["run_dir"], "home")
         env["TMPDIR"] = os.path.join(run["run_dir"], "tmp")
@@ -582,8 +583,8 @@ class ScriptManager:
             for key in (
                 "AIGAMETOOLS_API_URL", "AIGAMETOOLS_RUN_ID", "AIGAMETOOLS_PROJECT_DIR",
                 "AIGAMETOOLS_WORKSPACE", "AIGAMETOOLS_DATA_DIR", "AIGAMETOOLS_OUTPUTS_DIR",
-                "AIGAMETOOLS_SDK_DIR", "AIGAMETOOLS_TOOLS_JSON", "PYTHONPATH",
-                "HOME", "TMPDIR",
+                "AIGAMETOOLS_SDK_DIR", "AIGAMETOOLS_TOOLS_JSON", "AIGAMETOOLS_HELP_DIR",
+                "PYTHONPATH", "HOME", "TMPDIR",
             ):
                 env[key] = info_env.get(key, env.get(key, ""))
             return env

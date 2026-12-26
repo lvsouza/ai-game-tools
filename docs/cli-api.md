@@ -207,6 +207,14 @@ the container with the `aigametools` Python SDK and streams raw output back in
 real time. Script runs are outside the generation worker (one run at a time);
 jobs and custom steps created by a script still use the serialized queue.
 
+Complete user/agent documentation is available offline from the CLI:
+  aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
+  aigametools --py --help
+  aigametools --py --help tool <tool_id>
+  aigametools --py --help examples [name]
+This HTTP contract is the low-level reference; the help topics are generated
+from the same `tools.json`, `dependencies.json` and help files.
+
 ### `POST /api/scripts`
 
 Body is `application/x-aigametools-project`: a 4-byte big-endian metadata
@@ -219,8 +227,8 @@ length, UTF-8 JSON metadata and a project archive (repeated entries of
 ### `GET /api/scripts` / `GET /api/scripts/{id}`
 
 List and run snapshot. The snapshot includes `status`, `exit_code`, `error`,
-`pipeline_id` (the run id), `artifacts` and `jobs` (the regular jobs and step
-jobs created by the script).
+`pipeline_id` (the run id), `artifacts` and `jobs` (only the real tool jobs
+created by the script; internal steps are not jobs and are not listed here).
 
 ### `GET /api/scripts/{id}/stream?since=N`
 
@@ -232,8 +240,8 @@ NDJSON stream with raw base64 chunks and a terminal `done` event:
 {"type":"done","id":"...","status":"done","exit_code":0,"error":null,"artifacts":[...]}
 ```
 
-`seq` numbers allow reconnects with `?since=N`; chunks preserve partial lines,
-`\r`, ANSI sequences and arbitrary bytes.
+The `n` sequence numbers allow reconnects with `?since=N`; chunks preserve
+partial lines, `\r`, ANSI sequences and arbitrary bytes.
 
 ### `POST /api/scripts/{id}/cancel` / `DELETE /api/scripts/{id}`
 

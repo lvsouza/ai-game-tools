@@ -298,6 +298,35 @@ writes the primary artifact at that path; `-o DIR/` writes every artifact by
 name; `--no-download` keeps results in the container; `--json` prints
 machine-readable output; `--detach` returns immediately after queueing.
 
+## Python scripts in the container
+
+`aigametools --py` runs Python inside the container with the `aigametools`
+SDK, streams stdout/stderr live and downloads run artifacts. No Python is
+required on the host:
+
+```bash
+aigametools --py pipeline.py -o out/
+aigametools --py --help
+aigametools --py --help tool image.create
+aigametools --py --help examples image_to_lod_rig_animation
+```
+
+```python
+import aigametools
+job = aigametools.image.create(prompt="a red fox", steps=4)
+print(job.status, job.artifacts[0].path)
+```
+
+Tool jobs created by a script appear in history/assets with `pipeline_id = run
+id`; the script run itself and internal steps (`run.python`, `run.ffmpeg`,
+`run.blender`) do not. Complete offline documentation:
+
+```bash
+aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
+aigametools help <group> <action>
+aigametools --py --help all
+```
+
 ## Tools
 
 | Command | Tool | Task |
@@ -305,6 +334,7 @@ machine-readable output; `--detach` returns immediately after queueing.
 | `aigametools audio speak` | Piper TTS | speech synthesis (CPU) |
 | `aigametools audio music` | ACE-Step 1.5 | music generation (CPU) |
 | `aigametools audio effect` | MOSS SoundEffect v2 | sound effects (GPU) |
+| `aigametools audio editor` | FFmpeg | trim, cuts, gain, 3-band EQ and loudness normalization (CPU) |
 | `aigametools image create/edit` | FLUX.2 Klein 4B | image creation, editing and background removal (Vulkan/RDNA3) |
 | `aigametools model3d create/shape/texture` | TRELLIS.2 | image → 3D, shape-only and texturing (GPU) |
 | `aigametools mesh cleanup` | Blender headless | cleanup, hole filling and validation (CPU) |
@@ -404,6 +434,7 @@ and intermediates to `.build-aigametools/` (ignored by git). Use
 ```bash
 python3 src/ui/test_server.py          # server/API unit tests
 python3 src/ui/test_adapters.py        # tool adapter tests
+python3 src/ui/test_scripts.py         # Python-in-container scripts/SDK/help
 (cd src/cli && cargo test)             # CLI unit tests
 ./build/test_appimage.sh --shell-only  # setup + info/deps/jobs through the container
 ./build/test_appimage.sh --deps-only   # install CPU runtimes used by the tests

@@ -1,0 +1,43 @@
+# Tool runtimes (engines behind the tools)
+
+Each tool maps to one or more engines inside the container. The runtime is
+installed on demand from Settings → Tools or:
+
+  aigametools deps status
+  aigametools deps install <runtime> [--parts runtime,models] [--token TOKEN]
+  aigametools deps remove <runtime> [--purge]
+
+A tool help page (`aigametools help <group> <action>`) prints the exact
+runtime(s) used by that tool, hardware requirements, dependency relation,
+license and the install command.
+
+Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
+
+  pipertts        Piper TTS (CPU)                        audio.speak
+  acestepmusic    ACE-Step 1.5 (CPU/GPU PyTorch)         audio.music
+  mosssfx         MOSS SoundEffect v2 (GPU PyTorch)      audio.effect
+  ffmpeg          FFmpeg (built in the container image)  audio.editor, run.ffmpeg
+  fluximage       FLUX.2 Klein 4B via stable-diffusion.cpp/Vulkan
+                                                         image.create, image.edit
+  trellis2model   TRELLIS.2-4B + DINOv3 + BiRefNet       model3d.*, mesh.postprocess
+  meshtools       Blender 4.5.9 headless + mesh scripts  mesh.*, animation.retarget,
+                                                         rig.manual (browser)
+  skintokensrig   SkinTokens (PyTorch ROCm/CUDA + bpy)   rig.create
+  ardy            ARDY text-to-motion + LLM2Vec          animation.ardy
+                  (retargeting with Blender/meshtools)
+  qwen3           Qwen3-4B shared text model             helper for flux/trellis/prompt AI
+  localai         llama.cpp CPU runtime                   prompt translate/improve/asset naming
+  autoremesher    AutoRemesher (quad remesh comparison)  optional mesh tooling
+  animationcatalog CC0 Mesh2Motion clips                 animation.create (browser only)
+
+Important notes:
+- Tools using CUDA/ROCm need a compatible GPU; CPU fallback depends on the
+  specific engine. GPU tasks run one at a time through the serialized queue.
+- `mesh.*`, `animation.retarget` and `run.blender` use Blender inside the
+  `meshtools` runtime. Python orchestration code cannot `import bpy`; run a bpy
+  script through `run.blender(...)` (see `aigametools --py --help steps`).
+- `rig.manual` and `animation.create` are browser-side tools and are not
+  available through the container Python SDK or CLI job execution.
+- `ffmpeg` is part of the base container image (no deps install required).
+- Models/runtimes are not embedded in the image: the first install downloads
+  weights into `state/`, so disk space and network are required.

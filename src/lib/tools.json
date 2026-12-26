@@ -174,6 +174,27 @@
      "label": "Piper",
      "url": "https://github.com/rhasspy/piper"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools audio speak --text 'Hello from aigametools.'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.audio.speak(text='Hello from aigametools.')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.audio.speak(text='Hello from aigametools.', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "audio.editor",
+     "run.ffmpeg"
+    ]
    }
   },
   "audio.music": {
@@ -457,6 +478,26 @@
      "label": "ACE-Step 1.5",
      "url": "https://github.com/ACE-Music/ACE-Step-1.5"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools audio music --prompt 'instrumental rock, clean guitar, driving drums'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.audio.music(prompt='instrumental rock, clean guitar, driving drums')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.audio.music(prompt='instrumental rock, clean guitar, driving drums', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "audio.editor"
+    ]
    }
   },
   "audio.effect": {
@@ -613,6 +654,26 @@
      "label": "MOSS SoundEffect",
      "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools audio effect 'wooden door creaking open slowly'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.audio.effect(prompt='wooden door creaking open slowly')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.audio.effect(prompt='wooden door creaking open slowly', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "audio.editor"
+    ]
    }
   },
   "audio.editor": {
@@ -647,7 +708,8 @@
      "requires_capabilities": [
       "audio"
      ],
-     "group": "primary"
+     "group": "primary",
+     "positional": true
     },
     {
      "name": "trim_start",
@@ -767,6 +829,30 @@
      "label": "FFmpeg",
      "url": "https://ffmpeg.org/"
     }
+   },
+   "docs": {
+    "notes": [
+     "Edits audio with FFmpeg: trim, internal cuts, gain, 3-band EQ and loudness normalization."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools audio editor speech.wav"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.audio.editor(audio='speech.wav')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.audio.editor(audio='speech.wav', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "audio.speak",
+     "audio.music",
+     "audio.effect"
+    ]
    }
   },
   "image.create": {
@@ -1366,6 +1452,28 @@
      "label": "FLUX.2 Klein 4B",
      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools image create --prompt 'a red fox, watercolor'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.image.create(prompt='a red fox, watercolor')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.image.create(prompt='a red fox, watercolor', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "model3d.create",
+     "image.edit",
+     "aigametools --py --help examples"
+    ]
    }
   },
   "image.edit": {
@@ -1955,6 +2063,27 @@
      "label": "FLUX.2 Klein 4B",
      "url": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools image edit --ref-image input.png --prompt 'make the background blue'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.image.edit(ref_image='input.png', prompt='make the background blue')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.image.edit(ref_image='input.png', prompt='make the background blue', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "model3d.background",
+     "model3d.create"
+    ]
    }
   },
   "model3d.create": {
@@ -2270,6 +2399,30 @@
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
     }
+   },
+   "docs": {
+    "notes": [
+     "One-pass image to textured GLB; does not keep intermediate shape/texture state for retexturing."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools model3d create input.png"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.model3d.create(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.model3d.create(image='input.png', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "mesh.inspect",
+     "mesh.cleanup",
+     "mesh.lod"
+    ]
    }
   },
   "model3d.shape": {
@@ -2306,15 +2459,15 @@
      "glob": "texture/*/thumbnail.png",
      "internal": true
     },
-   {
-    "type": "model",
-    "glob": "shape/*/mesh.glb",
-    "internal": true
-   },
-   {
-    "type": "model",
-    "glob": "shape/*/mesh_repaired.glb"
-   },
+    {
+     "type": "model",
+     "glob": "shape/*/mesh.glb",
+     "internal": true
+    },
+    {
+     "type": "model",
+     "glob": "shape/*/mesh_repaired.glb"
+    },
     {
      "type": "model",
      "glob": "shape/*/preview.glb",
@@ -2372,26 +2525,26 @@
        "shape"
       ]
      },
-  "fields": [
-   "image",
-   "pipeline",
-   "seed",
-   "steps",
-   "shape_preprocessed",
-   "post_repair",
-   "attn",
-   "decode_tiles",
-   "decode_tile_voxels",
-   "stream"
-  ],
-  "when_in": {
-   "field": "mode",
-   "values": [
-    "shape",
-    "staged"
-   ]
-  }
- },
+     "fields": [
+      "image",
+      "pipeline",
+      "seed",
+      "steps",
+      "shape_preprocessed",
+      "post_repair",
+      "attn",
+      "decode_tiles",
+      "decode_tile_voxels",
+      "stream"
+     ],
+     "when_in": {
+      "field": "mode",
+      "values": [
+       "shape",
+       "staged"
+      ]
+     }
+    },
     {
      "command": [
       "model3d",
@@ -2683,6 +2836,29 @@
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
     }
+   },
+   "docs": {
+    "notes": [
+     "Use mode=staged when you want to retexture with model3d.texture(source_job=...)."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools model3d shape input.png"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.model3d.shape(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.model3d.shape(image='input.png', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "model3d.texture",
+     "mesh.inspect"
+    ]
    }
   },
   "model3d.texture": {
@@ -3060,6 +3236,30 @@
      "label": "TRELLIS.2",
      "url": "https://huggingface.co/microsoft/TRELLIS.2-4B"
     }
+   },
+   "docs": {
+    "notes": [
+     "shape mode needs source_job (a finished shape job); mesh mode needs mesh plus reference_image or reference_job."
+    ],
+    "examples": [
+     {
+      "title": "Shape then texture (Python)",
+      "python": "import aigametools\nshape = aigametools.model3d.shape(image='input.png', mode='shape')\ntextured = aigametools.model3d.texture(source_job=shape.id, seed=42)\nprint(textured.status, textured.artifacts[0].name)"
+     },
+     {
+      "title": "Texture an external mesh (Python)",
+      "python": "import aigametools\ntextured = aigametools.model3d.texture(texture_mode='mesh', mesh='model.glb', reference_image='input.png')\nprint(textured.status, textured.artifacts[0].name)"
+     },
+     {
+      "title": "CLI with source job",
+      "cli": "aigametools model3d texture --source-job JOB_ID --steps 8"
+     }
+    ],
+    "see_also": [
+     "mesh.cleanup",
+     "mesh.postprocess",
+     "mesh.lod"
+    ]
    }
   },
   "model3d.background": {
@@ -3109,6 +3309,29 @@
      "label": "BiRefNet",
      "url": "https://huggingface.co/ZhengPeng7/BiRefNet"
     }
+   },
+   "docs": {
+    "notes": [
+     "Removes the background and returns an image cutout (useful before 3D generation)."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools model3d background input.png"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.model3d.background(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.model3d.background(image='input.png', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "image.edit",
+     "model3d.create"
+    ]
    }
   },
   "mesh.cleanup": {
@@ -3155,61 +3378,61 @@
      "group": "primary",
      "tooltip": "Input model. Can come from Shape, Texture, Rig or Animation."
     },
-  {
-   "name": "objects",
-   "label": "Only objects",
-   "type": "text",
-   "arg": "--objects",
-   "placeholder": "Cow_LOD0,Cow_LOD1",
-   "group": "advanced",
-   "tooltip": "Comma-separated object name globs to process. Empty = every mesh."
-  },
-  {
-   "name": "skip_objects",
-   "label": "Skip objects",
-   "type": "text",
-   "arg": "--skip-objects",
-   "placeholder": "Cow_LOD2,Icosphere",
-   "group": "advanced",
-   "tooltip": "Comma-separated object name globs to leave untouched."
-  },
-  {
-   "name": "target_faces",
-   "label": "Target faces",
-   "type": "integer",
-   "arg": "--target-faces",
-   "default": 0,
-   "min": 0,
-   "max": 5000000,
-   "step": 1000,
-   "group": "primary",
-   "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
-  },
-  {
-   "name": "merge_distance",
-   "label": "Merge distance",
-   "type": "number",
-   "arg": "--merge-distance",
-   "default": 0,
-   "min": 0,
-   "max": 1,
-   "step": 0.0001,
-   "group": "advanced",
-   "tooltip": "Merges vertices closer than this value (in model units). 0 = automatic from the bounding box."
-  },
-  {
-   "name": "max_hole_sides",
-   "label": "Max hole sides",
-   "type": "integer",
-   "arg": "--max-hole-sides",
-   "default": 64,
-   "min": 0,
-   "max": 100000,
-   "group": "advanced",
-   "tooltip": "Only fills holes up to this many sides. 0 = fill every hole. Large open boundaries are left untouched."
-  },
-  {
-   "name": "fill_holes",
+    {
+     "name": "objects",
+     "label": "Only objects",
+     "type": "text",
+     "arg": "--objects",
+     "placeholder": "Cow_LOD0,Cow_LOD1",
+     "group": "advanced",
+     "tooltip": "Comma-separated object name globs to process. Empty = every mesh."
+    },
+    {
+     "name": "skip_objects",
+     "label": "Skip objects",
+     "type": "text",
+     "arg": "--skip-objects",
+     "placeholder": "Cow_LOD2,Icosphere",
+     "group": "advanced",
+     "tooltip": "Comma-separated object name globs to leave untouched."
+    },
+    {
+     "name": "target_faces",
+     "label": "Target faces",
+     "type": "integer",
+     "arg": "--target-faces",
+     "default": 0,
+     "min": 0,
+     "max": 5000000,
+     "step": 1000,
+     "group": "primary",
+     "tooltip": "Decimates the mesh to this total face count. 0 = no decimation."
+    },
+    {
+     "name": "merge_distance",
+     "label": "Merge distance",
+     "type": "number",
+     "arg": "--merge-distance",
+     "default": 0,
+     "min": 0,
+     "max": 1,
+     "step": 0.0001,
+     "group": "advanced",
+     "tooltip": "Merges vertices closer than this value (in model units). 0 = automatic from the bounding box."
+    },
+    {
+     "name": "max_hole_sides",
+     "label": "Max hole sides",
+     "type": "integer",
+     "arg": "--max-hole-sides",
+     "default": 64,
+     "min": 0,
+     "max": 100000,
+     "group": "advanced",
+     "tooltip": "Only fills holes up to this many sides. 0 = fill every hole. Large open boundaries are left untouched."
+    },
+    {
+     "name": "fill_holes",
      "label": "Fill holes",
      "type": "checkbox",
      "arg": "--fill-holes",
@@ -3258,602 +3481,711 @@
      "omit_true": true,
      "group": "advanced"
     },
-  {
-   "name": "apply_transforms",
-   "label": "Apply transforms",
-   "type": "checkbox",
-   "arg": "--apply-transforms",
-   "false_arg": "--no-apply-transforms",
-   "default": true,
-   "omit_true": true,
-   "group": "advanced",
-   "tooltip": "Applies scale/rotation to the mesh. Automatically ignored when there is a rig in preserve mode."
-  },
-  {
-   "name": "repair_mode",
-   "label": "Non-manifold repair",
-   "type": "select",
-   "arg": "--repair-mode",
-   "options": [
-    "none",
-    "split",
-    "delete"
+    {
+     "name": "apply_transforms",
+     "label": "Apply transforms",
+     "type": "checkbox",
+     "arg": "--apply-transforms",
+     "false_arg": "--no-apply-transforms",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Applies scale/rotation to the mesh. Automatically ignored when there is a rig in preserve mode."
+    },
+    {
+     "name": "repair_mode",
+     "label": "Non-manifold repair",
+     "type": "select",
+     "arg": "--repair-mode",
+     "options": [
+      "none",
+      "split",
+      "delete"
+     ],
+     "default": "none",
+     "optionLabels": {
+      "none": "Off",
+      "split": "Split sheets (keeps faces)",
+      "delete": "Delete faces (destructive)"
+     },
+     "group": "advanced",
+     "tooltip": "split duplicates vertices to separate non-manifold sheets (rig/UV kept); delete removes the offending faces. Holes can be filled afterwards."
+    }
    ],
-   "default": "none",
-   "optionLabels": {
-    "none": "Off",
-    "split": "Split sheets (keeps faces)",
-    "delete": "Delete faces (destructive)"
-   },
-   "group": "advanced",
-   "tooltip": "split duplicates vertices to separate non-manifold sheets (rig/UV kept); delete removes the offending faces. Holes can be filled afterwards."
-  }
- ],
    "ui": {
-   "icon": "mesh",
-   "tagline": "Cleans the mesh and tries to make it closed (watertight).",
-   "generateAgain": "another",
-   "source": {
-    "label": "Blender",
-    "url": "https://www.blender.org"
+    "icon": "mesh",
+    "tagline": "Cleans the mesh and tries to make it closed (watertight).",
+    "generateAgain": "another",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh cleanup model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.cleanup(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.cleanup(mesh='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "mesh.inspect",
+     "mesh.lod",
+     "mesh.postprocess"
+    ]
    }
-  }
- },
- "mesh.retopo": {
-  "label": "Retopology",
-  "category": "mesh",
-  "stage": "mesh",
-  "description": "Rebuilds the mesh with clean quad topology using QuadriFlow. Can transfer rig, texture and animation back from the original.",
-  "command": [
-   "mesh",
-   "retopo"
-  ],
-  "exec": {
-   "tool": "meshtools",
-   "args": [
+  },
+  "mesh.retopo": {
+   "label": "Retopology",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Rebuilds the mesh with clean quad topology using QuadriFlow. Can transfer rig, texture and animation back from the original.",
+   "command": [
+    "mesh",
     "retopo"
-   ]
-  },
-  "job_arg": "--job",
-  "keep_job_dir": true,
-  "output": {
-   "ext": "glb",
-   "none": true,
-   "glob": "*_retopo.glb"
-  },
-  "artifacts": [
-   {
-    "type": "model",
+   ],
+   "exec": {
+    "tool": "meshtools",
+    "args": [
+     "retopo"
+    ]
+   },
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
     "glob": "*_retopo.glb"
    },
-   {
-    "type": "file",
-    "glob": "*_retopo.obj"
-   },
-   {
-    "type": "file",
-    "glob": "*_retopo.fbx"
-   },
-   {
-    "type": "file",
-    "glob": "*_retopo.blend"
-   },
-   {
-    "type": "file",
-    "glob": "*.report.json",
-    "internal": true
-   }
-  ],
-  "fields": [
-   {
-    "name": "mesh",
-    "label": "Mesh (.glb/.obj/.fbx)",
-    "type": "file",
-    "positional": true,
-    "accept": ".glb,.obj,.fbx",
-    "required": true,
-    "group": "primary",
-    "tooltip": "Input model. Can come from Shape, Texture, Cleanup or LOD."
-   },
-   {
-    "name": "target_faces",
-    "label": "Target quads",
-    "type": "integer",
-    "arg": "--target-faces",
-    "default": 8000,
-    "min": 100,
-    "max": 1000000,
-    "step": 500,
-    "group": "primary",
-    "tooltip": "Approximate face count of the quad result. QuadriFlow does not hit it exactly."
-   },
-  {
-   "name": "object",
-   "label": "Only object",
-   "type": "text",
-   "arg": "--object",
-   "placeholder": "Cow_LOD0",
-   "group": "advanced",
-   "tooltip": "Object name glob to retopologize. Empty = join every mesh."
-  },
-  {
-   "name": "project",
-   "label": "Project to original",
-   "type": "number",
-   "arg": "--project",
-    "default": 0.5,
-    "min": 0,
-    "max": 1,
-    "step": 0.05,
-    "group": "primary",
-    "tooltip": "Shrinkwraps the quad mesh back to the original surface (0 = off, 1 = fully on the surface)."
-   },
-   {
-    "name": "pre_remesh",
-    "label": "Pre-remesh",
-    "type": "select",
-    "arg": "--pre-remesh",
-    "options": [
-     "auto",
-     "always",
-     "never"
-    ],
-    "default": "auto",
-    "optionLabels": {
-     "auto": "Auto (only if not watertight)",
-     "always": "Always",
-     "never": "Never"
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*_retopo.glb"
     },
-    "group": "advanced",
-    "tooltip": "Voxel remesh before QuadriFlow. Auto only runs it when the input is not watertight."
+    {
+     "type": "file",
+     "glob": "*_retopo.obj"
+    },
+    {
+     "type": "file",
+     "glob": "*_retopo.fbx"
+    },
+    {
+     "type": "file",
+     "glob": "*_retopo.blend"
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "mesh",
+     "label": "Mesh (.glb/.obj/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.obj,.fbx",
+     "required": true,
+     "group": "primary",
+     "tooltip": "Input model. Can come from Shape, Texture, Cleanup or LOD."
+    },
+    {
+     "name": "target_faces",
+     "label": "Target quads",
+     "type": "integer",
+     "arg": "--target-faces",
+     "default": 8000,
+     "min": 100,
+     "max": 1000000,
+     "step": 500,
+     "group": "primary",
+     "tooltip": "Approximate face count of the quad result. QuadriFlow does not hit it exactly."
+    },
+    {
+     "name": "object",
+     "label": "Only object",
+     "type": "text",
+     "arg": "--object",
+     "placeholder": "Cow_LOD0",
+     "group": "advanced",
+     "tooltip": "Object name glob to retopologize. Empty = join every mesh."
+    },
+    {
+     "name": "project",
+     "label": "Project to original",
+     "type": "number",
+     "arg": "--project",
+     "default": 0.5,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "group": "primary",
+     "tooltip": "Shrinkwraps the quad mesh back to the original surface (0 = off, 1 = fully on the surface)."
+    },
+    {
+     "name": "pre_remesh",
+     "label": "Pre-remesh",
+     "type": "select",
+     "arg": "--pre-remesh",
+     "options": [
+      "auto",
+      "always",
+      "never"
+     ],
+     "default": "auto",
+     "optionLabels": {
+      "auto": "Auto (only if not watertight)",
+      "always": "Always",
+      "never": "Never"
+     },
+     "group": "advanced",
+     "tooltip": "Voxel remesh before QuadriFlow. Auto only runs it when the input is not watertight."
+    },
+    {
+     "name": "smooth_iterations",
+     "label": "Smooth iterations",
+     "type": "integer",
+     "arg": "--smooth-iterations",
+     "default": 0,
+     "min": 0,
+     "max": 50,
+     "group": "advanced"
+    },
+    {
+     "name": "unwrap",
+     "label": "Unwrap UVs",
+     "type": "checkbox",
+     "arg": "--unwrap",
+     "false_arg": "--no-unwrap",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Creates a new UV map after retopology (old UVs are discarded)."
+    },
+    {
+     "name": "preserve_sharp",
+     "label": "Preserve sharp edges",
+     "type": "checkbox",
+     "arg": "--preserve-sharp",
+     "false_arg": "--no-preserve-sharp",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced"
+    },
+    {
+     "name": "preserve_boundary",
+     "label": "Preserve boundaries",
+     "type": "checkbox",
+     "arg": "--preserve-boundary",
+     "false_arg": "--no-preserve-boundary",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Keeps open borders. Can stall QuadriFlow on thin meshes; holes are filled before the remesh anyway."
+    },
+    {
+     "name": "voxel_size",
+     "label": "Voxel size",
+     "type": "number",
+     "arg": "--voxel-size",
+     "default": 0,
+     "min": 0,
+     "step": 0.001,
+     "group": "advanced",
+     "tooltip": "Voxel size for the pre-remesh. 0 = automatic from the bounding box."
+    },
+    {
+     "name": "pre_smooth",
+     "label": "Pre-remesh smoothing",
+     "type": "integer",
+     "arg": "--pre-smooth",
+     "default": 10,
+     "min": 0,
+     "max": 100,
+     "group": "advanced",
+     "tooltip": "Smoothing iterations after the voxel pre-remesh. The voxel surface is stair-stepped and QuadriFlow cancels on it without smoothing. 0 = off."
+    },
+    {
+     "name": "quad_format",
+     "label": "Extra quad exports",
+     "type": "text",
+     "arg": "--quad-format",
+     "default": "obj,fbx,blend",
+     "group": "advanced",
+     "tooltip": "Comma list of quad-preserving formats written next to the GLB: obj, fbx, blend. The GLB itself is triangulated (glTF stores triangles). Use `none` for GLB only."
+    },
+    {
+     "name": "keep_rig",
+     "label": "Keep rig (transfer weights)",
+     "type": "checkbox",
+     "arg": "--keep-rig",
+     "false_arg": "--no-keep-rig",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Transfers the skin weights of the original mesh to the retopologized result and rebinds it to the original armature. Slower, but the rig keeps working."
+    },
+    {
+     "name": "keep_texture",
+     "label": "Keep texture (rebake)",
+     "type": "checkbox",
+     "arg": "--keep-texture",
+     "false_arg": "--no-keep-texture",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Rebakes the original base color, normal and roughness into the new UVs. Needs a textured source."
+    },
+    {
+     "name": "keep_animation",
+     "label": "Keep animation",
+     "type": "checkbox",
+     "arg": "--keep-animation",
+     "false_arg": "--no-keep-animation",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Exports the original animation clips on the resulting rig (requires keep rig)."
+    },
+    {
+     "name": "transfer_resolution",
+     "label": "Rebake resolution",
+     "type": "select",
+     "arg": "--transfer-resolution",
+     "options": [
+      "1024",
+      "2048",
+      "4096"
+     ],
+     "default": "2048",
+     "group": "advanced",
+     "tooltip": "Texture size used when rebaking the original material."
+    }
+   ],
+   "ui": {
+    "icon": "retopo",
+    "tagline": "Rebuilds topology into clean quads.",
+    "generateAgain": "another",
+    "source": {
+     "label": "Blender QuadriFlow",
+     "url": "https://www.blender.org"
+    }
    },
-   {
-    "name": "smooth_iterations",
-    "label": "Smooth iterations",
-    "type": "integer",
-    "arg": "--smooth-iterations",
-    "default": 0,
-    "min": 0,
-    "max": 50,
-    "group": "advanced"
-   },
-   {
-    "name": "unwrap",
-    "label": "Unwrap UVs",
-    "type": "checkbox",
-    "arg": "--unwrap",
-    "false_arg": "--no-unwrap",
-    "default": true,
-    "omit_true": true,
-    "group": "advanced",
-    "tooltip": "Creates a new UV map after retopology (old UVs are discarded)."
-   },
-   {
-    "name": "preserve_sharp",
-    "label": "Preserve sharp edges",
-    "type": "checkbox",
-    "arg": "--preserve-sharp",
-    "false_arg": "--no-preserve-sharp",
-    "default": true,
-    "omit_true": true,
-    "group": "advanced"
-   },
-   {
-    "name": "preserve_boundary",
-    "label": "Preserve boundaries",
-    "type": "checkbox",
-    "arg": "--preserve-boundary",
-    "false_arg": "--no-preserve-boundary",
-    "default": false,
-    "group": "advanced",
-    "tooltip": "Keeps open borders. Can stall QuadriFlow on thin meshes; holes are filled before the remesh anyway."
-   },
-   {
-    "name": "voxel_size",
-    "label": "Voxel size",
-    "type": "number",
-    "arg": "--voxel-size",
-    "default": 0,
-    "min": 0,
-    "step": 0.001,
-    "group": "advanced",
-    "tooltip": "Voxel size for the pre-remesh. 0 = automatic from the bounding box."
-   },
-   {
-    "name": "pre_smooth",
-    "label": "Pre-remesh smoothing",
-    "type": "integer",
-    "arg": "--pre-smooth",
-    "default": 10,
-    "min": 0,
-    "max": 100,
-    "group": "advanced",
-    "tooltip": "Smoothing iterations after the voxel pre-remesh. The voxel surface is stair-stepped and QuadriFlow cancels on it without smoothing. 0 = off."
-   },
-   {
-    "name": "quad_format",
-    "label": "Extra quad exports",
-    "type": "text",
-    "arg": "--quad-format",
-    "default": "obj,fbx,blend",
-    "group": "advanced",
-    "tooltip": "Comma list of quad-preserving formats written next to the GLB: obj, fbx, blend. The GLB itself is triangulated (glTF stores triangles). Use `none` for GLB only."
-   },
-   {
-    "name": "keep_rig",
-    "label": "Keep rig (transfer weights)",
-    "type": "checkbox",
-    "arg": "--keep-rig",
-    "false_arg": "--no-keep-rig",
-    "default": false,
-    "group": "advanced",
-    "tooltip": "Transfers the skin weights of the original mesh to the retopologized result and rebinds it to the original armature. Slower, but the rig keeps working."
-   },
-   {
-    "name": "keep_texture",
-    "label": "Keep texture (rebake)",
-    "type": "checkbox",
-    "arg": "--keep-texture",
-    "false_arg": "--no-keep-texture",
-    "default": false,
-    "group": "advanced",
-    "tooltip": "Rebakes the original base color, normal and roughness into the new UVs. Needs a textured source."
-   },
-   {
-    "name": "keep_animation",
-    "label": "Keep animation",
-    "type": "checkbox",
-    "arg": "--keep-animation",
-    "false_arg": "--no-keep-animation",
-    "default": false,
-    "group": "advanced",
-    "tooltip": "Exports the original animation clips on the resulting rig (requires keep rig)."
-   },
-   {
-    "name": "transfer_resolution",
-    "label": "Rebake resolution",
-    "type": "select",
-    "arg": "--transfer-resolution",
-    "options": [
-     "1024",
-     "2048",
-     "4096"
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh retopo model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.retopo(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.retopo(mesh='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
     ],
-    "default": "2048",
-    "group": "advanced",
-    "tooltip": "Texture size used when rebaking the original material."
+    "see_also": [
+     "aigametools help tools",
+     "aigametools --py --help"
+    ]
    }
-  ],
-  "ui": {
-   "icon": "retopo",
-   "tagline": "Rebuilds topology into clean quads.",
-   "generateAgain": "another",
-   "source": {
-    "label": "Blender QuadriFlow",
-    "url": "https://www.blender.org"
-   }
-  }
- },
- "mesh.inspect": {
-  "label": "Mesh report",
-  "category": "mesh",
-  "stage": "mesh",
-  "description": "Reports faces, vertices, watertight status, boundary/non-manifold edges, components and rig counts.",
-  "command": [
-   "mesh",
-   "inspect"
-  ],
-  "exec": {
-   "tool": "meshtools",
-   "args": [
+  },
+  "mesh.inspect": {
+   "label": "Mesh report",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Reports faces, vertices, watertight status, boundary/non-manifold edges, components and rig counts.",
+   "command": [
+    "mesh",
     "inspect"
-   ]
-  },
-  "job_arg": "--job",
-  "keep_job_dir": true,
-  "output": {
-   "ext": "json",
-   "none": true,
-   "glob": "inspect.json"
-  },
-  "artifacts": [
-   {
-    "type": "file",
-    "glob": "inspect.json"
-   }
-  ],
-  "fields": [
-   {
-    "name": "mesh",
-    "label": "Mesh (.glb/.obj/.fbx)",
-    "type": "file",
-    "positional": true,
-    "accept": ".glb,.obj,.fbx",
-    "required": true,
-    "group": "primary"
+   ],
+   "exec": {
+    "tool": "meshtools",
+    "args": [
+     "inspect"
+    ]
    },
-   {
-    "name": "weld",
-    "label": "Weld split vertices",
-    "type": "checkbox",
-    "arg": "--weld",
-    "false_arg": "--no-weld",
-    "default": true,
-    "omit_true": true,
-    "group": "advanced",
-    "tooltip": "glTF splits vertices on normal/UV seams; welding first gives the real topology. The raw numbers stay in the report under `raw`."
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "json",
+    "none": true,
+    "glob": "inspect.json"
+   },
+   "artifacts": [
+    {
+     "type": "file",
+     "glob": "inspect.json"
+    }
+   ],
+   "fields": [
+    {
+     "name": "mesh",
+     "label": "Mesh (.glb/.obj/.fbx)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.obj,.fbx",
+     "required": true,
+     "group": "primary"
+    },
+    {
+     "name": "weld",
+     "label": "Weld split vertices",
+     "type": "checkbox",
+     "arg": "--weld",
+     "false_arg": "--no-weld",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "glTF splits vertices on normal/UV seams; welding first gives the real topology. The raw numbers stay in the report under `raw`."
+    }
+   ],
+   "ui": {
+    "icon": "inspect",
+    "tagline": "Inspects mesh quality and rig data.",
+    "generateAgain": "another",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh inspect model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.inspect(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.inspect(mesh='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "mesh.cleanup",
+     "mesh.lod",
+     "aigametools --py --help examples"
+    ]
    }
-  ],
-  "ui": {
-   "icon": "inspect",
-   "tagline": "Inspects mesh quality and rig data.",
-   "generateAgain": "another",
-   "source": {
-    "label": "Blender",
-    "url": "https://www.blender.org"
-   }
-  }
- },
- "mesh.reattach": {
-  "label": "Reattach data",
-  "category": "mesh",
-  "stage": "mesh",
-  "description": "Transfers texture, skin weights and animation from a source asset to a new-topology mesh (after retopo, repair or retexture).",
-  "command": [
-   "mesh",
-   "reattach"
-  ],
-  "exec": {
-   "tool": "meshtools",
-   "args": [
-    "transfer"
-   ]
   },
-  "job_arg": "--job",
-  "keep_job_dir": true,
-  "output": {
-   "ext": "glb",
-   "none": true,
-   "glob": "*_reattach.glb"
-  },
-  "artifacts": [
-   {
-    "type": "model",
+  "mesh.reattach": {
+   "label": "Reattach data",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Transfers texture, skin weights and animation from a source asset to a new-topology mesh (after retopo, repair or retexture).",
+   "command": [
+    "mesh",
+    "reattach"
+   ],
+   "exec": {
+    "tool": "meshtools",
+    "args": [
+     "transfer"
+    ]
+   },
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
     "glob": "*_reattach.glb"
    },
-   {
-    "type": "image",
-    "glob": "*_basecolor.png"
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*_reattach.glb"
+    },
+    {
+     "type": "image",
+     "glob": "*_basecolor.png"
+    },
+    {
+     "type": "image",
+     "glob": "*_normal.png"
+    },
+    {
+     "type": "image",
+     "glob": "*_roughness.png"
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "source",
+     "label": "Source (with data)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.gltf,.obj,.fbx",
+     "required": true,
+     "group": "primary"
+    },
+    {
+     "name": "target",
+     "label": "Target (new topology)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.gltf,.obj,.fbx",
+     "required": true,
+     "group": "primary"
+    },
+    {
+     "name": "weights",
+     "label": "Transfer skin weights",
+     "type": "checkbox",
+     "arg": "--weights",
+     "false_arg": "--no-weights",
+     "default": true,
+     "group": "primary"
+    },
+    {
+     "name": "texture",
+     "label": "Rebake texture",
+     "type": "checkbox",
+     "arg": "--texture",
+     "false_arg": "--no-texture",
+     "default": true,
+     "group": "primary"
+    },
+    {
+     "name": "animation",
+     "label": "Keep animation",
+     "type": "checkbox",
+     "arg": "--animation",
+     "false_arg": "--no-animation",
+     "default": true,
+     "group": "primary"
+    },
+    {
+     "name": "resolution",
+     "label": "Texture resolution",
+     "type": "select",
+     "arg": "--resolution",
+     "options": [
+      "1024",
+      "2048",
+      "4096"
+     ],
+     "default": "2048",
+     "group": "advanced"
+    },
+    {
+     "name": "max_influences",
+     "label": "Max bone influences",
+     "type": "integer",
+     "arg": "--max-influences",
+     "default": 4,
+     "min": 1,
+     "max": 8,
+     "group": "advanced"
+    }
+   ],
+   "ui": {
+    "icon": "reattach",
+    "tagline": "Reattaches texture, rig and animation to a new mesh.",
+    "generateAgain": "another",
+    "source": {
+     "label": "Blender",
+     "url": "https://www.blender.org"
+    }
    },
-   {
-    "type": "image",
-    "glob": "*_normal.png"
-   },
-   {
-    "type": "image",
-    "glob": "*_roughness.png"
-   },
-   {
-    "type": "file",
-    "glob": "*.report.json",
-    "internal": true
-   }
-  ],
-  "fields": [
-   {
-    "name": "source",
-    "label": "Source (with data)",
-    "type": "file",
-    "positional": true,
-    "accept": ".glb,.gltf,.obj,.fbx",
-    "required": true,
-    "group": "primary"
-   },
-   {
-    "name": "target",
-    "label": "Target (new topology)",
-    "type": "file",
-    "positional": true,
-    "accept": ".glb,.gltf,.obj,.fbx",
-    "required": true,
-    "group": "primary"
-   },
-   {
-    "name": "weights",
-    "label": "Transfer skin weights",
-    "type": "checkbox",
-    "arg": "--weights",
-    "false_arg": "--no-weights",
-    "default": true,
-    "group": "primary"
-   },
-   {
-    "name": "texture",
-    "label": "Rebake texture",
-    "type": "checkbox",
-    "arg": "--texture",
-    "false_arg": "--no-texture",
-    "default": true,
-    "group": "primary"
-   },
-   {
-    "name": "animation",
-    "label": "Keep animation",
-    "type": "checkbox",
-    "arg": "--animation",
-    "false_arg": "--no-animation",
-    "default": true,
-    "group": "primary"
-   },
-   {
-    "name": "resolution",
-    "label": "Texture resolution",
-    "type": "select",
-    "arg": "--resolution",
-    "options": [
-     "1024",
-     "2048",
-     "4096"
+   "docs": {
+    "notes": [
+     "Transfers rig/skinning data from source to target; both must be compatible meshes."
     ],
-    "default": "2048",
-    "group": "advanced"
-   },
-   {
-    "name": "max_influences",
-    "label": "Max bone influences",
-    "type": "integer",
-    "arg": "--max-influences",
-    "default": 4,
-    "min": 1,
-    "max": 8,
-    "group": "advanced"
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh reattach model.glb model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.reattach(source='model.glb', target='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.reattach(source='model.glb', target='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "aigametools help tools",
+     "aigametools --py --help"
+    ]
    }
-  ],
-  "ui": {
-   "icon": "reattach",
-   "tagline": "Reattaches texture, rig and animation to a new mesh.",
-   "generateAgain": "another",
-   "source": {
-    "label": "Blender",
-    "url": "https://www.blender.org"
-   }
-  }
- },
- "mesh.postprocess": {
-  "label": "Mesh repair",
-  "category": "mesh",
-  "stage": "mesh",
-  "description": "Repairs non-manifold geometry, fills holes and simplifies a mesh with CuMesh on the GPU. Shape-only: drops rig/UV/animation.",
-  "command": [
-   "mesh",
-   "postprocess"
-  ],
-  "exec": {
-   "tool": "trellis2model",
-   "args": [
+  },
+  "mesh.postprocess": {
+   "label": "Mesh repair",
+   "category": "mesh",
+   "stage": "mesh",
+   "description": "Repairs non-manifold geometry, fills holes and simplifies a mesh with CuMesh on the GPU. Shape-only: drops rig/UV/animation.",
+   "command": [
+    "mesh",
     "postprocess"
-   ]
-  },
-  "dep_parts": [
-   "runtime"
-  ],
-  "job_arg": "--job",
-  "keep_job_dir": true,
-  "output": {
-   "ext": "glb",
-   "none": true,
-   "glob": "*_post.glb"
-  },
-  "artifacts": [
-   {
-    "type": "model",
+   ],
+   "exec": {
+    "tool": "trellis2model",
+    "args": [
+     "postprocess"
+    ]
+   },
+   "dep_parts": [
+    "runtime"
+   ],
+   "job_arg": "--job",
+   "keep_job_dir": true,
+   "output": {
+    "ext": "glb",
+    "none": true,
     "glob": "*_post.glb"
    },
-   {
-    "type": "file",
-    "glob": "*.report.json",
-    "internal": true
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "*_post.glb"
+    },
+    {
+     "type": "file",
+     "glob": "*.report.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "mesh",
+     "label": "Mesh (.glb/.obj/..)",
+     "type": "file",
+     "positional": true,
+     "accept": ".glb,.gltf,.obj,.ply",
+     "required": true,
+     "group": "primary",
+     "tooltip": "Shape-only input. Rigged/animated meshes lose skin and animation."
+    },
+    {
+     "name": "repair",
+     "label": "Repair non-manifold",
+     "type": "checkbox",
+     "arg": "--repair",
+     "false_arg": "--no-repair",
+     "default": true,
+     "omit_true": true,
+     "group": "primary"
+    },
+    {
+     "name": "fill_holes",
+     "label": "Fill holes (bbox fraction)",
+     "type": "number",
+     "arg": "--fill-holes",
+     "default": 0.03,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "group": "primary",
+     "tooltip": "Maximum hole perimeter as a fraction of the bounding-box diagonal. 0 = off."
+    },
+    {
+     "name": "remove_small",
+     "label": "Remove small parts",
+     "type": "number",
+     "arg": "--remove-small",
+     "default": 0,
+     "min": 0,
+     "max": 1,
+     "step": 0.001,
+     "group": "advanced",
+     "tooltip": "Drop components smaller than this fraction of the bbox diagonal. 0 = off."
+    },
+    {
+     "name": "simplify",
+     "label": "Simplify to faces",
+     "type": "integer",
+     "arg": "--simplify",
+     "default": 0,
+     "min": 0,
+     "max": 5000000,
+     "step": 1000,
+     "group": "primary",
+     "tooltip": "Target face count after repair. 0 = keep the repaired count."
+    },
+    {
+     "name": "simplify_opt",
+     "label": "Simplify weights",
+     "type": "text",
+     "arg": "--simplify-opt",
+     "placeholder": "lambda_curvature=0.05,lambda_area=0.01",
+     "group": "advanced",
+     "tooltip": "CuMesh simplify options: lambda_edge_length, lambda_skinny, lambda_curvature, lambda_boundary, lambda_area, qem_regularization."
+    },
+    {
+     "name": "unwrap",
+     "label": "Unwrap UVs",
+     "type": "checkbox",
+     "arg": "--unwrap",
+     "false_arg": "--no-unwrap",
+     "default": false,
+     "group": "advanced",
+     "tooltip": "Creates a new UV atlas with xatlas after the repair."
+    },
+    {
+     "name": "texture_size",
+     "label": "UV texture size",
+     "type": "integer",
+     "arg": "--texture-size",
+     "default": 2048,
+     "min": 256,
+     "max": 8192,
+     "step": 256,
+     "group": "advanced"
+    }
+   ],
+   "ui": {
+    "icon": "repair",
+    "tagline": "Repairs, fills and simplifies meshes with CuMesh.",
+    "generateAgain": "another",
+    "source": {
+     "label": "CuMesh",
+     "url": "https://github.com/JeffreyXiang/CuMesh"
+    }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh postprocess model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.postprocess(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.postprocess(mesh='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "aigametools help tools",
+     "aigametools --py --help"
+    ]
    }
-  ],
-  "fields": [
-   {
-    "name": "mesh",
-    "label": "Mesh (.glb/.obj/..)",
-    "type": "file",
-    "positional": true,
-    "accept": ".glb,.gltf,.obj,.ply",
-    "required": true,
-    "group": "primary",
-    "tooltip": "Shape-only input. Rigged/animated meshes lose skin and animation."
-   },
-   {
-    "name": "repair",
-    "label": "Repair non-manifold",
-    "type": "checkbox",
-    "arg": "--repair",
-    "false_arg": "--no-repair",
-    "default": true,
-    "omit_true": true,
-    "group": "primary"
-   },
-   {
-    "name": "fill_holes",
-    "label": "Fill holes (bbox fraction)",
-    "type": "number",
-    "arg": "--fill-holes",
-    "default": 0.03,
-    "min": 0,
-    "max": 1,
-    "step": 0.01,
-    "group": "primary",
-    "tooltip": "Maximum hole perimeter as a fraction of the bounding-box diagonal. 0 = off."
-   },
-   {
-    "name": "remove_small",
-    "label": "Remove small parts",
-    "type": "number",
-    "arg": "--remove-small",
-    "default": 0,
-    "min": 0,
-    "max": 1,
-    "step": 0.001,
-    "group": "advanced",
-    "tooltip": "Drop components smaller than this fraction of the bbox diagonal. 0 = off."
-   },
-   {
-    "name": "simplify",
-    "label": "Simplify to faces",
-    "type": "integer",
-    "arg": "--simplify",
-    "default": 0,
-    "min": 0,
-    "max": 5000000,
-    "step": 1000,
-    "group": "primary",
-    "tooltip": "Target face count after repair. 0 = keep the repaired count."
-   },
-   {
-    "name": "simplify_opt",
-    "label": "Simplify weights",
-    "type": "text",
-    "arg": "--simplify-opt",
-    "placeholder": "lambda_curvature=0.05,lambda_area=0.01",
-    "group": "advanced",
-    "tooltip": "CuMesh simplify options: lambda_edge_length, lambda_skinny, lambda_curvature, lambda_boundary, lambda_area, qem_regularization."
-   },
-   {
-    "name": "unwrap",
-    "label": "Unwrap UVs",
-    "type": "checkbox",
-    "arg": "--unwrap",
-    "false_arg": "--no-unwrap",
-    "default": false,
-    "group": "advanced",
-    "tooltip": "Creates a new UV atlas with xatlas after the repair."
-   },
-   {
-    "name": "texture_size",
-    "label": "UV texture size",
-    "type": "integer",
-    "arg": "--texture-size",
-    "default": 2048,
-    "min": 256,
-    "max": 8192,
-    "step": 256,
-    "group": "advanced"
-   }
-  ],
-  "ui": {
-   "icon": "repair",
-   "tagline": "Repairs, fills and simplifies meshes with CuMesh.",
-   "generateAgain": "another",
-   "source": {
-    "label": "CuMesh",
-    "url": "https://github.com/JeffreyXiang/CuMesh"
-   }
-  }
- },
- "mesh.lod": {
+  },
+  "mesh.lod": {
    "label": "LODs",
    "category": "mesh",
    "stage": "mesh",
@@ -4011,6 +4343,27 @@
      "label": "Blender",
      "url": "https://www.blender.org"
     }
+   },
+   "docs": {
+    "notes": [],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools mesh lod model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.mesh.lod(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.mesh.lod(mesh='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "mesh.inspect",
+     "mesh.cleanup"
+    ]
    }
   },
   "rig.create": {
@@ -4172,6 +4525,29 @@
      "label": "SkinTokens",
      "url": "https://huggingface.co/VAST-AI/SkinTokens"
     }
+   },
+   "docs": {
+    "notes": [
+     "Produces a rigged GLB; use it as target for animation.ardy or animation.retarget."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools rig create model.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.rig.create(input='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.rig.create(input='model.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "animation.ardy",
+     "animation.retarget"
+    ]
    }
   },
   "rig.manual": {
@@ -4316,6 +4692,21 @@
      "label": "Mesh2Motion",
      "url": "https://github.com/Mesh2Motion/mesh2motion-app"
     }
+   },
+   "docs": {
+    "notes": [
+     "Browser-side tool: manual rigging is available in the web UI only; it is not executable through the container CLI job path or Python SDK."
+    ],
+    "examples": [
+     {
+      "title": "Web UI only",
+      "python": "# rig.manual is browser-side; it is not available in --py scripts or container jobs.\n# Use the web UI instead."
+     }
+    ],
+    "see_also": [
+     "aigametools help tools",
+     "aigametools --py --help"
+    ]
    }
   },
   "animation.retarget": {
@@ -4480,15 +4871,38 @@
      "tooltip": "Empty uses the built-in uncompressed catalog."
     }
    ],
- "ui": {
-  "icon": "retarget",
-  "tagline": "Transfers animations to a rig using Blender.",
-  "experimental": true,
-  "generateAgain": "another",
+   "ui": {
+    "icon": "retarget",
+    "tagline": "Transfers animations to a rig using Blender.",
+    "experimental": true,
+    "generateAgain": "another",
     "source": {
      "label": "Blender",
      "url": "https://www.blender.org"
     }
+   },
+   "docs": {
+    "notes": [
+     "Needs a rigged target and an animated source or catalog clip; mapping defaults to automatic."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools animation retarget rigged.glb"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.animation.retarget(target='rigged.glb')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.animation.retarget(target='rigged.glb', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "animation.ardy",
+     "rig.create"
+    ]
    }
   },
   "animation.create": {
@@ -4566,6 +4980,21 @@
      "label": "Mesh2Motion",
      "url": "https://github.com/Mesh2Motion/mesh2motion-app"
     }
+   },
+   "docs": {
+    "notes": [
+     "Browser-side tool: animation creation with the Mesh2Motion catalog runs in the web UI only; not executable through the container CLI job path or Python SDK."
+    ],
+    "examples": [
+     {
+      "title": "Web UI only",
+      "python": "# animation.create is browser-side; it is not available in --py scripts or container jobs.\n# Use the web UI instead."
+     }
+    ],
+    "see_also": [
+     "aigametools help tools",
+     "aigametools --py --help"
+    ]
    }
   },
   "animation.ardy": {
@@ -4975,6 +5404,29 @@
      "label": "ARDY (NVIDIA)",
      "url": "https://research.nvidia.com/labs/sil/projects/ardy/"
     }
+   },
+   "docs": {
+    "notes": [
+     "Generates motion from text and retargets it onto a rigged GLB. Prompt is optional when timeline/editor_manifest is provided."
+    ],
+    "examples": [
+     {
+      "title": "Simple CLI",
+      "cli": "aigametools animation ardy rigged.glb 'A person walks forward in a relaxed, natural gait.'"
+     },
+     {
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.animation.ardy(target='rigged.glb', prompt='A person walks forward in a relaxed, natural gait.')\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Advanced Python (queued, then wait)",
+      "advanced": "import aigametools\njob = aigametools.animation.ardy(target='rigged.glb', prompt='A person walks forward in a relaxed, natural gait.', wait=False, quiet=True)\njob.wait(quiet=True)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     }
+    ],
+    "see_also": [
+     "animation.retarget",
+     "rig.create"
+    ]
    }
   }
  },
@@ -5007,10 +5459,10 @@
    "tools": [
     "model3d.create",
     "model3d.shape",
-   "model3d.texture",
-   "mesh.cleanup",
-   "mesh.retopo",
-   "mesh.postprocess",
+    "model3d.texture",
+    "mesh.cleanup",
+    "mesh.retopo",
+    "mesh.postprocess",
     "mesh.lod",
     "mesh.inspect",
     "mesh.reattach"

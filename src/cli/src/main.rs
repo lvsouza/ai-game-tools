@@ -61,6 +61,10 @@ fn take_globals(argv: &mut Vec<String>) -> RunOptions {
     opts
 }
 
+fn wants_help(args: &[String]) -> bool {
+    args.iter().any(|arg| arg == "-h" || arg == "--help")
+}
+
 fn flag_value(args: &[String], name: &str) -> Option<String> {
     let mut index = 0;
     while index < args.len() {
@@ -83,18 +87,14 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
     let rest = &argv[1..];
     match command {
         "help" | "-h" | "--help" => {
-            match rest.first().map(String::as_str) {
-                Some("deps") => help::deps_help(),
-                Some("jobs") => help::jobs_help(),
-                Some(group) if commands::GROUPS.contains(&group) => {
-                    let config = args::load()?;
-                    help::group_help(group, &config);
-                }
-                _ => help::main_help(),
-            }
-            Ok(0)
+            let config = args::load()?;
+            help::run_help(rest, &config)
         }
         "version" | "-V" | "--version" => {
+            if wants_help(rest) {
+                println!("{}", help::version_help());
+                return Ok(0);
+            }
             println!(
                 "{} ({})",
                 env!("CARGO_PKG_VERSION"),
@@ -103,6 +103,10 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             Ok(0)
         }
         "setup" | "install" => {
+            if wants_help(rest) {
+                println!("{}", help::setup_help());
+                return Ok(0);
+            }
             setup::setup(&setup::SetupOptions {
                 image: flag_value(rest, "--image"),
                 port: flag_value(rest, "--port").and_then(|value| value.parse().ok()),
@@ -110,14 +114,26 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             Ok(0)
         }
         "update" | "upgrade" => {
+            if wants_help(rest) {
+                println!("{}", help::update_help());
+                return Ok(0);
+            }
             setup::update(flag_value(rest, "--image").as_deref())?;
             Ok(0)
         }
         "unsetup" | "uninstall" => {
+            if wants_help(rest) {
+                println!("{}", help::unsetup_help());
+                return Ok(0);
+            }
             setup::unsetup(rest.iter().any(|arg| arg == "--purge"))?;
             Ok(0)
         }
         "ui" | "web" => {
+            if wants_help(rest) {
+                println!("{}", help::ui_help());
+                return Ok(0);
+            }
             setup::ui(rest.iter().any(|arg| arg == "--open"))?;
             Ok(0)
         }
@@ -134,18 +150,34 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             py::run(&Api::new(&config.api_url), rest, opts)
         }
         "schema" => {
+            if wants_help(rest) {
+                println!("{}", help::schema_help());
+                return Ok(0);
+            }
             let config = Config::load();
             info::schema(&Api::new(&config.api_url), rest.first().map(String::as_str))
         }
         "info" => {
+            if wants_help(rest) {
+                println!("{}", help::info_help());
+                return Ok(0);
+            }
             let config = Config::load();
             info::info(&Api::new(&config.api_url), opts)
         }
         "devices" => {
+            if wants_help(rest) {
+                println!("{}", help::devices_help());
+                return Ok(0);
+            }
             let config = Config::load();
             info::devices(&Api::new(&config.api_url), opts)
         }
         "tools" | "list" => {
+            if wants_help(rest) {
+                println!("{}", help::tools_help());
+                return Ok(0);
+            }
             let config = Config::load();
             info::tools(&Api::new(&config.api_url), opts)
         }
