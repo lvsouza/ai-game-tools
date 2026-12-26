@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.5](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.4...v1.0.0-alpha.5) (2026-12-26)
+
+### Features
+
+* **release:** add native installers and standardize artifact names ([9c4461d](https://github.com/lvsouza/ai-game-tools/commit/9c4461d6d49bf08fe6ec793a580523eff1d4e54e))
+
 ## [1.0.0-alpha.4](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.3...v1.0.0-alpha.4) (2026-12-26)
 
 ### Features
