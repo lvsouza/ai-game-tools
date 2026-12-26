@@ -3,6 +3,7 @@ import { GenerateBar } from "./GenerateBar";
 import { AnimationActionBar } from "./AnimationActionBar";
 import { ManualRigActionBar } from "./ManualRigActionBar";
 import { ArdyFooterBar } from "./ardy/ArdyFooterBar";
+import { AudioEditorFooterBar } from "./audio/AudioEditorFooterBar";
 import { iconFor } from "./ToolRail";
 import { TOOL_COMPONENTS } from "../tools";
 import { ExternalLink } from "lucide-react";
@@ -72,6 +73,8 @@ export function ConfigPanel() {
         {tool &&
           (tool.id === "animation.ardy" ? (
             <ArdyFooterBar />
+          ) : tool.id === "audio.editor" ? (
+            <AudioEditorFooterBar />
           ) : tool.ui?.client ? (
             tool.id === "rig.manual" ? <ManualRigActionBar /> : <AnimationActionBar />
           ) : (

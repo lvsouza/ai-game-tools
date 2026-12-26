@@ -479,4 +479,8 @@ export const PT_BR_TOOLS: Record<string, string> = {
     "Não há animações geradas para baixar.",
   "Wait for the ARDY job to finish before downloading all animations.":
     "Aguarde o job ARDY terminar antes de baixar todas as animações.",
+
+  // Audio editor
+  "Upload an audio file (or use one from the canvas), click \"Open editor\" and trim, cut, adjust volume and equalize it. Render creates a new job in the queue.":
+    "Envie um arquivo de áudio (ou use um do canvas), clique em \"Abrir editor\" e corte o início/fim ou trechos internos, ajuste o volume e equalize. Renderizar cria um novo job na fila.",
 };

@@ -79,6 +79,23 @@
     "9": "Precisão (dtype)"
    }
   },
+  "audio.editor": {
+   "label": "Editor",
+   "description": "Edita áudio: cortes no início/fim e internos, volume, equalizador de 3 bandas e normalização de volume.",
+   "tagline": "Corta, ajusta o volume e equaliza qualquer áudio.",
+   "fieldLabels": {
+    "0": "Áudio",
+    "1": "Corte inicial (s)",
+    "2": "Corte final (s)",
+    "3": "Cortes internos",
+    "4": "Volume (dB)",
+    "5": "Graves (dB)",
+    "6": "Médios (dB)",
+    "7": "Agudos (dB)",
+    "8": "Normalizar volume",
+    "9": "Formato de saída"
+   }
+  },
   "image.create": {
    "label": "Criação de imagem",
    "description": "Texto para imagem com FLUX.2 Klein 4B (Vulkan).",

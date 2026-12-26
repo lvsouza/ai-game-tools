@@ -8,6 +8,7 @@ import { Toasts } from "./Toasts";
 import { Lightbox } from "./ImageViewer";
 import { SettingsModal } from "./SettingsModal";
 import { OnboardingModal } from "./OnboardingModal";
+import { AudioEditChoiceModal } from "./audio/AudioEditChoiceModal";
 
 /**
  * Studio structure (Tripo-style): compact topbar, vertical tool rail,
@@ -59,6 +60,7 @@ export function StudioLayout({ children }: { children: ReactNode }) {
       </div>
       <SettingsModal />
       <OnboardingModal />
+      <AudioEditChoiceModal />
       <Toasts />
       <Lightbox />
     </div>

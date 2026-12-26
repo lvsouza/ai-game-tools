@@ -1,8 +1,9 @@
 import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
+import { useOpenAudioEditor } from "../audio/useOpenAudioEditor";
 import { useWorkspace } from "../state/store";
 import { Waveform } from "./Waveform";
-import { Download, File, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Download, File, Pause, Pencil, Play, Volume2, VolumeX } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
@@ -15,6 +16,7 @@ interface AudioPlayerProps {
 /** Modern player over the artifact audio stream: play/pause, waveform seek, volume, download. */
 export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
   const { t } = useWorkspace();
+  const { openArtifact: openAudioEditor } = useOpenAudioEditor();
   const {
     audioRef,
     audioProps,
@@ -45,6 +47,15 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
               {formatSize(artifact.size)} · {t("could not play in the browser — use the download")}
             </div>
           </div>
+          <button
+            type="button"
+            className="icon-btn"
+            title={t("Edit audio")}
+            aria-label={t("Edit audio")}
+            onClick={() => void openAudioEditor(artifact)}
+          >
+            <Pencil size={15} />
+          </button>
           <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download")}>
             <Download size={15} />
           </a>
@@ -59,6 +70,15 @@ export function AudioPlayer({ artifact, index }: AudioPlayerProps) {
               {index !== undefined && <b style={{ marginRight: 6 }}>{index}</b>}
               {assetName(artifact)}
             </span>
+            <button
+              type="button"
+              className="icon-btn"
+              title={t("Edit audio")}
+              aria-label={t("Edit audio")}
+              onClick={() => void openAudioEditor(artifact)}
+            >
+              <Pencil size={15} />
+            </button>
             <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download audio")}>
               <Download size={15} />
             </a>

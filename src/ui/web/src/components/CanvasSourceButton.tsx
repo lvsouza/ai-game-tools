@@ -35,7 +35,11 @@ export function CanvasSourceButton({ toolId, field, types }: CanvasSourceButtonP
   const locked = formRestoring;
 
   const label =
-    artifact.type === "model" ? t("Use model from canvas") : t("Use image from canvas");
+    artifact.type === "model"
+      ? t("Use model from canvas")
+      : artifact.type === "audio"
+        ? t("Use audio from canvas")
+        : t("Use image from canvas");
 
   return (
     <button

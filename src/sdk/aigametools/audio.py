@@ -15,3 +15,7 @@ def music(*args, **kwargs):
 def effect(*args, **kwargs):
     """Call `audio.effect` (Sound effect)."""
     return call_tool("audio.effect", *args, **kwargs)
+
+def editor(*args, **kwargs):
+    """Call `audio.editor` (Editor)."""
+    return call_tool("audio.editor", *args, **kwargs)

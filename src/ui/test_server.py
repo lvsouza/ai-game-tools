@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import glob
+import io
 import json
 import os
 import shutil
@@ -17,6 +18,7 @@ import unittest
 import urllib.error
 import urllib.parse
 import urllib.request
+import wave
 from pathlib import Path
 from typing import Any, cast
 from unittest import mock
@@ -31,6 +33,19 @@ PNG_BYTES = mock_tool.png_bytes(8, 8)
 GLB_BYTES = mock_tool.glb_bytes()
 RIGGED_GLB_BYTES = mock_tool.glb_bytes(rigged=True)
 ANIMATED_GLB_BYTES = mock_tool.glb_bytes(rigged=True, animated=True)
+
+
+def _wav_bytes(seconds: float = 0.2) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(8000)
+        handle.writeframes(b"\x00\x00" * int(8000 * seconds))
+    return buffer.getvalue()
+
+
+WAV_BYTES = _wav_bytes()
 
 
 def _op_id(deps: Any, tool: str) -> str:
@@ -2683,10 +2698,18 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
         image_path = upload("input.png", PNG_BYTES)
         model_path = upload("input.glb", GLB_BYTES)
         rigged_path = upload("rigged.glb", RIGGED_GLB_BYTES)
+        audio_path = upload("input.wav", WAV_BYTES)
         cases = {
             "audio.speak": {"text": "hello", "language": "pt"},
             "audio.music": {"prompt": "rock", "duration": 10},
             "audio.effect": {"prompt": "rain"},
+            "audio.editor": {
+                "audio": audio_path,
+                "trim_start": 0.05,
+                "cuts": json.dumps([{"start": 0.1, "end": 0.12}]),
+                "gain_db": -3,
+                "format": "wav",
+            },
             "image.create": {"prompt": "cat"},
             "image.edit": {"ref_image": image_path, "prompt": "edit"},
             "model3d.create": {"image": image_path},

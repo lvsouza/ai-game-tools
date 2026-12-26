@@ -1,8 +1,9 @@
 import { formatDuration, formatSize } from "../api/client";
 import { useAudioTransport } from "../hooks/useAudioTransport";
+import { useOpenAudioEditor } from "../audio/useOpenAudioEditor";
 import { useWorkspace } from "../state/store";
 import { Waveform } from "./Waveform";
-import { Download, File, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Download, File, Pause, Pencil, Play, Volume2, VolumeX } from "lucide-react";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
 
@@ -16,6 +17,7 @@ interface WaveformPlayerProps {
  */
 export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
   const { t } = useWorkspace();
+  const { openArtifact: openAudioEditor } = useOpenAudioEditor();
   const {
     audioRef,
     audioProps,
@@ -71,6 +73,15 @@ export function WaveformPlayer({ artifact }: WaveformPlayerProps) {
           onChange={(event) => changeVolume(Number(event.target.value))}
           className="wp-volume"
         />
+        <button
+          type="button"
+          className="icon-btn"
+          title={t("Edit audio")}
+          aria-label={t("Edit audio")}
+          onClick={() => void openAudioEditor(artifact)}
+        >
+          <Pencil size={15} />
+        </button>
         <a className="icon-btn" href={`${artifact.url}?download=1`} title={t("Download audio")}>
           <Download size={15} />
         </a>

@@ -373,6 +373,75 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("--batch", retarget.argv)
         self.assertTrue(retarget.argv[retarget.argv.index("--output") + 1].endswith("output.glb"))
 
+    def test_audio_editor_builds_ffmpeg_filter(self) -> None:
+        commands = self.run_adapter(
+            "ffmpeg",
+            "audio.editor",
+            {
+                "audio": "/tmp/input.wav",
+                "trim_start": 0.5,
+                "trim_end": 4.0,
+                "cuts": json.dumps([{"start": 1.0, "end": 2.0}]),
+                "gain_db": -3,
+                "eq_low_db": 2,
+                "eq_mid_db": -1,
+                "eq_high_db": 1.5,
+                "normalize": True,
+                "format": "mp3",
+            },
+        )
+        self.assertEqual(len(commands), 1)
+        argv = commands[0].argv
+        self.assertTrue(argv[0].endswith("ffmpeg") or argv[0] == "ffmpeg")
+        self.assertIn("-filter:a", argv)
+        chain = argv[argv.index("-filter:a") + 1]
+        self.assertIn("aselect=", chain)
+        self.assertIn("gte(t,0.5)", chain)
+        self.assertIn("lte(t,4)", chain)
+        self.assertIn("lt(t,1)+gt(t,2)", chain)
+        self.assertIn("bass=g=2:f=100", chain)
+        self.assertIn("equalizer=f=1000:t=q:w=1:g=-1", chain)
+        self.assertIn("treble=g=1.5:f=8000", chain)
+        self.assertIn("volume=-3dB", chain)
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=11", chain)
+        self.assertIn("aresample=48000", chain)
+        self.assertIn("alimiter=limit=0.84", chain)
+        self.assertIn("libmp3lame", argv)
+        self.assertEqual(argv[-1], self.last_context.output)
+
+    def test_audio_editor_renders_with_ffmpeg(self) -> None:
+        if not shutil.which("ffmpeg"):
+            self.skipTest("ffmpeg not available")
+        import subprocess
+        import wave
+
+        source = os.path.join(self.base, "source.wav")
+        with wave.open(source, "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(8000)
+            handle.writeframes(b"\x00\x00" * 8000)
+        output = os.path.join(self.base, "rendered.wav")
+        commands = self.run_adapter(
+            "ffmpeg",
+            "audio.editor",
+            {
+                "audio": source,
+                "trim_start": 0.1,
+                "trim_end": 0.6,
+                "cuts": json.dumps([{"start": 0.2, "end": 0.3}]),
+                "gain_db": -3,
+                "eq_low_db": 2,
+                "normalize": True,
+                "format": "wav",
+            },
+        )
+        argv = [*commands[0].argv[:-1], output]
+        result = subprocess.run(argv, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(os.path.isfile(output))
+        self.assertGreater(os.path.getsize(output), 44)
+
     def test_pipertts_uses_voice_and_stdin(self) -> None:
         prefix = os.path.join(self.runtimes, "pipertts")
         touch_executable(os.path.join(prefix, "usr", "python", "bin", "python3"))

@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import { SpeakTool } from "./SpeakTool";
 import { MusicTool } from "./MusicTool";
 import { SoundEffectTool } from "./SoundEffectTool";
+import { AudioEditorTool } from "./AudioEditorTool";
 import { ImageCreateTool } from "./ImageCreateTool";
 import { ImageEditTool } from "./ImageEditTool";
 import { BackgroundTool } from "./BackgroundTool";
@@ -25,6 +26,7 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "audio.speak": SpeakTool,
   "audio.music": MusicTool,
   "audio.effect": SoundEffectTool,
+  "audio.editor": AudioEditorTool,
   "image.create": ImageCreateTool,
   "image.edit": ImageEditTool,
   "model3d.background": BackgroundTool,

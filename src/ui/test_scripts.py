@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import shutil
@@ -16,6 +17,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+import wave
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -32,6 +34,16 @@ for path in (LIB_DIR, SDK_DIR):
         sys.path.insert(0, path)
 
 TOOLS = json.load(open(os.path.join(LIB_DIR, "tools.json"), encoding="utf-8"))["tools"]
+
+
+def _wav_bytes(seconds: float = 0.2) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(8000)
+        handle.writeframes(b"\x00\x00" * int(8000 * seconds))
+    return buffer.getvalue()
 
 
 def _pack_entries(entries: dict[str, bytes]) -> bytes:
@@ -95,6 +107,7 @@ class ScriptRunnerTestCase(unittest.TestCase):
             "rigged.glb": mock_tool.glb_bytes(rigged=True),
             "animated.glb": mock_tool.glb_bytes(rigged=True, animated=True),
             "mesh.glb": mock_tool.glb_bytes(),
+            "input.wav": _wav_bytes(),
         }
 
     @classmethod
@@ -230,6 +243,7 @@ class ScriptRunnerTestCase(unittest.TestCase):
             "audio.speak": ("aigametools.audio.speak(text='hello', mock_sleep=0.01)", {}),
             "audio.music": ("aigametools.audio.music(prompt='rock', mock_sleep=0.01)", {}),
             "audio.effect": ("aigametools.audio.effect(prompt='boom', mock_sleep=0.01)", {}),
+            "audio.editor": ("aigametools.audio.editor(audio='input.wav', mock_sleep=0.01)", {}),
             "image.create": ("aigametools.image.create(prompt='fox', mock_sleep=0.01)", {}),
             "image.edit": ("aigametools.image.edit(ref_image='input.png', prompt='edit', mock_sleep=0.01)", {}),
             "model3d.create": ("aigametools.model3d.create(image='input.png', mock_sleep=0.01)", {}),

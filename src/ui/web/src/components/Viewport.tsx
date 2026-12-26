@@ -6,7 +6,10 @@ import { iconFor } from "./ToolRail";
 import { useArtifactActions, type ArtifactAction } from "./ArtifactViews";
 import { AnimationWorkspace } from "./AnimationWorkspace";
 import { ArdyEditor } from "./ardy/ArdyEditor";
+import { AudioEditor } from "./audio/AudioEditor";
 import { useArdyStore } from "../ardy/useArdy";
+import { useAudioEditor } from "../audio/useAudioEditor";
+import { useOpenAudioEditor } from "../audio/useOpenAudioEditor";
 import { downloadAllArdyAnimationsAndDownload } from "../ardy/downloadAll";
 import { ManualRigWorkspace } from "./ManualRigWorkspace";
 import {
@@ -17,6 +20,7 @@ import {
   Info,
   LoaderCircle,
   Menu,
+  Pencil,
   Sparkles,
 } from "lucide-react";
 import { isTerminal, type Artifact, type JobSnapshot } from "../types";
@@ -35,6 +39,7 @@ export function Viewport() {
   const { toolId, selectedJobId, selectedAssetKey, selectJob, config, getFile, jobs, t } =
     useWorkspace();
   const ardy = useArdyStore();
+  const audioEditor = useAudioEditor();
   const { job, missing: jobMissing } = useJobDetail(selectedJobId);
   const visible = useMemo(() => (job ? canvasArtifacts(job) : []), [job]);
   const selectedArtifact = useMemo(
@@ -66,6 +71,10 @@ export function Viewport() {
     (!selectedJobId || ardy.editorJobId === selectedJobId)
   ) {
     return <ArdyEditor />;
+  }
+
+  if (toolId === "audio.editor" && audioEditor.open && !selectedJobId) {
+    return <AudioEditor />;
   }
 
   return (
@@ -291,6 +300,8 @@ function emptyHint(toolId: string | null): string {
       return "Describe the music (and the lyrics, if you want) — use a speech or effect as a music reference to guide the style.";
     case "audio.effect":
       return "Describe the sound effect and click Generate — the result can become a music reference.";
+    case "audio.editor":
+      return "Upload an audio file (or use one from the canvas), click \"Open editor\" and trim, cut, adjust volume and equalize it. Render creates a new job in the queue.";
     case "animation.ardy":
       return "Upload a rigged model and click \"Open editor\" to create animation tabs with prompts, constraints and timeline editing.";
     default:
@@ -307,6 +318,7 @@ function FloatingActions({
   selectedArtifact: Artifact | null;
 }) {
   const { openLightbox, toast, t } = useWorkspace();
+  const { openArtifact: openAudioEditor } = useOpenAudioEditor();
   const artifacts = canvasArtifacts(job);
   const primary =
     selectedArtifact ||
@@ -465,6 +477,17 @@ function FloatingActions({
           ) : (
             <FolderDown size={15} />
           )}
+        </button>
+      )}
+      {primary && primary.type === "audio" && (
+        <button
+          type="button"
+          className="icon-btn"
+          title={t("Edit audio")}
+          aria-label={t("Edit audio")}
+          onClick={() => void openAudioEditor(primary, job)}
+        >
+          <Pencil size={15} />
         </button>
       )}
       {primary && (

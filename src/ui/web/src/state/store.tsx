@@ -11,6 +11,7 @@ import {
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { ardyStore } from "../ardy/ardyStore";
+import { audioEditorStore } from "../audio/audioEditorStore";
 import {
   flushArdySession,
   jobSessionKey,
@@ -619,6 +620,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           ardyStore.setViewMode("preview");
           void flushArdySession();
         }
+        if (toolId === "audio.editor" && next !== "audio.editor") {
+          audioEditorStore.closeEditor();
+        }
       }
     },
     [config, toolId, typeForToolId, setActiveType, rememberToolForType]
@@ -867,6 +871,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       opts?: { switchTool?: boolean; assetKey?: string; preserveForm?: boolean }
     ) => {
       const job = jobId ? jobs.find((item) => item.id === jobId) : null;
+      if (jobId) audioEditorStore.closeEditor();
       if (jobId && opts?.preserveForm) {
         setSelectedJobId(jobId);
         setSelectedAssetKey(opts?.assetKey ?? null);
@@ -894,7 +899,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           job.tool === "animation.ardy" &&
           (job.ardy_editor || (job.variation_count || 0) > 0)
       );
-      if (isArdyEditorJob) {
+      const isAudioEditorJob = job?.tool === "audio.editor";
+      if (isArdyEditorJob || isAudioEditorJob) {
         // Editor jobs open as a preview; the editor restores its own session on demand.
         formSeqRef.current += 1;
         setFormJobId(null);
@@ -1102,6 +1108,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const tool = config?.tools?.[snapshot.tool];
         if (!tool) return;
         if (routeToolId === snapshot.tool && !tool.ui?.client) {
+          if (snapshot.tool === "audio.editor") return;
           if (snapshot.tool === "animation.ardy") {
             const active = readActivePointer();
             if (active?.jobId === jobId && readLocalSession(active.key)) {

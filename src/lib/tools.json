@@ -8,7 +8,8 @@
    "tools": [
     "audio.speak",
     "audio.music",
-    "audio.effect"
+    "audio.effect",
+    "audio.editor"
    ]
   },
   {
@@ -611,6 +612,160 @@
     "source": {
      "label": "MOSS SoundEffect",
      "url": "https://huggingface.co/OpenMOSS-Team/MOSS-SoundEffect-v2.0"
+    }
+   }
+  },
+  "audio.editor": {
+   "label": "Editor",
+   "category": "audio",
+   "description": "Edits audio: trims, internal cuts, volume, 3-band EQ and loudness normalization.",
+   "command": [
+    "audio",
+    "editor"
+   ],
+   "exec": {
+    "tool": "ffmpeg"
+   },
+   "output": {
+    "arg": "-o",
+    "ext": "wav",
+    "ext_field": "format"
+   },
+   "artifacts": [
+    {
+     "type": "audio",
+     "glob": "output.*"
+    }
+   ],
+   "fields": [
+    {
+     "name": "audio",
+     "label": "Audio",
+     "type": "file",
+     "required": true,
+     "accept": ".wav,.wav32,.mp3,.flac,.ogg,.opus,.aac,.m4a,audio/*",
+     "requires_capabilities": [
+      "audio"
+     ],
+     "group": "primary"
+    },
+    {
+     "name": "trim_start",
+     "label": "Trim start (s)",
+     "type": "number",
+     "arg": "--trim-start",
+     "default": 0,
+     "min": 0,
+     "step": 0.01,
+     "group": "primary",
+     "tooltip": "Seconds removed from the beginning of the audio."
+    },
+    {
+     "name": "trim_end",
+     "label": "Trim end (s)",
+     "type": "number",
+     "arg": "--trim-end",
+     "default": 0,
+     "min": 0,
+     "step": 0.01,
+     "group": "primary",
+     "tooltip": "Seconds kept from the beginning; 0 keeps the whole audio."
+    },
+    {
+     "name": "cuts",
+     "label": "Internal cuts",
+     "type": "text",
+     "arg": "--cuts",
+     "default": "[]",
+     "hidden": true,
+     "group": "advanced",
+     "tooltip": "JSON list of removed internal ranges: [{\"start\": 1.0, \"end\": 2.5}]."
+    },
+    {
+     "name": "gain_db",
+     "label": "Volume (dB)",
+     "type": "number",
+     "arg": "--gain-db",
+     "default": 0,
+     "min": -24,
+     "max": 12,
+     "step": 0.5,
+     "group": "primary",
+     "tooltip": "Overall volume adjustment in decibels."
+    },
+    {
+     "name": "eq_low_db",
+     "label": "Low EQ (dB)",
+     "type": "number",
+     "arg": "--eq-low-db",
+     "default": 0,
+     "min": -12,
+     "max": 12,
+     "step": 0.5,
+     "group": "primary",
+     "tooltip": "Bass shelf gain around 100 Hz."
+    },
+    {
+     "name": "eq_mid_db",
+     "label": "Mid EQ (dB)",
+     "type": "number",
+     "arg": "--eq-mid-db",
+     "default": 0,
+     "min": -12,
+     "max": 12,
+     "step": 0.5,
+     "group": "primary",
+     "tooltip": "Midrange peaking gain around 1 kHz."
+    },
+    {
+     "name": "eq_high_db",
+     "label": "High EQ (dB)",
+     "type": "number",
+     "arg": "--eq-high-db",
+     "default": 0,
+     "min": -12,
+     "max": 12,
+     "step": 0.5,
+     "group": "primary",
+     "tooltip": "Treble shelf gain around 8 kHz."
+    },
+    {
+     "name": "normalize",
+     "label": "Normalize volume",
+     "type": "checkbox",
+     "arg": "--normalize",
+     "default": false,
+     "group": "primary",
+     "tooltip": "Equalizes loudness with EBU R128 normalization (target -16 LUFS, -1.5 dBTP)."
+    },
+    {
+     "name": "format",
+     "label": "Output format",
+     "type": "select",
+     "arg": "--format",
+     "options": [
+      "wav",
+      "mp3",
+      "flac",
+      "ogg"
+     ],
+     "optionLabels": {
+      "wav": "WAV (lossless)",
+      "mp3": "MP3",
+      "flac": "FLAC",
+      "ogg": "OGG"
+     },
+     "default": "wav",
+     "group": "primary",
+     "tooltip": "Format of the rendered audio file."
+    }
+   ],
+   "ui": {
+    "icon": "editor",
+    "tagline": "Trims, cuts, adjusts volume and equalizes any audio.",
+    "source": {
+     "label": "FFmpeg",
+     "url": "https://ffmpeg.org/"
     }
    }
   },
@@ -4831,7 +4986,8 @@
    "tools": [
     "audio.speak",
     "audio.music",
-    "audio.effect"
+    "audio.effect",
+    "audio.editor"
    ]
   },
   {

@@ -34,6 +34,7 @@ export function loadingPresetFor(toolId: string | null | undefined): LoadingPres
     case "audio.music":
       return "audio-music";
     case "audio.effect":
+    case "audio.editor":
       return "audio-effect";
     case "image.create":
       return "image-create";
