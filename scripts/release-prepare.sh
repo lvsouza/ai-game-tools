@@ -22,12 +22,18 @@ if [ ! -f "$ROOT_DIR/src/ui/dist/index.html" ]; then
 fi
 
 ./build-appimage.sh
+python3 "$ROOT_DIR/scripts/package-deb.py"
 ./build-container.sh \
   --tag "${IMAGE}:${VERSION}" \
   --version "$VERSION" \
   --revision "$REVISION"
-(cd "$ROOT_DIR" && sha256sum AIGameTools-x86_64.AppImage > AIGameTools-x86_64.AppImage.sha256)
+appimage="$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage"
+deb="$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.deb"
+(cd "$ROOT_DIR/dist" && sha256sum -c \
+  "aigametools-${VERSION}-linux-x86_64.AppImage.sha256" \
+  "aigametools-${VERSION}-linux-x86_64.deb.sha256")
 bash "$ROOT_DIR/scripts/smoke-test.sh" \
-  "$ROOT_DIR/AIGameTools-x86_64.AppImage" \
+  "$appimage" \
   "${IMAGE}:${VERSION}" \
-  "$VERSION"
+  "$VERSION" \
+  "$deb"

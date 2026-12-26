@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 #
-# smoke-test.sh - validate the built AppImage and container image.
+# smoke-test.sh - validate the built AppImage, .deb and container image.
 #
-# Usage: scripts/smoke-test.sh <appimage> <image:tag> <expected-version>
+# Usage: scripts/smoke-test.sh <appimage> <image:tag> <expected-version> [deb]
 #
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APPIMAGE="${1:?usage: smoke-test.sh <appimage> <image:tag> <expected-version>}"
-IMAGE_REF="${2:?usage: smoke-test.sh <appimage> <image:tag> <expected-version>}"
-EXPECTED_VERSION="${3:?usage: smoke-test.sh <appimage> <image:tag> <expected-version>}"
+APPIMAGE="${1:?usage: smoke-test.sh <appimage> <image:tag> <expected-version> [deb]}"
+IMAGE_REF="${2:?usage: smoke-test.sh <appimage> <image:tag> <expected-version> [deb]}"
+EXPECTED_VERSION="${3:?usage: smoke-test.sh <appimage> <image:tag> <expected-version> [deb]}"
+DEB="${4:-}"
 PORT="${AIGAMETOOLS_SMOKE_PORT:-17899}"
+
+if [ -e "$APPIMAGE" ]; then
+  APPIMAGE="$(cd "$(dirname "$APPIMAGE")" && pwd)/$(basename "$APPIMAGE")"
+fi
+if [ -n "$DEB" ] && [ -f "$DEB" ]; then
+  DEB="$(cd "$(dirname "$DEB")" && pwd)/$(basename "$DEB")"
+fi
 
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/aigametools-smoke-XXXXXX")"
 APPIMAGE_BIN="$WORK_DIR/squashfs-root/AppRun"
@@ -46,6 +54,51 @@ case "$version_output" in
     ;;
 esac
 "$APPIMAGE_BIN" help >/dev/null
+
+if [ -n "$DEB" ]; then
+  [ -f "$DEB" ] || { echo "error: .deb package not found: $DEB" >&2; exit 1; }
+  echo "==> .deb package smoke test ($EXPECTED_VERSION)"
+  DEB_ROOT="$WORK_DIR/deb-root"
+  mkdir -p "$DEB_ROOT"
+  if command -v dpkg-deb >/dev/null 2>&1; then
+    [ "$(dpkg-deb -f "$DEB" Package)" = "aigametools" ] || {
+      echo "error: unexpected .deb package name" >&2
+      exit 1
+    }
+    [ "$(dpkg-deb -f "$DEB" Architecture)" = "amd64" ] || {
+      echo "error: unexpected .deb architecture" >&2
+      exit 1
+    }
+    dpkg-deb --extract "$DEB" "$DEB_ROOT"
+  else
+    command -v ar >/dev/null 2>&1 || { echo "error: dpkg-deb or ar is required to inspect $DEB" >&2; exit 1; }
+    (
+      cd "$DEB_ROOT"
+      ar x "$DEB" data.tar.gz
+      tar -xzf data.tar.gz
+      rm -f data.tar.gz
+    )
+  fi
+  DEB_BIN="$DEB_ROOT/usr/bin/aigametools"
+  test -x "$DEB_BIN" || { echo "error: .deb is missing /usr/bin/aigametools" >&2; exit 1; }
+  test -f "$DEB_ROOT/usr/share/applications/aigametools.desktop" || {
+    echo "error: .deb is missing the desktop entry" >&2
+    exit 1
+  }
+  test -f "$DEB_ROOT/usr/share/icons/hicolor/512x512/apps/aigametools.png" || {
+    echo "error: .deb is missing the application icon" >&2
+    exit 1
+  }
+  deb_version_output="$("$DEB_BIN" version)"
+  case "$deb_version_output" in
+    "$EXPECTED_VERSION "*|"$EXPECTED_VERSION") ;;
+    *)
+      echo "error: .deb version mismatch: expected '$EXPECTED_VERSION', got '$deb_version_output'" >&2
+      exit 1
+      ;;
+  esac
+  "$DEB_BIN" help >/dev/null
+fi
 
 echo "==> container import smoke test ($IMAGE_REF)"
 docker run --rm --entrypoint python3 "$IMAGE_REF" \

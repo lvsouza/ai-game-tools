@@ -159,12 +159,20 @@
       {
         "assets": [
           {
-            "path": "AIGameTools-x86_64.AppImage",
-            "label": "AIGameTools x86_64 AppImage"
+            "path": "dist/aigametools-*-linux-x86_64.AppImage",
+            "label": "Linux x86_64 AppImage"
           },
           {
-            "path": "AIGameTools-x86_64.AppImage.sha256",
-            "label": "SHA-256 checksum"
+            "path": "dist/aigametools-*-linux-x86_64.AppImage.sha256",
+            "label": "Linux x86_64 AppImage SHA-256 checksum"
+          },
+          {
+            "path": "dist/aigametools-*-linux-x86_64.deb",
+            "label": "Linux x86_64 .deb package"
+          },
+          {
+            "path": "dist/aigametools-*-linux-x86_64.deb.sha256",
+            "label": "Linux x86_64 .deb SHA-256 checksum"
           },
           {
             "path": "LICENSE",

@@ -43,6 +43,8 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
 
   const version = info.latest || "";
   const imageTag = version || "latest";
+  const linuxAppImage = `aigametools-${version || "<version>"}-linux-x86_64.AppImage`;
+  const linuxDeb = `aigametools-${version || "<version>"}-linux-x86_64.deb`;
   const macFile = `aigametools-${version || "<version>"}-macos-universal`;
   const windowsFile = `aigametools-${version || "<version>"}-windows-x86_64.exe`;
   const releaseMeta = [
@@ -56,9 +58,14 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
 
   const installerCommands: Record<InstallerOs, string> = {
     linux: [
-      "sha256sum -c AIGameTools-x86_64.AppImage.sha256",
-      "chmod +x AIGameTools-x86_64.AppImage",
-      "./AIGameTools-x86_64.AppImage update",
+      `sha256sum -c ${linuxAppImage}.sha256`,
+      `chmod +x ${linuxAppImage}`,
+      `./${linuxAppImage} update`,
+      "",
+      "# or install the .deb package",
+      `sha256sum -c ${linuxDeb}.sha256`,
+      `sudo apt install ./${linuxDeb}`,
+      "aigametools update",
     ].join("\n"),
     macos: [
       `shasum -a 256 -c ${macFile}.sha256`,

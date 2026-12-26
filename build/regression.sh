@@ -14,11 +14,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APPIMAGE_VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 BUILD_DIR="$ROOT_DIR/.build-aigametools"
 REG_DIR="$BUILD_DIR/regression"
 BASELINE_FILE="$REG_DIR/baseline.json"
 CURRENT="$REG_DIR/current.json"
-APPIMAGE_DEFAULT="$ROOT_DIR/AIGameTools-x86_64.AppImage"
+APPIMAGE_DEFAULT="$ROOT_DIR/dist/aigametools-${APPIMAGE_VERSION}-linux-x86_64.AppImage"
 
 TOOL_KEYS=(acestepmusic ardy fluximage mosssfx pipertts skintokensrig trellis2model)
 

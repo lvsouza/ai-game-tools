@@ -9,7 +9,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APPIMAGE="${AIGAMETOOLS_TEST_APPIMAGE:-$ROOT_DIR/AIGameTools-x86_64.AppImage}"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+APPIMAGE="${AIGAMETOOLS_TEST_APPIMAGE:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage}"
 IMAGE="${AIGAMETOOLS_TEST_IMAGE:-aigametools:test}"
 TESTS="$ROOT_DIR/.build-aigametools/tests"
 HOME_DIR="$TESTS/home"
@@ -34,7 +35,7 @@ usage() {
 Usage: build/test_appimage.sh [options]
 
 Options:
-  --appimage PATH   AppImage to test (default: AIGameTools-x86_64.AppImage)
+  --appimage PATH   AppImage to test (default: dist/aigametools-<version>-linux-x86_64.AppImage)
   --image IMG       container image (default: aigametools:test)
   --only LIST       piper,flux,ace,moss,skin,ardy,trellis,mesh (comma-separated)
   --skip-gpu        do not run GPU tools

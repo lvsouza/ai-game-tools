@@ -3,6 +3,8 @@
 dist/
 *.AppImage
 *.AppImage.sha256
+*.deb
+*.deb.sha256
 squashfs-root/
 .cache/
 .venv/

@@ -93,8 +93,13 @@ jobs:
           VERSION="$(tr -d '[:space:]' < VERSION)"
           IMAGE_TAG="aigametools:ci-${GITHUB_SHA::12}"
           ./build-appimage.sh
+          python3 scripts/package-deb.py
           ./build-container.sh --tag "$IMAGE_TAG" --version "$VERSION"
-          bash scripts/smoke-test.sh ./AIGameTools-x86_64.AppImage "$IMAGE_TAG" "$VERSION"
+          bash scripts/smoke-test.sh \
+            "./dist/aigametools-${VERSION}-linux-x86_64.AppImage" \
+            "$IMAGE_TAG" \
+            "$VERSION" \
+            "./dist/aigametools-${VERSION}-linux-x86_64.deb"
 
       - name: Configure git identity
         if: steps.release_context.outputs.publish == 'true'
@@ -128,15 +133,20 @@ jobs:
 
           This release starts the automated alpha channel. Every subsequent
           push to \`main\` publishes a new \`v1.0.0-alpha.N\` release with the
-          AppImage, raw macOS/Windows CLI executables, LICENSE, checksums,
-          container image and generated release notes.
+          Linux AppImage and .deb package, raw macOS/Windows CLI executables,
+          LICENSE, checksums, container image and generated release notes.
 
-          Download the AppImage from the assets below and verify it with
-          \`sha256sum -c AIGameTools-x86_64.AppImage.sha256\`.
+          Download the Linux artifacts from the assets below and verify them
+          with:
+          \`sha256sum -c aigametools-${VERSION}-linux-x86_64.AppImage.sha256\`
+          \`sha256sum -c aigametools-${VERSION}-linux-x86_64.deb.sha256\`
           EOF
+          artifact_base="dist/aigametools-${VERSION}-linux-x86_64"
           gh release create "v${VERSION}" \
-            AIGameTools-x86_64.AppImage \
-            AIGameTools-x86_64.AppImage.sha256 \
+            "${artifact_base}.AppImage" \
+            "${artifact_base}.AppImage.sha256" \
+            "${artifact_base}.deb" \
+            "${artifact_base}.deb.sha256" \
             LICENSE \
             --target "$GITHUB_SHA" \
             --title "AIGameTools v${VERSION}" \

@@ -80,13 +80,13 @@ AIGameTools ships two parts:
   inside the container.
 - **CLI (`aigametools`)**: a small native client that manages the container
   (`setup`, `update`, `unsetup`) and sends jobs/downloads results. Linux also
-  ships it inside an AppImage shell.
+  ships it as an AppImage and a `.deb` package.
 
 ### Supported platforms
 
 | Host | Native CLI | Container | GPU acceleration |
 |---|---|---|---|
-| **Linux x86_64** | AppImage executable | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
+| **Linux x86_64** | AppImage or `.deb` package | Docker Engine + Compose | AMD ROCm/Vulkan, NVIDIA CUDA (best-effort), CPU |
 | **macOS Intel / Apple Silicon** | Universal executable | Docker Desktop (Linux amd64 image) | CPU only; Apple Silicon runs the amd64 container via emulation |
 | **Windows x64** | `aigametools.exe` | Docker Desktop / WSL2 | CPU via Docker Desktop; use Linux/WSL2 with a supported GPU for accelerated tools |
 
@@ -102,7 +102,8 @@ repository), together with SHA-256 checksum files and the license:
 
 | Artifact | Platform | Purpose |
 |---|---|---|
-| `AIGameTools-x86_64.AppImage` | Linux x86_64 | Single-file CLI executable + `AppRun` |
+| `aigametools-<version>-linux-x86_64.AppImage` | Linux x86_64 | Single-file CLI executable + `AppRun` |
+| `aigametools-<version>-linux-x86_64.deb` | Debian/Ubuntu x86_64 | CLI package (`/usr/bin/aigametools` + desktop entry) |
 | `aigametools-<version>-macos-universal` | macOS Intel + Apple Silicon | Raw universal CLI executable |
 | `aigametools-<version>-windows-x86_64.exe` | Windows x64 | Raw CLI executable |
 | `LICENSE` | All | Apache-2.0 license text |
@@ -125,20 +126,31 @@ or `Get-FileHash` (Windows).
   by the UI/CLI and never persisted.
 
 <details>
-<summary><b>Linux (AppImage — recommended)</b></summary>
+<summary><b>Linux (AppImage — recommended, or .deb)</b></summary>
 
 ```bash
 # Download the AppImage and its checksum from the Releases page
-sha256sum -c AIGameTools-x86_64.AppImage.sha256
-chmod +x AIGameTools-x86_64.AppImage
+sha256sum -c aigametools-<version>-linux-x86_64.AppImage.sha256
+chmod +x aigametools-<version>-linux-x86_64.AppImage
 
 # Create ~/.aigametools, pull the matching container image,
 # start it, and link the CLI on PATH
-./AIGameTools-x86_64.AppImage setup
+./aigametools-<version>-linux-x86_64.AppImage setup
 
 # Open the web UI
 aigametools ui --open
 ```
+
+On Debian/Ubuntu you can install the `.deb` package instead:
+
+```bash
+sha256sum -c aigametools-<version>-linux-x86_64.deb.sha256
+sudo apt install ./aigametools-<version>-linux-x86_64.deb
+aigametools setup
+aigametools ui --open
+```
+
+The package installs `/usr/bin/aigametools`, a desktop entry and the app icon.
 
 For GPU containers on Linux, `setup` detects `/dev/kfd` + `/dev/dri` (AMD) or
 NVIDIA device files and writes the device configuration automatically. Use
@@ -414,8 +426,9 @@ Host                                      Container (aigametools)
 # Container image
 ./build-container.sh --tag aigametools:slim
 
-# CLI + AppImage (needs Rust + musl target)
+# CLI + AppImage + .deb (needs Rust + musl target)
 ./build-appimage.sh
+python3 scripts/package-deb.py
 ./build-appimage.sh --prepare
 ./build-appimage.sh --skip-cli
 ./build-appimage.sh --cpu-limit 16
@@ -425,13 +438,18 @@ bash scripts/package-native-cli.sh universal-apple-darwin
 ./scripts/package-native-cli.ps1 -Target x86_64-pc-windows-msvc
 
 # Validate built artifacts
+VERSION="$(tr -d '[:space:]' < VERSION)"
 bash scripts/smoke-test.sh \
-  ./AIGameTools-x86_64.AppImage aigametools:slim \
-  "$(tr -d '[:space:]' < VERSION)"
+  "./dist/aigametools-${VERSION}-linux-x86_64.AppImage" \
+  aigametools:slim \
+  "$VERSION" \
+  "./dist/aigametools-${VERSION}-linux-x86_64.deb"
 ```
 
-`build-appimage.sh` writes `AIGameTools-x86_64.AppImage` to the repository root
-and intermediates to `.build-aigametools/` (ignored by git). Use
+`build-appimage.sh` writes `dist/aigametools-<version>-linux-x86_64.AppImage`
+and `scripts/package-deb.py` writes
+`dist/aigametools-<version>-linux-x86_64.deb`, each with a `.sha256` file
+alongside. Intermediates stay in `.build-aigametools/` (ignored by git); use
 `./build-appimage.sh --clean` to remove them.
 
 ### Tests
@@ -460,10 +478,10 @@ released on the **alpha** channel (`v1.0.0-alpha.N`).
   to `main` from [Conventional Commits](https://www.conventionalcommits.org/).
 - Each release updates `VERSION`, `CHANGELOG.md` and the CLI/web manifests,
   creates a GitHub pre-release with generated notes, builds and smoke-tests the
-  AppImage/container **before** tagging, attaches the AppImage, raw
-  macOS/Windows CLI executables, `LICENSE` and checksums, and publishes the
-  container image to GHCR with tags for the exact version, `latest`, `alpha`
-  and the commit SHA.
+  Linux AppImage, `.deb` package and container **before** tagging, attaches
+  them with the raw macOS/Windows CLI executables, `LICENSE` and checksums, and
+  publishes the container image to GHCR with tags for the exact version,
+  `latest`, `alpha` and the commit SHA.
 - While in alpha, releases stay in the `1.0.0-alpha.N` line; `main` is the
   alpha prerelease branch and `stable` is a dormant release branch reserved
   for promotion. See [CONTRIBUTING.md](CONTRIBUTING.md) for the release

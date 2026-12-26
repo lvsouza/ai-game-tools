@@ -12,7 +12,8 @@ CLI_DIR="$ROOT_DIR/src/cli"
 APPIMAGE_SRC="$ROOT_DIR/appimage"
 BUILD_DIR="$ROOT_DIR/.build-aigametools"
 FINAL_APPDIR="$BUILD_DIR/AppDir"
-OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/AIGameTools-x86_64.AppImage}"
+VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
+OUTPUT="${AIGAMETOOLS_OUTPUT:-$ROOT_DIR/dist/aigametools-${VERSION}-linux-x86_64.AppImage}"
 APPIMAGETOOL_URL="${APPIMAGETOOL_URL:-https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage}"
 APPIMAGETOOL="$BUILD_DIR/appimagetool-x86_64.AppImage"
 MUSL_TARGET="x86_64-unknown-linux-musl"
@@ -45,7 +46,7 @@ Options:
   --cpu-limit N      limit mksquashfs to N cores
   --clean            remove .build-aigametools and exit
   --comp zstd|xz|gzip squashfs compression (default: zstd)
-  --output PATH      output AppImage
+  --output PATH      output AppImage (default: dist/aigametools-<version>-linux-x86_64.AppImage)
   --min-free-gb N    minimum free space for the build (default: 2)
   -h, --help         this help
 
@@ -215,6 +216,7 @@ build_image() {
     chmod +x "$APPIMAGETOOL"
   fi
   log "generating $OUTPUT"
+  mkdir -p "$(dirname "$OUTPUT")"
   rm -f "$OUTPUT"
   local -a comp_args=(--comp "$COMP")
   if [ -n "$CPU_LIMIT" ]; then
@@ -229,6 +231,10 @@ build_image() {
   ARCH=x86_64 "$APPIMAGETOOL" --appimage-extract-and-run --no-appstream \
     "${comp_args[@]}" "$FINAL_APPDIR" "$OUTPUT"
   chmod +x "$OUTPUT"
+  (
+    cd "$(dirname "$OUTPUT")"
+    sha256sum "$(basename "$OUTPUT")" > "$(basename "$OUTPUT").sha256"
+  )
   printf 'done: %s (%s)\n' "$OUTPUT" "$(du -h "$OUTPUT" | awk '{print $1}')"
 }
 
