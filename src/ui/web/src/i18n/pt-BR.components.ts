@@ -563,12 +563,16 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Released {date}": "Publicada em {date}",
   "View release on GitHub": "Ver release no GitHub",
   "All releases on GitHub": "Todas as releases no GitHub",
-  "AppImage / CLI (recommended)": "AppImage / CLI (recomendado)",
-  "Download the new AppImage and checksum from the release page, verify it, then run setup again:":
-    "Baixe o novo AppImage e o checksum na página da release, valide o checksum e rode o setup novamente:",
-  "This updates the CLI and pulls the container image matching the new version. Your data, workspace and installed tools are preserved.":
-    "Isso atualiza o CLI e baixa a imagem do container correspondente à nova versão. Seus dados, workspace e ferramentas instaladas são preservados.",
-  "Container only": "Somente container",
-  "If you run the container without the CLI, pull the new image and recreate the container with the same volume:":
-    "Se você roda o container sem o CLI, baixe a nova imagem e recrie o container com o mesmo volume:",
+  "Update instructions": "Instruções de atualização",
+  "Installer": "Instalador",
+  "Docker": "Docker",
+  "Operating system": "Sistema operacional",
+  "Download the new executable for your system from the release page, then run update. It refreshes the CLI on PATH and updates the matching container image while preserving data, workspace and installed tools.":
+    "Baixe o novo executável para o seu sistema na página da release e rode update. Ele atualiza o CLI no PATH e a imagem correspondente do container, preservando dados, workspace e ferramentas instaladas.",
+  "Already installed? update also adds the bin directory to PATH for new shells and recreates the container. On a first install, run setup instead. Open a new terminal if the aigametools command is not found immediately.":
+    "Já instalado? O update também adiciona o diretório do binário ao PATH para novos shells e recria o container. Na primeira instalação, rode setup. Abra um novo terminal se o comando aigametools não for encontrado na hora.",
+  "If you run the container without the CLI, pull the new image and recreate the container with the same volume and device flags:":
+    "Se você roda o container sem o CLI, baixe a nova imagem e recrie o container com o mesmo volume e flags de dispositivo:",
+  "Keep your existing -v volume, -p port and GPU --device flags. With Compose, run docker compose pull && docker compose up -d --force-recreate in the installation directory.":
+    "Mantenha seu volume -v, porta -p e flags de GPU --device existentes. Com Compose, rode docker compose pull && docker compose up -d --force-recreate no diretório de instalação.",
 };
