@@ -85,7 +85,7 @@ async function main() {
     if (!out) throw Error('--smoke requires a directory')
     const spec = {
       recipe: { species: 'Blue Fescue', seed: 1, height: 0.5, resolution: 128, barkResolution: 0 },
-      exports: has('--cpu-only') ? ['engine'] : ['engine', 'atlas', 'snapshot'],
+      exports: has('--cpu-only') ? ['engine'] : ['glb', 'engine', 'atlas', 'snapshot'],
       options: has('--cpu-only')
         ? { engine: { profile: 'mobile', count: 1, collision: 'none' } }
         : {

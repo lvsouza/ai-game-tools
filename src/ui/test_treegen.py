@@ -113,5 +113,40 @@ class RecipeBuildTests(unittest.TestCase):
             recipe.build_spec({"species": "English Oak", "recipe_file": "/missing.json"})
 
 
+class PngValidationTests(unittest.TestCase):
+    def _valid_png(self) -> bytes:
+        import struct
+        import zlib
+
+        def chunk(kind: bytes, payload: bytes) -> bytes:
+            return (
+                struct.pack(">I", len(payload))
+                + kind
+                + payload
+                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF)
+            )
+
+        raw = b"\x00\xff\x00\x00\xff\x00\xff\xff\xff"
+        ihdr = struct.pack(">IIBBBBB", 2, 1, 8, 6, 0, 0, 0)
+        return (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", ihdr)
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b"")
+        )
+
+    def test_valid_png_and_corrupt_chunk(self) -> None:
+        import pngcheck
+
+        data = self._valid_png()
+        self.assertEqual(pngcheck.validate_png_bytes(data, "ok"), (2, 1))
+        # Old encoder bug: 4 extra bytes after each chunk.
+        corrupt = data[:8] + data[8:25] + b"\x00\x00\x00\x00" + data[25:]
+        with self.assertRaises(pngcheck.PngError):
+            pngcheck.validate_png_bytes(corrupt, "corrupt")
+        with self.assertRaises(pngcheck.PngError):
+            pngcheck.validate_png_bytes(data + b"junk", "trailing")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 from recipe import build_spec  # noqa: E402
+from pngcheck import validate_smoke_dir  # noqa: E402
 
 PAYLOAD = os.path.dirname(HERE)
 
@@ -108,7 +109,14 @@ def main(argv: list[str] | None = None) -> int:
             return _run_node([*node_args, "--preset", str(args.preset)])
         if args.smoke:
             extra = ["--cpu-only"] if args.cpu_only else []
-            return _run_node([*node_args, "--smoke", args.smoke, *extra])
+            rc = _run_node([*node_args, "--smoke", args.smoke, *extra])
+            if rc == 0:
+                try:
+                    validate_smoke_dir(args.smoke)
+                except Exception as exc:
+                    print(f"treegen: smoke artifact validation failed: {exc}", file=sys.stderr)
+                    return 1
+            return rc
         if not args.job_dir:
             raise ValueError("--job-dir is required")
         payload = _read_values(args.values)

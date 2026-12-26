@@ -100,7 +100,7 @@ export function encodePNG(data, width, height) {
     const body = new Uint8Array(typeBytes.length + payload.length)
     body.set(typeBytes, 0)
     body.set(payload, typeBytes.length)
-    const out = new Uint8Array(8 + body.length + 4)
+    const out = new Uint8Array(4 + body.length + 4)
     out.set(u32be(payload.length), 0)
     out.set(body, 4)
     out.set(u32be(crc32(body)), 4 + body.length)
