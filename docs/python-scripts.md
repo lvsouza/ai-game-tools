@@ -3,19 +3,19 @@
 The authoritative user guide is available offline from the CLI:
 
 ```bash
-aigametools --py --help
-aigametools --py --help overview
-aigametools --py --help tools
-aigametools --py --help tool image.create
-aigametools --py --help sdk
-aigametools --py --help scripts
-aigametools --py --help steps
-aigametools --py --help queue
-aigametools --py --help artifacts
-aigametools --py --help env
-aigametools --py --help errors
-aigametools --py --help examples
-aigametools --py --help examples audio_trim
+aigametools py --help
+aigametools py --help overview
+aigametools py --help tools
+aigametools py --help tool image.create
+aigametools py --help sdk
+aigametools py --help scripts
+aigametools py --help steps
+aigametools py --help queue
+aigametools py --help artifacts
+aigametools py --help env
+aigametools py --help errors
+aigametools py --help examples
+aigametools py --help examples audio_trim
 ```
 
 Also in-script:
@@ -28,8 +28,13 @@ aigametools.help("steps")
 ```
 
 Key points:
-- `aigametools --py <script.py|"code">` uploads the project and runs it in the
-  container; stdout/stderr stream live and exit code is propagated.
+- `aigametools py <script.py|"code">` (alias `--py`) uploads the project and
+  runs it in the container; stdout/stderr stream live and exit code is propagated.
+- Native CLI generation commands are deprecated and warn on stderr; use Python.
+- `aigametools.deps` installs runtimes/models; `aigametools.assets` reads asset
+  history; `aigametools.download(source, dest)` requests a host download to the
+  CLI output root (cwd by default, override with `-o/--output DIR`);
+  `aigametools.docs` shows inline docs for installed Python libraries.
 - Tool functions are generated from `tools.json`: `audio`, `image`, `model3d`,
   `mesh`, `rig`, `animation`, plus `run` for `python`/`ffmpeg`/`blender` steps,
   `publish`, `inspect` and `list_jobs`.

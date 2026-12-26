@@ -264,11 +264,16 @@ class ScriptRunnerTestCase(unittest.TestCase):
                 "aigametools.animation.ardy(target='rigged.glb', prompt='wave', mock_sleep=0.01)",
                 {},
             ),
+            "rig.manual": (
+                "aigametools.rig.manual(model='mesh.glb', preset='human', mock_sleep=0.01)",
+                {},
+            ),
+            "animation.create": (
+                "aigametools.animation.create(target='rigged.glb', animation_source='animated.glb', mock_sleep=0.01)",
+                {},
+            ),
         }
-        client_tools = {
-            "rig.manual": "aigametools.rig.manual()",
-            "animation.create": "aigametools.animation.create()",
-        }
+        client_tools: dict[str, str] = {}
         for tool_id in TOOLS:
             with self.subTest(tool=tool_id):
                 if tool_id in client_tools:
@@ -326,6 +331,8 @@ class ScriptRunnerTestCase(unittest.TestCase):
             "rig.create": "aigametools.rig.create(input='mesh.glb')",
             "animation.retarget": "aigametools.animation.retarget(target='rigged.glb', source='animated.glb')",
             "animation.ardy": "aigametools.animation.ardy(target='rigged.glb', prompt='advanced')",
+            "rig.manual": "aigametools.rig.manual(model='mesh.glb', preset='human')",
+            "animation.create": "aigametools.animation.create(target='rigged.glb', animation_source='animated.glb', catalog='human/walk')",
         }
         for tool_id, call in samples.items():
             with self.subTest(tool=tool_id):
@@ -354,6 +361,55 @@ class ScriptRunnerTestCase(unittest.TestCase):
         self.assertEqual(result["done"]["status"], "done", self.stderr(result))
         self.assertIn("ADVANCED model3d.texture done", self.stdout(result))
 
+    def test_python_deps_assets_history_and_download_requests(self) -> None:
+        script = r'''
+import urllib.request
+import aigametools
+
+status = aigametools.deps.status()
+assert "tools" in status and status["tools"]
+assert isinstance(aigametools.deps.missing("pipertts"), list)
+try:
+    aigametools.deps.install("not-a-real-dependency", wait=False)
+except aigametools.ApiError as exc:
+    print("DEPS_ERROR", "unknown" in str(exc).lower() or "not" in str(exc).lower(), flush=True)
+else:
+    raise AssertionError("expected dependency error")
+
+job = aigametools.image.create(prompt="history needle", seed=7, mock_sleep=0.01, quiet=True)
+asset = next(a for a in aigametools.assets.list(limit=50) if a.job_id == job.id)
+assert asset.type == "image" and "image" in asset.capabilities
+assert asset.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+info = asset.inspect()
+assert info.get("valid") is True and info.get("kind") == "image"
+edited = aigametools.image.edit(ref_image=asset, prompt="history needle edit", mock_sleep=0.01, quiet=True)
+assert edited.status == "done"
+req = aigametools.download(job, dest="history/barrel.png")
+assert req["dest"] == "history/barrel.png" and req["size"] > 0
+req2 = aigametools.download(asset, dest="nested/dir/")
+assert req2["dest"] == "nested/dir/" + asset.name
+try:
+    aigametools.download(asset, dest="../escape.png")
+except aigametools.ApiError:
+    print("DEST_SAFE", flush=True)
+else:
+    raise AssertionError("expected traversal rejection")
+assert len(aigametools.downloads.list()) == 2
+print("ASSETS_OK", asset.name, len(aigametools.jobs.list(limit=5)), flush=True)
+'''
+        result = self.run_script(script)
+        self.assertEqual(result["done"]["status"], "done", self.stderr(result))
+        out = self.stdout(result)
+        self.assertIn("DEPS_ERROR True", out)
+        self.assertIn("DEST_SAFE", out)
+        self.assertIn("ASSETS_OK", out)
+        snapshot = result["snapshot"]
+        downloads = snapshot.get("downloads") or []
+        self.assertEqual(len(downloads), 2)
+        first = next(item for item in downloads if item["dest"] == "history/barrel.png")
+        with urllib.request.urlopen(self.base + first["url"], timeout=10) as response:
+            self.assertTrue(response.read().startswith(b"\x89PNG"))
+
     def test_cli_py_end_to_end_if_binary_available(self) -> None:
         cli = os.environ.get("AIGAMETOOLS_CLI_BIN")
         if not cli:
@@ -379,12 +435,13 @@ class ScriptRunnerTestCase(unittest.TestCase):
                 "print('CLIARGS', sys.argv[1:], flush=True)\n"
                 "job = aigametools.image.create(prompt='cli', mock_sleep=0.01)\n"
                 "print('CLIJOB', job.status, flush=True)\n"
+                "aigametools.download(job, dest='downloaded/result.png')\n"
                 "Path('outputs/cli.txt').write_text('from cli', encoding='utf-8')\n"
             )
         env = os.environ.copy()
         env["AIGAMETOOLS_API_URL"] = self.base
         completed = subprocess.run(
-            [cli, "--py", os.path.join(project, "pipeline.py"), "-o", out_dir + os.sep, "--", "arg1", "--flag"],
+            [cli, "py", os.path.join(project, "pipeline.py"), "-o", out_dir + os.sep, "--", "arg1", "--flag"],
             env=env,
             capture_output=True,
             text=True,
@@ -394,6 +451,30 @@ class ScriptRunnerTestCase(unittest.TestCase):
         self.assertIn("CLIARGS ['arg1', '--flag']", completed.stdout)
         self.assertIn("CLIJOB done", completed.stdout)
         self.assertTrue(os.path.isfile(os.path.join(out_dir, "cli.txt")))
+        self.assertTrue(os.path.isfile(os.path.join(out_dir, "downloaded", "result.png")))
+        # Default output root is the cwd where the command runs; --py remains an alias.
+        default_cwd = os.path.join(self.tmp, "cli-cwd")
+        os.makedirs(default_cwd, exist_ok=True)
+        alias = subprocess.run(
+            [cli, "--py", "import aigametools; j = aigametools.audio.speak(text='alias', mock_sleep=0.01); aigametools.download(j, dest='alias/voice.wav')", "--project", project],
+            cwd=default_cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(alias.returncode, 0, alias.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(default_cwd, "alias", "voice.wav")))
+        no_dl = subprocess.run(
+            [cli, "py", "import aigametools; j = aigametools.audio.speak(text='nodl', mock_sleep=0.01); aigametools.download(j, dest='nodl.wav')", "--project", project, "--no-download"],
+            cwd=default_cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(no_dl.returncode, 0, no_dl.stderr)
+        self.assertFalse(os.path.exists(os.path.join(default_cwd, "nodl.wav")))
         # inline code
         inline = subprocess.run(
             [cli, "--py", "print('INLINE', 2 + 2)", "--project", project],
@@ -664,6 +745,14 @@ else:
             "assert 'FIFO' in aigametools.help('queue')\n"
             "assert 'audio.speak' in aigametools.help('examples/audio_trim')\n"
             "assert 'aigametools.audio' in aigametools.help()\n"
+            "assert 'libraries' in aigametools.help('libraries').lower()\n"
+            "assert 'bpy' in aigametools.help('bpy').lower()\n"
+            "assert 'ffmpeg' in aigametools.help('ffmpeg').lower()\n"
+            "assert 'install' in aigametools.help('deps').lower()\n"
+            "assert any(p['name'].lower() == 'pillow' or p['name'].lower() == 'numpy' for p in aigametools.docs.packages()) or aigametools.docs.packages()\n"
+            "assert 'json' in aigametools.docs.show('json').lower()\n"
+            "assert 'browser' not in aigametools.rig.manual.__doc__.lower()\n"
+            "assert 'browser' not in aigametools.animation.create.__doc__.lower()\n"
             "print('SDK_DOCS_OK', flush=True)\n"
         )
         result = self.run_script(script)

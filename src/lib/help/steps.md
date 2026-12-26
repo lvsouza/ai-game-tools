@@ -55,6 +55,6 @@ bpy / Blender:
         {"objects": len(bpy.context.scene.objects)}))
 
 See also:
-  aigametools --py --help examples
+  aigametools py --help examples
   aigametools help artifacts
   aigametools help queue

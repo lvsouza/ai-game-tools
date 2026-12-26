@@ -35,8 +35,8 @@ Common problems:
   jobs do (with pipeline_id = run id). See `aigametools help queue`.
 
 Debugging tips:
-- `aigametools --py --help scripts`
-- `aigametools --py --help steps`
-- `aigametools --py --help examples`
+- `aigametools py --help scripts`
+- `aigametools py --help steps`
+- `aigametools py --help examples`
 - Print JSON reports with `run.inspect(...)` and validation loops.
 - Use `--quiet` only to hide job logs; do not hide your own errors.

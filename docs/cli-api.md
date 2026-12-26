@@ -202,16 +202,16 @@ user downloaded outside the container.
 
 ## Scripts (Python in the container)
 
-`aigametools --py <script.py|code>` uploads a project archive, runs it inside
+`aigametools py <script.py|code>` (alias `--py`) uploads a project archive, runs it inside
 the container with the `aigametools` Python SDK and streams raw output back in
 real time. Script runs are outside the generation worker (one run at a time);
 jobs and custom steps created by a script still use the serialized queue.
 
 Complete user/agent documentation is available offline from the CLI:
   aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
-  aigametools --py --help
-  aigametools --py --help tool <tool_id>
-  aigametools --py --help examples [name]
+  aigametools py --help
+  aigametools py --help tool <tool_id>
+  aigametools py --help examples [name]
 This HTTP contract is the low-level reference; the help topics are generated
 from the same `tools.json`, `dependencies.json` and help files.
 
@@ -268,12 +268,32 @@ with inspected `capabilities`; they are not auto-published into `outputs/` or
 the asset history. Only real tool jobs created by the script are registered in
 the job history with `pipeline_id = run id`.
 
+### `POST /api/scripts/{id}/downloads`
+
+Registers a host download request for the run: `{source, dest?, name?}`.
+`source` identifies a job artifact (`{job_id, artifact?}`), run artifact
+(`{run_id, artifact?}`) or project file (`{path}`). `dest` is a safe relative
+path under the CLI output root (cwd by default, or `-o/--output DIR`).
+Returns `{id, dest, name, size, url}`; the run snapshot and terminal stream
+event include the list in `downloads`.
+
+`GET /api/scripts/{id}/downloads` lists requests; 
+`GET /api/scripts/{id}/downloads/{download_id}/file` streams the file.
+
 ### `POST /api/scripts/{id}/artifacts`
 
 Publishes a file produced directly by the script inside the run project:
 `{path, name?, type?, title?}`. The server copies it to `outputs/`, inspects the
 content, and records it as a run artifact (`/api/scripts/{id}/files/{name}`).
 Files under `outputs/` in the project are also auto-published on success.
+
+### `GET /api/assets`
+
+Supports `limit`, `offset`, `filter`/`type` (image/audio/model/file),
+`favorites`, `tool`, `capability`, `q`/`search`, `pipeline_id`,
+`has_artifacts=1` and `all_artifacts=1`. Returns job summaries with artifacts;
+`all_artifacts=1` includes non-internal `file` artifacts (e.g. JSON reports).
+Python `aigametools.assets.list()/search()/latest()/get()` uses this endpoint.
 
 ### `POST /api/assets/inspect`
 
@@ -300,6 +320,15 @@ Tool functions are generated from `tools.json`; each accepts the tool fields as
 keyword (or positional) arguments plus `wait`, `quiet`, `timeout`, `advanced`,
 `raise_on_error` and `pipeline_id`. Jobs created by a script inherit
 `pipeline_id = run id` and remain visible independently in history/UI.
+
+Additional Python modules:
+- `aigametools.deps` — `status/install/ensure/remove/cancel/pause/resume`;
+- `aigametools.assets` — asset history list/search/latest/get;
+- `aigametools.download(source, dest)` / `aigametools.downloads` — host download
+  requests materialized by the CLI `py` command;
+- `aigametools.docs` — `packages()` and `show("PIL.Image")` inline docs;
+- `aigametools.jobs` — global job list/get/cancel/delete.
+`Asset`/`Artifact`/`Job` objects are accepted directly in tool file/job fields.
 
 ## Dependencies
 

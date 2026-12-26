@@ -13,16 +13,19 @@ Advanced usage:
 
 from __future__ import annotations
 
-from . import animation, audio, image, mesh, model3d, rig, run
+from . import animation, assets, audio, deps, docs, downloads, image, jobs, mesh, model3d, rig, run
+from ._assets import Asset
 from ._client import ApiError, api_base_url, request_json
+from ._downloads import download
 from ._job import Artifact, Job, JobCancelled, JobError, NotSupportedError
 from ._docs import help, tool_doc
 from ._run import inspect
 from ._tools import TOOLS, call_tool, tool_names
 
 __all__ = [
-    "animation", "audio", "image", "mesh", "model3d", "rig", "run",
-    "ApiError", "Artifact", "Job", "JobCancelled", "JobError", "NotSupportedError",
+    "animation", "assets", "audio", "deps", "docs", "downloads", "image", "jobs",
+    "mesh", "model3d", "rig", "run",
+    "ApiError", "Artifact", "Asset", "Job", "JobCancelled", "JobError", "NotSupportedError",
     "TOOLS", "call_tool", "tool_names", "request_json", "api_base_url", "inspect",
-    "help", "tool_doc",
+    "download", "help", "tool_doc",
 ]

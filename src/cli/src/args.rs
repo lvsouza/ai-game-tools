@@ -28,6 +28,8 @@ pub struct ToolConfig {
     #[serde(default)]
     pub advanced: Option<bool>,
     #[serde(default)]
+    pub server_executable: Option<bool>,
+    #[serde(default)]
     pub fields: Vec<Field>,
     #[serde(default)]
     pub output: Option<OutputConfig>,
@@ -193,6 +195,7 @@ pub struct ToolExample {
 impl ToolConfig {
     pub fn is_client_side(&self) -> bool {
         self.ui.as_ref().and_then(|ui| ui.client).unwrap_or(false)
+            && !self.server_executable.unwrap_or(false)
     }
 
     pub fn output_flags(&self) -> HashSet<String> {

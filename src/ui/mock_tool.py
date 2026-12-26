@@ -302,7 +302,7 @@ def main(argv: list[str]) -> int:
         log("mock: wrote texture artifacts")
         return 0
 
-    if tool == "animation.retarget":
+    if tool in ("animation.retarget", "animation.create"):
         write_glb(os.path.join(job_dir, "animation.glb"), rigged=True, animated=True)
         with open(os.path.join(job_dir, "animation.report.json"), "w", encoding="utf-8") as handle:
             json.dump({"clips": [{"name": "mock"}]}, handle)

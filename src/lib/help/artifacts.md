@@ -8,7 +8,9 @@ Three kinds of outputs:
      (kind/format/capabilities) before exposing them.
    - Jobs and their artifacts are visible in /api/jobs, /api/assets, history
      and the web UI.
-   - Download: CLI `-o PATH` (default ./), or `aigametools jobs download ID`.
+   - Download: CLI `-o/--output DIR` (default: cwd where CLI runs), or
+     `aigametools jobs download ID` / Python `aigametools.download(asset, dest)`.
+   - History query from Python: `aigametools.assets.list/search/latest/get`.
    - `DELETE /api/jobs/{id}` removes the job record and container files
      (`?delete_files=0` keeps files).
 
@@ -24,7 +26,9 @@ Three kinds of outputs:
      the project `outputs/` directory are auto-published on successful exit.
    - Listed in GET /api/scripts/{id} (`artifacts`) and downloadable from
      /api/scripts/{id}/files/{name}.
-   - The CLI `-o PATH` downloads them at the end (unless --no-download).
+   - The CLI `-o/--output DIR` downloads them at the end (default: cwd), unless --no-download.
+   - `aigametools.download(asset, dest="sub/file")` registers an explicit host
+     download request; dest is relative to the output root.
    - They are run outputs, not job history/assets entries.
 
 Content validation:

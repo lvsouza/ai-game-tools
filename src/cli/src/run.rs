@@ -12,6 +12,12 @@ use crate::commands;
 use crate::help;
 use crate::RunOptions;
 
+pub fn deprecation_warning(tool_id: &str) -> String {
+    format!(
+        "warning: CLI generation commands are deprecated; use Python instead: aigametools py --help tool {tool_id} || aigametools py script.py"
+    )
+}
+
 pub fn generate(api: &Api, group: &str, rest: &[String], opts: &RunOptions) -> Result<i32> {
     let config = args::load()?;
     let Some(action_index) = rest.iter().position(|token| !token.starts_with('-')) else {
@@ -40,6 +46,9 @@ pub fn generate(api: &Api, group: &str, rest: &[String], opts: &RunOptions) -> R
             help::tool_help_text(&format!("{group} {action}"), spec.tool, tool)
         );
         return Ok(0);
+    }
+    if std::env::var("AIGAMETOOLS_NO_DEPRECATION").map(|v| v != "1").unwrap_or(true) {
+        eprintln!("{}", deprecation_warning(spec.tool));
     }
 
     let parsed = args::parse(tool, &tool_args)?;
@@ -334,6 +343,13 @@ pub fn download_job(api: &Api, job_id: &str, opts: &RunOptions) -> Result<i32> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn deprecation_warning_points_to_python() {
+        let text = deprecation_warning("image.create");
+        assert!(text.contains("deprecated"));
+        assert!(text.contains("aigametools py --help tool image.create"));
+    }
+
     use super::*;
 
     #[test]

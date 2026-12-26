@@ -46,22 +46,55 @@ def _json_value(value: Any) -> Any:
     return value
 
 
+def _object_path(value: Any) -> Any:
+    if isinstance(value, (str, Path)):
+        return _abs_path(value)
+    path = getattr(value, "path", None)
+    if isinstance(path, str) and path:
+        return path
+    artifacts = getattr(value, "artifacts", None)
+    if artifacts:
+        artifacts = list(artifacts)
+        if artifacts:
+            primary = next((item for item in artifacts if getattr(item, "primary", False)), artifacts[0])
+            candidate = getattr(primary, "path", None)
+            if isinstance(candidate, str) and candidate:
+                return candidate
+    return value
+
+
+def _object_job_id(value: Any) -> Any:
+    if isinstance(value, (str, int)):
+        return str(value)
+    job_id = getattr(value, "job_id", None)
+    if isinstance(job_id, str) and job_id:
+        return job_id
+    if hasattr(value, "id") and hasattr(value, "artifacts"):
+        return str(value.id)
+    return value
+
+
 def _normalize_file_values(tool_id: str, values: dict[str, Any]) -> dict[str, Any]:
     config = TOOLS.get(tool_id) or {}
-    file_fields = {
-        str(field.get("name"))
+    field_types = {
+        str(field.get("name")): str(field.get("type") or "")
         for field in (config.get("fields") or [])
-        if field.get("type") == "file"
     }
     normalized = dict(values)
-    for name in file_fields:
+    for name, kind in field_types.items():
         if name not in normalized:
             continue
         value = normalized[name]
-        if isinstance(value, (list, tuple)):
-            normalized[name] = [_abs_path(item) for item in value]
-        else:
-            normalized[name] = _abs_path(value)
+        if kind == "file":
+            if isinstance(value, (list, tuple)):
+                normalized[name] = [_object_path(item) for item in value]
+            else:
+                normalized[name] = _object_path(value)
+        elif kind == "job":
+            if isinstance(value, (list, tuple)):
+                normalized[name] = [_object_job_id(item) for item in value]
+            else:
+                normalized[name] = _object_job_id(value)
     return normalized
 
 
@@ -85,6 +118,12 @@ def _bind_positional(tool_id: str, fields: list[dict[str, Any]], args: tuple[Any
     return values
 
 
+def _is_client_only(config: dict[str, Any]) -> bool:
+    return bool((config.get("ui") or {}).get("client")) and not bool(
+        config.get("server_executable")
+    )
+
+
 def make_job(
     tool_id: str,
     *,
@@ -97,7 +136,7 @@ def make_job(
     raise_on_error: bool = True,
 ) -> Job:
     config = TOOLS.get(tool_id) or {}
-    if (config.get("ui") or {}).get("client"):
+    if _is_client_only(config):
         raise NotSupportedError(
             f"{tool_id} is a browser-side tool and cannot run through the container Python SDK"
         )
@@ -134,7 +173,7 @@ def call_tool(tool_id: str, *args: Any, **kwargs: Any) -> Job:
     config = TOOLS.get(tool_id)
     if not config:
         raise AttributeError(f"Unknown tool: {tool_id}")
-    if (config.get("ui") or {}).get("client"):
+    if _is_client_only(config):
         raise NotSupportedError(
             f"{tool_id} is a browser-side tool and cannot run through the container Python SDK"
         )

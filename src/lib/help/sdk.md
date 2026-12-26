@@ -15,6 +15,20 @@ Discover everything:
   aigametools.help("image.create")  # generated tool reference
   aigametools.call_tool("mesh.inspect", mesh="model.glb")
 
+SDK modules:
+  aigametools.deps                  # status/install/ensure/remove/cancel/pause/resume
+  aigametools.assets                # list/search/latest/get asset history
+  aigametools.jobs                  # global list/get/cancel/delete jobs
+  aigametools.download(source, ...) # request host download (see scripts/artifacts)
+  aigametools.downloads             # list host download requests
+  aigametools.docs                  # packages() / show("PIL.Image") inline docs
+  aigametools.run                   # python/ffmpeg/blender steps, publish, inspect
+  aigametools.audio|image|model3d|mesh|rig|animation  # generated tool modules
+
+File/job fields accept Asset/Artifact/Job objects directly:
+  asset = aigametools.assets.latest(type="model")
+  job = aigametools.mesh.lod(mesh=asset, levels=2)
+
 Function calls:
 - Every tool field is a keyword argument (or a positional argument if the
   tool declares it as positional in tools.json).
@@ -26,8 +40,10 @@ Function calls:
     raise_on_error=True raise JobError when a job/step fails
     pipeline_id="..."   explicit grouping id (defaults to current run id)
 - Relative file paths are resolved from the script's project directory and
-  sent as absolute container paths. Server validation inspects file content
-  and enforces accept/requires_capabilities before queueing.
+  sent as absolute container paths; `Asset`/`Artifact`/`Job` objects are
+  resolved to their server artifact path/job id directly. Server validation
+  inspects file content and enforces accept/requires_capabilities before
+  queueing.
 
 Job and Artifact handles:
   job.id, job.tool, job.status, job.error, job.values
@@ -49,5 +65,5 @@ Errors:
   aigametools.NotSupportedError  browser-only tool called in Python
 
 Browser-only tools (rig.manual, animation.create) are not available in the
-container SDK. Use `aigametools --py --help tool <id>` for each tool's
+container SDK. Use `aigametools py --help tool <id>` for each tool's
 generated reference and examples.

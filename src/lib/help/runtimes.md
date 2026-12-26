@@ -35,7 +35,7 @@ Important notes:
   specific engine. GPU tasks run one at a time through the serialized queue.
 - `mesh.*`, `animation.retarget` and `run.blender` use Blender inside the
   `meshtools` runtime. Python orchestration code cannot `import bpy`; run a bpy
-  script through `run.blender(...)` (see `aigametools --py --help steps`).
+  script through `run.blender(...)` (see `aigametools py --help steps`).
 - `rig.manual` and `animation.create` are browser-side tools and are not
   available through the container Python SDK or CLI job execution.
 - `ffmpeg` is part of the base container image (no deps install required).

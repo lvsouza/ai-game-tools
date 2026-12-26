@@ -38,6 +38,5 @@ Relevant environment variables inside a script:
   AIGAMETOOLS_QUIET          "1" when --quiet is active
 
 Installing tool runtimes (not Python script packages):
-  aigametools deps status
-  aigametools deps install TOOL [--parts runtime,models]
-  aigametools deps remove TOOL [--purge]
+  from Python: aigametools.deps.status() / ensure(tool) / install(tool, parts=..., token=...)
+  CLI admin:   aigametools deps status|install|remove|cancel|pause|resume

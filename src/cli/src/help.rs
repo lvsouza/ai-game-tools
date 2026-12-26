@@ -25,11 +25,15 @@ const TOPICS: &[(&str, &str)] = &[
     ("env", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/env.md"))),
     ("errors", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/errors.md"))),
     ("examples", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples.md"))),
+    ("libraries", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/libraries.md"))),
+    ("bpy", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/bpy.md"))),
+    ("ffmpeg", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/ffmpeg.md"))),
 ];
 
 const EXAMPLES: &[(&str, &str)] = &[
     ("audio_trim.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/audio_trim.py"))),
     ("bpy_adjust.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/bpy_adjust.py"))),
+    ("deps_assets_downloads.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/deps_assets_downloads.py"))),
     ("errors_and_retry.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/errors_and_retry.py"))),
     ("image_to_lod_rig_animation.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/image_to_lod_rig_animation.py"))),
     ("model_shape_texture.py", include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../lib/help/examples/model_shape_texture.py"))),
@@ -104,7 +108,7 @@ USAGE
   aigametools <group> <action> [options]
   aigametools jobs <command>
   aigametools deps <command>
-  aigametools --py <script.py|code> [options]
+  aigametools py <script.py|code> [options]   (alias: --py)
   aigametools help [topic]
   aigametools ui [--open]
 
@@ -122,9 +126,9 @@ DISCOVERY
   aigametools help <group> <action>       full parameter reference + examples
   aigametools help runtimes               engines/runtimes behind the tools
   aigametools help overview|queue|scripts|sdk|steps|artifacts|env|errors|examples
-  aigametools --py --help                 Python SDK and script guide
-  aigametools --py --help tool image.create
-  aigametools --py --help examples [name]
+  aigametools py --help                   Python SDK and script guide (alias: --py)
+  aigametools py --help tool image.create
+  aigametools py --help examples [name]
   aigametools schema [group]             raw tools.json contract
 
 GROUPS
@@ -160,6 +164,10 @@ OUTPUT
   --detach      create the job and return immediately
   --advanced "FLAGS"  extra engine flags forwarded verbatim
 
+NOTE: native generation commands (audio/image/model3d/mesh/rig/animation)
+are deprecated; use `aigametools py` for asset generation. Administrative
+commands remain supported.
+
 COMMANDS
   aigametools setup [--image IMG] [--port N]
   aigametools update [--image IMG]
@@ -173,20 +181,20 @@ COMMANDS
   aigametools devices
   aigametools version
   aigametools help [topic]
-  aigametools --py <script.py|code> [options]
+  aigametools py <script.py|code> [options]   (alias: --py)
 
 PYTHON SCRIPTS
-  aigametools --py pipeline.py [--project DIR] [--requirements FILE]
+  aigametools py pipeline.py [--project DIR] [--requirements FILE]
                 [--with PKG]... [--offline] [--no-install]
                 [--timeout S] [--memory MB] [--cpu N] [--quiet]
                 [--no-download] [-o PATH] [-- ARGS...]
   The script runs inside the container with `import aigametools` available.
   stdout/stderr stream live; exit code is the Python exit code. Use
-  `aigametools --py --help` for the complete SDK, steps, queue, bpy and
+  `aigametools py --help` for the complete SDK, steps, queue, bpy and
   examples guide.
 
 TOPICS (use `aigametools help <topic>`)
-  overview   runtimes  queue  scripts  sdk  steps
+  overview   runtimes  queue  scripts  sdk  steps  libraries  bpy  ffmpeg
   artifacts  env       errors examples
 
 EXAMPLES
@@ -194,9 +202,9 @@ EXAMPLES
   aigametools image create --prompt "a red fox" -o fox.png
   aigametools model3d create photo.png -o model.glb
   aigametools mesh cleanup model.glb -o model_clean.glb
-  aigametools --py pipeline.py -o out/
-  aigametools --py --help tool image.create
-  aigametools --py --help examples
+  aigametools py pipeline.py -o out/
+  aigametools py --help tool image.create
+  aigametools py --help examples
 
 State: ~/.aigametools/state   Workspace: ~/.aigametools/workspace
 "#,
@@ -464,7 +472,8 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
     let deps = deps_config();
     let label = tool.label.clone().unwrap_or_else(|| tool_id.to_string());
     let mut out = String::new();
-    out.push_str(&format!("aigametools {action} - {label} ({tool_id})\n\n"));
+    out.push_str(&format!("aigametools {action} - {label} ({tool_id})\n"));
+    out.push_str("DEPRECATED CLI COMMAND: use Python in the container (`aigametools py`).\n\n");
     if let Some(description) = &tool.description {
         out.push_str(&wrap_lines(description, 88, ""));
         out.push('\n');
@@ -598,7 +607,7 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
         }
     }
     out.push_str(
-        "\nGENERAL OPTIONS\n  -o PATH        output destination (default: ./)\n  --json         machine-readable result (logs go to stderr)\n  --detach       create the job and return immediately\n  --no-download  keep results only in the container workspace\n  --force        overwrite existing output files\n  --advanced \"FLAGS\"  extra engine flags appended verbatim\n\nFiles are uploaded to the container; results are downloaded from it.\nFor Python usage and chained examples: aigametools --py --help\n",
+        "\nGENERAL OPTIONS\n  -o PATH        output destination (default: ./)\n  --json         machine-readable result (logs go to stderr)\n  --detach       create the job and return immediately\n  --no-download  keep results only in the container workspace\n  --force        overwrite existing output files\n  --advanced \"FLAGS\"  extra engine flags appended verbatim\n\nFiles are uploaded to the container; results are downloaded from it.\nFor Python usage and chained examples: aigametools py --help\n",
     );
     out
 }
@@ -612,7 +621,9 @@ pub fn group_help_text(group: &str, config: &ToolsConfig) -> String {
     if specs.is_empty() {
         return main_help_text(config);
     }
-    let mut out = format!("aigametools {group} - local generation\n\nACTIONS\n");
+    let mut out = format!(
+        "aigametools {group} - local generation\nDEPRECATED CLI GROUP: use `aigametools py` (Python) instead; these commands remain for compatibility.\n\nACTIONS\n"
+    );
     for spec in specs {
         let tool = config.tools.get(spec.tool);
         let label = tool
@@ -752,7 +763,7 @@ pub fn devices_help() -> String {
 }
 
 pub fn tools_help() -> String {
-    "aigametools tools - list tool ids and labels\n\nUSAGE\n  aigametools tools [--json]\n\nLists every tool in tools.json. For descriptions, runtimes, parameters and\nexamples use:\n  aigametools help tools\n  aigametools help <group>\n  aigametools help <group> <action>\n  aigametools --py --help tool <tool_id>".to_string()
+    "aigametools tools - list tool ids and labels\n\nUSAGE\n  aigametools tools [--json]\n\nLists every tool in tools.json. For descriptions, runtimes, parameters and\nexamples use:\n  aigametools help tools\n  aigametools help <group>\n  aigametools help <group> <action>\n  aigametools py --help tool <tool_id>".to_string()
 }
 
 pub fn ui_help() -> String {
@@ -935,10 +946,10 @@ pub fn print_example(example: &str) -> Result<i32> {
 }
 
 fn py_quick_help() -> String {
-    r#"aigametools --py - run Python inside the container
+    r#"aigametools py - run Python inside the container (alias: aigametools --py)
 
 USAGE
-  aigametools --py <script.py|"code"> [options] [-- script args...]
+  aigametools py <script.py|"code"> [options] [-- script args...]
 
 OPTIONS
   --project DIR       project root uploaded to the container
@@ -969,26 +980,29 @@ HOW IT WORKS
   itself is not in asset history.
 
 PYTHON HELP TOPICS
-  aigametools --py --help overview      architecture and workflow
-  aigametools --py --help tools         modules and how to inspect fields
-  aigametools --py --help tool <id>     full tool reference (e.g. image.create)
-  aigametools --py --help sdk           SDK API, Job/Artifact/errors
-  aigametools --py --help scripts       CLI options, project/env/limits
-  aigametools --py --help steps         run.python / ffmpeg / blender(bpy)
-  aigametools --py --help queue         FIFO, steps vs jobs, history rules
-  aigametools --py --help artifacts     job/step/run outputs + validation
-  aigametools --py --help env           requirements, venv, offline, limits
-  aigametools --py --help runtimes      engines behind the tools
-  aigametools --py --help errors        errors, exit codes, troubleshooting
-  aigametools --py --help examples      chained Python examples
-  aigametools --py --help all           everything
+  aigametools py --help overview      architecture and workflow
+  aigametools py --help tools         modules and how to inspect fields
+  aigametools py --help tool <id>     full tool reference (e.g. image.create)
+  aigametools py --help sdk           SDK API, Job/Artifact/errors
+  aigametools py --help scripts       CLI options, project/env/limits
+  aigametools py --help steps         run.python / ffmpeg / blender(bpy)
+  aigametools py --help queue         FIFO, steps vs jobs, history rules
+  aigametools py --help artifacts     job/step/run outputs + validation
+  aigametools py --help env           requirements, venv, offline, limits
+  aigametools py --help runtimes      engines behind the tools
+  aigametools py --help libraries     Python library docs + packages()
+  aigametools py --help bpy           Blender/bpy scripts via run.blender
+  aigametools py --help ffmpeg        FFmpeg step + audio.editor
+  aigametools py --help errors        errors, exit codes, troubleshooting
+  aigametools py --help examples      chained Python examples
+  aigametools py --help all           everything
 
 EXAMPLES
-  aigametools --py pipeline.py -o out/
-  aigametools --py "import aigametools; print(aigametools.audio.speak(text='Hi').status)"
-  aigametools --py pipeline.py -- arg1 --flag
-  aigametools --py --help tool image.create
-  aigametools --py --help examples image_to_lod_rig_animation
+  aigametools py pipeline.py -o out/
+  aigametools py "import aigametools; print(aigametools.audio.speak(text='Hi').status)"
+  aigametools py pipeline.py -- arg1 --flag
+  aigametools py --help tool image.create
+  aigametools py --help examples image_to_lod_rig_animation
 "#
     .to_string()
 }
@@ -1041,14 +1055,14 @@ pub fn run_py_help(args: &[String], config: &ToolsConfig) -> Result<i32> {
             }
             out.push('\n');
         }
-        out.push_str("Use `aigametools --py --help tool <tool_id>` for full parameters,\nruntimes and examples (for example `image.create`).\n");
+        out.push_str("Use `aigametools py --help tool <tool_id>` for full parameters,\nruntimes and examples (for example `image.create`).\n");
         print!("{out}");
         return Ok(0);
     }
     if first == "tool" || config.tools.contains_key(first) || commands::GROUPS.contains(&first) {
         let rest = if first == "tool" { &args[1..] } else { args };
         let Some((_action, tool_id)) = find_tool_target(rest, config) else {
-            bail!("missing or unknown tool (example: `aigametools --py --help tool image.create`)");
+            bail!("missing or unknown tool (example: `aigametools py --help tool image.create`)");
         };
         print!("{}", tool_help_by_id(&tool_id, config)?);
         return Ok(0);
@@ -1067,7 +1081,7 @@ pub fn run_py_help(args: &[String], config: &ToolsConfig) -> Result<i32> {
         return Ok(0);
     }
     bail!(
-        "unknown --py help topic: {first}\nAvailable topics: {} | tools | tool <id> | examples [name] | all",
+        "unknown py help topic: {first}\nAvailable topics: {} | tools | tool <id> | examples [name] | all",
         TOPICS.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
     )
 }
@@ -1163,9 +1177,9 @@ mod tests {
         let config = config();
         assert!(run_py_help(&[], &config).is_ok());
         let tools_help = py_quick_help();
-        assert!(tools_help.contains("--py --help tool"));
+        assert!(tools_help.contains("py --help tool"));
         assert!(run_py_help(&["tools".to_string()], &config).is_ok());
-        for topic in ["overview", "sdk", "scripts", "steps", "queue", "artifacts", "env", "errors", "runtimes", "examples"] {
+        for topic in ["overview", "sdk", "scripts", "steps", "queue", "artifacts", "env", "errors", "runtimes", "examples", "libraries", "bpy", "ffmpeg"] {
             assert!(
                 TOPICS.iter().any(|(name, _)| *name == topic),
                 "missing topic {topic}"

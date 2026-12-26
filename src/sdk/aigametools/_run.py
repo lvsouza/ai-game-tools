@@ -15,7 +15,7 @@ from ._job import Job, JobError
 def run_id() -> str:
     value = os.environ.get("AIGAMETOOLS_RUN_ID", "").strip()
     if not value:
-        raise RuntimeError("This helper can only be used inside an aigametools --py script")
+        raise RuntimeError("This helper can only be used inside an aigametools py script")
     return value
 
 

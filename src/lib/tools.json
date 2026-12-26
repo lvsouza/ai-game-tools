@@ -4561,7 +4561,8 @@
    "exec": {
     "tool": "meshtools",
     "args": [
-     "rig"
+     "rig",
+     "create"
     ]
    },
    "output": {
@@ -4695,19 +4696,25 @@
    },
    "docs": {
     "notes": [
-     "Browser-side tool: manual rigging is available in the web UI only; it is not executable through the container CLI job path or Python SDK."
+     "Headless execution uses meshtools rig_manual.py (Mesh2Motion presets, layout/weights/paint scripts). The web UI offers an interactive workspace; Python and API execute the same headless job."
     ],
     "examples": [
      {
-      "title": "Web UI only",
-      "python": "# rig.manual is browser-side; it is not available in --py scripts or container jobs.\n# Use the web UI instead."
+      "title": "Simple Python",
+      "python": "import aigametools\njob = aigametools.rig.manual(model='model.glb', preset='human', hand_type='all-fingers')\nprint(job.status, job.artifacts[0].name)"
+     },
+     {
+      "title": "Advanced Python with layout/weights",
+      "python": "import aigametools\njob = aigametools.rig.manual(model='model.glb', preset='human', scale='auto', layout='rig-layout.json', weights='weights.json', paint_script='paint.json', clips='all')\nprint(job.status, job.artifacts[0].path)"
      }
     ],
     "see_also": [
-     "aigametools help tools",
-     "aigametools --py --help"
+     "rig.create",
+     "animation.create",
+     "aigametools --py --help examples"
     ]
-   }
+   },
+   "server_executable": true
   },
   "animation.retarget": {
    "label": "Retarget",
@@ -4934,7 +4941,8 @@
      ],
      "required": true,
      "group": "primary",
-     "help": "Mesh with skeleton (Rig output or upload)."
+     "help": "Mesh with skeleton (Rig output or upload).",
+     "positional": true
     },
     {
      "name": "animation_source",
@@ -4946,7 +4954,8 @@
       "animated"
      ],
      "group": "primary",
-     "help": "Model with animation clips to retarget. Optional if the rig already has clips."
+     "help": "Model with animation clips to retarget. Optional if the rig already has clips.",
+     "arg": "--source"
     },
     {
      "name": "retarget_mode",
@@ -4961,7 +4970,8 @@
       "simple": "Copy rotations (compatible rigs)"
      },
      "default": "retarget",
-     "group": "primary"
+     "group": "primary",
+     "arg": "--mode"
     },
     {
      "name": "root_motion",
@@ -4969,7 +4979,57 @@
      "type": "checkbox",
      "default": true,
      "group": "primary",
-     "tooltip": "Also copies the root bone translation from the animation."
+     "tooltip": "Also copies the root bone translation from the animation.",
+     "arg": "--root-motion",
+     "false_arg": "--no-root-motion"
+    },
+    {
+     "name": "catalog",
+     "label": "Catalog clips",
+     "type": "text",
+     "arg": "--catalog",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "Comma-separated Mesh2Motion catalog IDs (e.g. human/walk); repeatable via workspace catalog list."
+    },
+    {
+     "name": "map",
+     "label": "Bone mapping",
+     "type": "select",
+     "arg": "--map",
+     "options": [
+      "auto",
+      "names",
+      "position"
+     ],
+     "default": "auto",
+     "group": "advanced"
+    },
+    {
+     "name": "clips",
+     "label": "Source clips",
+     "type": "text",
+     "arg": "--clips",
+     "default": "all",
+     "group": "advanced",
+     "tooltip": "all, first or comma-separated clip names."
+    },
+    {
+     "name": "target_clips",
+     "label": "Keep target clips",
+     "type": "text",
+     "arg": "--target-clips",
+     "default": "all",
+     "group": "advanced",
+     "tooltip": "all, none or comma-separated clip names."
+    },
+    {
+     "name": "mapping_file",
+     "label": "Bone mapping JSON",
+     "type": "file",
+     "arg": "--mapping-file",
+     "accept": ".json",
+     "group": "advanced"
     }
    ],
    "ui": {
@@ -4983,17 +5043,35 @@
    },
    "docs": {
     "notes": [
-     "Browser-side tool: animation creation with the Mesh2Motion catalog runs in the web UI only; not executable through the container CLI job path or Python SDK."
+     "Headless execution uses meshtools animation.py: applies a source animation file (or catalog clips) to a rigged target and exports a combined GLB. The web UI animation studio exports through the same history/assets API."
     ],
     "examples": [
      {
-      "title": "Web UI only",
-      "python": "# animation.create is browser-side; it is not available in --py scripts or container jobs.\n# Use the web UI instead."
+      "title": "Simple Python with source file",
+      "python": "import aigametools\njob = aigametools.animation.create(target='rigged.glb', animation_source='walk.glb')\nprint(job.status, job.artifacts[0].name)"
+     },
+     {
+      "title": "Python with catalog clip",
+      "python": "import aigametools\njob = aigametools.animation.create(target='rigged.glb', catalog='human/walk', retarget_mode='retarget', root_motion=True)\nprint(job.status, job.artifacts[0].name)"
+     },
+     {
+      "title": "Advanced mapping",
+      "python": "import aigametools\njob = aigametools.animation.create(target='rigged.glb', animation_source='clips.glb', map='position', clips='first', target_clips='all')\nprint(job.status, job.artifacts[0].path)"
      }
     ],
     "see_also": [
-     "aigametools help tools",
-     "aigametools --py --help"
+     "animation.ardy",
+     "animation.retarget",
+     "rig.create",
+     "aigametools --py --help examples"
+    ]
+   },
+   "server_executable": true,
+   "exec": {
+    "tool": "meshtools",
+    "args": [
+     "animation",
+     "create"
     ]
    }
   },

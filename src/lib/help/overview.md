@@ -6,7 +6,7 @@ Host (this CLI)                         Container (aigametools)
 │  ├ help / schema / tools    │────────► │  ├ JobManager (FIFO queue)        │
 │  ├ tool commands            │  :7860  │  ├ ScriptManager (Python runs)    │
 │  ├ jobs / deps              │         │  ├ DependencyManager (runtimes)   │
-│  └ --py (upload + stream)   │         │  └ Tool adapters → engines        │
+│  └ py / --py (upload+stream)│         │  └ Tool adapters → engines        │
 └─────────────────────────────┘         │                                  │
                                         │ /data/state   ◄─ ~/.aigametools/ │
                                         │ /data/workspace ◄─ .../workspace │
@@ -23,7 +23,7 @@ Three ways to use the tools:
 2. A single job through the HTTP API (what the CLI and UI both do):
    POST /api/jobs {"tool":"image.create","values":{"prompt":"a red fox"}}
 3. Python scripts running inside the container:
-   aigametools --py pipeline.py
+   aigametools py pipeline.py
    import aigametools
    job = aigametools.image.create(prompt="a red fox")
 
@@ -40,9 +40,9 @@ Discovery:
   aigametools help runtimes          # engines behind the tools
   aigametools schema [group]         # raw tools.json contract
   aigametools tools                  # tool id + label list
-  aigametools --py --help            # Python SDK and script guide
-  aigametools --py --help tool image.create
-  aigametools --py --help examples
+  aigametools py --help            # Python SDK and script guide
+  aigametools py --help tool image.create
+  aigametools py --help examples
 
 State lives in ~/.aigametools/:
   state/      jobs, scripts, runtimes, weights, Python venvs

@@ -1697,10 +1697,33 @@ class JobManager:
         offset: int = 0,
         filter_name: str = "",
         favorites_only: bool = False,
+        tool: str = "",
+        capability: str = "",
+        search: str = "",
+        pipeline_id: str = "",
+        has_artifacts: bool = False,
+        all_artifacts: bool = False,
     ) -> dict[str, Any]:
         """Assets grid paginated on the server (one card per job)."""
         if filter_name not in ("", "image", "audio", "model", "file"):
             raise ValueError(tr("Invalid asset filter"))
+        needle = str(search or "").strip().lower()
+
+        def asset_artifacts(job: dict[str, Any]) -> list[dict[str, Any]]:
+            if not all_artifacts:
+                return self._artifacts_for_asset_filter(job, filter_name)
+            items = [
+                artifact
+                for artifact in (job.get("artifacts") or [])
+                if isinstance(artifact, dict)
+                and not artifact.get("internal")
+                and artifact.get("type") in ("image", "audio", "model", "file")
+            ]
+            if filter_name == "file":
+                return [item for item in items if item.get("type") == "file"]
+            if filter_name:
+                return [item for item in items if item.get("type") == filter_name]
+            return items
         with self.lock:
             self._write_heartbeat()
             self._load_history_new()
@@ -1714,13 +1737,54 @@ class JobManager:
                     continue
                 if favorites_only and not favorites.get(job_id):
                     continue
+                if tool and str(job.get("tool") or "") != tool:
+                    continue
+                if pipeline_id and str(job.get("pipeline_id") or "") != pipeline_id:
+                    continue
+                artifacts = asset_artifacts(job)
+                if capability:
+                    artifacts = [
+                        artifact for artifact in artifacts
+                        if capability in (artifact.get("capabilities") or [])
+                    ]
+                if needle:
+                    haystack = " ".join(
+                        [
+                            str(job.get("title") or ""),
+                            str(job.get("tool") or ""),
+                            json.dumps(job.get("values") or {}, ensure_ascii=False),
+                        ]
+                        + [
+                            " ".join(
+                                [
+                                    str(artifact.get("name") or ""),
+                                    str(artifact.get("type") or ""),
+                                    " ".join(artifact.get("capabilities") or []),
+                                ]
+                            )
+                            for artifact in artifacts
+                        ]
+                    ).lower()
+                    if needle not in haystack:
+                        continue
                 busy = job.get("status", "queued") in ("queued", "running")
                 if busy:
-                    if filter_name == "":
+                    artifacts = asset_artifacts(job)
+                    if capability:
+                        artifacts = [a for a in artifacts if capability in (a.get("capabilities") or [])]
+                    if filter_name == "" and not capability and not needle and not has_artifacts:
+                        matching.append(self._job_summary(job))
+                    elif artifacts and (has_artifacts or capability or needle or filter_name):
                         matching.append(self._job_summary(job))
                     continue
-                artifacts = self._artifacts_for_asset_filter(job, filter_name)
-                if artifacts or filter_name == "":
+                if has_artifacts and not artifacts:
+                    continue
+                if artifacts or (
+                    filter_name == ""
+                    and not capability
+                    and not needle
+                    and not has_artifacts
+                ):
                     matching.append(self._job_summary(job))
             total = len(matching)
             matching.sort(key=lambda item: item.get("created") or "", reverse=True)
@@ -2757,7 +2821,7 @@ class JobManager:
         tool_cfg = self.tools.get(tool_id)
         if not tool_cfg:
             raise ValueError(tr("Unknown tool: {tool}", tool=tool_id))
-        if (tool_cfg.get("ui") or {}).get("client"):
+        if (tool_cfg.get("ui") or {}).get("client") and not tool_cfg.get("server_executable"):
             raise ValueError(tr("Client-side tool does not use a CLI job: {tool}", tool=tool_id))
         values = payload.get("values") or {}
         if not isinstance(values, dict):
@@ -4469,7 +4533,7 @@ class JobManager:
             return "trellis2model"
         if tool_id.startswith("mesh."):
             return "meshtools"
-        if tool_id == "animation.retarget":
+        if tool_id in ("animation.retarget", "animation.create"):
             return "meshtools"
         if tool_id == "animation.ardy":
             return "ardy"
@@ -6633,6 +6697,7 @@ class UIHandler(BaseHTTPRequestHandler):
                             "exit_code": run.get("exit_code"),
                             "error": run.get("error"),
                             "artifacts": manager._public_artifacts(run),
+                            "downloads": manager._public_downloads(run),
                         }
                     if not chunks and not terminal:
                         manager.condition.wait(timeout=2.0)
@@ -6846,6 +6911,24 @@ class UIHandler(BaseHTTPRequestHandler):
                     else:
                         self._send_file(target, download=query.get("download", ["0"])[0] == "1")
                     return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/downloads/([^/]+)/file", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    download_id = urllib.parse.unquote(match.group(2))
+                    target = self.manager.scripts.download_file_path(run_id, download_id)
+                    if target is None:
+                        self._send_error_json(tr("File not found"), 404)
+                    else:
+                        self._send_file(target, download=True)
+                    return
+                match = re.fullmatch(r"/api/scripts/([^/]+)/downloads", path)
+                if match:
+                    run_id = urllib.parse.unquote(match.group(1))
+                    try:
+                        self._send_json({"downloads": self.manager.scripts.list_downloads(run_id)})
+                    except ValueError as exc:
+                        self._send_error_json(str(exc), 404)
+                    return
                 match = re.fullmatch(r"/api/scripts/([^/]+)/steps/([^/]+)/stream", path)
                 if match:
                     run_id = urllib.parse.unquote(match.group(1))
@@ -6915,7 +6998,7 @@ class UIHandler(BaseHTTPRequestHandler):
                     except ValueError:
                         self._send_error_json(tr("Invalid limit/offset"), 400)
                         return
-                    filter_name = query.get("filter", [""])[0] or ""
+                    filter_name = query.get("filter", [""])[0] or query.get("type", [""])[0] or ""
                     favorites_only = query.get("favorites", ["0"])[0] not in ("0", "", "false", "False")
                     try:
                         payload = self.manager.list_asset_jobs(
@@ -6923,6 +7006,12 @@ class UIHandler(BaseHTTPRequestHandler):
                             offset=max(0, offset),
                             filter_name=filter_name,
                             favorites_only=favorites_only,
+                            tool=query.get("tool", [""])[0] or "",
+                            capability=query.get("capability", [""])[0] or "",
+                            search=query.get("q", [""])[0] or query.get("search", [""])[0] or "",
+                            pipeline_id=query.get("pipeline_id", [""])[0] or "",
+                            has_artifacts=query.get("has_artifacts", ["0"])[0] not in ("0", "", "false", "False"),
+                            all_artifacts=query.get("all_artifacts", ["0"])[0] not in ("0", "", "false", "False"),
                         )
                     except ValueError as exc:
                         self._send_error_json(str(exc), 400)
@@ -7113,6 +7202,13 @@ class UIHandler(BaseHTTPRequestHandler):
                     self._send_error_json(tr("Step not found"), 404)
                 else:
                     self._send_json(snapshot)
+                return
+            match = re.fullmatch(r"/api/scripts/([^/]+)/downloads", path)
+            if match:
+                run_id = urllib.parse.unquote(match.group(1))
+                payload = self._read_json()
+                download = self.manager.scripts.register_download(run_id, payload)
+                self._send_json(download, 201)
                 return
             match = re.fullmatch(r"/api/scripts/([^/]+)/artifacts", path)
             if match:

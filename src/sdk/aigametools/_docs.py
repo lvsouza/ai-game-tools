@@ -9,7 +9,7 @@ from ._tools import TOOLS
 
 TOPICS = [
     "overview", "runtimes", "queue", "scripts", "sdk", "steps",
-    "artifacts", "env", "errors", "examples",
+    "artifacts", "env", "errors", "examples", "libraries", "bpy", "ffmpeg",
 ]
 
 EXAMPLE_NAMES = [
@@ -44,7 +44,8 @@ def tool_doc(tool_id: str) -> str:
     lines = [f"aigametools.{group}.{action}  ({tool_id}) - {config.get('label', '')}"]
     if config.get("description"):
         lines += ["", str(config["description"])]
-    if (config.get("ui") or {}).get("client"):
+    client_only = bool((config.get("ui") or {}).get("client")) and not bool(config.get("server_executable"))
+    if client_only:
         lines += ["", "Browser-side tool: available in the web UI only; not callable from Python."]
     else:
         lines += [
@@ -118,7 +119,7 @@ def tool_doc(tool_id: str) -> str:
                     lines += [f"      {line}" for line in str(example[key]).splitlines()]
     lines += [
         "",
-        "See also: aigametools --py --help steps | artifacts | queue | examples",
+        "See also: aigametools py --help steps | artifacts | queue | examples",
         "Discover: aigametools.help('overview'), aigametools.help('image.create')",
     ]
     return "\n".join(lines)
@@ -172,6 +173,16 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
         text = tool_doc(target)
         print(text)
         return text
+    if isinstance(target, str) and target in ("deps", "assets", "downloads", "jobs", "docs", "run"):
+        import pydoc
+        from . import assets, deps, docs, downloads, jobs, run
+        module = {
+            "deps": deps, "assets": assets, "downloads": downloads,
+            "jobs": jobs, "docs": docs, "run": run,
+        }[target]
+        text = pydoc.render_doc(module, renderer=pydoc.plaintext)
+        print(text)
+        return text
     if target is None:
         groups: dict[str, list[str]] = {}
         for tool_id in sorted(TOOLS):
@@ -186,6 +197,7 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
             "  help('image.create')        full generated tool reference",
             "  help()                      this index",
             "",
+            "Modules: deps, assets, downloads, jobs, docs, run, audio, image, model3d, mesh, rig, animation",
             "Topics: " + ", ".join(TOPICS),
             "Examples: " + ", ".join(EXAMPLE_NAMES),
             "  help('examples')",

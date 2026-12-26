@@ -300,21 +300,26 @@ machine-readable output; `--detach` returns immediately after queueing.
 
 ## Python scripts in the container
 
-`aigametools --py` runs Python inside the container with the `aigametools`
-SDK, streams stdout/stderr live and downloads run artifacts. No Python is
-required on the host:
+`aigametools py` (alias `--py`) runs Python inside the container with the
+`aigametools` SDK, streams stdout/stderr live, installs runtimes, reads asset
+history and downloads assets to the host. Native CLI generation commands are
+deprecated (they warn on stderr); administrative commands (`setup`, `update`,
+`ui`, `deps`, `jobs`, `help`) remain. No Python is required on the host:
 
 ```bash
-aigametools --py pipeline.py -o out/
-aigametools --py --help
-aigametools --py --help tool image.create
-aigametools --py --help examples image_to_lod_rig_animation
+aigametools py pipeline.py -o out/
+aigametools py --help
+aigametools py --help tool image.create
+aigametools py --help examples image_to_lod_rig_animation
 ```
 
 ```python
 import aigametools
 job = aigametools.image.create(prompt="a red fox", steps=4)
 print(job.status, job.artifacts[0].path)
+aigametools.deps.ensure("meshtools")
+history = aigametools.assets.latest(type="model")
+aigametools.download(job, dest="assets/fox.png")
 ```
 
 Tool jobs created by a script appear in history/assets with `pipeline_id = run
@@ -324,7 +329,7 @@ id`; the script run itself and internal steps (`run.python`, `run.ffmpeg`,
 ```bash
 aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
 aigametools help <group> <action>
-aigametools --py --help all
+aigametools py --help all
 ```
 
 ## Tools

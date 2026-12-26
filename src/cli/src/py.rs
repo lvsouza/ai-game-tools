@@ -1,4 +1,4 @@
-//! `aigametools --py` - run a Python project inside the container.
+//! `aigametools py` (alias `--py`) - run a Python project inside the container.
 //!
 //! The CLI packs the project into a small archive, uploads it to the
 //! `ScriptRunner`, streams raw stdout/stderr chunks in real time and
@@ -14,7 +14,6 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 use crate::api::Api;
-use crate::run;
 use crate::RunOptions;
 
 const MAX_PROJECT_BYTES: u64 = 256 * 1024 * 1024;
@@ -150,7 +149,7 @@ fn parse_args(rest: &[String]) -> Result<PyOptions> {
                     opts.script_args.push(token.to_string());
                     index += 1;
                 } else {
-                    bail!("unknown option for --py: {token} (use `aigametools --py --help`)");
+                    bail!("unknown option for py: {token} (use `aigametools py --help`)");
                 }
             }
             other => {
@@ -169,10 +168,10 @@ fn parse_args(rest: &[String]) -> Result<PyOptions> {
 
 fn print_py_help() {
     println!(
-        r#"aigametools --py - run Python inside the container
+        r#"aigametools py - run Python inside the container (alias: aigametools --py)
 
 USAGE
-  aigametools --py <script.py|"code"> [options] [-- script args...]
+  aigametools py <script.py|"code"> [options] [-- script args...]
 
 OPTIONS
   --project DIR       project root uploaded to the container (default: script directory or cwd)
@@ -365,7 +364,7 @@ pub fn run(api: &Api, rest: &[String], global: &RunOptions) -> Result<i32> {
     } else {
         let root = match opts.project.as_deref() {
             Some(value) => PathBuf::from(value),
-            None => cwd,
+            None => cwd.clone(),
         };
         let root = std::fs::canonicalize(&root)
             .with_context(|| format!("resolving project {}", root.display()))?;
@@ -474,14 +473,19 @@ pub fn run(api: &Api, rest: &[String], global: &RunOptions) -> Result<i32> {
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
-    if !(global.no_download || opts.no_download) && !artifacts.is_empty() {
-        let local = RunOptions {
-            output: opts.output.clone(),
-            force: global.force || opts.force,
-            json: true,
-            ..global.clone()
+    let downloads: Vec<Value> = done
+        .get("downloads")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let no_download = global.no_download || opts.no_download;
+    if !no_download && (!artifacts.is_empty() || !downloads.is_empty()) {
+        let root = match opts.output.as_deref() {
+            Some(path) if !path.trim().is_empty() => PathBuf::from(path),
+            _ => cwd.clone(),
         };
-        run::download_artifacts(api, &artifacts, &local)?;
+        let force = global.force || opts.force;
+        download_outputs(api, &root, &artifacts, &downloads, force)?;
     }
     if !error.is_empty() && !error.starts_with("process exited with") && !error.eq_ignore_ascii_case("canceled") {
         eprintln!("error: {error}");
@@ -494,6 +498,96 @@ pub fn run(api: &Api, rest: &[String], global: &RunOptions) -> Result<i32> {
     Ok(code as i32)
 }
 
+fn safe_relative_dest(raw: &str) -> Result<PathBuf> {
+    let text = raw.trim().replace('\\', "/");
+    if text.is_empty() {
+        bail!("empty download destination");
+    }
+    let path = Path::new(&text);
+    if path.is_absolute() {
+        bail!("download destination must be relative: {raw}");
+    }
+    let mut clean = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::Normal(part) => clean.push(part),
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                bail!("download destination cannot contain '..': {raw}");
+            }
+            _ => bail!("invalid download destination: {raw}"),
+        }
+    }
+    if clean.as_os_str().is_empty() {
+        bail!("empty download destination");
+    }
+    Ok(clean)
+}
+
+fn download_outputs(
+    api: &Api,
+    root: &Path,
+    artifacts: &[Value],
+    downloads: &[Value],
+    force: bool,
+) -> Result<()> {
+    let mut failures: Vec<String> = Vec::new();
+    let fetch = |url: &str, raw_dest: &str| -> Result<()> {
+        let rel = safe_relative_dest(raw_dest)?;
+        let target = root.join(rel);
+        if target.exists() && !force {
+            bail!("refusing to overwrite {} (use --force)", target.display());
+        }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("creating {}", parent.display()))?;
+        }
+        api.download(url, &target)?;
+        eprintln!("result: {}", target.display());
+        Ok(())
+    };
+    for download in downloads {
+        let url = download.get("url").and_then(Value::as_str).unwrap_or("");
+        if url.is_empty() {
+            failures.push("download request has no url".to_string());
+            continue;
+        }
+        let dest = download
+            .get("dest")
+            .and_then(Value::as_str)
+            .or_else(|| download.get("name").and_then(Value::as_str))
+            .unwrap_or("");
+        if let Err(error) = fetch(url, dest) {
+            failures.push(format!("{dest}: {error:#}"));
+        }
+    }
+    for artifact in artifacts {
+        if artifact.get("internal").and_then(Value::as_bool).unwrap_or(false) {
+            continue;
+        }
+        let url = artifact.get("url").and_then(Value::as_str).unwrap_or("");
+        if url.is_empty() {
+            continue;
+        }
+        let name = artifact
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or("artifact.bin");
+        let safe_name = Path::new(name)
+            .file_name()
+            .and_then(|value| value.to_str())
+            .unwrap_or("artifact.bin");
+        if let Err(error) = fetch(url, safe_name) {
+            failures.push(format!("{name}: {error:#}"));
+        }
+    }
+    if !failures.is_empty() {
+        bail!("some downloads failed: {}", failures.join("; "));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -502,6 +596,14 @@ mod tests {
     fn decodes_base64_chunks() {
         assert_eq!(decode_base64("aGVsbG8=").unwrap(), b"hello");
         assert_eq!(decode_base64("AP8=").unwrap(), vec![0, 255]);
+    }
+
+    #[test]
+    fn download_destinations_are_relative_and_safe() {
+        assert_eq!(safe_relative_dest("assets/model.glb").unwrap(), PathBuf::from("assets/model.glb"));
+        assert!(safe_relative_dest("/tmp/x").is_err());
+        assert!(safe_relative_dest("../x").is_err());
+        assert!(safe_relative_dest("a/../b").is_err());
     }
 
     #[test]

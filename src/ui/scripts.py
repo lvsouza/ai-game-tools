@@ -136,6 +136,7 @@ class ScriptManager:
                 continue
             meta.setdefault("status", "done")
             meta.setdefault("artifacts", [])
+            meta.setdefault("downloads", [])
             meta.setdefault("chunks", [])
             meta.setdefault("chunk_seq", 0)
             meta.setdefault("project_dir", os.path.join(self._run_dir(meta["id"]), "project"))
@@ -284,6 +285,7 @@ class ScriptManager:
             "pipeline_id": run_id,
             "artifacts": [],
             "published_sources": {},
+            "downloads": [],
             "chunks": [],
             "chunk_seq": 0,
             "chunk_bytes": 0,
@@ -347,6 +349,7 @@ class ScriptManager:
                 "workspace": self.workspace_dir,
                 "outputs_dir": self.outputs_dir,
                 "artifacts": self._public_artifacts(run),
+                "downloads": self._public_downloads(run),
                 "quiet": bool(run.get("quiet")),
                 "cpu": run.get("cpu"),
                 "memory_mb": run.get("memory_mb"),
@@ -405,6 +408,7 @@ class ScriptManager:
                     "exit_code": run.get("exit_code"),
                     "error": run.get("error"),
                     "artifacts": self._public_artifacts(run),
+                    "downloads": self._public_downloads(run),
                 }
             return chunks, terminal, done
 
@@ -1316,6 +1320,137 @@ class ScriptManager:
             self.condition.notify_all()
         if proc is not None:
             self._terminate_with_grace(proc)
+
+    # ------------------------------------------------------------ downloads
+    @staticmethod
+    def _public_download(download: dict[str, Any]) -> dict[str, Any]:
+        keys = ("id", "dest", "name", "size", "url", "source", "created")
+        return {key: download.get(key) for key in keys if key in download}
+
+    def _public_downloads(self, run: dict[str, Any]) -> list[dict[str, Any]]:
+        return [
+            self._public_download(item)
+            for item in (run.get("downloads") or [])
+            if isinstance(item, dict)
+        ]
+
+    def list_downloads(self, run_id: str) -> list[dict[str, Any]]:
+        with self.lock:
+            run = self.runs.get(run_id)
+            if not run:
+                raise ValueError("Script run not found")
+            return self._public_downloads(run)
+
+    def register_download(self, run_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid download payload")
+        with self.lock:
+            run = self.runs.get(run_id)
+            if not run:
+                raise ValueError("Script run not found")
+            project_dir = str(run["project_dir"])
+        source = payload.get("source") if isinstance(payload.get("source"), dict) else payload
+        if not isinstance(source, dict):
+            raise ValueError("Invalid download source")
+        source_path: str | None = None
+        source_info: dict[str, Any] = {}
+        if source.get("job_id"):
+            job_id = str(source.get("job_id"))
+            job = self.manager.jobs.get(job_id)
+            if not job:
+                raise ValueError(f"Job not found: {job_id}")
+            artifacts = [a for a in (job.get("artifacts") or []) if isinstance(a, dict)]
+            artifact_name = str(source.get("artifact") or source.get("name") or "")
+            artifact = None
+            if artifact_name:
+                artifact = next((a for a in artifacts if str(a.get("name")) == artifact_name), None)
+            if artifact is None:
+                artifact = next((a for a in artifacts if a.get("primary")), artifacts[0] if artifacts else None)
+            if artifact is None or not artifact.get("path"):
+                raise ValueError(f"Job {job_id} has no downloadable artifact")
+            source_path = os.path.abspath(str(artifact["path"]))
+            source_info = {"job_id": job_id, "artifact": str(artifact.get("name") or "")}
+        elif source.get("run_id"):
+            other_id = str(source.get("run_id"))
+            with self.lock:
+                other = self.runs.get(other_id)
+                artifacts = list(other.get("artifacts") or []) if other else []
+            if other is None:
+                raise ValueError(f"Script run not found: {other_id}")
+            artifact_name = str(source.get("artifact") or source.get("name") or "")
+            artifact = next((a for a in artifacts if isinstance(a, dict) and str(a.get("name")) == artifact_name), None)
+            if artifact is None:
+                artifact = next((a for a in artifacts if isinstance(a, dict) and a.get("primary")), artifacts[0] if artifacts else None)
+            if artifact is None or not artifact.get("path"):
+                raise ValueError(f"Script run {other_id} has no matching artifact")
+            source_path = os.path.abspath(str(artifact["path"]))
+            source_info = {"run_id": other_id, "artifact": str(artifact.get("name") or "")}
+        elif source.get("path"):
+            raw = str(source.get("path"))
+            path = raw if os.path.isabs(raw) else os.path.join(project_dir, raw)
+            path = os.path.abspath(path)
+            if not _is_within(project_dir, path):
+                raise ValueError("Download source is outside the script project")
+            source_path = path
+            source_info = {"path": os.path.relpath(path, project_dir).replace(os.sep, "/")}
+        else:
+            raise ValueError("Download source must reference a job artifact, run artifact or project file")
+        if not os.path.isfile(source_path):
+            raise ValueError("Download source file not found")
+        allowed_roots = [self.manager.jobs_dir, self.manager.outputs_dir, self.runs_dir]
+        if not any(_is_within(root, source_path) for root in allowed_roots):
+            raise ValueError("Download source is outside allowed folders")
+        default_name = os.path.basename(source_path) or "artifact.bin"
+        name = _safe_name(str(payload.get("name") or default_name), "artifact.bin")
+        raw_dest = payload.get("dest")
+        if raw_dest is None or str(raw_dest).strip() == "":
+            dest = name
+        else:
+            dest = str(raw_dest).strip().replace("\\", "/")
+            if dest.startswith("/") or (len(dest) > 1 and dest[1] == ":"):
+                raise ValueError("Download destination must be relative")
+            parts = [part for part in dest.split("/") if part not in ("", ".")]
+            if any(part == ".." for part in parts):
+                raise ValueError("Download destination cannot contain '..'")
+            if not parts:
+                dest = name
+            elif str(raw_dest).strip().endswith("/"):
+                dest = "/".join(parts + [name])
+            else:
+                dest = "/".join(parts)
+        now = _now()
+        download_id = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:8]
+        record = {
+            "id": download_id,
+            "dest": dest,
+            "name": os.path.basename(dest),
+            "size": os.path.getsize(source_path),
+            "url": f"/api/scripts/{run_id}/downloads/{download_id}/file",
+            "source": source_info,
+            "source_path": source_path,
+            "created": now,
+        }
+        with self.lock:
+            run = self.runs.get(run_id)
+            if not run:
+                raise ValueError("Script run not found")
+            run.setdefault("downloads", []).append(record)
+            run["updated"] = now
+            self._save_meta_locked(run)
+            self.condition.notify_all()
+        return self._public_download(record)
+
+    def download_file_path(self, run_id: str, download_id: str) -> str | None:
+        with self.lock:
+            run = self.runs.get(run_id)
+            if not run:
+                return None
+            for item in run.get("downloads") or []:
+                if isinstance(item, dict) and item.get("id") == download_id:
+                    path = item.get("source_path")
+                    if path and os.path.isfile(str(path)):
+                        return str(path)
+        return None
 
     # ------------------------------------------------------------ artifacts
     def _type_from_analysis(self, analysis: dict[str, Any], path: str) -> str:

@@ -2,12 +2,12 @@
 
 Per-tool examples are generated from tools.json and shown by:
   aigametools help <group> <action>
-  aigametools --py --help tool <tool_id>
+  aigametools py --help tool <tool_id>
 
 Full chained Python examples are available via:
-  aigametools --py --help examples              # list
-  aigametools --py --help examples <name>       # print one
-  aigametools --py --help examples all          # print all
+  aigametools py --help examples              # list
+  aigametools py --help examples <name>       # print one
+  aigametools py --help examples all          # print all
 
 Available example scripts:
   audio_trim.py                 speech -> ffmpeg trim -> publish
@@ -18,7 +18,8 @@ Available example scripts:
   queue_fifo.py                 wait=False ordering + external jobs
   bpy_adjust.py                 run.blender bpy report step
   requirements_offline.py       requirements.txt / --with / --offline
+  deps_assets_downloads.py      deps.ensure, assets history, host download
   errors_and_retry.py           error handling, timeout, retries
 
 Each script runs with:
-  aigametools --py <file> --project <dir> -o out/
+  aigametools py <file> --project <dir> -o out/
