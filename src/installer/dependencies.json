@@ -678,6 +678,57 @@
           "to": "treegen/scripts"
         }
       ]
+    },
+    "character": {
+      "label": "Character (GNM, experimental)",
+      "description": "Experimental parametric human characters with Google GNM 4.0: rigged full-body or head GLBs, basic PBR materials, expressions and Python SDK integration. CPU.",
+      "icon": "character",
+      "category": "model3d",
+      "hardware": {
+        "compute": "cpu",
+        "min_ram_gb": 4
+      },
+      "ui_tools": [
+        "character.create"
+      ],
+      "requires": null,
+      "model": {
+        "name": "Google GNM 4.0 body and head (Apache-2.0)",
+        "repo": "https://github.com/google/GNM",
+        "license": "Apache-2.0; NumPy BSD-3-Clause; SciPy BSD-3-Clause; etils Apache-2.0; jaxtyping MIT; absl-py Apache-2.0; immutabledict MIT"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "Character runtime (Python 3.12 + GNM)",
+        "size": 270000000,
+        "recipe": "character-runtime.sh",
+        "target": "runtimes/character",
+        "required": [
+          "usr/python/bin/python3",
+          "usr/share/character/pylib/gnm/shape/gnm_numpy.py",
+          "usr/share/character/scripts/generate.py",
+          "usr/share/character/scripts/recipe.py",
+          "usr/share/character/scripts/exporters.py",
+          "usr/share/character/scripts/catalog.json",
+          "usr/share/character/scripts/presets.json"
+        ]
+      },
+      "models": {
+        "label": "GNM character weights",
+        "size": 132600000,
+        "recipe": "character-models.sh",
+        "target": "tools/character",
+        "required": [
+          "models/gnm_body.npz",
+          "models/gnm_head.npz"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/character/runtime/scripts",
+          "to": "character/scripts"
+        }
+      ]
     }
   }
 }

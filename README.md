@@ -66,6 +66,7 @@ flowchart LR
 | Mesh repair and simplification | CuMesh (TRELLIS runtime) | GPU |
 | Cleanup, retopology, LODs and inspection | Blender headless | CPU |
 | Procedural trees, plants, rocks and ground tiles | TreeGen Studio (ProcThreeTree) | CPU |
+| Experimental rigged human characters | Google GNM 4.0 (web UI + Python SDK; no CLI) | CPU |
 | Automatic and manual rigging | SkinTokens + browser rig workspace | GPU / browser |
 | Animation retargeting and text-to-motion | Mesh2Motion catalog, Blender, ARDY (NVIDIA) | CPU / GPU |
 
@@ -350,7 +351,9 @@ aigametools.download(job, dest="assets/fox.png")
 
 Tool jobs created by a script appear in history/assets with `pipeline_id = run
 id`; the script run itself and internal steps (`run.python`, `run.ffmpeg`,
-`run.blender`) do not. Complete offline documentation:
+`run.blender`) do not. Experimental character generation is documented in
+[docs/character-python.md](docs/character-python.md) (also offline:
+`aigametools.help("character")`). Complete offline documentation:
 
 ```bash
 aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
@@ -478,6 +481,7 @@ remove them.
 python3 src/ui/test_server.py          # server/API unit tests
 python3 src/ui/test_adapters.py        # tool adapter tests
 python3 src/ui/test_scripts.py         # Python-in-container scripts/SDK/help
+python3 src/ui/test_character.py       # Character/GNM recipe and runtime smoke tests
 (cd src/cli && cargo test)             # CLI unit tests
 ./build/test_appimage.sh --shell-only  # setup + info/deps/jobs through the container
 ./build/test_appimage.sh --deps-only   # install CPU runtimes used by the tests

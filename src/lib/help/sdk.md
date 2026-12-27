@@ -13,6 +13,7 @@ Discover everything:
   aigametools.TOOLS                 # tool contract dict
   aigametools.help()                # SDK help index
   aigametools.help("image.create")  # generated tool reference
+  aigametools.help("character")     # complete Character/GNM Python guide
   aigametools.call_tool("mesh.inspect", mesh="model.glb")
 
 SDK modules:
@@ -23,6 +24,7 @@ SDK modules:
   aigametools.downloads             # list host download requests
   aigametools.docs                  # packages() / show("PIL.Image") inline docs
   aigametools.run                   # python/ffmpeg/blender steps, publish, inspect
+  aigametools.character             # experimental GNM characters (catalog/presets/controls/create)
   aigametools.audio|image|model3d|mesh|rig|animation  # generated tool modules
 
 File/job fields accept Asset/Artifact/Job objects directly:

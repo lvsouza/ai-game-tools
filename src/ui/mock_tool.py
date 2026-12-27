@@ -522,6 +522,40 @@ def main(argv: list[str]) -> int:
         log(f"mock: wrote {target}")
         return 0
 
+    if tool == "character.create":
+        target = os.path.join(job_dir, "model.glb")
+        write_glb(target, rigged=True)
+        with open(os.path.join(job_dir, "recipe.json"), "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "kind": "character-gnm",
+                    "version": 1,
+                    "preset": str(values.get("preset") or "neutral"),
+                    "seed": int(values.get("seed") or 42),
+                    "variant": str(values.get("variant") or "body"),
+                    "exports": ["glb"],
+                },
+                handle,
+                indent=1,
+            )
+        with open(os.path.join(job_dir, "summary.json"), "w", encoding="utf-8") as handle:
+            json.dump(
+                {
+                    "generator": "aigametools-character",
+                    "variant": str(values.get("variant") or "body"),
+                    "preset": str(values.get("preset") or "neutral"),
+                    "seed": int(values.get("seed") or 42),
+                    "rigged": True,
+                    "joints": 88,
+                    "triangles": 74000,
+                    "files": ["model.glb", "recipe.json", "summary.json"],
+                },
+                handle,
+                indent=1,
+            )
+        log(f"mock: wrote {target}")
+        return 0
+
     if tool.startswith("model3d.") or tool.startswith("rig."):
         target = os.path.join(job_dir, "output.glb")
         write_glb(target, rigged=tool.startswith("rig."))

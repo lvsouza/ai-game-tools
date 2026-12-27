@@ -20,6 +20,8 @@ Available example scripts:
   requirements_offline.py       requirements.txt / --with / --offline
   deps_assets_downloads.py      deps.ensure, assets history, host download
   errors_and_retry.py           error handling, timeout, retries
+  character_create.py           GNM character create (body + head)
+  character_workflow.py         controls discovery, recipe reuse, batch, downloads
 
 Each script runs with:
   aigametools py <file> --project <dir> -o out/

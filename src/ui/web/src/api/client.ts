@@ -105,6 +105,9 @@ export const api = {
       `/api/vegetation/preset?species=${encodeURIComponent(species)}`
     ),
 
+  getCharacterCatalog: () =>
+    request<import("../types").CharacterCatalog>("/api/character/catalog"),
+
   getHealth: () => request<HealthInfo>("/api/health"),
 
   getSystemMetrics: () => request<SystemMetrics>("/api/system"),

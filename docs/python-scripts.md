@@ -53,6 +53,16 @@ Key points:
   Example: `aigametools.vegetation.create(species="English Oak", seed=42,
   height=12, exports=["glb","lods","engine"])`.
   Scenic tile: `aigametools.vegetation.ground(preset="meadow", size=4)`.
+- `aigametools.character` controls the experimental Google GNM character
+  generator (web UI + Python SDK only; no character CLI command):
+  `catalog`, `presets`, `controls`, `identity_names`, `expression_names`,
+  `joint_names`, `options` and `create` for full-body or head GLBs with
+  skeleton, skin weights, UV atlas, PBR materials, expressions, pose overrides
+  and reusable recipes. Install with `aigametools.deps.ensure("character")`;
+  full reference and cookbook in [`docs/character-python.md`](character-python.md)
+  and offline via `aigametools.help("character")`.
+  Example: `aigametools.character.create(preset="athletic", seed=7,
+  height=1.82, expression="happy", exports=["glb","obj"])`.
 - Real tool jobs appear in job history/assets with `pipeline_id = run_id`;
   script runs and internal steps do not.
 - Steps share the same FIFO serialized queue and execute in arrival order.

@@ -24,6 +24,7 @@ import {
   Sparkles,
   Sprout,
   TreePine,
+  UserRound,
   WandSparkles,
   Waypoints,
   Wrench,
@@ -57,6 +58,7 @@ const ICONS: Record<string, LucideIcon> = {
   trees: TreePine,
   vegetation: TreePine,
   grass: Sprout,
+  character: UserRound,
 };
 
 export function iconFor(_toolId: string, iconName?: string): LucideIcon {

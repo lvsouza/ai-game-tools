@@ -116,7 +116,7 @@ Single source of truth: `useArtifactActions(artifact, sourceToolId)` in
 | GLB (Shape/Texture/Cleanup/LOD) | "Retopologize" | `mesh.retopo` → `mesh` |
 | GLB (Shape/Retopo/Cleanup) | "Repair mesh" | `mesh.postprocess` → `mesh` |
 | GLB (Repair/Retopo output) | "Texture this mesh" | `model3d.texture` (mesh mode) → `mesh` |
-| GLB (Shape/Texture/Rig/Animation) | "Generate LODs" | `mesh.lod` → `mesh` |
+| GLB (Shape/Texture/Rig/Animation/Character) | "Generate LODs" | `mesh.lod` → `mesh` |
 | Rigged GLB (CLI/Assets) | (history) | `animation.retarget` (server-side, Animation type) |
 | Animation GLB | "Add more animations" | `animation.create` → `target` |
 | Speech / Sound Effect | "Use as music reference" | `audio.music` → `reference_audio` |

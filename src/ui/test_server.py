@@ -193,6 +193,28 @@ class UITestCase(unittest.TestCase):
             status, bad = get("scope=unknown")
             self.assertEqual(status, 400, bad)
 
+    def test_character_catalog_endpoint(self) -> None:
+        status, data = self.request_json("GET", "/api/character/catalog")
+        self.assertEqual(status, 200, data)
+        data = cast(dict[str, Any], data)
+        self.assertEqual(data["kind"], "character-gnm")
+        self.assertEqual(data["variants"]["body"]["identity_dim"], 352)
+        self.assertEqual(len(data["presets"]), 8)
+        self.assertEqual(data["presets"][0]["id"], "neutral")
+        self.assertTrue(data["skin_tones"])
+        self.assertTrue(data["eye_colors"])
+        self.assertTrue(data["expressions"])
+
+    def test_character_mock_job_artifacts(self) -> None:
+        job_id = self.submit(
+            "character.create",
+            {"preset": "neutral", "seed": 42, "variant": "body", "exports": ["glb"]},
+        )
+        data = self.wait_status(job_id, {"done", "error"})
+        self.assertEqual(data["status"], "done", data)
+        names = {artifact["name"] for artifact in data.get("artifacts", [])}
+        self.assertTrue(any(name.endswith(".glb") for name in names), names)
+
     def test_tools_pt_br_overlay_served(self) -> None:
         status, body, headers = self.request("GET", "/tools.pt-BR.json")
         self.assertEqual(status, 200)

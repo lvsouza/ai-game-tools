@@ -328,6 +328,7 @@ Additional Python modules:
   requests materialized by the CLI `py` command;
 - `aigametools.docs` — `packages()` and `show("PIL.Image")` inline docs;
 - `aigametools.jobs` — global job list/get/cancel/delete.
+- `aigametools.character` — experimental Google GNM characters: `catalog`/`presets`/`controls`/`identity_names`/`expression_names`/`joint_names`/`options`/`create` (web UI and Python SDK only; no character CLI command; `deps.ensure("character")`). Complete guide: `docs/character-python.md` or `aigametools.help("character")`.
 - `aigametools.vegetation` — TreeGen Studio: `catalog` (`scope=all|plants|rocks|scenery`)/`schema`/`preset`/`kinds`/`catalog_scopes`, `create` for any single catalog object, `ground` for scenic grass/ground tiles, `BranchSketch`/`PaintSet`/`ShaderGraph` authoring helpers, plus `lods`/`engine`/`maps`/`rig`/`shader_graph`/`leaves`/`growth`/`collision`/`atlas`/`sprites`/`snapshot` jobs (`deps.ensure("treegen", parts="runtime")`).
 `Asset`/`Artifact`/`Job` objects are accepted directly in tool file/job fields.
 

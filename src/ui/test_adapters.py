@@ -87,6 +87,7 @@ class AdapterTestCase(unittest.TestCase):
         for tool in (
             "pipertts", "mosssfx", "acestepmusic", "skintokensrig",
             "trellis2model", "fluximage", "meshtools", "ardy", "treegen",
+            "character",
         ):
             self.assertIsNotNone(native_adapter_for(tool), tool)
 
@@ -771,6 +772,46 @@ class AdapterTestCase(unittest.TestCase):
         payload_data = json.loads(commands[0].stdin or "{}")
         self.assertEqual(payload_data["values"]["mode"], "ground")
         self.assertEqual(payload_data["values"]["preset"], "meadow")
+
+    def test_character_adapter_builds_stdin_values(self) -> None:
+        payload = os.path.join(self.runtimes, "character", "usr", "share", "character")
+        touch_executable(os.path.join(self.runtimes, "character", "usr", "python", "bin", "python3"))
+        touch(os.path.join(payload, "scripts", "generate.py"))
+        models = os.path.join(self.state, "tools", "character", "models")
+        touch(os.path.join(models, "gnm_body.npz"))
+        touch(os.path.join(models, "gnm_head.npz"))
+        commands = self.run_adapter(
+            "character",
+            "character.create",
+            {
+                "preset": "athletic",
+                "seed": 7,
+                "height": 1.82,
+                "expression": "happy",
+                "exports": ["glb", "obj"],
+            },
+        )
+        self.assertEqual(len(commands), 1)
+        command = commands[0]
+        self.assertTrue(command.argv[1].endswith("generate.py"))
+        self.assertIn("--job-dir", command.argv)
+        self.assertEqual(command.env["CHARACTER_MODELS_DIR"], models)
+        self.assertEqual(command.env["PYTHONPATH"], os.path.join(payload, "pylib"))
+        values = json.loads(command.stdin or "{}")["values"]
+        self.assertEqual(values["preset"], "athletic")
+        self.assertEqual(values["height"], 1.82)
+        self.assertEqual(values["exports"], ["glb", "obj"])
+
+    def test_character_adapter_requires_runtime_and_weights(self) -> None:
+        adapter = native_adapter_for("character")
+        ctx = self.context("character.create", {"preset": "neutral"})
+        with self.assertRaisesRegex(RuntimeError, "character runtime is not installed"):
+            adapter.commands_for_step(ctx, {"tool": "character", "args": ["generate"]}, {}, [])
+        payload = os.path.join(self.runtimes, "character", "usr", "share", "character")
+        touch_executable(os.path.join(self.runtimes, "character", "usr", "python", "bin", "python3"))
+        touch(os.path.join(payload, "scripts", "generate.py"))
+        with self.assertRaisesRegex(RuntimeError, "character weights are not installed"):
+            adapter.commands_for_step(ctx, {"tool": "character", "args": ["generate"]}, {}, [])
 
     def test_treegen_adapter_requires_nodejs_runtime(self) -> None:
         payload = os.path.join(self.runtimes, "treegen", "usr", "share", "treegen")

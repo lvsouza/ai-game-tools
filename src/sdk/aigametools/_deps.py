@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import builtins
 import os
 import sys
 import time
@@ -43,7 +44,7 @@ def _operations(data: dict[str, Any]) -> list[dict[str, Any]]:
 def _requested_parts(parts: str | list[str] | tuple[str, ...] | None) -> list[str]:
     if parts is None:
         return ["runtime", "models"]
-    if isinstance(parts, (list, tuple)):
+    if isinstance(parts, (builtins.list, builtins.tuple)):
         return [str(item) for item in parts if str(item)]
     return [item.strip() for item in str(parts).split(",") if item.strip()]
 

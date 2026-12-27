@@ -10,6 +10,7 @@ from ._tools import TOOLS
 TOPICS = [
     "overview", "runtimes", "queue", "scripts", "sdk", "steps",
     "artifacts", "env", "errors", "examples", "libraries", "bpy", "ffmpeg",
+    "character",
 ]
 
 EXAMPLE_NAMES = [
@@ -24,6 +25,8 @@ EXAMPLE_NAMES = [
     "tree_generate.py",
     "vegetation_kinds.py",
     "vegetation_features.py",
+    "character_create.py",
+    "character_workflow.py",
 ]
 
 
@@ -169,6 +172,7 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
     help("image.create")        -> generated tool reference
     help(tool="image.create")   -> same
     help("steps")               -> topic guide (overview/runtimes/queue/scripts/sdk/steps/artifacts/env/errors/examples)
+    help("character")           -> complete Character/GNM Python guide
     help("examples/audio_trim") -> full example script
     """
     target = tool or topic
@@ -200,7 +204,8 @@ def help(topic: str | None = None, tool: str | None = None) -> str:  # noqa: A00
             "  help('image.create')        full generated tool reference",
             "  help()                      this index",
             "",
-            "Modules: deps, assets, downloads, jobs, docs, run, vegetation, audio, image, model3d, mesh, rig, animation",
+            "Modules: deps, assets, downloads, jobs, docs, run, vegetation, character, audio, image, model3d, mesh, rig, animation",
+            "Character guide: help('character') (full Python reference and cookbook)",
             "Topics: " + ", ".join(TOPICS),
             "Examples: " + ", ".join(EXAMPLE_NAMES),
             "  help('examples')",

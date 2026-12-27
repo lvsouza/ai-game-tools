@@ -213,6 +213,7 @@ export function useArtifactActions(
         "animation.retarget",
         "animation.create",
         "rig.manual",
+        "character.create",
       ];
       if (sourceToolId && meshSources.includes(sourceToolId)) {
         // Post-processing in the viewport footer, next to Rig/Animate.

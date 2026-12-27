@@ -195,6 +195,55 @@ export interface VegetationSchema {
   [key: string]: unknown;
 }
 
+export interface CharacterOption {
+  id: string;
+  label: string;
+  color?: string;
+}
+
+export interface CharacterPreset {
+  id: string;
+  label: string;
+  description?: string;
+  recipe?: Record<string, unknown>;
+}
+
+export interface CharacterVariantInfo {
+  label?: string;
+  vertices?: number;
+  triangles?: number;
+  identity_dim?: number;
+  expression_dim?: number;
+  joints?: number;
+  deformation_joints?: number;
+  identity_groups?: Record<string, string[]>;
+  identity_names?: string[];
+  expression_names?: string[];
+  expression_groups?: Record<string, string[]>;
+  joint_names?: string[];
+  joint_parents?: number[];
+  deformation_joint_names?: string[];
+  [key: string]: unknown;
+}
+
+export interface CharacterCatalog {
+  kind?: string;
+  version?: number;
+  gnm_version?: string;
+  variants?: Record<string, CharacterVariantInfo>;
+  expressions?: CharacterOption[];
+  gender?: CharacterOption[];
+  ethnicity?: CharacterOption[];
+  exports?: string[];
+  atlas?: Record<string, unknown>;
+  presets?: CharacterPreset[];
+  skin_tones?: CharacterOption[];
+  eye_colors?: CharacterOption[];
+  defaults?: Record<string, unknown>;
+  installed?: boolean;
+  [key: string]: unknown;
+}
+
 export interface ToolsConfig {
   version: string;
   default_port: number;

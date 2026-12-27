@@ -488,6 +488,34 @@
     "15": "Verde base",
     "16": "Cor das pontas"
    }
+  },
+  "character.create": {
+   "label": "Personagem",
+   "description": "Personagens humanos paramétricos experimentais com Google GNM 4.0: GLB de corpo inteiro ou cabeça rigado, com skinning, atlas UV, materiais PBR básicos, expressões e receitas reprodutíveis. Integração Python completa; sem comando CLI.",
+   "tagline": "Cria personagens humanos rigados com Google GNM (experimental).",
+   "fieldLabels": {
+    "0": "Preset",
+    "1": "Seed",
+    "2": "Altura (m)",
+    "3": "Porte",
+    "4": "Variação facial",
+    "5": "Expressão",
+    "6": "Tom de pele",
+    "7": "Cor dos olhos",
+    "8": "Intensidade da expressão",
+    "9": "Incluir materiais PBR",
+    "10": "Variante do modelo",
+    "11": "Gênero (variante cabeça)",
+    "12": "Etnia (variante cabeça)",
+    "13": "Incluir esqueleto e pesos de pele",
+    "14": "Incluir joints auxiliares de torção",
+    "15": "Ajustes de identidade (JSON)",
+    "16": "Vetor de expressão (JSON)",
+    "17": "Rotações de pose (JSON)",
+    "18": "Translação da raiz (JSON)",
+    "19": "Exportações",
+    "20": "Arquivo de receita (.json)"
+   }
   }
  }
 }

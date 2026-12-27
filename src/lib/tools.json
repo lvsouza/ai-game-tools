@@ -28,6 +28,7 @@
     "model3d.create",
     "model3d.shape",
     "model3d.texture",
+    "character.create",
     "vegetation.create"
    ]
   },
@@ -6067,6 +6068,401 @@
      "vegetation.create"
     ]
    }
+  },
+  "character.create": {
+   "label": "Character",
+   "category": "model3d",
+   "stage": "model3d",
+   "description": "Experimental parametric human characters with Google GNM 4.0: rigged full-body or head GLB with skinning, UV atlas, basic PBR materials, expressions and reproducible recipes. Python SDK complete; no CLI command is provided for this tool.",
+   "naming": {
+    "primary": [
+     "preset"
+    ],
+    "modifiers": [
+     "seed"
+    ]
+   },
+   "command": [
+    "character",
+    "create"
+   ],
+   "exec": {
+    "tool": "character",
+    "args": [
+     "generate"
+    ]
+   },
+   "output": {
+    "ext": "glb",
+    "globs": [
+     "model.glb",
+     "model.obj",
+     "model.ply",
+     "recipe.json",
+     "summary.json"
+    ]
+   },
+   "artifacts": [
+    {
+     "type": "model",
+     "glob": "model.glb"
+    },
+    {
+     "type": "model",
+     "glob": "model.obj"
+    },
+    {
+     "type": "model",
+     "glob": "model.ply"
+    },
+    {
+     "type": "file",
+     "glob": "recipe.json",
+     "internal": true
+    },
+    {
+     "type": "file",
+     "glob": "summary.json",
+     "internal": true
+    }
+   ],
+   "fields": [
+    {
+     "name": "preset",
+     "label": "Preset",
+     "type": "select",
+     "default": "neutral",
+     "options": [
+      "neutral",
+      "slim",
+      "athletic",
+      "robust",
+      "compact",
+      "tall",
+      "classic",
+      "expressive"
+     ],
+     "optionLabels": {
+      "neutral": "Natural",
+      "slim": "Slim",
+      "athletic": "Athletic",
+      "robust": "Robust",
+      "compact": "Compact",
+      "tall": "Tall",
+      "classic": "Classic",
+      "expressive": "Expressive"
+     },
+     "group": "primary",
+     "tooltip": "Ready character preset. Sets seed, height, build, face variation, expression and colors; you can override any value."
+    },
+    {
+     "name": "seed",
+     "label": "Seed",
+     "type": "integer",
+     "default": 42,
+     "min": 0,
+     "max": 2147483647,
+     "group": "primary",
+     "tooltip": "Deterministic seed for body, face, hand and expression sampling."
+    },
+    {
+     "name": "height",
+     "label": "Height (m)",
+     "type": "number",
+     "default": 1.7,
+     "min": 1.45,
+     "max": 2.1,
+     "step": 0.01,
+     "group": "primary",
+     "tooltip": "Target standing height in metres. Solved through GNM skeletal proportions."
+    },
+    {
+     "name": "build",
+     "label": "Build",
+     "type": "number",
+     "default": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "group": "primary",
+     "tooltip": "Body soft-tissue variation strength: 0 slim, 1 natural, 2 robust."
+    },
+    {
+     "name": "face",
+     "label": "Face variation",
+     "type": "number",
+     "default": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "group": "primary",
+     "tooltip": "Facial identity variation strength around the average face."
+    },
+    {
+     "name": "expression",
+     "label": "Expression",
+     "type": "select",
+     "default": "neutral",
+     "options": [
+      "neutral",
+      "happy",
+      "smile_wide",
+      "surprise",
+      "squint",
+      "wink_left",
+      "wink_right",
+      "corners_down",
+      "pucker",
+      "disgust",
+      "snarl",
+      "tongue_center"
+     ],
+     "optionLabels": {
+      "neutral": "Neutral",
+      "happy": "Happy",
+      "smile_wide": "Smile wide",
+      "surprise": "Surprise",
+      "squint": "Squint",
+      "wink_left": "Wink left",
+      "wink_right": "Wink right",
+      "corners_down": "Sad",
+      "pucker": "Pucker",
+      "disgust": "Disgust",
+      "snarl": "Snarl",
+      "tongue_center": "Tongue out"
+     },
+     "group": "primary",
+     "tooltip": "Semantic facial expression sampled with the GNM expression decoder."
+    },
+    {
+     "name": "skin_tone",
+     "label": "Skin tone",
+     "type": "select",
+     "default": "medium",
+     "options": [
+      "light",
+      "medium",
+      "olive",
+      "brown",
+      "dark"
+     ],
+     "optionLabels": {
+      "light": "Light",
+      "medium": "Medium",
+      "olive": "Olive",
+      "brown": "Brown",
+      "dark": "Dark"
+     },
+     "group": "primary",
+     "tooltip": "Base skin material color baked into the GLB materials."
+    },
+    {
+     "name": "eye_color",
+     "label": "Eye color",
+     "type": "select",
+     "default": "brown",
+     "options": [
+      "brown",
+      "blue",
+      "green",
+      "hazel",
+      "gray"
+     ],
+     "optionLabels": {
+      "brown": "Brown",
+      "blue": "Blue",
+      "green": "Green",
+      "hazel": "Hazel",
+      "gray": "Gray"
+     },
+     "group": "primary",
+     "tooltip": "Iris material color baked into the GLB materials."
+    },
+    {
+     "name": "expression_strength",
+     "label": "Expression strength",
+     "type": "number",
+     "default": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "group": "advanced",
+     "tooltip": "Multiplier applied to the sampled expression vector."
+    },
+    {
+     "name": "materials",
+     "label": "Include PBR materials",
+     "type": "checkbox",
+     "default": true,
+     "group": "advanced",
+     "tooltip": "Split geometry into skin, eyes, teeth, gums and tongue materials."
+    },
+    {
+     "name": "variant",
+     "label": "Model variant",
+     "type": "select",
+     "default": "body",
+     "options": [
+      "body",
+      "head"
+     ],
+     "optionLabels": {
+      "body": "Full body",
+      "head": "Head only"
+     },
+     "group": "advanced",
+     "tooltip": "GNM body (full character) or head-only model."
+    },
+    {
+     "name": "gender",
+     "label": "Gender (head variant)",
+     "type": "select",
+     "default": "female",
+     "options": [
+      "female",
+      "male"
+     ],
+     "optionLabels": {
+      "female": "Female",
+      "male": "Male"
+     },
+     "group": "advanced",
+     "tooltip": "Semantic identity class used by the head variant sampler."
+    },
+    {
+     "name": "ethnicity",
+     "label": "Ethnicity (head variant)",
+     "type": "select",
+     "default": "white",
+     "options": [
+      "middle_eastern",
+      "asian",
+      "white",
+      "black"
+     ],
+     "optionLabels": {
+      "middle_eastern": "Middle Eastern",
+      "asian": "Asian",
+      "white": "White",
+      "black": "Black"
+     },
+     "group": "advanced",
+     "tooltip": "Semantic identity class used by the head variant sampler."
+    },
+    {
+     "name": "rig",
+     "label": "Include skeleton and skin weights",
+     "type": "checkbox",
+     "default": true,
+     "group": "advanced",
+     "tooltip": "Export a rigged GLB with GNM joints, inverse bind matrices and skin weights."
+    },
+    {
+     "name": "helper_joints",
+     "label": "Include twist helper joints",
+     "type": "checkbox",
+     "default": true,
+     "group": "advanced",
+     "tooltip": "Use the 88-joint deformation rig with twist helpers instead of 64 control joints."
+    },
+    {
+     "name": "identity",
+     "label": "Identity overrides (JSON)",
+     "type": "textarea",
+     "group": "advanced",
+     "tooltip": "Identity overrides: a list replaces the sampled identity (body 352 values, head 253); an object sets named controls on top of the sampled identity. Names via aigametools.character.identity_names(variant)."
+    },
+    {
+     "name": "expression_vector",
+     "label": "Expression vector (JSON)",
+     "type": "textarea",
+     "group": "advanced",
+     "tooltip": "Expression overrides: a list replaces the full 383-value expression; an object overrides named values on top of the semantic expression. Names via aigametools.character.expression_names(variant)."
+    },
+    {
+     "name": "pose",
+     "label": "Pose rotations (JSON)",
+     "type": "textarea",
+     "group": "advanced",
+     "tooltip": "Joint rotations as a (joints, 3) list or {joint_name: [x, y, z]} in bone-aligned axis-angle radians (body 64 joints, head 4; zeros = A-pose). Rigged GLB carries the pose on skeleton nodes; OBJ/PLY and rig=false GLB bake it into vertices."
+    },
+    {
+     "name": "translation",
+     "label": "Root translation (JSON)",
+     "type": "textarea",
+     "group": "advanced",
+     "tooltip": "Root translation [x, y, z] in metres."
+    },
+    {
+     "name": "exports",
+     "label": "Exports",
+     "type": "textarea",
+     "default": "[\"glb\"]",
+     "group": "advanced",
+     "hidden": true,
+     "tooltip": "List of exports: glb, obj, ply. Always writes recipe.json and summary.json."
+    },
+    {
+     "name": "recipe_file",
+     "label": "Recipe file (.json)",
+     "type": "file",
+     "accept": ".json",
+     "group": "advanced",
+     "tooltip": "JSON recipe produced by a previous job. Its values are the base; explicit keyword arguments override them. The recipe stores full identity/expression/pose vectors, so changing only seed with a recipe_file keeps its identity unless identity is overridden."
+    }
+   ],
+   "ui": {
+    "icon": "character",
+    "tagline": "Creates rigged human characters with Google GNM (experimental).",
+    "experimental": true,
+    "source": {
+     "label": "Google GNM",
+     "url": "https://github.com/google/GNM"
+    }
+   },
+   "docs": {
+    "notes": [
+     "Experimental: GNM Body is a geometry-first preview (no skin textures, hair or clothing); basic PBR materials are included.",
+     "Python integration is complete: aigametools.character.create(...) exposes every control, preset, export and option. The tool is available in the web UI and Python SDK only; there is no character-specific CLI command (aigametools py is the generic Python runner).",
+     "Controls: body 352 identity (61 skel + 100 body + 100 face + 80 teeth + 8 hand + 3 eyes), 383 expression and 64 pose joints (195 DoF, exported as 88 joints with helper_joints=true); head variant has 253 identity, 383 expression, 4 joints and samples identity from gender/ethnicity.",
+     "Outputs: model.glb (rigged when rig=true), optional model.obj/model.ply, recipe.json (reusable input) and summary.json (includes warnings, measured height, bounds and UV atlas mapping).",
+     "Expressions are baked into the geometry (no morph targets/blendshapes). Rigged GLB stores bind-pose vertices with skin weights and applies the pose through skeleton node transforms; OBJ/PLY and rig=false GLB bake the pose into vertices.",
+     "Parameter precedence: engine defaults < preset recipe < recipe_file < explicit arguments. create() only sends explicitly provided arguments, so recipe_file values are preserved unless overridden.",
+     "The GLB packs the seven GNM UDIM tiles into a 4x2 0..1 atlas (TEXCOORD_0); tile mapping is in summary.json. No textures, hair, clothing or facial blendshapes are generated yet.",
+     "Install Character in Settings -> Tools or with aigametools.deps.ensure('character'). Full Python guide: docs/character-python.md and aigametools.help('character')."
+    ],
+    "examples": [
+     {
+      "title": "Create a character",
+      "python": "import aigametools\naigametools.deps.ensure('character')\njob = aigametools.character.create(preset='athletic', seed=7, height=1.82, expression='happy')\nprint(job.status, [(a.name, a.path, a.capabilities) for a in job.artifacts])"
+     },
+     {
+      "title": "Full control over body, face and pose",
+      "python": "import aigametools\njob = aigametools.character.create(\n    variant='body', seed=11, height=1.75, build=1.3, face=1.1,\n    expression='smile_wide', expression_strength=0.8,\n    skin_tone='brown', eye_color='hazel',\n    identity={'face_000': 0.8, 'hand_003': -0.4},\n    pose={'right_arm': [0.0, 0.0, 0.35], 'left_arm': [0.0, 0.0, -0.35]},\n    exports=['glb', 'obj'], helper_joints=True,\n)\nprint(job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Head variant",
+      "python": "import aigametools\njob = aigametools.character.create(\n    variant='head', seed=11, gender='female', ethnicity='asian',\n    expression='smile_wide', skin_tone='light', eye_color='brown',\n    exports=['glb'],\n)\nprint(job.status, [(a.name, a.capabilities) for a in job.artifacts])"
+     },
+     {
+      "title": "Reuse a recipe artifact",
+      "python": "import aigametools\nfirst = aigametools.character.create(preset='slim', seed=19, exports=['glb'])\nrecipe = next(a for a in first.artifacts if a.name.endswith('recipe.json'))\nsecond = aigametools.character.create(recipe_file=recipe.path, expression='smile_wide', exports=['glb'])\nprint(second.status, [a.name for a in second.artifacts])"
+     },
+     {
+      "title": "Batch variations and download artifacts",
+      "python": "import aigametools\njobs = [\n    aigametools.character.create(preset='expressive', seed=100 + i, height=1.65 + 0.03 * i, wait=False)\n    for i in range(4)\n]\nfor job in jobs:\n    job.wait()\n    aigametools.download(job, dest='characters/')\n    print(job.id, job.status, [a.name for a in job.artifacts])"
+     },
+     {
+      "title": "Discover controls and presets",
+      "python": "import aigametools\nprint([p['id'] for p in aigametools.character.presets()])\nprint(aigametools.character.options())\nidentity = aigametools.character.controls('identity', 'body')\npose = aigametools.character.controls('pose', 'body')\nprint(identity['identity_dim'], identity['identity_groups'].keys())\nprint(pose['joints'][:6], pose['deformation_joints'][-3:])"
+     }
+    ],
+    "see_also": [
+     "model3d.texture",
+     "mesh.lod",
+     "animation.ardy"
+    ]
+   }
   }
  },
  "types": [
@@ -6099,6 +6495,7 @@
     "model3d.create",
     "model3d.shape",
     "model3d.texture",
+    "character.create",
     "mesh.cleanup",
     "mesh.retopo",
     "mesh.postprocess",

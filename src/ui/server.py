@@ -2451,6 +2451,7 @@ class JobManager:
         "vegetation.create": ("treegen",),
         "vegetation.ground": ("treegen",),
         "vegetation.tree": ("treegen",),
+        "character.create": ("character",),
         "animation.ardy": ("ardy", "meshtools"),
         "animation.retarget": ("meshtools",),
         "mesh.cleanup": ("meshtools",),
@@ -2631,6 +2632,42 @@ class JobManager:
         if not str(species or "").strip():
             raise ValueError("species is required")
         return self.vegetation_schema(species)
+
+    def _character_metadata_file(self, name: str) -> str:
+        deps = getattr(self, "dependencies", None)
+        assets_dir = (
+            getattr(deps, "assets_dir", None)
+            or os.environ.get("AIGAMETOOLS_INSTALL_ASSETS")
+            or os.path.join(self.lib_dir, "..", "installer", "installers")
+        )
+        candidates = [
+            os.path.join(self.runtime.payload("character"), "scripts", name),
+            os.path.join(assets_dir, "character", "scripts", name),
+            os.path.join(self.lib_dir, "..", "tools", "character", "runtime", "scripts", name),
+        ]
+        for path in candidates:
+            if path and os.path.isfile(path):
+                return path
+        raise RuntimeError(
+            "character runtime is not installed "
+            "(open Settings -> Tools and download Character)"
+        )
+
+    def _character_json(self, name: str) -> Any:
+        with open(self._character_metadata_file(name), encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def character_catalog(self) -> dict[str, Any]:
+        catalog = self._character_json("catalog.json")
+        presets = self._character_json("presets.json")
+        result = dict(catalog)
+        result["presets"] = presets.get("presets") or []
+        result["skin_tones"] = presets.get("skin_tones") or []
+        result["eye_colors"] = presets.get("eye_colors") or []
+        result["material_colors"] = presets.get("material_colors") or {}
+        result["defaults"] = presets.get("defaults") or {}
+        result["installed"] = self.dependencies.runtime_ready("character.create")
+        return result
 
     def _sync_runtime_assets(self, tool_id: str) -> None:
         if self.mock:
@@ -4754,6 +4791,8 @@ class JobManager:
             return "meshtools"
         if tool_id == "animation.ardy":
             return "ardy"
+        if tool_id == "character.create":
+            return "character"
         return None
 
     @staticmethod
@@ -7263,6 +7302,12 @@ class UIHandler(BaseHTTPRequestHandler):
                     try:
                         species = (query.get("species") or [""])[0]
                         self._send_json(self.manager.vegetation_preset(species))
+                    except (RuntimeError, ValueError) as exc:
+                        self._send_error_json(str(exc), 400)
+                    return
+                if path == "/api/character/catalog":
+                    try:
+                        self._send_json(self.manager.character_catalog())
                     except (RuntimeError, ValueError) as exc:
                         self._send_error_json(str(exc), 400)
                     return

@@ -280,6 +280,10 @@ class ScriptRunnerTestCase(unittest.TestCase):
                 "aigametools.vegetation.ground(preset='meadow', seed=734, mock_sleep=0.01)",
                 {},
             ),
+            "character.create": (
+                "aigametools.character.create(preset='neutral', seed=42, mock_sleep=0.01)",
+                {},
+            ),
         }
         client_tools: dict[str, str] = {}
         for tool_id in TOOLS:
@@ -757,6 +761,13 @@ else:
             "assert 'bpy' in aigametools.help('bpy').lower()\n"
             "assert 'ffmpeg' in aigametools.help('ffmpeg').lower()\n"
             "assert 'install' in aigametools.help('deps').lower()\n"
+            "character_help = aigametools.help('character')\n"
+            "assert 'Parameter precedence' in character_help and 'aigametools.character.create' in character_help\n"
+            "assert 'aigametools.character.create' in aigametools.help('character.create')\n"
+            "assert 'character' in aigametools.help()\n"
+            "assert 'character' in aigametools.help('sdk').lower()\n"
+            "assert 'Returns:' in aigametools.character.create.__doc__\n"
+            "assert 'identity' in aigametools.character.create.__doc__.lower()\n"
             "assert any(p['name'].lower() == 'pillow' or p['name'].lower() == 'numpy' for p in aigametools.docs.packages()) or aigametools.docs.packages()\n"
             "assert 'json' in aigametools.docs.show('json').lower()\n"
             "assert 'browser' not in aigametools.rig.manual.__doc__.lower()\n"

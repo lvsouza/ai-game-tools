@@ -23,6 +23,7 @@ TOOL_IDS = (
     "meshtools",
     "treegen",
     "nodejs",
+    "character",
 )
 
 
@@ -223,6 +224,9 @@ class ToolRuntime:
             shared = self.shared_qwen_models()
             if shared:
                 env["FLUXIMAGE_SHARED_MODELS"] = shared
+        elif tool == "character":
+            _prepend(env, "PYTHONPATH", os.path.join(payload, "pylib"))
+            env["CHARACTER_MODELS_DIR"] = os.path.join(data, "models")
 
         if installed:
             os.makedirs(os.path.join(data, "models"), exist_ok=True)

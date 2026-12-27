@@ -1,0 +1,202 @@
+{
+ "kind": "character-presets",
+ "version": 1,
+ "defaults": {
+  "preset": "neutral",
+  "seed": 42,
+  "variant": "body",
+  "height": 1.7,
+  "build": 1.0,
+  "face": 1.0,
+  "expression": "neutral",
+  "expression_strength": 1.0,
+  "skin_tone": "medium",
+  "eye_color": "brown",
+  "materials": true,
+  "rig": true,
+  "helper_joints": true,
+  "exports": [
+   "glb"
+  ],
+  "gender": "female",
+  "ethnicity": "white"
+ },
+ "presets": [
+  {
+   "id": "neutral",
+   "label": "Natural",
+   "description": "Balanced adult character in A-pose with neutral expression.",
+   "recipe": {
+    "seed": 42,
+    "height": 1.7,
+    "build": 1.0,
+    "face": 1.0,
+    "expression": "neutral",
+    "skin_tone": "medium",
+    "eye_color": "brown"
+   }
+  },
+  {
+   "id": "slim",
+   "label": "Slim",
+   "description": "Taller, leaner build with softer facial variation.",
+   "recipe": {
+    "seed": 7,
+    "height": 1.78,
+    "build": 0.55,
+    "face": 0.85,
+    "expression": "neutral",
+    "skin_tone": "light",
+    "eye_color": "green"
+   }
+  },
+  {
+   "id": "athletic",
+   "label": "Athletic",
+   "description": "Stronger soft-tissue build and balanced proportions.",
+   "recipe": {
+    "seed": 11,
+    "height": 1.8,
+    "build": 1.55,
+    "face": 1.0,
+    "expression": "neutral",
+    "skin_tone": "olive",
+    "eye_color": "brown"
+   }
+  },
+  {
+   "id": "robust",
+   "label": "Robust",
+   "description": "Broad, heavier build with a fuller face.",
+   "recipe": {
+    "seed": 23,
+    "height": 1.75,
+    "build": 1.9,
+    "face": 1.15,
+    "expression": "neutral",
+    "skin_tone": "brown",
+    "eye_color": "brown"
+   }
+  },
+  {
+   "id": "compact",
+   "label": "Compact",
+   "description": "Shorter adult build with natural proportions.",
+   "recipe": {
+    "seed": 5,
+    "height": 1.58,
+    "build": 1.15,
+    "face": 1.0,
+    "expression": "neutral",
+    "skin_tone": "medium",
+    "eye_color": "hazel"
+   }
+  },
+  {
+   "id": "tall",
+   "label": "Tall",
+   "description": "Long-limbed adult character with darker complexion.",
+   "recipe": {
+    "seed": 31,
+    "height": 1.9,
+    "build": 0.95,
+    "face": 1.0,
+    "expression": "neutral",
+    "skin_tone": "dark",
+    "eye_color": "brown"
+   }
+  },
+  {
+   "id": "classic",
+   "label": "Classic",
+   "description": "Distinctive face variation with light eyes.",
+   "recipe": {
+    "seed": 17,
+    "height": 1.66,
+    "build": 1.0,
+    "face": 1.2,
+    "expression": "neutral",
+    "skin_tone": "light",
+    "eye_color": "blue"
+   }
+  },
+  {
+   "id": "expressive",
+   "label": "Expressive",
+   "description": "Ready-to-show character with a smiling expression.",
+   "recipe": {
+    "seed": 29,
+    "height": 1.72,
+    "build": 1.05,
+    "face": 1.25,
+    "expression": "happy",
+    "skin_tone": "medium",
+    "eye_color": "gray"
+   }
+  }
+ ],
+ "skin_tones": [
+  {
+   "id": "light",
+   "label": "Light",
+   "color": "#f2cdb2"
+  },
+  {
+   "id": "medium",
+   "label": "Medium",
+   "color": "#dda57e"
+  },
+  {
+   "id": "olive",
+   "label": "Olive",
+   "color": "#bf8c67"
+  },
+  {
+   "id": "brown",
+   "label": "Brown",
+   "color": "#8d5b3f"
+  },
+  {
+   "id": "dark",
+   "label": "Dark",
+   "color": "#5e4032"
+  }
+ ],
+ "eye_colors": [
+  {
+   "id": "brown",
+   "label": "Brown",
+   "color": "#4b2e1a"
+  },
+  {
+   "id": "blue",
+   "label": "Blue",
+   "color": "#4f7fa6"
+  },
+  {
+   "id": "green",
+   "label": "Green",
+   "color": "#4f7d5c"
+  },
+  {
+   "id": "hazel",
+   "label": "Hazel",
+   "color": "#8a6a3a"
+  },
+  {
+   "id": "gray",
+   "label": "Gray",
+   "color": "#7a8086"
+  }
+ ],
+ "material_colors": {
+  "sclera": "#f2f0ec",
+  "pupil": "#050505",
+  "cornea": "#e8f4ff",
+  "cornea_alpha": 0.1,
+  "teeth": "#f4f0e6",
+  "gums": "#b65c64",
+  "tongue": "#b85c62",
+  "mouth_sock": "#3a171c"
+ }
+}

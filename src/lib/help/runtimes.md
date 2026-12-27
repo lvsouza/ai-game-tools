@@ -30,6 +30,7 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   localai         llama.cpp CPU runtime                   prompt translate/improve/asset naming
   autoremesher    AutoRemesher (quad remesh comparison)  optional mesh tooling
   animationcatalog CC0 Mesh2Motion clips                 animation.create (browser only)
+  character       Google GNM 4.0 (CPU, Apache-2.0)        character.create (UI + Python SDK only; no CLI)
 
 Important notes:
 - `vegetation.create` runs ProcThreeTree recipes headlessly through the shared
@@ -44,6 +45,13 @@ Important notes:
   tries Mesa GLES (GPU) when `/dev/dri` exists and falls back to SwiftShader
   (CPU); `gpu`/`cpu` force a backend. Other JS tools can declare
   `requires: ["nodejs"]` and reuse `runtimes/nodejs/usr/bin/node` (and `npm`).
+- `character.create` runs Google GNM 4.0 headlessly (Python 3.12 + NumPy) and
+  is experimental: geometry-first full-body/head characters with rig, skin
+  weights, packed UV atlas, basic PBR materials, semantic expressions, pose
+  JSON and glb/obj/ply exports. It is available in the Settings -> Tools
+  screen and Python SDK; no CLI command is provided. The Python SDK exposes
+  every identity/expression/pose control; see `aigametools.character` and
+  `aigametools.help("character")` / `docs/character-python.md`.
 - Tools using CUDA/ROCm need a compatible GPU; CPU fallback depends on the
   specific engine. GPU tasks run one at a time through the serialized queue.
 - `mesh.*`, `animation.retarget` and `run.blender` use Blender inside the

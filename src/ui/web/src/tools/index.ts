@@ -21,6 +21,7 @@ import { RigTool } from "./RigTool";
 import { AnimationTool } from "./AnimationTool";
 import { ManualRigTool } from "./ManualRigTool";
 import { VegetationTool } from "./VegetationTool";
+import { CharacterTool } from "./CharacterTool";
 
 /** Maps tool ids (tools.json) to their dedicated screen component. */
 export const TOOL_COMPONENTS: Record<string, ComponentType> = {
@@ -46,4 +47,5 @@ export const TOOL_COMPONENTS: Record<string, ComponentType> = {
   "animation.create": AnimationTool,
   "rig.manual": ManualRigTool,
   "vegetation.create": VegetationTool,
+  "character.create": CharacterTool,
 };

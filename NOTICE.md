@@ -192,6 +192,40 @@ adapt parts of its rig solver/editor (MIT code) to run in the browser.
   `src/lib/processes/edit-skeleton/` of Mesh2Motion. Integration adjustments,
   coordinate space fixes and adaptation to React/TypeScript were made.
 
+## Character (Google GNM)
+
+The experimental `character` runtime (on-demand dependency) downloads pinned
+upstream **Google GNM 4.0** code and weights, plus small AIGameTools wrapper
+scripts. No character assets from Epic/MetaHuman, Reallusion or Humanoit are
+used or redistributed.
+
+- `src/tools/character/runtime/scripts/recipe.py` - validates tool/recipe
+  values against `catalog.json` and `presets.json`;
+- `src/tools/character/runtime/scripts/generate.py` - headless GNM evaluation,
+  identity/expression/pose resolution, materials and exports;
+- `src/tools/character/runtime/scripts/exporters.py` - AIGameTools GLB/OBJ/PLY
+  writers, skeleton/skin export, UDIM-to-atlas packing and material splits;
+- `src/sdk/aigametools/character.py` - complete Python SDK surface
+  (`catalog`, `presets`, `controls`, `create`); the tool is available in the
+  web UI and Python SDK only (no CLI command).
+
+| Component | Authors | Source | Version/commit | License |
+|---|---|---|---|---|
+| Google GNM (shape code + weights) | Google LLC | https://github.com/google/GNM | `69a73d4e70c0daacdb2af9e71cc8e52260868781`; weights `google/gnm-v4` revision `8d61589a34a9d2edbaf29a36bf280421f3aab632` | Apache-2.0 |
+| NumPy | NumPy contributors | https://numpy.org | 2.5.5 | BSD-3-Clause |
+| SciPy | SciPy contributors | https://scipy.org | 1.18.1 | BSD-3-Clause |
+| etils | Google LLC | https://github.com/google/etils | 1.15.0 | Apache-2.0 |
+| jaxtyping | Patrick Kidger | https://github.com/google/jaxtyping | 0.3.11 | MIT |
+| absl-py | Google LLC | https://github.com/abseil/abseil-py | 2.5.1 | Apache-2.0 |
+| immutabledict | Corentin Garcia | https://github.com/corenting/immutabledict | 4.3.1 | MIT |
+| typing_extensions | Python Software Foundation | https://github.com/python/typing_extensions | 4.16.0 | PSF-2.0 |
+
+The GNM code and weights are downloaded by the user during Settings -> Tools
+installation and are not embedded in the repository or container image. GNM
+outputs geometry only; skin tones and eye colors are AIGameTools material
+presets, and default characters are experimental (no textures, hair or
+clothing).
+
 ## TreeGen Studio / ProcThreeTree
 
 The `treegen` runtime (on-demand dependency) downloads, bundles and executes
