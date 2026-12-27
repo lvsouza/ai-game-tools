@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.7](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.6...v1.0.0-alpha.7) (2026-12-27)
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** remove deprecated generation commands
+
+### Features
+
+* **animation:** unify rig bone mapping and retarget across tools ([21caf53](https://github.com/lvsouza/ai-game-tools/commit/21caf53766cf4e76be7db3539ff7003bad64268e))
+* **character:** add experimental GNM character tool and Python docs ([21462e5](https://github.com/lvsouza/ai-game-tools/commit/21462e5f50b735c3120a81b0008e15b90e204f26))
+* **vegetation:** enhance catalog functionality with scopes and filters ([320476e](https://github.com/lvsouza/ai-game-tools/commit/320476ef4fc2037978f05febc2c373a3cda16c99))
+
+### Bug Fixes
+
+* **ui:** prevent 3D preview disappearing at some camera angles ([a2f1b94](https://github.com/lvsouza/ai-game-tools/commit/a2f1b947f6e2b61b26f1840f2d76f533632921ce))
+
+### Refactoring
+
+* **cli:** remove deprecated generation commands ([30835e7](https://github.com/lvsouza/ai-game-tools/commit/30835e70b22341b0de25bcd4951dfd23b76d3c29))
+
 ## [1.0.0-alpha.6](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.5...v1.0.0-alpha.6) (2026-12-26)
 
 ### Features
