@@ -5,11 +5,20 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.js";
 import type { SkeletonKind } from "./kinds";
+import {
+  autoMapBones,
+  classifyBoneNames,
+  FINGER_SLOT_RE,
+  isHelperBone,
+  isLeafBone,
+  slotForBone,
+} from "./boneMapping";
 import { parseTrackName, retargetWorldClip, skeletonHeightRatio } from "./retarget";
 import { readStoredLocale, translate } from "../i18n";
 import { ensureStageLights } from "../components/canvas/viewerStage";
 
 export { parseTrackName } from "./retarget";
+export { slotForBone } from "./boneMapping";
 
 const t = (key: string, params?: Record<string, string | number>) =>
   translate(readStoredLocale() ?? "en", key, params);
@@ -33,7 +42,7 @@ export interface BoneInfo {
 }
 
 export interface MappingIssue {
-  kind: "missing-source" | "missing-target" | "duplicate-target";
+  kind: "missing-source" | "missing-target" | "duplicate-target" | "unmapped-animated";
   source: string;
   target?: string;
   message: string;
@@ -73,7 +82,7 @@ export interface ClipInfo {
   selected: boolean;
 }
 
-export type MappingSource = "name" | "position" | "manual";
+export type MappingSource = "name" | "position" | "hybrid" | "manual";
 
 export interface AnimationState {
   version: number;
@@ -115,117 +124,11 @@ export interface AnimationState {
   previewVersion: number;
 }
 
-const NOISE_TOKENS = new Set([
-  "bone", "bones", "jnt", "joint", "joints", "def", "deform", "org", "mch",
-  "ctrl", "bn", "armature", "b", "j", "skin", "rig", "end", "tip", "leaf",
-]);
-
-const COMPOUND_TOKENS: Record<string, string[]> = {
-  upperarm: ["upper", "arm"],
-  lowerarm: ["lower", "arm"],
-  forearm: ["fore", "arm"],
-  upperleg: ["upper", "leg"],
-  lowerleg: ["lower", "leg"],
-  upleg: ["up", "leg"],
-  loleg: ["lo", "leg"],
-  upperchest: ["upper", "chest"],
-  clavicle: ["shoulder"],
-};
-
-function tokenize(name: string): string[] {
-  const segment = name.split(/[|:]/).pop() || name;
-  const spaced = segment
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
-    .replace(/([A-Za-z])(\d)/g, "$1 $2")
-    .replace(/(\d)([A-Za-z])/g, "$1 $2")
-    .toLowerCase();
-  const raw = spaced.split(/[^a-z0-9]+/).filter(Boolean);
-  const tokens: string[] = [];
-  for (const token of raw) {
-    const compound = COMPOUND_TOKENS[token];
-    if (compound) tokens.push(...compound);
-    else if (!NOISE_TOKENS.has(token)) tokens.push(token);
-  }
-  return tokens;
-}
-
-/** Terminator bones (leaf/tip) must not compete with the real bone in auto-map. */
-function isLeafBone(name: string): boolean {
-  return /(^|[^a-z])(leaf|tip|nub|end)([^a-z]|$)/i.test(name);
-}
-
-/** Approximate semantic category of a bone (for auto-mapping). */
-export function slotForBone(name: string): string | null {
-  const tokens = tokenize(name);
-  if (tokens.length === 0) return null;
-  const has = (...values: string[]) => values.some((value) => tokens.includes(value));
-  const numbers = tokens
-    .filter((token) => /^\d+$/.test(token))
-    .map((token) => Number.parseInt(token, 10));
-  const side = has("left", "l", "lf", "lft")
-    ? "left"
-    : has("right", "r", "rt", "rgt")
-      ? "right"
-      : "";
-
-  if (has("hips", "hip", "pelvis")) return "hips";
-  if (has("neck")) return "neck";
-  if (has("head")) return "head";
-  if (has("spine")) {
-    const index = numbers[0];
-    if (index === 3) return "spine3";
-    if (index === 2) return "spine2";
-    if (index === 1) return "spine1";
-    return "spine";
-  }
-  if (has("chest")) return has("upper") ? "spine3" : "spine2";
-
-  if (!side) return null;
-  if (has("shoulder")) return `${side}_shoulder`;
-  if (has("upper") && has("arm")) return `${side}_upperarm`;
-  if ((has("fore", "lower", "lo")) && has("arm")) return `${side}_forearm`;
-  if (has("hand") && !has("thumb", "index", "middle", "ring", "pinky", "finger")) {
-    return `${side}_hand`;
-  }
-  if (has("thigh")) return `${side}_upleg`;
-  if (has("calf", "shin")) return `${side}_leg`;
-  if (has("ball")) return `${side}_toe`;
-  if ((has("upper", "up")) && has("leg")) return `${side}_upleg`;
-  if ((has("lower", "lo")) && has("leg")) return `${side}_leg`;
-  if (has("foot")) return `${side}_foot`;
-  if (has("toe")) return `${side}_toe`;
-  if (has("arm")) return `${side}_upperarm`;
-  if (has("leg")) return `${side}_leg`;
-  return null;
-}
-
-/** Suggests source→target mapping by semantic category of the names. */
-export function autoMapBones(
-  sourceBones: string[],
-  targetBones: string[],
-  base: Record<string, string> = {}
-): Record<string, string> {
-  const targetBySlot = new Map<string, string>();
-  for (const bone of targetBones) {
-    const slot = slotForBone(bone);
-    if (slot && !targetBySlot.has(slot)) targetBySlot.set(slot, bone);
-  }
-  const mapping: Record<string, string> = { ...base };
-  for (const bone of sourceBones) {
-    if (isLeafBone(bone)) continue;
-    const slot = slotForBone(bone);
-    if (!slot) continue;
-    const target = targetBySlot.get(slot);
-    if (target && !mapping[bone]) mapping[bone] = target;
-  }
-  return mapping;
-}
-
 export function validateMapping(
   mapping: Record<string, string>,
   sourceBones: string[],
-  targetBones: string[]
+  targetBones: string[],
+  sourceInfo?: BoneInfo[]
 ): MappingIssue[] {
   const sourceSet = new Set(sourceBones);
   const targetSet = new Set(targetBones);
@@ -263,6 +166,18 @@ export function validateMapping(
           target,
           sources: sources.join(", "),
         }),
+      });
+    }
+  }
+  if (sourceInfo) {
+    for (const bone of sourceInfo) {
+      if (!bone.animated || mapping[bone.name]) continue;
+      if (!bone.slot || isLeafBone(bone.name) || isHelperBone(bone.name)) continue;
+      if (issues.some((issue) => issue.kind === "unmapped-animated" && issue.source === bone.name)) continue;
+      issues.push({
+        kind: "unmapped-animated",
+        source: bone.name,
+        message: t("Animated bone \"{source}\" is not mapped.", { source: bone.name }),
       });
     }
   }
@@ -314,11 +229,14 @@ function buildBoneInfo(model: LoadedModel, includeTrackNodes: boolean): BoneInfo
     }
     return depth;
   };
+  const parentMap: Record<string, string | null> = {};
+  for (const name of names) parentMap[name] = model.parentOf.get(name) ?? null;
+  const slots = classifyBoneNames(names, parentMap);
   return names.map((name) => ({
     name,
     parent: model.parentOf.get(name) ?? null,
     depth: depthOf(name),
-    slot: slotForBone(name),
+    slot: slots[name] ?? slotForBone(name),
     animated: animated.has(name),
   }));
 }
@@ -498,9 +416,11 @@ export function classifySkeleton(model: LoadedModel): SkeletonKind {
 
 interface PositionEntry {
   name: string;
+  slot: string | null;
   pos: THREE.Vector3;
   parent: string | null;
   leaf: boolean;
+  depth: number;
 }
 
 interface SourceEntry {
@@ -511,26 +431,74 @@ interface SourceEntry {
   parent: string | null;
 }
 
+function parentMapOf(model: LoadedModel): Record<string, string | null> {
+  const result: Record<string, string | null> = {};
+  for (const bone of model.bones) {
+    result[bone.name] = model.parentOf.get(bone.name) ?? null;
+  }
+  return result;
+}
+
+function slotsOf(model: LoadedModel): Record<string, string | null> {
+  return classifyBoneNames(
+    model.bones.map((bone) => bone.name),
+    parentMapOf(model)
+  );
+}
+
+function boneDepth(model: LoadedModel, name: string): number {
+  let depth = 0;
+  let parent = model.parentOf.get(name) ?? null;
+  const seen = new Set<string>();
+  while (parent && !seen.has(parent)) {
+    seen.add(parent);
+    depth += 1;
+    parent = model.parentOf.get(parent) ?? null;
+  }
+  return depth;
+}
+
+function slotPriority(slot: string | null): number {
+  if (!slot) return 9;
+  if (slot === "hips") return 0;
+  if (slot.startsWith("spine")) return 1;
+  if (slot === "neck" || slot === "head") return 2;
+  if (slot.endsWith("_upperarm") || slot.endsWith("_upleg") || slot.endsWith("_shoulder")) return 3;
+  if (slot.endsWith("_forearm") || slot.endsWith("_leg")) return 4;
+  if (slot.endsWith("_hand") || slot.endsWith("_foot")) return 5;
+  if (slot.endsWith("_toe")) return 6;
+  if (FINGER_SLOT_RE.test(slot)) return 7;
+  if (slot.endsWith("_eye")) return 8;
+  return 6;
+}
+
 /**
  * Auto-mapping by rest position + hierarchy. Matches semantic bones
  * from the source (pelvis/spine/upperarm...) with generic bones of the target (bone_N),
- * keeping parent→child and left/right side consistency.
+ * keeping parent→child and left/right side consistency. When `base` is given,
+ * it fills only the bones that are still missing.
  */
 export function mapBonesByPosition(
   source: LoadedModel,
-  target: LoadedModel
+  target: LoadedModel,
+  base: Record<string, string> = {}
 ): Record<string, string> {
+  const mapping: Record<string, string> = { ...base };
+
   const sourceHipsName =
     source.bones.find((bone) => slotForBone(bone.name) === "hips")?.name ??
     source.rootBone;
   const targetHipsName = pickHips(target);
   const sourceHips = sourceHipsName ? source.restWorld.get(sourceHipsName) : undefined;
   const targetHips = targetHipsName ? target.restWorld.get(targetHipsName) : undefined;
-  if (!sourceHips || !targetHips) return {};
+  if (!sourceHips || !targetHips) return mapping;
+
+  const sourceSlots = slotsOf(source);
+  const targetSlots = slotsOf(target);
 
   let sourceHead: THREE.Vector3 | null = null;
   for (const bone of source.bones) {
-    if (slotForBone(bone.name) !== "head") continue;
+    if (sourceSlots[bone.name] !== "head") continue;
     sourceHead = source.restWorld.get(bone.name) ?? null;
     break;
   }
@@ -545,13 +513,13 @@ export function mapBonesByPosition(
     const point = target.restWorld.get(bone.name);
     if (point && (!targetHead || point.y > targetHead.y)) targetHead = point;
   }
-  if (!sourceHead || !targetHead) return {};
+  if (!sourceHead || !targetHead) return mapping;
 
   const sourceScale = Math.max(sourceHips.distanceTo(sourceHead), 1e-6);
   const targetScale = Math.max(targetHips.distanceTo(targetHead), 1e-6);
 
   const leftBone = source.bones.find((bone) => {
-    const slot = slotForBone(bone.name);
+    const slot = sourceSlots[bone.name];
     return !!slot && slot.startsWith("left_");
   });
   const leftPos = leftBone ? source.restWorld.get(leftBone.name) : undefined;
@@ -560,52 +528,45 @@ export function mapBonesByPosition(
   const targetChildren = boneChildren(target);
   const targetEntries: PositionEntry[] = [];
   for (const bone of target.bones) {
+    if (isHelperBone(bone.name)) continue;
     const point = target.restWorld.get(bone.name);
     if (!point) continue;
     targetEntries.push({
       name: bone.name,
+      slot: targetSlots[bone.name] ?? null,
       pos: point.clone().sub(targetHips).divideScalar(targetScale),
       parent: target.parentOf.get(bone.name) ?? null,
       leaf: (targetChildren.get(bone.name)?.length ?? 0) === 0,
+      depth: boneDepth(target, bone.name),
     });
   }
 
+  const sourceHasHead = source.bones.some(
+    (bone) => sourceSlots[bone.name] === "head" && !isLeafBone(bone.name)
+  );
+  const reserveHead = sourceHasHead ? target.bones.find((bone) => targetSlots[bone.name] === "head")?.name ?? null : null;
+
   const sourceEntries: SourceEntry[] = [];
   for (const bone of source.bones) {
-    if (isLeafBone(bone.name)) continue;
-    const slot = slotForBone(bone.name);
+    if (isLeafBone(bone.name) || isHelperBone(bone.name)) continue;
+    const slot = sourceSlots[bone.name];
     const point = source.restWorld.get(bone.name);
     if (!slot || !point) continue;
-    let depth = 0;
-    let parent = source.parentOf.get(bone.name) ?? null;
-    while (parent) {
-      depth += 1;
-      parent = source.parentOf.get(parent) ?? null;
-    }
     sourceEntries.push({
       name: bone.name,
       slot,
       pos: point.clone().sub(sourceHips).divideScalar(sourceScale),
-      depth,
+      depth: boneDepth(source, bone.name),
       parent: source.parentOf.get(bone.name) ?? null,
     });
   }
-
-  const priority = (slot: string): number => {
-    if (slot === "hips") return 0;
-    if (slot.startsWith("spine")) return 1;
-    if (slot === "neck" || slot === "head") return 2;
-    if (slot.includes("upperarm") || slot.includes("thigh")) return 3;
-    if (slot.includes("lowerarm") || slot.includes("calf")) return 4;
-    return 5;
-  };
   sourceEntries.sort(
-    (a, b) => a.depth - b.depth || priority(a.slot) - priority(b.slot)
+    (a, b) => a.depth - b.depth || slotPriority(a.slot) - slotPriority(b.slot)
   );
 
-  const used = new Set<string>();
-  const mapping: Record<string, string> = {};
+  const used = new Set<string>(Object.values(mapping));
   for (const entry of sourceEntries) {
+    if (mapping[entry.name]) continue;
     let candidates = targetEntries.filter((candidate) => !used.has(candidate.name));
     if (entry.slot.startsWith("left_")) {
       candidates = candidates.filter(
@@ -615,6 +576,20 @@ export function mapBonesByPosition(
       candidates = candidates.filter(
         (candidate) => Math.sign(candidate.pos.x) === -leftSign
       );
+    }
+    if (reserveHead) {
+      if (entry.slot === "head") {
+        const preferred = candidates.filter((candidate) => candidate.name === reserveHead);
+        if (preferred.length > 0) {
+          mapping[entry.name] = reserveHead;
+          used.add(reserveHead);
+          continue;
+        }
+      } else {
+        const withoutHead = candidates.filter((candidate) => candidate.name !== reserveHead);
+        if (withoutHead.length === 0) continue;
+        candidates = withoutHead;
+      }
     }
     const mappedParent = entry.parent ? mapping[entry.parent] : undefined;
     if (mappedParent) {
@@ -627,7 +602,8 @@ export function mapBonesByPosition(
     let best: PositionEntry | null = null;
     let bestDistance = Infinity;
     for (const candidate of candidates) {
-      const distance = entry.pos.distanceTo(candidate.pos);
+      let distance = entry.pos.distanceTo(candidate.pos);
+      if (candidate.slot && candidate.slot !== entry.slot) distance += 0.35;
       if (distance < bestDistance) {
         bestDistance = distance;
         best = candidate;
@@ -639,7 +615,123 @@ export function mapBonesByPosition(
     }
   }
 
-  return Object.keys(mapping).length >= 4 ? mapping : {};
+  return Object.keys(mapping).length >= 4 || Object.keys(base).length > 0 ? mapping : {};
+}
+
+function fingerChains(model: LoadedModel, handName: string): string[][] {
+  const children = boneChildren(model);
+  const chains: string[][] = [];
+  for (const child of children.get(handName) || []) {
+    if (!model.bones.some((bone) => bone.name === child) || isHelperBone(child)) continue;
+    const chain: string[] = [];
+    let current: string | null = child;
+    const guard = new Set<string>();
+    while (current && !guard.has(current) && !isHelperBone(current)) {
+      guard.add(current);
+      if (isLeafBone(current)) break;
+      chain.push(current);
+      const kids: string[] = (children.get(current) || []).filter((kid: string) => !isHelperBone(kid));
+      const nonLeaf: string[] = kids.filter((kid: string) => !isLeafBone(kid));
+      if (nonLeaf.length === 1) current = nonLeaf[0];
+      else if (kids.length === 1) current = kids[0];
+      else current = null;
+    }
+    if (chain.length > 0) chains.push(chain);
+  }
+  return chains;
+}
+
+function fingerHint(slots: Record<string, string | null>, chain: string[]): string | null {
+  for (const name of chain) {
+    const slot = slots[name] || slotForBone(name);
+    const match = slot ? FINGER_SLOT_RE.exec(slot) : null;
+    if (match) return `${match[1]}_${match[2]}`;
+  }
+  return null;
+}
+
+export function mapFingersByPosition(
+  source: LoadedModel,
+  target: LoadedModel,
+  base: Record<string, string>
+): Record<string, string> {
+  const result = { ...base };
+  const used = new Set(Object.values(result));
+  const sourceSlots = slotsOf(source);
+  const targetSlots = slotsOf(target);
+  for (const side of ["left", "right"] as const) {
+    const sourceHand = source.bones.find(
+      (bone) => sourceSlots[bone.name] === `${side}_hand` && !isLeafBone(bone.name)
+    )?.name;
+    const targetHand = sourceHand ? result[sourceHand] : undefined;
+    if (!sourceHand || !targetHand) continue;
+    const sourceHandPos = source.restWorld.get(sourceHand);
+    const targetHandPos = target.restWorld.get(targetHand);
+    if (!sourceHandPos || !targetHandPos) continue;
+    const sourceChains = fingerChains(source, sourceHand);
+    const targetChains = fingerChains(target, targetHand);
+    if (sourceChains.length === 0 || targetChains.length === 0) continue;
+    const descriptor = (model: LoadedModel, handPos: THREE.Vector3, chain: string[]) => {
+      const firstPos = model.restWorld.get(chain[0])?.clone().sub(handPos) || new THREE.Vector3();
+      const lastPos = model.restWorld.get(chain[chain.length - 1])?.clone().sub(handPos) || new THREE.Vector3();
+      let length = 0;
+      for (let index = 0; index + 1 < chain.length; index++) {
+        const a = model.restWorld.get(chain[index]);
+        const b = model.restWorld.get(chain[index + 1]);
+        if (a && b) length += a.distanceTo(b);
+      }
+      return { first: firstPos, last: lastPos, length };
+    };
+    const sourceDesc = sourceChains.map((chain) => descriptor(source, sourceHandPos, chain));
+    const targetDesc = targetChains.map((chain) => descriptor(target, targetHandPos, chain));
+    const sourceExtent = Math.max(1e-6, ...sourceDesc.map((item) => Math.max(item.first.length(), item.last.length(), item.length)));
+    const targetExtent = Math.max(1e-6, ...targetDesc.map((item) => Math.max(item.first.length(), item.last.length(), item.length)));
+    const sourceHints = sourceChains.map((chain) => fingerHint(sourceSlots, chain));
+    const targetHints = targetChains.map((chain) => fingerHint(targetSlots, chain));
+    const pairs: Array<[number, number]> = [];
+    const sourceTaken = new Set<number>();
+    const targetTaken = new Set<number>();
+    sourceHints.forEach((hint, sourceIndex) => {
+      if (!hint) return;
+      const targetIndex = targetHints.findIndex((item, index) => item === hint && !targetTaken.has(index));
+      if (targetIndex >= 0) {
+        pairs.push([sourceIndex, targetIndex]);
+        sourceTaken.add(sourceIndex);
+        targetTaken.add(targetIndex);
+      }
+    });
+    const remaining: Array<[number, number, number]> = [];
+    sourceDesc.forEach((sourceItem, sourceIndex) => {
+      if (sourceTaken.has(sourceIndex)) return;
+      targetDesc.forEach((targetItem, targetIndex) => {
+        if (targetTaken.has(targetIndex)) return;
+        const sourceFirst = sourceItem.first.clone().divideScalar(sourceExtent);
+        const sourceLast = sourceItem.last.clone().divideScalar(sourceExtent);
+        const targetFirst = targetItem.first.clone().divideScalar(targetExtent);
+        const targetLast = targetItem.last.clone().divideScalar(targetExtent);
+        remaining.push([sourceFirst.distanceTo(targetFirst) + sourceLast.distanceTo(targetLast), sourceIndex, targetIndex]);
+      });
+    });
+    remaining.sort((a, b) => a[0] - b[0]);
+    for (const [, sourceIndex, targetIndex] of remaining) {
+      if (sourceTaken.has(sourceIndex) || targetTaken.has(targetIndex)) continue;
+      pairs.push([sourceIndex, targetIndex]);
+      sourceTaken.add(sourceIndex);
+      targetTaken.add(targetIndex);
+    }
+    for (const [sourceIndex, targetIndex] of pairs) {
+      const sourceChain = sourceChains[sourceIndex];
+      const targetChain = targetChains[targetIndex];
+      for (let index = 0; index < Math.min(sourceChain.length, targetChain.length); index++) {
+        const sourceName = sourceChain[index];
+        const targetName = targetChain[index];
+        if (result[sourceName] || used.has(targetName)) continue;
+        result[sourceName] = targetName;
+        used.add(targetName);
+      }
+    }
+  }
+  return result;
 }
 
 /** Shape meshes arrive without normals and without material: without this the
@@ -956,11 +1048,19 @@ class AnimationEngine {
       let mapping: Record<string, string> = {};
       let mappingSource: MappingSource | null = null;
       if (this.sourceModel) {
-        mapping = autoMapBones(sourceBones, targetBones);
-        mappingSource = Object.keys(mapping).length > 0 ? "name" : null;
-        if (Object.keys(mapping).length === 0) {
-          mapping = mapBonesByPosition(this.sourceModel, model);
-          mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+        mapping = autoMapBones(
+          sourceBones,
+          targetBones,
+          parentMapOf(this.sourceModel),
+          parentMapOf(model)
+        );
+        const namedCount = Object.keys(mapping).length;
+        mappingSource = namedCount > 0 ? "name" : null;
+        mapping = mapBonesByPosition(this.sourceModel, model, mapping);
+        mapping = mapFingersByPosition(this.sourceModel, model, mapping);
+        const totalCount = Object.keys(mapping).length;
+        if (totalCount > namedCount) {
+          mappingSource = namedCount > 0 ? "hybrid" : "position";
         }
         mapping = this.withRootMapping(mapping, this.sourceModel, model);
         mapping = normalizeMapping(mapping, sourceBones, targetBones);
@@ -987,7 +1087,7 @@ class AnimationEngine {
         sourceBoneInfo: sourceInfo,
         mapping,
         mappingSource: Object.keys(mapping).length > 0 ? mappingSource : null,
-        mappingIssues: validateMapping(mapping, sourceBones, targetBones),
+        mappingIssues: validateMapping(mapping, sourceBones, targetBones, sourceInfo),
         selectedClips,
         activeClip,
         selectedTargetBone:
@@ -1035,11 +1135,20 @@ class AnimationEngine {
         if (Object.keys(mapping).length > 0) mappingSource = "manual";
       }
       if (Object.keys(mapping).length === 0) {
-        mapping = autoMapBones(sourceBones, targetBones);
-        mappingSource = Object.keys(mapping).length > 0 ? "name" : null;
-        if (Object.keys(mapping).length === 0 && this.targetModel) {
-          mapping = mapBonesByPosition(model, this.targetModel);
-          mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+        mapping = autoMapBones(
+          sourceBones,
+          targetBones,
+          parentMapOf(model),
+          this.targetModel ? parentMapOf(this.targetModel) : {}
+        );
+        const namedCount = Object.keys(mapping).length;
+        mappingSource = namedCount > 0 ? "name" : null;
+        if (this.targetModel) {
+          mapping = mapBonesByPosition(model, this.targetModel, mapping);
+          mapping = mapFingersByPosition(model, this.targetModel, mapping);
+          if (Object.keys(mapping).length > namedCount) {
+            mappingSource = namedCount > 0 ? "hybrid" : "position";
+          }
         }
       }
       mapping = this.withRootMapping(mapping, model, this.targetModel);
@@ -1068,7 +1177,7 @@ class AnimationEngine {
         sourceMoments: model.animations.map((clip) => clip.name),
         mapping,
         mappingSource: Object.keys(mapping).length > 0 ? mappingSource : null,
-        mappingIssues: validateMapping(mapping, sourceBones, targetBones),
+        mappingIssues: validateMapping(mapping, sourceBones, targetBones, sourceInfo),
         selectedClips,
         activeClip,
         selectedSourceBone:
@@ -1324,9 +1433,9 @@ class AnimationEngine {
     source: LoadedModel | null,
     target: LoadedModel | null
   ): Record<string, string> {
-    if (!source || !target || !this.state.rootMotion) return mapping;
-    const sourceRoot = source.rootBone;
-    const targetRoot = target.rootBone;
+    if (!source || !target) return mapping;
+    const sourceRoot = pickHips(source) ?? source.rootBone;
+    const targetRoot = pickHips(target) ?? target.rootBone;
     if (!sourceRoot || !targetRoot) return mapping;
     if (mapping[sourceRoot]) return mapping;
     if (Object.values(mapping).includes(targetRoot)) return mapping;
@@ -1334,17 +1443,30 @@ class AnimationEngine {
   }
 
   applyAutoMap() {
-    let mapping = autoMapBones(this.state.sourceBones, this.state.targetBones);
-    let mappingSource: MappingSource | null =
-      Object.keys(mapping).length > 0 ? "name" : null;
-    if (Object.keys(mapping).length === 0 && this.sourceModel && this.targetModel) {
-      mapping = mapBonesByPosition(this.sourceModel, this.targetModel);
-      mappingSource = Object.keys(mapping).length > 0 ? "position" : null;
+    if (!this.sourceModel || !this.targetModel) return;
+    let mapping = autoMapBones(
+      this.state.sourceBones,
+      this.state.targetBones,
+      parentMapOf(this.sourceModel),
+      parentMapOf(this.targetModel)
+    );
+    const namedCount = Object.keys(mapping).length;
+    let mappingSource: MappingSource | null = namedCount > 0 ? "name" : null;
+    mapping = mapBonesByPosition(this.sourceModel, this.targetModel, mapping);
+    mapping = mapFingersByPosition(this.sourceModel, this.targetModel, mapping);
+    if (Object.keys(mapping).length > namedCount) {
+      mappingSource = namedCount > 0 ? "hybrid" : "position";
     }
     mapping = this.withRootMapping(mapping, this.sourceModel, this.targetModel);
     mapping = normalizeMapping(mapping, this.state.sourceBones, this.state.targetBones);
     this.patch({
       mapping,
+      mappingIssues: validateMapping(
+        mapping,
+        this.state.sourceBones,
+        this.state.targetBones,
+        this.state.sourceBoneInfo
+      ),
       mappingSource: Object.keys(mapping).length > 0 ? mappingSource : null,
     });
     this.rebuild();
@@ -1354,10 +1476,17 @@ class AnimationEngine {
   applyPositionMap() {
     if (!this.sourceModel || !this.targetModel) return;
     let mapping = mapBonesByPosition(this.sourceModel, this.targetModel);
+    mapping = mapFingersByPosition(this.sourceModel, this.targetModel, mapping);
     mapping = this.withRootMapping(mapping, this.sourceModel, this.targetModel);
     mapping = normalizeMapping(mapping, this.state.sourceBones, this.state.targetBones);
     this.patch({
       mapping,
+      mappingIssues: validateMapping(
+        mapping,
+        this.state.sourceBones,
+        this.state.targetBones,
+        this.state.sourceBoneInfo
+      ),
       mappingSource: Object.keys(mapping).length > 0 ? "position" : null,
     });
     this.rebuild();

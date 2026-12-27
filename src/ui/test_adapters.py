@@ -477,13 +477,29 @@ class AdapterTestCase(unittest.TestCase):
         payload = os.path.join(self.runtimes, "skintokensrig", "usr", "share", "skintokensrig")
         touch_executable(os.path.join(payload, "python", "bin", "python3.11"))
         touch(os.path.join(payload, "src", "demo.py"))
+        touch(os.path.join(payload, "scripts", "canonicalize_glb.py"))
         commands = self.run_adapter("skintokensrig", "rig.create", {"input": "/tmp/in.glb"})
+        self.assertEqual(len(commands), 2)
         argv = commands[0].argv
         self.assertTrue(argv[1].endswith("src/demo.py"))
         self.assertEqual(argv[2:4], ["--input", "/tmp/in.glb"])
         self.assertEqual(argv[4], "--output")
         self.assertTrue(commands[0].env["SKINTOKENS_BPY_PORT"].isdigit())
         self.assertEqual(commands[0].cwd, os.path.join(self.runtime.payload("skintokensrig"), "src"))
+        self.assertTrue(commands[1].argv[1].endswith("scripts/canonicalize_glb.py"))
+        self.assertEqual(commands[1].argv[2], commands[0].argv[5])
+
+    def test_skintokens_rig_can_skip_canonicalization(self) -> None:
+        payload = os.path.join(self.runtimes, "skintokensrig", "usr", "share", "skintokensrig")
+        touch_executable(os.path.join(payload, "python", "bin", "python3.11"))
+        touch(os.path.join(payload, "src", "demo.py"))
+        touch(os.path.join(payload, "scripts", "canonicalize_glb.py"))
+        commands = self.run_adapter(
+            "skintokensrig",
+            "rig.create",
+            {"input": "/tmp/in.glb", "canonicalize_bones": False},
+        )
+        self.assertEqual(len(commands), 1)
 
     def test_trellis_generate(self) -> None:
         payload = os.path.join(self.runtimes, "trellis2model", "usr", "share", "trellis2model")

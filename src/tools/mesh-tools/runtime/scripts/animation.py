@@ -23,120 +23,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import common as mt  # noqa: E402
 
-NOISE_TOKENS = {
-    "bone", "bones", "jnt", "joint", "joints", "def", "deform", "org", "mch",
-    "ctrl", "bn", "armature", "b", "j", "skin", "rig", "end", "tip", "leaf",
-}
-COMPOUND_TOKENS = {
-    "upperarm": ["upper", "arm"],
-    "lowerarm": ["lower", "arm"],
-    "forearm": ["fore", "arm"],
-    "upperleg": ["upper", "leg"],
-    "lowerleg": ["lower", "leg"],
-    "upleg": ["up", "leg"],
-    "loleg": ["lo", "leg"],
-    "upperchest": ["upper", "chest"],
-    "clavicle": ["shoulder"],
-}
+import bone_mapping as bm  # noqa: E402
+
 MESHOPTS = "EXT_meshopt_compression"
+is_leaf = bm.is_leaf
+slot_for_bone = bm.slot_for_bone
 
 
-def tokenize(name: str) -> list[str]:
-    segment = name.split("|")[-1].split(":")[-1]
-    spaced = re.sub(r"([a-z])([A-Z])", r"\1 \2", segment)
-    spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced)
-    spaced = re.sub(r"([A-Za-z])(\d)", r"\1 \2", spaced)
-    spaced = re.sub(r"(\d)([A-Za-z])", r"\1 \2", spaced).lower()
-    raw = [token for token in re.split(r"[^a-z0-9]+", spaced) if token]
-    tokens: list[str] = []
-    for token in raw:
-        compound = COMPOUND_TOKENS.get(token)
-        if compound:
-            tokens.extend(compound)
-        elif token not in NOISE_TOKENS:
-            tokens.append(token)
-    return tokens
-
-
-def is_leaf(name: str) -> bool:
-    segment = name.split("|")[-1].split(":")[-1]
-    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", segment)
-    tokens = [token.lower() for token in re.split(r"[^A-Za-z]+", spaced) if token]
-    return bool(tokens) and tokens[-1] in {"leaf", "tip", "nub", "end"}
-
-
-def slot_for_bone(name: str) -> str | None:
-    tokens = tokenize(name)
-    if not tokens:
-        return None
-
-    def has(*values: str) -> bool:
-        return any(value in tokens for value in values)
-
-    numbers = [int(token) for token in tokens if token.isdigit()]
-    side = "left" if has("left", "l", "lf", "lft") else "right" if has("right", "r", "rt", "rgt") else ""
-    if has("hips", "hip", "pelvis"):
-        return "hips"
-    if has("neck"):
-        return "neck"
-    if has("head"):
-        return "head"
-    if has("spine"):
-        index = numbers[0] if numbers else None
-        if index == 3:
-            return "spine3"
-        if index == 2:
-            return "spine2"
-        if index == 1:
-            return "spine1"
-        return "spine"
-    if has("chest"):
-        return "spine3" if has("upper") else "spine2"
-    if not side:
-        return None
-    if has("shoulder"):
-        return f"{side}_shoulder"
-    if has("upper") and has("arm"):
-        return f"{side}_upperarm"
-    if has("fore", "lower", "lo") and has("arm"):
-        return f"{side}_forearm"
-    if has("hand") and not has("thumb", "index", "middle", "ring", "pinky", "finger"):
-        return f"{side}_hand"
-    if has("thigh"):
-        return f"{side}_upleg"
-    if has("calf", "shin"):
-        return f"{side}_leg"
-    if has("ball"):
-        return f"{side}_toe"
-    if has("upper", "up") and has("leg"):
-        return f"{side}_upleg"
-    if has("lower", "lo") and has("leg"):
-        return f"{side}_leg"
-    if has("foot"):
-        return f"{side}_foot"
-    if has("toe"):
-        return f"{side}_toe"
-    if has("arm"):
-        return f"{side}_upperarm"
-    if has("leg"):
-        return f"{side}_leg"
-    return None
-
-
-def auto_map(source_bones: list[str], target_bones: list[str]) -> dict[str, str]:
-    target_by_slot: dict[str, str] = {}
-    for bone in target_bones:
-        slot = slot_for_bone(bone)
-        if slot and slot not in target_by_slot:
-            target_by_slot[slot] = bone
-    mapping: dict[str, str] = {}
-    for bone in source_bones:
-        if is_leaf(bone):
-            continue
-        slot = slot_for_bone(bone)
-        if slot and slot in target_by_slot:
-            mapping[bone] = target_by_slot[slot]
-    return mapping
+def auto_map(
+    source_bones: list[str],
+    target_bones: list[str],
+    source_parents: dict[str, str | None] | None = None,
+    target_parents: dict[str, str | None] | None = None,
+) -> dict[str, str]:
+    return bm.auto_map(source_bones, target_bones, source_parents, target_parents)
 
 
 class Rig:
@@ -198,6 +98,7 @@ def target_rig(armature: bpy.types.Object) -> Rig:
                 "rest_quat": rest.to_quaternion(),
                 "rest_loc": rest.to_translation(),
                 "world": armature.matrix_world @ bone.head_local,
+                "rest_world_rot": armature.matrix_world.to_quaternion() @ bone.matrix_local.to_quaternion(),
             }
         )
     return Rig(armature.name, bones, armature)
@@ -213,6 +114,7 @@ def source_empty_rig(objects: list[bpy.types.Object], name: str) -> Rig:
                 "rest_quat": obj.matrix_basis.to_quaternion(),
                 "rest_loc": obj.matrix_basis.to_translation(),
                 "world": obj.matrix_world.translation.copy(),
+                "rest_world_rot": obj.matrix_world.to_quaternion(),
             }
         )
     return Rig(name, bones)
@@ -232,28 +134,64 @@ def source_armature_rig(armature: bpy.types.Object) -> Rig:
                 "rest_quat": rest.to_quaternion(),
                 "rest_loc": rest.to_translation(),
                 "world": armature.matrix_world @ bone.head_local,
+                "rest_world_rot": armature.matrix_world.to_quaternion() @ bone.matrix_local.to_quaternion(),
             }
         )
     return Rig(armature.name, bones, armature)
 
 
-def map_position(source: Rig, target: Rig) -> dict[str, str]:
+def _parent_maps(rig: Rig) -> dict[str, str | None]:
+    return {name: bone.get("parent") for name, bone in rig.bones.items()}
+
+
+def _rig_slots(rig: Rig) -> dict[str, str | None]:
+    return bm.classify_bone_names(list(rig.bones), _parent_maps(rig))
+
+
+def _slot_priority(slot: str | None) -> int:
+    if not slot:
+        return 9
+    if slot == "hips":
+        return 0
+    if slot.startswith("spine"):
+        return 1
+    if slot in ("neck", "head"):
+        return 2
+    if slot.endswith("_upperarm") or slot.endswith("_upleg") or slot.endswith("_shoulder"):
+        return 3
+    if slot.endswith("_forearm") or slot.endswith("_leg"):
+        return 4
+    if slot.endswith("_hand") or slot.endswith("_foot"):
+        return 5
+    if slot.endswith("_toe"):
+        return 6
+    if bm.IS_FINGER_SLOT.match(slot):
+        return 7
+    if slot.endswith("_eye"):
+        return 8
+    return 6
+
+
+def map_position(source: Rig, target: Rig, base: dict[str, str] | None = None) -> dict[str, str]:
     source_hips = source.hips()
     target_hips = target.hips()
     if not source_hips or not target_hips:
-        return {}
+        return dict(base or {})
     source_hips_pos = source.bones[source_hips]["world"]
     target_hips_pos = target.bones[target_hips]["world"]
     source_head = source.head()
     target_head = target.head()
     if not source_head or not target_head:
-        return {}
+        return dict(base or {})
     source_head_pos = source.bones[source_head]["world"]
     target_head_pos = target.bones[target_head]["world"]
     source_scale = max((source_hips_pos - source_head_pos).length, 1e-6)
     target_scale = max((target_hips_pos - target_head_pos).length, 1e-6)
+    source_slots = _rig_slots(source)
+    target_slots = _rig_slots(target)
+
     left_bone = next(
-        (name for name in source.bones if (slot_for_bone(name) or "").startswith("left_")),
+        (name for name in source.bones if (source_slots.get(name) or "").startswith("left_")),
         None,
     )
     left_sign = (
@@ -263,23 +201,34 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
     )
 
     source_has_head = any(
-        slot_for_bone(name) == "head" and not is_leaf(name) for name in source.bones
+        source_slots.get(name) == "head" and not is_leaf(name) for name in source.bones
     )
     reserve_head = target_head if source_has_head else None
     target_entries = [
         {
             "name": name,
+            "slot": target_slots.get(name),
             "pos": (bone["world"] - target_hips_pos) / target_scale,
             "parent": bone.get("parent"),
             "leaf": not target.children.get(name),
+            "depth": 0,
         }
         for name, bone in target.bones.items()
+        if not bm.is_helper(name)
     ]
+    for entry in target_entries:
+        parent = entry["parent"]
+        depth = 0
+        while parent:
+            depth += 1
+            parent = target.bones.get(parent, {}).get("parent")
+        entry["depth"] = depth
+
     source_entries = []
     for name, bone in source.bones.items():
-        if is_leaf(name):
+        if is_leaf(name) or bm.is_helper(name):
             continue
-        slot = slot_for_bone(name)
+        slot = source_slots.get(name)
         if not slot:
             continue
         pos = (bone["world"] - source_hips_pos) / source_scale
@@ -288,12 +237,22 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
         while parent:
             depth += 1
             parent = source.bones.get(parent, {}).get("parent")
-        source_entries.append({"name": name, "slot": slot, "pos": pos, "depth": depth, "parent": bone.get("parent")})
-    source_entries.sort(key=lambda item: (item["depth"], 0 if item["slot"] == "hips" else 1))
+        source_entries.append(
+            {
+                "name": name,
+                "slot": slot,
+                "pos": pos,
+                "depth": depth,
+                "parent": bone.get("parent"),
+            }
+        )
+    source_entries.sort(key=lambda item: (item["depth"], _slot_priority(item["slot"])))
 
-    used: set[str] = set()
-    mapping: dict[str, str] = {}
+    mapping = dict(base or {})
+    used: set[str] = set(mapping.values())
     for item in source_entries:
+        if item["name"] in mapping:
+            continue
         candidates = [entry for entry in target_entries if entry["name"] not in used]
         if item["slot"].startswith("left_"):
             candidates = [entry for entry in candidates if math.copysign(1.0, entry["pos"].x) == left_sign]
@@ -307,8 +266,6 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
                     used.add(reserve_head)
                     continue
             else:
-                # A target rig may have fewer spine/neck bones than the source:
-                # never let an intermediate bone (e.g. Neck2) consume the head.
                 without_head = [entry for entry in candidates if entry["name"] != reserve_head]
                 if not without_head:
                     continue
@@ -326,13 +283,239 @@ def map_position(source: Rig, target: Rig) -> dict[str, str]:
         best_distance = math.inf
         for entry in candidates:
             distance = (item["pos"] - entry["pos"]).length
+            if entry["slot"] and entry["slot"] != item["slot"]:
+                distance += 0.35
             if distance < best_distance:
                 best_distance = distance
                 best = entry
         if best:
             mapping[item["name"]] = best["name"]
             used.add(best["name"])
-    return mapping if len(mapping) >= 4 else {}
+    return mapping
+
+
+def _finger_chains(rig: Rig, hand_name: str) -> list[list[str]]:
+    chains: list[list[str]] = []
+    for child in rig.children.get(hand_name, []):
+        if child not in rig.bones or bm.is_helper(child):
+            continue
+        chain: list[str] = []
+        current = child
+        guard: set[str] = set()
+        while current in rig.bones and current not in guard and not bm.is_helper(current):
+            guard.add(current)
+            if is_leaf(current):
+                break
+            chain.append(current)
+            kids = [
+                kid
+                for kid in rig.children.get(current, [])
+                if kid in rig.bones and not bm.is_helper(kid)
+            ]
+            non_leaf = [kid for kid in kids if not is_leaf(kid)]
+            if len(non_leaf) == 1:
+                current = non_leaf[0]
+            elif len(kids) == 1:
+                current = kids[0]
+            else:
+                break
+        if chain:
+            chains.append(chain)
+    return chains
+
+
+def _finger_hint(rig: Rig, slots: dict[str, str | None], chain: list[str]) -> str | None:
+    for name in chain:
+        slot = slots.get(name) or slot_for_bone(name)
+        if not slot:
+            continue
+        match = bm.IS_FINGER_SLOT.match(slot)
+        if match:
+            return f"{match.group(1)}_{match.group(2)}"
+    return None
+
+
+def _finger_descriptor(rig: Rig, hand_pos: Vector, chain: list[str]) -> tuple[Vector, Vector, float]:
+    first = rig.bones[chain[0]]["world"] - hand_pos
+    last = rig.bones[chain[-1]]["world"] - hand_pos
+    length = sum(
+        (rig.bones[chain[index + 1]]["world"] - rig.bones[chain[index]]["world"]).length
+        for index in range(len(chain) - 1)
+    )
+    return first, last, length
+
+
+def map_fingers(source: Rig, target: Rig, mapping: dict[str, str]) -> dict[str, str]:
+    result = dict(mapping)
+    used = set(result.values())
+    source_slots = _rig_slots(source)
+    target_slots = _rig_slots(target)
+    for side in ("left", "right"):
+        source_hand = next(
+            (
+                name for name in source.bones
+                if source_slots.get(name) == f"{side}_hand"
+                and not is_leaf(name)
+            ),
+            None,
+        )
+        target_hand = result.get(source_hand) if source_hand else None
+        if not source_hand or not target_hand or target_hand not in target.bones:
+            continue
+        source_chains = _finger_chains(source, source_hand)
+        target_chains = _finger_chains(target, target_hand)
+        if not source_chains or not target_chains:
+            continue
+        source_hand_pos = source.bones[source_hand]["world"]
+        target_hand_pos = target.bones[target_hand]["world"]
+        source_desc = [_finger_descriptor(source, source_hand_pos, chain) for chain in source_chains]
+        target_desc = [_finger_descriptor(target, target_hand_pos, chain) for chain in target_chains]
+        source_extent = max(
+            [max(first.length, last.length, length) for first, last, length in source_desc] + [1e-6]
+        )
+        target_extent = max(
+            [max(first.length, last.length, length) for first, last, length in target_desc] + [1e-6]
+        )
+        source_hints = [_finger_hint(source, source_slots, chain) for chain in source_chains]
+        target_hints = [_finger_hint(target, target_slots, chain) for chain in target_chains]
+        pairs: list[tuple[int, int]] = []
+        target_taken: set[int] = set()
+        source_taken: set[int] = set()
+        for si, hint in enumerate(source_hints):
+            if not hint:
+                continue
+            for ti, target_hint in enumerate(target_hints):
+                if target_hint == hint and ti not in target_taken:
+                    pairs.append((si, ti))
+                    source_taken.add(si)
+                    target_taken.add(ti)
+                    break
+        remaining = []
+        for si, source_item in enumerate(source_desc):
+            if si in source_taken:
+                continue
+            sfirst = source_item[0] / source_extent
+            slast = source_item[1] / source_extent
+            for ti, target_item in enumerate(target_desc):
+                if ti in target_taken:
+                    continue
+                tfirst = target_item[0] / target_extent
+                tlast = target_item[1] / target_extent
+                score = (sfirst - tfirst).length + (slast - tlast).length
+                remaining.append((score, si, ti))
+        remaining.sort(key=lambda item: item[0])
+        for _score, si, ti in remaining:
+            if si in source_taken or ti in target_taken:
+                continue
+            pairs.append((si, ti))
+            source_taken.add(si)
+            target_taken.add(ti)
+        for si, ti in pairs:
+            for source_name, target_name in zip(source_chains[si], target_chains[ti]):
+                if source_name in result or target_name in used:
+                    continue
+                result[source_name] = target_name
+                used.add(target_name)
+    return result
+
+
+def build_mapping(
+    source: Rig,
+    target: Rig,
+    *,
+    mode: str = "auto",
+    bone_map: dict[str, str] | None = None,
+    root_motion: bool = True,
+) -> dict[str, str]:
+    mapping = dict(bone_map or {})
+    if not mapping:
+        if mode in ("auto", "names"):
+            mapping = auto_map(
+                list(source.bones),
+                list(target.bones),
+                _parent_maps(source),
+                _parent_maps(target),
+            )
+        if mode in ("auto", "position"):
+            if not mapping:
+                mapping = map_position(source, target)
+            elif mode == "auto":
+                mapping = map_position(source, target, base=mapping)
+            mapping = map_fingers(source, target, mapping)
+    source_motion = source.hips() or source.root()
+    target_motion = target.hips() or target.root()
+    if source_motion and target_motion:
+        mapping = {
+            src: dst
+            for src, dst in mapping.items()
+            if dst != target_motion or src == source_motion
+        }
+        mapping[source_motion] = target_motion
+    deduped: dict[str, str] = {}
+    used: set[str] = set()
+    for src, dst in mapping.items():
+        if not src or not dst or dst in used:
+            continue
+        if src not in source.bones or dst not in target.bones:
+            continue
+        deduped[src] = dst
+        used.add(dst)
+    return deduped
+
+
+def rest_direction_world(rig: Rig, name: str) -> Vector | None:
+    bone = rig.bones.get(name)
+    if not bone:
+        return None
+    position = bone.get("world")
+    if position is None:
+        return None
+    parent = bone.get("parent")
+    incoming = None
+    if parent and parent in rig.bones:
+        parent_pos = rig.bones[parent].get("world")
+        if parent_pos is not None:
+            delta = position - parent_pos
+            if delta.length > 1e-6:
+                incoming = delta.normalized()
+    best = None
+    best_score = -math.inf
+    for child in rig.children.get(name, []):
+        if child not in rig.bones or bm.is_helper(child):
+            continue
+        child_pos = rig.bones[child].get("world")
+        if child_pos is None:
+            continue
+        delta = child_pos - position
+        if delta.length <= 1e-6:
+            continue
+        direction = delta.normalized()
+        score = direction.dot(incoming) if incoming is not None else direction.z
+        if score > best_score:
+            best_score = score
+            best = direction
+    if best is not None:
+        return best
+    return incoming
+
+
+def rest_frame_align(source_dir: Vector | None, target_dir: Vector | None) -> Quaternion:
+    if not source_dir or not target_dir:
+        return Quaternion()
+    source_y = source_dir.normalized()
+    target_y = target_dir.normalized()
+    if source_y.length < 1e-6 or target_y.length < 1e-6:
+        return Quaternion()
+
+    def frame(axis: Vector) -> Quaternion:
+        refs = (Vector((0.0, 0.0, 1.0)), Vector((0.0, 1.0, 0.0)), Vector((1.0, 0.0, 0.0)))
+        ref = next((item for item in refs if abs(axis.dot(item)) < 0.9), refs[0])
+        z = (ref - axis * ref.dot(axis)).normalized()
+        x = axis.cross(z).normalized()
+        basis = Matrix((x, axis, z)).transposed()
+        return basis.to_quaternion()
+
+    return frame(source_y) @ frame(target_y).inverted()
 
 
 def parse_bone_map(values: list[str] | None, path: str | None) -> dict[str, str]:
@@ -515,12 +698,42 @@ def filter_actions(actions: list[bpy.types.Action], mode: str) -> list[bpy.types
     return [action for action in actions if action.name in wanted]
 
 
-def target_quaternion(source_delta: Quaternion, source_rest: Quaternion, target_rest: Quaternion, mode: str) -> Quaternion:
-    if mode == "simple":
-        result = target_rest.inverted() @ source_rest @ source_delta
-    else:
-        result = source_delta.copy()
-    return result.normalized()
+def _source_world_rotation(
+    source_is_armature: bool,
+    source_armature: bpy.types.Object | None,
+    source_objects: dict[str, bpy.types.Object],
+    name: str,
+) -> Quaternion | None:
+    if source_is_armature:
+        if source_armature is None:
+            return None
+        pose = source_armature.pose.bones.get(name)
+        if pose is None:
+            return None
+        return source_armature.matrix_world.to_quaternion() @ pose.matrix.to_quaternion()
+    obj = source_objects.get(name)
+    if obj is None:
+        return None
+    return obj.matrix_world.to_quaternion()
+
+
+def _source_world_position(
+    source_is_armature: bool,
+    source_armature: bpy.types.Object | None,
+    source_objects: dict[str, bpy.types.Object],
+    name: str,
+) -> Vector | None:
+    if source_is_armature:
+        if source_armature is None:
+            return None
+        pose = source_armature.pose.bones.get(name)
+        if pose is None:
+            return None
+        return source_armature.matrix_world @ pose.matrix.to_translation()
+    obj = source_objects.get(name)
+    if obj is None:
+        return None
+    return obj.matrix_world.translation.copy()
 
 
 def rig_body_scale(rig: Rig) -> float:
@@ -555,54 +768,170 @@ def create_action(
     position_bone_name: str | None = None,
 ) -> tuple[bpy.types.Action, int]:
     source_is_armature = source_armature is not None
+    source_objects = {obj.name: obj for obj in source_objects_list}
     assign_action(source_objects_list, source_armature, action)
     start, end = action.frame_range
     start_i, end_i = int(math.floor(start)), int(math.ceil(end))
     duration = max(end_i - start_i, 1)
+
     target_action = bpy.data.actions.new(clip_name)
     target_action.use_fake_user = True
-    samples: dict[str, list[tuple[float, Quaternion, Vector | None]]] = {}
-    source_root = source_rig.root()
-    target_root = mapping.get(source_root) if source_root else None
-    source_tracking = None
-    target_tracking = None
-    if track_position_bone:
-        source_tracking = position_bone_name or source_rig.hips()
-        if source_tracking:
-            target_tracking = mapping.get(source_tracking)
-            if target_tracking is None and source_tracking in target.bones:
-                target_tracking = source_tracking
-            if target_tracking is None:
-                target_tracking = target.hips()
-    # clip positions are authored at the source size; rescale them to the target
-    location_scale = rig_location_scale(source_rig, target) if track_position_bone else 1.0
+    target_arm_world_rot = armature.matrix_world.to_quaternion()
+    target_rest_global = {
+        bone.name: bone.matrix_local.to_quaternion() for bone in armature.data.bones
+    }
+    parent_of = {
+        bone.name: bone.parent.name if bone.parent else None
+        for bone in armature.data.bones
+    }
+
+    prepared = []
+    for source_name, target_name in mapping.items():
+        if source_name not in source_rig.bones or target_name not in target.bones:
+            continue
+        if target_name not in target_rest_global:
+            continue
+        source_rest_world = source_rig.bones[source_name].get("rest_world_rot")
+        if source_rest_world is None:
+            source_rest_world = Quaternion()
+        target_rest_world = target.bones[target_name].get("rest_world_rot")
+        if target_rest_world is None:
+            target_rest_world = target_arm_world_rot @ target_rest_global[target_name]
+        align = rest_frame_align(
+            rest_direction_world(source_rig, source_name),
+            rest_direction_world(target, target_name),
+        ) if mode == "retarget" else Quaternion()
+        prepared.append(
+            (
+                source_name,
+                target_name,
+                align,
+                source_rest_world.copy(),
+                target_rest_world.copy(),
+            )
+        )
+
+    motion_source = None
+    if track_position_bone and position_bone_name:
+        motion_source = position_bone_name
+    if not motion_source:
+        motion_source = source_rig.hips() or source_rig.root()
+    motion_target = mapping.get(motion_source) if motion_source else None
+    if motion_target not in target.bones:
+        motion_target = None
+    if motion_target is None and root_motion:
+        fallback = target.hips() or target.root()
+        if fallback in target.bones:
+            motion_target = fallback
+
+    source_rest_pos = (
+        source_rig.bones[motion_source]["world"].copy()
+        if motion_source and motion_source in source_rig.bones
+        else None
+    )
+    target_rest_pos_world = (
+        target.bones[motion_target]["world"].copy()
+        if motion_target and motion_target in target.bones
+        else None
+    )
+    target_motion_rest_global = (
+        target_rest_global.get(motion_target) if motion_target else None
+    )
+    location_scale = rig_location_scale(source_rig, target) if root_motion else 1.0
+
+    samples: dict[str, list[tuple[float, Quaternion]]] = {}
+    location_samples: list[tuple[float, Vector]] = []
     for frame in range(start_i, end_i + 1):
         bpy.context.scene.frame_set(frame)
-        for source_name, target_name in mapping.items():
-            if source_name not in source_rig.bones or target_name not in target.bones:
-                continue
-            source_bone = source_rig.bones[source_name]
-            if source_is_armature:
-                pose = source_armature.pose.bones.get(source_name)
-                if pose is None:
+        try:
+            bpy.context.view_layer.update()
+        except Exception:
+            pass
+        frame_offset = float(frame - start_i)
+        if mode == "retarget":
+            desired: dict[str, Quaternion] = {}
+            for source_name, target_name, align, source_rest_world, target_rest_world in prepared:
+                pose_world = _source_world_rotation(
+                    source_is_armature, source_armature, source_objects, source_name
+                )
+                if pose_world is None:
                     continue
-                delta = pose.rotation_quaternion.copy() if pose.rotation_mode == "QUATERNION" else pose.matrix_basis.to_quaternion()
-                source_loc_delta = pose.location.copy()
-            else:
-                obj = next((item for item in source_objects_list if item.name == source_name), None)
-                if obj is None:
+                delta = pose_world @ source_rest_world.inverted()
+                desired_world = delta @ align @ target_rest_world
+                desired[target_name] = target_arm_world_rot.inverted() @ desired_world
+            cache: dict[str, Quaternion] = {}
+
+            def pose_global(name: str | None) -> Quaternion:
+                if not name:
+                    return Quaternion()
+                if name in cache:
+                    return cache[name]
+                parent = parent_of.get(name)
+                relative = (
+                    target_rest_global[parent].inverted() @ target_rest_global[name]
+                    if parent and parent in target_rest_global
+                    else target_rest_global[name]
+                )
+                parent_pose = pose_global(parent) if parent else Quaternion()
+                if name in desired:
+                    basis = (parent_pose @ relative).inverted() @ desired[name]
+                else:
+                    basis = Quaternion()
+                cache[name] = parent_pose @ relative @ basis
+                return cache[name]
+
+            for _source_name, target_name, *_rest in prepared:
+                if target_name not in desired:
                     continue
-                full = obj.matrix_basis.to_quaternion()
-                delta = source_bone["rest_quat"].inverted() @ full
-                source_loc_delta = obj.matrix_basis.to_translation() - source_bone["rest_loc"]
-            target_rest = target.bones[target_name]["rest_quat"]
-            result = target_quaternion(delta, source_bone["rest_quat"], target_rest, mode)
-            loc = None
-            if source_tracking and target_tracking and source_name == source_tracking and target_name == target_tracking:
-                loc = source_loc_delta * location_scale
-            elif root_motion and target_root and source_name == source_root and target_name == target_root:
-                loc = source_loc_delta * location_scale
-            samples.setdefault(target_name, []).append((float(frame - start_i), result, loc))
+                parent = parent_of.get(target_name)
+                relative = (
+                    target_rest_global[parent].inverted() @ target_rest_global[target_name]
+                    if parent and parent in target_rest_global
+                    else target_rest_global[target_name]
+                )
+                parent_pose = pose_global(parent) if parent else Quaternion()
+                quaternion = (
+                    (parent_pose @ relative).inverted() @ desired[target_name]
+                ).normalized()
+                samples.setdefault(target_name, []).append((frame_offset, quaternion))
+        else:
+            for source_name, target_name, *_rest in prepared:
+                if source_is_armature:
+                    pose = source_armature.pose.bones.get(source_name) if source_armature else None
+                    if pose is None:
+                        continue
+                    quaternion = (
+                        pose.rotation_quaternion.copy()
+                        if pose.rotation_mode == "QUATERNION"
+                        else pose.matrix_basis.to_quaternion()
+                    )
+                else:
+                    obj = source_objects.get(source_name)
+                    if obj is None:
+                        continue
+                    full = obj.matrix_basis.to_quaternion()
+                    quaternion = source_rig.bones[source_name].get("rest_quat", Quaternion()).inverted() @ full
+                samples.setdefault(target_name, []).append(
+                    (frame_offset, quaternion.normalized())
+                )
+
+        if (
+            root_motion
+            and motion_source
+            and motion_target
+            and source_rest_pos is not None
+            and target_rest_pos_world is not None
+            and target_motion_rest_global is not None
+        ):
+            pose_pos = _source_world_position(
+                source_is_armature, source_armature, source_objects, motion_source
+            )
+            if pose_pos is not None:
+                delta_world = (pose_pos - source_rest_pos) * location_scale
+                delta_arm = target_arm_world_rot.inverted() @ delta_world
+                location = target_motion_rest_global.inverted() @ delta_arm
+                location_samples.append((frame_offset, location))
+
     count = 0
     for target_name, rows in samples.items():
         pose_bone = armature.pose.bones.get(target_name)
@@ -611,10 +940,12 @@ def create_action(
         previous: Quaternion | None = None
         curves = []
         for index in range(4):
-            curve = target_action.fcurves.new(f'pose.bones["{target_name}"].rotation_quaternion', index=index)
+            curve = target_action.fcurves.new(
+                f'pose.bones["{target_name}"].rotation_quaternion', index=index
+            )
             curve.keyframe_points.clear()
             curves.append(curve)
-        for frame, quat, _loc in rows:
+        for frame, quat in rows:
             if previous and previous.dot(quat) < 0:
                 quat = -quat
             previous = quat
@@ -622,14 +953,18 @@ def create_action(
                 point = curve.keyframe_points.insert(frame, quat[index])
                 point.interpolation = "LINEAR"
             count += 1
-        loc_rows = [(frame, loc) for frame, _quat, loc in rows if loc is not None]
-        if loc_rows:
-            for index in range(3):
-                curve = target_action.fcurves.new(f'pose.bones["{target_name}"].location', index=index)
-                curve.keyframe_points.clear()
-                for frame, loc in loc_rows:
-                    point = curve.keyframe_points.insert(frame, loc[index])
-                    point.interpolation = "LINEAR"
+    if location_samples and motion_target is not None:
+        pose_bone = armature.pose.bones.get(motion_target)
+        if pose_bone is not None:
+            pose_bone.location = (0.0, 0.0, 0.0)
+        for index in range(3):
+            curve = target_action.fcurves.new(
+                f'pose.bones["{motion_target}"].location', index=index
+            )
+            curve.keyframe_points.clear()
+            for frame, location in location_samples:
+                point = curve.keyframe_points.insert(frame, location[index])
+                point.interpolation = "LINEAR"
     return target_action, count
 
 
@@ -826,8 +1161,11 @@ def create_command(args) -> int:
         if rest_rig:
             for name, bone in source.bones.items():
                 if name in rest_rig.bones:
-                    bone["rest_quat"] = rest_rig.bones[name]["rest_quat"]
-                    bone["rest_loc"] = rest_rig.bones[name]["rest_loc"]
+                    rest_bone = rest_rig.bones[name]
+                    bone["rest_quat"] = rest_bone["rest_quat"]
+                    bone["rest_loc"] = rest_bone["rest_loc"]
+                    if rest_bone.get("rest_world_rot") is not None:
+                        bone["rest_world_rot"] = rest_bone["rest_world_rot"]
         actions = source_imported_actions or action_list(source_em, source_arm)
         if not actions:
             raise mt.MeshToolsError(f"no actions found in {source_path}")
@@ -839,20 +1177,15 @@ def create_command(args) -> int:
             selected = [action for action in actions if action.name in wanted]
         if not selected:
             raise mt.MeshToolsError("no source clip selected")
-        mapping = dict(bone_map)
-        if not mapping:
-            if args.map in ("auto", "names"):
-                mapping = auto_map(list(source.bones), list(target.bones))
-            if not mapping and args.map in ("auto", "position"):
-                mapping = map_position(source, target)
+        mapping = build_mapping(
+            source,
+            target,
+            mode=args.map,
+            bone_map=bone_map,
+            root_motion=args.root_motion,
+        )
         if not mapping:
             raise mt.MeshToolsError("could not map source bones to target bones")
-        source_root = source.root()
-        target_root = target.root()
-        if target_root:
-            mapping = {src: dst for src, dst in mapping.items() if dst != target_root}
-        if args.root_motion and source_root and target_root:
-            mapping[source_root] = target_root
         report["mapping"] = mapping
         for index, action in enumerate(selected):
             mt.report_progress(

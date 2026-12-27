@@ -28,7 +28,7 @@ from exporters import (  # noqa: E402
     write_obj,
     write_ply,
 )
-from recipe import build_spec, load_metadata  # noqa: E402
+from recipe import build_spec, canonical_bone_name, load_metadata  # noqa: E402
 
 
 def _read_values(path: str | None) -> dict[str, Any]:
@@ -275,6 +275,11 @@ def _skeleton(model: Any, identity: Any, rotations: Any, translation: Any, spec:
         joint_names = [str(name) for name in model.joint_names]
         rest_indices = np.arange(int(model.num_joints), dtype=np.int64)
 
+    bone_name_map: dict[str, str] = {}
+    if spec.get("bone_naming") == "canonical":
+        bone_name_map = {name: canonical_bone_name(name) for name in joint_names}
+        joint_names = [bone_name_map[name] for name in joint_names]
+
     rotation_frame = getattr(gnm_numpy, "JointRotationFrame", None)
     if rotation_frame is not None and getattr(model, "rotation_frame", None) == rotation_frame.BONE_ALIGNED:
         world_rotations = model.bone_aligned_to_world_aligned_rotations(rotations)
@@ -320,6 +325,7 @@ def _skeleton(model: Any, identity: Any, rotations: Any, translation: Any, spec:
         "local_matrices": local,
         "inverse_bind_matrices": inverse_bind,
         "weights": weights,
+        "bone_name_map": bone_name_map,
     }
 
 
@@ -538,6 +544,7 @@ def generate(values: dict[str, Any], job_dir: str, models_dir: str) -> dict[str,
         "materials": spec["materials"],
         "rig": spec["rig"],
         "helper_joints": spec["helper_joints"],
+        "bone_naming": spec["bone_naming"],
         "exports": spec["exports"],
         "identity": rounded_array(identity, 6),
         "expression": rounded_array(expression, 6),
@@ -571,6 +578,8 @@ def generate(values: dict[str, Any], job_dir: str, models_dir: str) -> dict[str,
         "triangles": int(len(triangles)),
         "joints": joint_count,
         "helper_joints": bool(spec["helper_joints"]),
+        "bone_naming": spec["bone_naming"],
+        "bone_name_map": skeleton.get("bone_name_map", {}) if skeleton is not None else {},
         "rigged": bool(spec["rig"]),
         "materials": used_materials,
         "skin_tone": spec["skin_tone"],

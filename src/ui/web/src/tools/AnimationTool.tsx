@@ -128,7 +128,9 @@ export function AnimationTool() {
               })}
           {state.mappingSource === "position"
             ? ` ${t("Auto-mapping by position applied — review in the panel.")}`
-            : ""}
+            : state.mappingSource === "hybrid"
+              ? ` ${t("Auto-mapping completed by position — review in the panel.")}`
+              : ""}
           {state.usableClips === 0
             ? ` ${t("No track generated: use Names/Position or map manually.")}`
             : ""}

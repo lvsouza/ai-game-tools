@@ -58,6 +58,7 @@ class CharacterRecipeTests(unittest.TestCase):
         self.assertEqual(spec["exports"], ["glb"])
         self.assertTrue(spec["rig"])
         self.assertTrue(spec["helper_joints"])
+        self.assertEqual(spec["bone_naming"], "gnm")
         self.assertTrue(spec["materials"])
 
         slim = recipe.build_spec({"preset": "slim"}, self.catalog, self.presets)
@@ -89,6 +90,16 @@ class CharacterRecipeTests(unittest.TestCase):
         self.assertAlmostEqual(spec["expression_strength"], 0.6)
         self.assertEqual(spec["skin_tone"], "dark")
         self.assertEqual(spec["eye_color"], "gray")
+
+    def test_bone_naming_option(self) -> None:
+        canonical = recipe.build_spec({"bone_naming": "canonical"}, self.catalog, self.presets)
+        self.assertEqual(canonical["bone_naming"], "canonical")
+        with self.assertRaisesRegex(ValueError, "Unknown bone_naming"):
+            recipe.build_spec({"bone_naming": "mixamo"}, self.catalog, self.presets)
+        self.assertEqual(recipe.canonical_bone_name("hips"), "pelvis")
+        self.assertEqual(recipe.canonical_bone_name("left_elbow"), "lowerarm_l")
+        self.assertEqual(recipe.canonical_bone_name("left_knee"), "calf_l")
+        self.assertEqual(recipe.canonical_bone_name("left_toe_base"), "ball_l")
 
     def test_exports_parsing(self) -> None:
         self.assertEqual(recipe.parse_exports(None), ["glb"])
@@ -196,6 +207,11 @@ class CharacterRecipeTests(unittest.TestCase):
         self.assertEqual(character_sdk._resolve_values(), {})
         self.assertEqual(character_sdk._resolve_values(preset="slim"), {"preset": "slim"})
         self.assertEqual(character_sdk.DEFAULTS["height"], 1.7)
+        self.assertEqual(character_sdk.DEFAULTS["bone_naming"], "gnm")
+        self.assertEqual(
+            character_sdk._resolve_values(bone_naming="canonical"),
+            {"bone_naming": "canonical"},
+        )
         self.assertEqual(
             character_sdk._resolve_values(materials=False, helper_joints=False, exports=["glb", "obj"]),
             {"materials": False, "helper_joints": False, "exports": ["glb", "obj"]},

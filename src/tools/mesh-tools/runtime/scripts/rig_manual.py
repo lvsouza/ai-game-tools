@@ -570,15 +570,10 @@ def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: s
         if not actions:
             log(f"warning: clip without actions: {clip_id}")
             continue
-        mapping = anim.auto_map(list(source.bones), list(target.bones))
+        mapping = anim.build_mapping(source, target, mode="auto", root_motion=True)
         if not mapping:
-            mapping = anim.map_position(source, target)
-        source_root = source.root()
-        target_root = target.root()
-        if target_root and source_root and mapping.get(source_root) != target_root:
-            mapping = {src: dst for src, dst in mapping.items() if dst != target_root}
-            if source_root:
-                mapping[source_root] = target_root
+            log(f"warning: could not map clip bones: {clip_id}")
+            continue
         for index, action in enumerate(actions):
             original_name = action.name or f"{clip.get('name') or clip_id}-{index + 1}"
             name = original_name

@@ -352,6 +352,10 @@
         {
           "from": "src/tools/skin-tokens/runtime/schema.json",
           "to": "skintokensrig/schema.json"
+        },
+        {
+          "from": "src/tools/skin-tokens/runtime/scripts",
+          "to": "skintokensrig/scripts"
         }
       ]
     },

@@ -368,7 +368,8 @@
     "7": "Penalidade de repetição",
     "8": "Feixes de busca (beams)",
     "9": "Dispositivo",
-    "10": "Fallback automático para CPU"
+    "10": "Fallback automático para CPU",
+    "11": "Nomes canônicos de ossos"
    }
   },
   "rig.manual": {
@@ -514,7 +515,8 @@
     "17": "Rotações de pose (JSON)",
     "18": "Translação da raiz (JSON)",
     "19": "Exportações",
-    "20": "Arquivo de receita (.json)"
+    "20": "Arquivo de receita (.json)",
+    "21": "Nomeação dos ossos"
    }
   }
  }

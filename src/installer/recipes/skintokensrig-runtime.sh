@@ -48,6 +48,10 @@ step "SkinTokens: Python dependencies"
 
 step "SkinTokens: schema and weight paths"
 cp -a "$ASSETS/skintokensrig/schema.json" "$PAYLOAD/schema.json"
+mkdir -p "$PAYLOAD/scripts"
+if [ -d "$ASSETS/skintokensrig/scripts" ]; then
+  cp -a "$ASSETS/skintokensrig/scripts/." "$PAYLOAD/scripts/"
+fi
 mkdir -p "$DATA/tools/skintokensrig/src/experiments" \
          "$DATA/tools/skintokensrig/src/models"
 ln -sfn "$DATA/tools/skintokensrig/src/experiments" "$SRC/experiments"

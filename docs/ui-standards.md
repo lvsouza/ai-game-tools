@@ -437,12 +437,16 @@ Tools that run in the browser use `ui.client: true` in `tools.json`:
 - Source state in the engine: `sourceKind: "upload" | "catalog"`, `sourceRig`,
   `catalogKey`. The cleanup effect only resets the **upload** source; switching to the
   catalog doesn't erase the selection unexpectedly.
-- **Mapping/target**: the SkinTokens rig comes out with generic bones (`bone_N`).
-  When auto-map by name fails, the engine automatically applies the
-  **auto-map by position/hierarchy** (`mapBonesByPosition`) and sets
-  `mappingSource: "position"`; the **Position** button redoes it and **Names** tries by
-  names. The panel shows the count and the eye button highlights the target bone in the
-  viewport (`highlightTargetBone`).
+- **Mapping/target**: SkinTokens humanoid outputs are canonicalized to
+  Mesh2Motion-style bone names (`pelvis`, `spine_01`, `upperarm_l`,
+  `lowerarm_l`, `thigh_l`, `calf_l`, `ball_l`, fingers) before export; original
+  names stay in node extras. The animation engine resolves GNM, Mixamo, SOMA/ARDY
+  and canonical names with hierarchy-aware chains (spine/neck/fingers) and
+  fills missing bones by **auto-map by position/hierarchy**
+  (`mapBonesByPosition`), reporting `mappingSource: "hybrid"` when both are used;
+  **Position** forces geometry and **Names** uses aliases only. The panel shows
+  counts/labels and the eye button highlights the target bone in the viewport
+  (`highlightTargetBone`).
 - **Compatibility**: the target is classified (`humanoid`/`quadruped`/`bird`/
   `other`). The catalog recommends compatible groups and shows a **warning**
   when no group fits (`src/animation/kinds.ts`). If there are no tracks,

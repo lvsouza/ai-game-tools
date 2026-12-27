@@ -15,6 +15,7 @@
   "materials": true,
   "rig": true,
   "helper_joints": true,
+  "bone_naming": "gnm",
   "exports": [
    "glb"
   ],

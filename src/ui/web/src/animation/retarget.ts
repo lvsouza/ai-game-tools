@@ -4,6 +4,44 @@ import type { LoadedModel } from "./engine";
 const TRACK_PROPERTY_RE = /^(.*)\.(quaternion|position|scale|morphTargetInfluences|morphTargetDictionary)$/;
 const IDENTITY_Q = new THREE.Quaternion();
 
+function restFrameQuat(direction: THREE.Vector3): THREE.Quaternion {
+  const y = direction.clone().normalize();
+  const refs = [
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(1, 0, 0),
+  ];
+  const ref = refs.find((item) => Math.abs(y.dot(item)) < 0.9) ?? refs[0];
+  const z = ref.clone().sub(y.clone().multiplyScalar(ref.dot(y))).normalize();
+  const x = y.clone().cross(z).normalize();
+  const basis = new THREE.Matrix4().makeBasis(x, y, z);
+  return new THREE.Quaternion().setFromRotationMatrix(basis);
+}
+
+function restFrameAlign(
+  sourceDir: THREE.Vector3 | null,
+  targetDir: THREE.Vector3 | null
+): THREE.Quaternion {
+  if (!sourceDir || !targetDir) return IDENTITY_Q.clone();
+  const sourceFrame = restFrameQuat(sourceDir);
+  const targetFrame = restFrameQuat(targetDir);
+  return sourceFrame.multiply(targetFrame.invert()).normalize();
+}
+
+function motionRoot(model: LoadedModel): string | null {
+  let current = model.rootBone ?? model.bones[0]?.name ?? null;
+  if (!current) return null;
+  const children = boneChildren(model);
+  const guard = new Set<string>();
+  while (current && !guard.has(current)) {
+    guard.add(current);
+    const kids = children.get(current) ?? [];
+    if (kids.length !== 1) break;
+    current = kids[0];
+  }
+  return current;
+}
+
 /** Splits node name and property; preserves dots in the bone name (e.g.: Bone.001). */
 export function parseTrackName(trackName: string): { node: string; property: string } {
   const match = TRACK_PROPERTY_RE.exec(trackName);
@@ -266,17 +304,14 @@ export function retargetWorldClip(
     usedTargets.add(targetName);
     const sourceDir = restDirection(source, sourceName, sourceChildren);
     const targetDir = restDirection(target, targetName, targetChildren);
-    const align =
-      sourceDir && targetDir
-        ? new THREE.Quaternion().setFromUnitVectors(targetDir, sourceDir)
-        : IDENTITY_Q.clone();
+    const align = restFrameAlign(sourceDir, targetDir);
     const outputRotation = Boolean(sourceTracks.get(sourceName)?.quaternion);
     prepared.push({ sourceName, targetName, align, outputRotation });
   }
   if (prepared.length === 0) return new THREE.AnimationClip(clip.name, clip.duration, []);
 
   let motionSource: string | null = null;
-  const targetRoot = target.rootBone;
+  const targetRoot = motionRoot(target);
   if (targetRoot) {
     for (const item of prepared) {
       if (item.targetName === targetRoot) {
@@ -287,8 +322,13 @@ export function retargetWorldClip(
   }
   const actualMotionSource = motionSource;
   const targetRootRestPos = targetRoot ? target.restPos.get(targetRoot)?.clone() ?? new THREE.Vector3() : null;
-  const targetRootParentInverse = target.rootParentMatrix.clone().invert();
-  const targetRootParentInvRot = new THREE.Matrix3().setFromMatrix4(targetRootParentInverse);
+  const targetMotionParent = targetRoot ? target.parentOf.get(targetRoot) ?? null : null;
+  const targetMotionParentRest = targetMotionParent
+    ? targetRestGlobal.get(targetMotionParent) ?? target.rootParentQuat.clone()
+    : target.rootParentQuat.clone();
+  const targetRootParentInvRot = new THREE.Matrix3().setFromMatrix4(
+    new THREE.Matrix4().makeRotationFromQuaternion(targetMotionParentRest.clone().invert())
+  );
   const motionScale = skeletonHeightRatio(source, target);
 
   const sourcePoseGlobals = new Map<string, THREE.Quaternion>();

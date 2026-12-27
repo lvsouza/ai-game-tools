@@ -10,6 +10,7 @@ from typing import Any
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPORT_NAMES = ("glb", "obj", "ply")
 BOOL_KEYS = ("materials", "rig", "helper_joints")
+BONE_NAMING_OPTIONS = ("gnm", "canonical")
 
 
 def _load_json(name: str) -> dict[str, Any]:
@@ -330,6 +331,11 @@ def build_spec(
     booleans = {
         key: _as_bool(merged.get(key, defaults.get(key, True)), key) for key in BOOL_KEYS
     }
+    bone_naming = str(merged.get("bone_naming") or defaults.get("bone_naming") or "gnm").strip().lower()
+    if bone_naming not in BONE_NAMING_OPTIONS:
+        raise ValueError(
+            f"Unknown bone_naming: {bone_naming} (available: {', '.join(BONE_NAMING_OPTIONS)})"
+        )
     exports = parse_exports(merged.get("exports", defaults.get("exports")))
     identity = _override_identity(merged.get("identity"), variant)
     expression_vector = _expression_override(merged.get("expression_vector"), variant)
@@ -354,6 +360,7 @@ def build_spec(
         "materials": booleans["materials"],
         "rig": booleans["rig"],
         "helper_joints": booleans["helper_joints"],
+        "bone_naming": bone_naming,
         "exports": exports,
         "identity": identity,
         "expression_vector": expression_vector,
@@ -364,3 +371,56 @@ def build_spec(
 
 def parse_recipe_file(path: str) -> dict[str, Any]:
     return _load_recipe_file(path)
+
+
+def canonical_bone_name(name: str) -> str:
+    """Convert a GNM joint name to the app's Mesh2Motion-style canonical name."""
+    import re
+
+    raw = str(name)
+    if raw == "hips":
+        return "pelvis"
+    if raw in ("left_eye", "right_eye"):
+        return "eye_" + ("l" if raw.startswith("left") else "r")
+    spine = re.fullmatch(r"spine_([1-9]\d*)", raw)
+    if spine:
+        return f"spine_{int(spine.group(1)):02d}"
+    if raw == "neck":
+        return "neck_01"
+    if raw == "head":
+        return "head"
+    twist = re.fullmatch(r"(left|right)_(arm|elbow|leg|knee)_twist_(\d+)", raw)
+    if twist:
+        side = "l" if twist.group(1) == "left" else "r"
+        part = {
+            "arm": "upperarm",
+            "elbow": "lowerarm",
+            "leg": "thigh",
+            "knee": "calf",
+        }[twist.group(2)]
+        return f"{part}_twist_{int(twist.group(3)):02d}_{side}"
+    finger = re.fullmatch(
+        r"(left|right)_hand_(thumb|index|middle|ring|pinky)_(\d+)", raw
+    )
+    if finger:
+        side = "l" if finger.group(1) == "left" else "r"
+        return f"{finger.group(2)}_{int(finger.group(3)):02d}_{side}"
+    simple = {
+        "left_shoulder": "clavicle_l",
+        "right_shoulder": "clavicle_r",
+        "left_arm": "upperarm_l",
+        "right_arm": "upperarm_r",
+        "left_elbow": "lowerarm_l",
+        "right_elbow": "lowerarm_r",
+        "left_hand": "hand_l",
+        "right_hand": "hand_r",
+        "left_leg": "thigh_l",
+        "right_leg": "thigh_r",
+        "left_knee": "calf_l",
+        "right_knee": "calf_r",
+        "left_foot": "foot_l",
+        "right_foot": "foot_r",
+        "left_toe_base": "ball_l",
+        "right_toe_base": "ball_r",
+    }
+    return simple.get(raw, raw)

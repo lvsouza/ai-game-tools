@@ -47,8 +47,12 @@ export const PT_BR_TOOLS: Record<string, string> = {
     "Mapeamento: {bones} ossos · {clips} clipes com tracks.",
   "Auto-mapping by position applied — review in the panel.":
     "Auto-mapeamento por posição aplicado — revise no painel.",
+  "Auto-mapping completed by position — review in the panel.":
+    "Auto-mapeamento completado por posição — revise no painel.",
   "No track generated: use Names/Position or map manually.":
     "Nenhum track gerado: use Nomes/Posição ou mapeie manualmente.",
+  "Animated bone \"{source}\" is not mapped.":
+    "Osso animado \"{source}\" não está mapeado.",
   "Animations (1 selected)": "Animações (1 selecionada)",
   "Animations ({count} selected)": "Animações ({count} selecionadas)",
   "Include in preview and export": "Incluir no preview e na exportação",

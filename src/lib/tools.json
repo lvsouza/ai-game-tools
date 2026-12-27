@@ -4458,6 +4458,17 @@
      "omit_true": true,
      "group": "advanced",
      "tooltip": "If the GPU fails, tries CPU automatically."
+    },
+    {
+     "name": "canonicalize_bones",
+     "label": "Canonical bone names",
+     "type": "checkbox",
+     "arg": "--canonicalize",
+     "false_arg": "--no-canonicalize",
+     "default": true,
+     "omit_true": true,
+     "group": "advanced",
+     "tooltip": "Rename confidently classified humanoid skeletons to canonical Mesh2Motion names (pelvis, spine_01, upperarm_l, fingers...). Original names are kept in node extras and the report; non-humanoid rigs are left untouched."
     }
    ],
    "ui": {
@@ -6343,6 +6354,22 @@
      "accept": ".json",
      "group": "advanced",
      "tooltip": "JSON recipe produced by a previous job. Its values are the base; explicit keyword arguments override them. The recipe stores full identity/expression/pose vectors, so changing only seed with a recipe_file keeps its identity unless identity is overridden."
+    },
+    {
+     "name": "bone_naming",
+     "label": "Bone naming",
+     "type": "select",
+     "options": [
+      "gnm",
+      "canonical"
+     ],
+     "default": "gnm",
+     "group": "advanced",
+     "optionLabels": {
+      "gnm": "GNM joint names (default)",
+      "canonical": "Canonical humanoid names (Mesh2Motion-style)"
+     },
+     "tooltip": "GNM keeps the original joint names. Canonical exports Mesh2Motion-style names (pelvis, spine_01..03, upperarm_l, lowerarm_l, thigh_l, calf_l, ball_l, fingers) for easier animation; pose/recipe controls still use GNM names and summary.json stores bone_name_map."
     }
    ],
    "ui": {
@@ -6363,7 +6390,8 @@
      "Expressions are baked into the geometry (no morph targets/blendshapes). Rigged GLB stores bind-pose vertices with skin weights and applies the pose through skeleton node transforms; OBJ/PLY and rig=false GLB bake the pose into vertices.",
      "Parameter precedence: engine defaults < preset recipe < recipe_file < explicit arguments. create() only sends explicitly provided arguments, so recipe_file values are preserved unless overridden.",
      "The GLB packs the seven GNM UDIM tiles into a 4x2 0..1 atlas (TEXCOORD_0); tile mapping is in summary.json. No textures, hair, clothing or facial blendshapes are generated yet.",
-     "Install Character in Settings -> Tools or with aigametools.deps.ensure('character'). Full Python guide: docs/character-python.md and aigametools.help('character')."
+     "Install Character in Settings -> Tools or with aigametools.deps.ensure('character'). Full Python guide: docs/character-python.md and aigametools.help('character').",
+     "GNM skeleton names are resolved automatically by the animation mapper (arm/elbow/leg/knee and fingers). Use bone_naming='canonical' for Mesh2Motion-style bone names in the GLB."
     ],
     "examples": [
      {

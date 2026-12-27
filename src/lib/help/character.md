@@ -97,7 +97,7 @@ A complete runnable example is in
 | Variant | Geometry | Identity | Expression | Control joints | Exported joints |
 |---|---|---|---|---|---|
 | `body` (default) | 37,105 vertices, 74,000 triangles | 352 (61 skel + 100 body + 100 face + 80 teeth + 8 hand + 3 eyes) | 383 | 64 (195 DoF) | 88 with `helper_joints=True`, 64 otherwise |
-| `head` | 17,821 vertices, 35,324 triangles | 253 sampled from `gender` + `ethnicity` | 383 | 4 (hips, neck, head, eyes) | 4 |
+| `head` | 17,821 vertices, 35,324 triangles | 253 sampled from `gender` + `ethnicity` | 383 | 4 (neck, head, eyes) | 4 |
 
 The body mesh includes skin, eyes (sclera/iris/pupil/cornea), upper/lower teeth
 & gums, tongue and mouth interior. Coordinates are metres, Y-up, ground-planted
@@ -206,6 +206,7 @@ defaults when no preset/recipe is provided.
 | `materials` | bool | `True` | true/false | PBR material splits |
 | `rig` | bool | `True` | true/false | GLB skeleton + skin weights; false = static |
 | `helper_joints` | bool | `True` | true/false | 88 joints (with twist helpers) vs 64 |
+| `bone_naming` | str | `"gnm"` | `gnm`, `canonical` | GLB bone names: GNM joint names or Mesh2Motion-style canonical names (`pelvis`, `spine_01..03`, `upperarm_l`, `lowerarm_l`, `hand_l`, `thigh_l`, `calf_l`, `foot_l`, `ball_l`, fingers/twists); pose/recipe controls still use GNM names and `summary.json` stores `bone_name_map` |
 | `exports` | list/tuple/str | `["glb"]` | `glb`, `obj`, `ply` | CSV/JSON string also accepted; `recipe.json`/`summary.json` always written |
 | `gender` | str | `"female"` | `female`, `male` | Head variant identity sampler |
 | `ethnicity` | str | `"white"` | `middle_eastern`, `asian`, `white`, `black` | Head variant identity sampler |
@@ -344,6 +345,12 @@ internal in the assets panel but remain available to SDK scripts.
 - `rig=True`: skin with top-4 normalized weights, up to 88 joints (or 64 without
   helpers; 4 for head), inverse bind matrices, skeleton node transforms carrying
   the requested pose. `rig=False`: static mesh with no skin/joints.
+- `bone_naming="gnm"` keeps GNM joint names in the GLB. `bone_naming="canonical"`
+  exports Mesh2Motion-style canonical names (`pelvis`, `spine_01..03`,
+  `neck_01`, `clavicle_l/r`, `upperarm_l/r`, `lowerarm_l/r`, `hand_l/r`,
+  `thigh_l/r`, `calf_l/r`, `foot_l/r`, `ball_l/r`, finger and twist helpers).
+  `pose`/`controls()` still use GNM names; the name map is in
+  `summary.json["bone_name_map"]`.
 - `materials=True`: primitives split across `GNM_skin`, `GNM_mouth_sock`,
   `GNM_sclera`, `GNM_iris`, `GNM_pupil`, `GNM_cornea` (alpha blend), `GNM_teeth`,
   `GNM_gums`, `GNM_tongue`. Colors come from `skin_tone`/`eye_color` and fixed
@@ -358,7 +365,7 @@ internal in the assets panel but remain available to SDK scripts.
 Keys: `kind` (`character-gnm`), `version`, `preset`, `seed`, `variant`,
 `height`, `build`, `face`, `expression`, `expression_strength`, `skin_tone`,
 `eye_color`, `gender`, `ethnicity`, `materials`, `rig`, `helper_joints`,
-`exports`, `identity` (352/253 floats), `expression` (383 floats), `pose`
+`bone_naming`, `exports`, `identity` (352/253 floats), `expression` (383 floats), `pose`
 (64×3 or 4×3), `translation`, `resolved` (`gnm_version`, `measured_height`).
 
 Because the recipe stores full vectors, changing only `seed` while reusing the
@@ -369,7 +376,8 @@ reproducibility; edit the JSON or pass explicit overrides to vary it.
 ### `summary.json`
 Keys: `generator`, `gnm_version`, `variant`, `preset`, `seed`,
 `measured_height_m`, `bounds.min`/`max`, `vertices`, `triangles`, `joints`,
-`helper_joints`, `rigged`, `materials`, `skin_tone`, `eye_color`, `expression`,
+`helper_joints`, `bone_naming`, `bone_name_map`, `rigged`, `materials`,
+`skin_tone`, `eye_color`, `expression`,
 `atlas` (`columns`, `rows`, `tiles`, `description`), `exports`, `files`,
 `warnings`, `elapsed_seconds`.
 
@@ -502,9 +510,12 @@ inspect = aigametools.mesh.inspect(mesh=glb)
 print(lod.status, inspect.status)
 ```
 The GLB is a normal model artifact and can be inspected, cleaned, retopologized,
-LOD-generated or passed to other tools that accept a model file. Keep in mind
-that GNM's skeleton/helper-joint names differ from Mixamo/SOMA rigs, so verify
-animation retargeting before depending on it.
+LOD-generated or passed to other tools that accept a model file. The animation
+mapper understands GNM names (`left_arm`, `left_elbow`, `left_leg`, `left_knee`,
+fingers, twist helpers) and automatically maps catalog clips and ARDY motion;
+use `bone_naming="canonical"` when you want Mesh2Motion-style names directly in
+the GLB. Head outputs contain only `neck`, `head` and eye bones, so they are not
+full-body animation targets.
 
 ### Errors and retries
 ```python

@@ -37,7 +37,7 @@ Variants:
   deformation joints (64 controls + 24 twist helpers).
 - ``head``: standalone head; 17,821 vertices, 35,324 triangles, 253 identity
   controls sampled with ``gender``/``ethnicity``, 383 expression controls and
-  4 joints (hips/neck/head/eyes). ``height``, ``build`` and ``face`` are
+  4 joints (neck/head/eyes). ``height``, ``build`` and ``face`` are
   ignored by this variant.
 
 Parameter precedence::
@@ -85,6 +85,7 @@ DEFAULTS: dict[str, Any] = {
     "materials": True,
     "rig": True,
     "helper_joints": True,
+    "bone_naming": "gnm",
     "exports": ["glb"],
     "gender": "female",
     "ethnicity": "white",
@@ -257,6 +258,7 @@ def _resolve_values(
     materials: bool | None = None,
     rig: bool | None = None,
     helper_joints: bool | None = None,
+    bone_naming: str | None = None,
     exports: list[str] | tuple[str, ...] | str | None = None,
     gender: str | None = None,
     ethnicity: str | None = None,
@@ -281,6 +283,7 @@ def _resolve_values(
         "materials": materials,
         "rig": rig,
         "helper_joints": helper_joints,
+        "bone_naming": bone_naming,
         "gender": gender,
         "ethnicity": ethnicity,
         "identity": identity,
@@ -313,6 +316,7 @@ def create(
     materials: bool | None = None,
     rig: bool | None = None,
     helper_joints: bool | None = None,
+    bone_naming: str | None = None,
     exports: list[str] | tuple[str, ...] | str | None = None,
     gender: str | None = None,
     ethnicity: str | None = None,
@@ -337,8 +341,8 @@ def create(
     ``seed=42``, ``variant='body'``, ``height=1.70``, ``build=1.0``,
     ``face=1.0``, ``expression='neutral'``, ``expression_strength=1.0``,
     ``skin_tone='medium'``, ``eye_color='brown'``, ``materials=True``,
-    ``rig=True``, ``helper_joints=True``, ``exports=['glb']``,
-    ``gender='female'``, ``ethnicity='white'``.
+    ``rig=True``, ``helper_joints=True``, ``bone_naming='gnm'``,
+    ``exports=['glb']``, ``gender='female'``, ``ethnicity='white'``.
 
     Args:
         preset: Ready preset id (``neutral``, ``slim``, ``athletic``,
@@ -371,6 +375,12 @@ def create(
             Default True. When False the GLB is a static posed mesh.
         helper_joints: Use the 88-joint deformation rig (64 control + 24 twist
             helpers) when True (default); False exports 64 control joints.
+        bone_naming: ``"gnm"`` (default) keeps GNM joint names in the GLB;
+            ``"canonical"`` exports Mesh2Motion-style canonical names
+            (``pelvis``, ``spine_01..03``, ``clavicle_l``, ``upperarm_l``,
+            ``lowerarm_l``, ``hand_l``, ``thigh_l``, ``calf_l``, ``foot_l``,
+            ``ball_l`` and finger/twist names). Pose/recipe controls still use
+            GNM names and ``summary.json`` records ``bone_name_map``.
         exports: Export list/CSV/JSON string. Supported: ``glb``, ``obj``,
             ``ply``. ``recipe.json`` and ``summary.json`` are always written.
         gender: Head-variant identity class: ``female`` (default) or ``male``.
@@ -445,6 +455,7 @@ def create(
         materials=materials,
         rig=rig,
         helper_joints=helper_joints,
+        bone_naming=bone_naming,
         exports=exports,
         gender=gender,
         ethnicity=ethnicity,

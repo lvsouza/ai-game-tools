@@ -24,7 +24,7 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   meshtools       Blender 4.5.9 headless + mesh scripts  mesh.*, animation.retarget,
                                                          rig.manual (browser)
   nodejs          Node.js 24 shared runtime (node/npm)   shared by treegen; future JS tools
-  skintokensrig   SkinTokens (PyTorch ROCm/CUDA + bpy)   rig.create
+  skintokensrig   SkinTokens (PyTorch ROCm/CUDA + bpy)   rig.create (canonicalizes humanoid bone names)
   ardy            ARDY text-to-motion + LLM2Vec          animation.ardy
                   (retargeting with Blender/meshtools)
   qwen3           Qwen3-4B shared text model             helper for flux/trellis/prompt AI

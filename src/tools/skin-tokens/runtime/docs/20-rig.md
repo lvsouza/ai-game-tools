@@ -10,6 +10,13 @@ skintokensrig rig DIR -o OUT_DIR                 # batch
 `JOINTS_0`/`WEIGHTS_0` per-vertex attributes. With transfer (default) the source
 material/texture/scale are preserved.
 
+Humanoid skeletons that come out with generic names (`bone_0`, `bone_1`, ...) are
+renamed in a post-pass to the canonical Mesh2Motion-style names (`pelvis`,
+`spine_01..03`, `clavicle_l`, `upperarm_l`, `lowerarm_l`, `hand_l`, `thigh_l`,
+`calf_l`, `foot_l`, `ball_l`, finger chains). Original names are stored in node
+`extras`; low-confidence/non-humanoid skeletons keep their original names. Pass
+`canonicalize_bones=false` (`--no-canonicalize`) to skip this post-pass.
+
 `--json` prints one JSON report on stdout (logs go to stderr) and is the recommended
 mode for agents. `--dry-run` prints the underlying Python command without running it.
 

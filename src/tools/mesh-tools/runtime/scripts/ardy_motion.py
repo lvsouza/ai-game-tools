@@ -212,21 +212,19 @@ def rest_direction(rig: anim.Rig, name: str) -> Vector:
 
 
 def build_mapping(ns, source: anim.Rig, target: anim.Rig) -> tuple[dict[str, str], str | None, str | None]:
-    mapping = dict(anim.parse_bone_map(ns.bone_map, None))
-    if not mapping:
-        if ns.map in ("auto", "names"):
-            mapping = anim.auto_map(list(source.bones), list(target.bones))
-        if not mapping and ns.map in ("auto", "position"):
-            mapping = anim.map_position(source, target)
+    bone_map = anim.parse_bone_map(ns.bone_map, None)
+    mapping = anim.build_mapping(
+        source,
+        target,
+        mode=ns.map,
+        bone_map=bone_map or None,
+        root_motion=ns.root_motion,
+    )
     if not mapping:
         raise mt.MeshToolsError("could not map ARDY bones to the target rig")
-    source_root = source.root()
-    target_root = target.root()
-    if target_root:
-        mapping = {src: dst for src, dst in mapping.items() if dst != target_root}
-    if ns.root_motion and source_root and target_root:
-        mapping[source_root] = target_root
-    return mapping, source_root, target_root
+    source_motion = source.hips() or source.root()
+    target_motion = target.hips() or target.root()
+    return mapping, source_motion, target_motion
 
 
 def apply_motion(
@@ -262,7 +260,11 @@ def apply_motion(
             continue
         source_dir = (arm_inv @ rest_direction(source, src_name)).normalized()
         target_dir = rest_direction(target_local, tgt_name).normalized()
-        align = IDENTITY_Q.copy() if ns.mode == "simple" else target_dir.rotation_difference(source_dir)
+        align = (
+            IDENTITY_Q.copy()
+            if ns.mode == "simple"
+            else anim.rest_frame_align(source_dir, target_dir)
+        )
         prepared.append((name_index[src_name], tgt_name, align, rest_global[tgt_name]))
         mapped_targets.append(tgt_name)
     if not prepared:

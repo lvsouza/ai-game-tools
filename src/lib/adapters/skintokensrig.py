@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import socket
+import sys
 
 from . import register
 from .base import AdapterContext, ToolAdapter, ToolCommand, find_python
@@ -59,4 +60,16 @@ class SkintokensrigAdapter(ToolAdapter):
             env["RIG_AUTO_CPU_FALLBACK"] = "1"
         elif fallback is False:
             env["RIG_AUTO_CPU_FALLBACK"] = "0"
-        return [ToolCommand(argv, env=env, cwd=src)]
+        commands = [ToolCommand(argv, env=env, cwd=src)]
+        canonicalize = "--no-canonicalize" not in args
+        script = os.path.join(payload, "scripts", "canonicalize_glb.py")
+        if canonicalize and ctx.values.get("canonicalize_bones", True) is not False:
+            if os.path.isfile(script):
+                commands.append(ToolCommand([python, script, ctx.output], cwd=src))
+            else:
+                print(
+                    "[skintokensrig] canonicalizer missing from the runtime; "
+                    "keeping generated bone names",
+                    file=sys.stderr,
+                )
+        return commands
