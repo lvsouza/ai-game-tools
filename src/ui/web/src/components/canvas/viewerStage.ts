@@ -110,7 +110,7 @@ function clayMaterial(source: THREE.Material): THREE.Material {
     color: 0xc4c9d6,
     roughness: 0.72,
     metalness: 0.02,
-    side: source.side ?? THREE.FrontSide,
+    side: THREE.DoubleSide,
   });
   clay.name = "stage-clay-material";
   source.userData = { ...(source.userData || {}), stageClayMaterial: clay };
@@ -143,6 +143,20 @@ export function applyShadingMode(root: THREE.Object3D | null, shading: ViewerSha
   });
 }
 
+export function updateCameraClipping(
+  camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
+  target: THREE.Vector3
+) {
+  const distance = camera.position.distanceTo(target);
+  if (!Number.isFinite(distance) || distance <= 0) return;
+  const near = Math.max(0.0001, distance / 1000);
+  const far = Math.max(2000, distance * 100);
+  if (near === camera.near && far === camera.far) return;
+  camera.near = near;
+  camera.far = far;
+  camera.updateProjectionMatrix();
+}
+
 export function frameObject(
   camera: THREE.PerspectiveCamera | THREE.OrthographicCamera,
   controls: { target: THREE.Vector3; update: () => void },
@@ -157,9 +171,7 @@ export function frameObject(
   const fov = camera instanceof THREE.PerspectiveCamera ? camera.fov : 45;
   const distance = (maxDim / (2 * Math.tan((fov * Math.PI) / 360))) * padding || 2;
   camera.position.copy(center).add(direction.clone().normalize().multiplyScalar(distance));
-  camera.near = Math.max(0.001, distance / 1000);
-  camera.far = Math.max(2000, distance * 100);
-  camera.updateProjectionMatrix();
+  updateCameraClipping(camera, center);
   controls.target.copy(center);
   controls.update();
 }

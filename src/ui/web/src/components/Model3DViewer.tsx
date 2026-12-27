@@ -27,14 +27,22 @@ import {
   createViewerRenderer,
   ensureStageLights,
   frameObject,
+  updateCameraClipping,
 } from "./canvas/viewerStage";
 
 function prepareMesh(object: THREE.Object3D) {
   const mesh = object as THREE.Mesh;
   if (!mesh.isMesh || !mesh.geometry) return;
   if (!mesh.geometry.attributes.normal) mesh.geometry.computeVertexNormals();
+  mesh.geometry.computeBoundingSphere();
+  mesh.frustumCulled = false;
   const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   for (const material of materials) {
+    if (!material) continue;
+    if (material.side !== THREE.DoubleSide) {
+      material.side = THREE.DoubleSide;
+      material.needsUpdate = true;
+    }
     if (!(material instanceof THREE.MeshStandardMaterial)) continue;
     if (
       material.map ||
@@ -57,7 +65,6 @@ function prepareMesh(object: THREE.Object3D) {
     }
     material.metalness = 0;
     material.roughness = 0.9;
-    material.side = THREE.DoubleSide;
     material.needsUpdate = true;
   }
 }
@@ -302,6 +309,7 @@ export function Model3DViewer({
           if (helper.bones.length > 0) {
             helper.userData.skeletonRole = role;
             helper.visible = role === "main" ? prefsRef.current.skeleton : false;
+            helper.frustumCulled = false;
             helper.renderOrder = 999;
             (helper.material as THREE.LineBasicMaterial).linewidth = 2;
             helpers.push(helper);
@@ -348,6 +356,7 @@ export function Model3DViewer({
       const delta = Math.min(clock.getDelta(), 0.1);
       controls.update();
       const activeCamera = cameraRef.current || persp;
+      updateCameraClipping(activeCamera, controls.target);
       if (activeCamera === ortho) {
         const distance = ortho.position.distanceTo(controls.target) || 3;
         const halfH = Math.max(0.02, distance * Math.tan((22.5 * Math.PI) / 180));
