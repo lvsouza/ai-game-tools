@@ -237,7 +237,7 @@ function isSimpleValue(value: unknown, schema: VegetationSchema, key: string): b
 
 export function VegetationTool() {
   const tool = useTool("vegetation.create");
-  const { getValue, setValue, t, formRestoring } = useWorkspace();
+  const { getValue, setValue, t, locale, formRestoring } = useWorkspace();
   const [catalog, setCatalog] = useState<VegetationCatalogItem[]>([]);
   const [schema, setSchema] = useState<VegetationSchema | null>(null);
   const [speciesSchema, setSpeciesSchema] = useState<VegetationSchema | null>(null);
@@ -349,11 +349,18 @@ export function VegetationTool() {
   }, [currentSpecies]);
 
   const kinds = useMemo(() => {
-    const fromSchema = schema?.kinds;
-    if (Array.isArray(fromSchema) && fromSchema.length) return fromSchema;
-    const set = new Set(catalog.map((item) => item.kind).filter(Boolean) as string[]);
-    return [...set].sort();
-  }, [catalog, schema]);
+    const set = new Set<string>();
+    if (Array.isArray(schema?.kinds)) {
+      for (const kind of schema.kinds) {
+        if (typeof kind === "string" && kind) set.add(kind);
+      }
+    }
+    for (const item of catalog) {
+      if (item.kind) set.add(item.kind);
+    }
+    const label = (kind: string) => t(KIND_LABELS[kind] || kind);
+    return [...set].sort((a, b) => label(a).localeCompare(label(b), locale));
+  }, [catalog, schema, t, locale]);
 
   const filtered = useMemo(() => {
     const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);

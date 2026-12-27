@@ -138,6 +138,61 @@ class UITestCase(unittest.TestCase):
         self.fail(f"job {job_id} did not reach {statuses}; last={last.get('status')}")
 
     # --------------------------------------------------------------- tests
+    def test_vegetation_catalog_scopes_and_filters(self) -> None:
+        records = [
+            {"name": "English Oak", "kind": "tree", "variants": ["natural"], "tags": ["tree", "europe"]},
+            {"name": "White Ash", "kind": "tree", "variants": ["old"], "tags": ["tree", "north-america"]},
+            {"name": "Blue Fescue", "kind": "grass", "variants": ["natural"], "tags": ["grass"]},
+            {"name": "Granite Boulder", "kind": "rock", "variants": ["natural"], "tags": ["rock", "boulder"]},
+            {"name": "Fly Agaric", "kind": "fungus", "variants": ["natural"], "tags": ["fungus"]},
+            {"name": "Fallen Oak Log", "kind": "debris", "variants": ["natural"], "tags": ["debris"]},
+        ]
+
+        def get(query: str = "") -> tuple[int, Any]:
+            suffix = f"?{query}" if query else ""
+            return self.request_json("GET", f"/api/vegetation/catalog{suffix}")
+
+        with mock.patch.object(self.manager, "_vegetation_json", return_value=records):
+            status, data = get()
+            self.assertEqual(status, 200, data)
+            self.assertEqual(data["scope"], "all")
+            self.assertEqual(data["count"], 6)
+            self.assertEqual(len(data["items"]), 6)
+            self.assertEqual(data["kinds"], ["debris", "fungus", "grass", "rock", "tree"])
+
+            status, plants = get("scope=plants")
+            self.assertEqual(status, 200, plants)
+            self.assertEqual(plants["count"], 3)
+            self.assertEqual(plants["kinds"], ["grass", "tree"])
+            self.assertEqual({item["kind"] for item in plants["items"]}, {"tree", "grass"})
+
+            status, rocks = get("scope=rocks")
+            self.assertEqual(status, 200, rocks)
+            self.assertEqual(rocks["count"], 1)
+            self.assertEqual(rocks["kinds"], ["rock"])
+            self.assertEqual([item["name"] for item in rocks["items"]], ["Granite Boulder"])
+
+            status, scenery = get("scope=scenery")
+            self.assertEqual(status, 200, scenery)
+            self.assertEqual(scenery["count"], 2)
+            self.assertEqual(scenery["kinds"], ["debris", "fungus"])
+            self.assertEqual(
+                {item["kind"] for item in scenery["items"]}, {"fungus", "debris"}
+            )
+
+            status, filtered = get("scope=all&kind=rock")
+            self.assertEqual(status, 200, filtered)
+            self.assertEqual(filtered["count"], 1)
+            self.assertEqual(filtered["kinds"], ["debris", "fungus", "grass", "rock", "tree"])
+
+            status, paged = get("scope=plants&limit=1&offset=1")
+            self.assertEqual(status, 200, paged)
+            self.assertEqual(paged["count"], 3)
+            self.assertEqual(len(paged["items"]), 1)
+
+            status, bad = get("scope=unknown")
+            self.assertEqual(status, 400, bad)
+
     def test_tools_pt_br_overlay_served(self) -> None:
         status, body, headers = self.request("GET", "/tools.pt-BR.json")
         self.assertEqual(status, 200)

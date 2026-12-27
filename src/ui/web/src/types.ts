@@ -175,6 +175,7 @@ export interface VegetationCatalogResponse {
   items: VegetationCatalogItem[];
   count: number;
   kinds?: string[];
+  scope?: string;
 }
 
 export interface VegetationSchema {

@@ -33,7 +33,8 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
 
 Important notes:
 - `vegetation.create` runs ProcThreeTree recipes headlessly through the shared
-  `nodejs` runtime plus `gl` (headless-gl WebGL2): full recipe control for any
+  `nodejs` runtime plus `gl` (headless-gl WebGL2): catalog discovery uses
+  scopes `all`, `plants`, `rocks` and `scenery`; full recipe control for any
   individual catalog object (trees, shrubs, grasses, flowers, ferns, cacti,
   fungi, rocks and other items), branch sketches, bark/leaf 2D/projected paint,
   shader graphs, GLB/glTF/OBJ/PTT/PLY/STL/FBX exports, mesh LODs, TGE1 engine

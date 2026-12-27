@@ -52,6 +52,10 @@ from runtime import ToolRuntime  # noqa: E402
 from scripts import ScriptManager  # noqa: E402
 
 API_VERSION = 1
+VEGETATION_CATALOG_SCOPES = ("all", "plants", "rocks", "scenery")
+VEGETATION_SCENERY_KINDS = frozenset(
+    {"debris", "fungus", "landscaping", "lichen", "shore", "reef"}
+)
 
 
 def _read_text_version(path: str) -> str:
@@ -2483,7 +2487,10 @@ class JobManager:
             kind = "shrub"
         variant = str(params.get("variant") or "").strip().lower()
         scope = str(params.get("scope") or "all").strip().lower()
-        scenery_kinds = {"debris", "fungus", "landscaping", "lichen", "shore", "reef"}
+        if scope not in VEGETATION_CATALOG_SCOPES:
+            raise ValueError(
+                f"Unknown catalog scope: {scope}. Use: {', '.join(VEGETATION_CATALOG_SCOPES)}"
+            )
         tags = params.get("tags") or []
         if isinstance(tags, str):
             tags = [part.strip().lower() for part in tags.split(",") if part.strip()]
@@ -2507,12 +2514,16 @@ class JobManager:
             if not isinstance(item, dict):
                 continue
             item_kind = str(item.get("kind") or "").lower()
-            if item_kind:
-                kinds.add(item_kind)
             if scope == "rocks" and item_kind != "rock":
                 continue
-            if scope == "plants" and (item_kind == "rock" or item_kind in scenery_kinds):
+            if scope == "scenery" and item_kind not in VEGETATION_SCENERY_KINDS:
                 continue
+            if scope == "plants" and (
+                item_kind == "rock" or item_kind in VEGETATION_SCENERY_KINDS
+            ):
+                continue
+            if item_kind:
+                kinds.add(item_kind)
             if kind and item_kind != kind:
                 continue
             if variant and variant not in [str(var).lower() for var in item.get("variants") or []]:
@@ -2551,7 +2562,12 @@ class JobManager:
             matched = matched[offset : offset + max(0, limit)]
         elif offset:
             matched = matched[offset:]
-        return {"items": matched, "count": total, "kinds": sorted(kinds)}
+        return {
+            "items": matched,
+            "count": total,
+            "kinds": sorted(kinds),
+            "scope": scope,
+        }
 
     def vegetation_schema(self, species: str | None = None) -> dict[str, Any]:
         schema_data = self._vegetation_json("schema.json")

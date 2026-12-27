@@ -5779,7 +5779,7 @@
     "notes": [
      "Driven by ProcThreeTree recipes: any rule field is accepted as a keyword or inside recipe={...}.",
      "Covers every single catalog object: trees, shrubs, grasses, flowers, ferns, crops, cacti, fungi, mosses, epiphytes, debris, rocks and other individual items. Scene Designer, forest scatter and terrain grass cover are not part of this tool.",
-     "Use aigametools.vegetation.catalog(kind=...) and schema(species) for limits, variants, defaults and supported exports.",
+     "Use aigametools.vegetation.catalog(kind=..., scope='all'|'plants'|'rocks'|'scenery') and schema(species) for limits, variants, defaults and supported exports.",
      "Python helpers build complex single-object controls: BranchSketch (branchSketch), PaintSet (paint 2D/projected), ShaderGraph (shader) and vegetation.ground() for scenic ground/grass tiles.",
      "exports run in one job: glb, gltf, obj, obj_mesh, ptt, ply, stl, fbx, usdz, shader_wind, lods, engine, maps, rig, shader_graph, leaves, growth, collision, atlas, sprites, snapshot.",
      "LODs use profile full/game/mobile, count 1-6, thresholds and hysteresis. system 'depth'/'ring'/'sphere'/'latitude'/'nearest'/'billboard' bakes an impostor atlas in the same job; system 'none' keeps mesh levels only.",

@@ -38,8 +38,9 @@ Key points:
 - Tool functions are generated from `tools.json`: `audio`, `image`, `model3d`,
   `mesh`, `rig`, `animation`, plus `run` for `python`/`ffmpeg`/`blender` steps,
   `publish`, `inspect` and `list_jobs`.
-- `aigametools.vegetation` controls TreeGen Studio (ProcThreeTree): `catalog`,
-  `schema`, `preset`, `kinds` for discovery; `create` generates any single
+- `aigametools.vegetation` controls TreeGen Studio (ProcThreeTree): `catalog`
+  (scopes: `all`, `plants`, `rocks`, `scenery`), `schema`, `preset`, `kinds`,
+  `catalog_scopes` for discovery; `create` generates any single
   catalog object (trees, shrubs, grasses, flowers, ferns, cacti, fungi, rocks
   and other items) and `ground` generates a seamless scenic grass/ground tile.
   `lods`/`engine`/`maps`/`rig`/`shader_graph`/`leaves`/`growth`/`collision`/

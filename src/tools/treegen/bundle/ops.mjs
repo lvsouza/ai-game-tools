@@ -96,6 +96,8 @@ const IGNORED_PROJECT_KEYS = ['kind', 'version', 'name', 'lod']
 const WIND_KEYS = ['strength', 'direction', 'flutter', 'flutterHz', 'speed']
 const GROUND_EXPORTS = ['glb', 'maps', 'ground_json']
 const RIGID_KINDS = new Set(['rock', 'cactus', 'succulent', 'moss', 'liverwort', 'fungus', 'debris', 'landscaping', 'lichen', 'shore', 'reef'])
+const SCENERY_KINDS = new Set(['debris', 'fungus', 'landscaping', 'lichen', 'shore', 'reef'])
+const CATALOG_SCOPES = ['all', 'plants', 'rocks', 'scenery']
 
 let fileSink = null
 const emitted = []
@@ -238,9 +240,21 @@ export function catalog(query = {}) {
     q.search = q.query
     delete q.query
   }
-  const scope = String(q.scope || 'plants')
+  const scope = String(q.scope || 'all').trim().toLowerCase()
   delete q.scope
-  const records = scope === 'all' ? findAssets(q) : findSpecies(q)
+  if (!CATALOG_SCOPES.includes(scope)) {
+    throw Error(
+      `Unknown catalog scope "${scope}". Use one of: ${CATALOG_SCOPES.join(', ')}`,
+    )
+  }
+  const records =
+    scope === 'all'
+      ? findAssets(q)
+      : scope === 'plants'
+        ? findSpecies(q)
+        : scope === 'rocks'
+          ? findAssets(q).filter((item) => item.kind === 'rock')
+          : findAssets(q).filter((item) => SCENERY_KINDS.has(item.kind))
   return records.map((item) => ({
     id: item.id,
     name: item.name,
@@ -319,6 +333,7 @@ export function schema(species) {
     variants: plantVariants,
     assetVariants,
     kinds,
+    catalogScopes: CATALOG_SCOPES,
     limitsByKind: { plant: limits, nature: natureLimits, rock: rockLimits },
     capabilities,
     growth: {

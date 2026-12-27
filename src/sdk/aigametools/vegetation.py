@@ -131,13 +131,29 @@ def catalog(
     kind: str | None = None,
     variant: str | None = None,
     tags: list[str] | str | None = None,
+    any_tags: list[str] | str | None = None,
+    exclude_tags: list[str] | str | None = None,
     scope: str | None = None,
     limit: int | None = None,
     offset: int | None = None,
     **extra: Any,
 ) -> list[dict[str, Any]]:
-    """Search the TreeGen catalog (species, variants, families, tags)."""
-    params: dict[str, Any] = {"kind": kind, "variant": variant, "tags": tags, "scope": scope, "limit": limit, "offset": offset}
+    """Search the TreeGen catalog (species, variants, families, tags).
+
+    `scope` selects the catalog: "all" (default), "plants", "rocks" or "scenery".
+    `tags` requires all tags; `any_tags` matches at least one; `exclude_tags`
+    removes matching items.
+    """
+    params: dict[str, Any] = {
+        "kind": kind,
+        "variant": variant,
+        "tags": tags,
+        "anyTags": any_tags,
+        "excludeTags": exclude_tags,
+        "scope": scope,
+        "limit": limit,
+        "offset": offset,
+    }
     if isinstance(query, dict):
         params.update(query)
     elif query:
@@ -719,3 +735,12 @@ def kinds() -> list[str]:
     data = schema()
     values = data.get("kinds") if isinstance(data, dict) else None
     return [str(item) for item in values] if isinstance(values, list) else []
+
+
+def catalog_scopes() -> list[str]:
+    """List catalog scopes supported by vegetation.catalog."""
+    data = schema()
+    values = data.get("catalogScopes") if isinstance(data, dict) else None
+    if isinstance(values, list) and values:
+        return [str(item) for item in values]
+    return ["all", "plants", "rocks", "scenery"]
