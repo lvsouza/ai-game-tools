@@ -2,15 +2,14 @@
 
 mod api;
 mod args;
-mod commands;
 mod config;
 mod deps;
+mod download;
 mod help;
 mod info;
 mod jobs;
 mod platform;
 mod py;
-mod run;
 mod setup;
 
 use anyhow::{bail, Result};
@@ -21,10 +20,8 @@ use config::Config;
 #[derive(Clone, Debug, Default)]
 pub struct RunOptions {
     pub json: bool,
-    pub detach: bool,
     pub no_download: bool,
     pub force: bool,
-    pub advanced: Option<String>,
     pub output: Option<String>,
 }
 
@@ -43,16 +40,8 @@ fn take_globals(argv: &mut Vec<String>) -> RunOptions {
                 break;
             }
             "--json" => opts.json = true,
-            "--detach" => opts.detach = true,
             "--no-download" => opts.no_download = true,
             "--force" => opts.force = true,
-            "--advanced" if index + 1 < argv.len() => {
-                index += 1;
-                opts.advanced = Some(argv[index].clone());
-            }
-            token if token.starts_with("--advanced=") => {
-                opts.advanced = Some(token["--advanced=".len()..].to_string());
-            }
             other => rest.push(other.to_string()),
         }
         index += 1;
@@ -181,10 +170,6 @@ fn dispatch(argv: &[String], opts: &RunOptions) -> Result<i32> {
             let config = Config::load();
             info::tools(&Api::new(&config.api_url), opts)
         }
-        group if commands::GROUPS.contains(&group) => {
-            let config = Config::load();
-            run::generate(&Api::new(&config.api_url), group, rest, opts)
-        }
         other => bail!("unknown command: {other} (use `aigametools help`)"),
     }
 }
@@ -208,4 +193,30 @@ fn main() {
         }
     };
     std::process::exit(code);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generation_groups_are_removed() {
+        let opts = RunOptions::default();
+        for argv in [
+            vec!["audio", "speak"],
+            vec!["image", "create"],
+            vec!["model3d", "create"],
+            vec!["mesh", "cleanup"],
+            vec!["rig", "create"],
+            vec!["animation", "ardy"],
+            vec!["vegetation", "create"],
+        ] {
+            let args: Vec<String> = argv.into_iter().map(str::to_string).collect();
+            let error = dispatch(&args, &opts).expect_err("removed command must fail");
+            assert!(
+                error.to_string().contains("unknown command"),
+                "unexpected error: {error}"
+            );
+        }
+    }
 }

@@ -35,4 +35,4 @@ FFmpeg is bundled in the container image (no deps install needed). Common flags:
   -ar 44100 -ac 2     sample rate/channels
   -y                  overwrite (run.ffmpeg already adds -y with input/output)
 See also: aigametools py --help examples audio_trim,
-aigametools help audio editor
+aigametools py --help tool audio.editor

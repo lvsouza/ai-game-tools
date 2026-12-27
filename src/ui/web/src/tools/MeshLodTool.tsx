@@ -19,7 +19,7 @@ export function MeshLodTool() {
       <CanvasSourceButton toolId={tool.id} field={fields.mesh} types={["model"]} />
       <p className="hint">
         {t(
-          "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. The CLI `-o` is the LOD0; the rest go alongside."
+          "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. LOD0 is the primary artifact; the rest go alongside."
         )}
       </p>
 

@@ -9,7 +9,6 @@ dependencies = [
  "anyhow",
  "ctrlc",
  "libc",
- "percent-encoding",
  "serde",
  "serde_json",
  "ureq",

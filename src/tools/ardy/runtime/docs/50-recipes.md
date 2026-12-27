@@ -1,28 +1,55 @@
 # ardy - recipes
 
-## CLI
+## Python
 
-```bash
+```python
+import aigametools
+
 # basic: text -> animation on your rig
-aigametools animation ardy --target hero.glb --prompt "A person walks in a circle." -o walk.glb
+job = aigametools.animation.ardy(
+    target="hero.glb", prompt="A person walks in a circle."
+)
+aigametools.download(job, dest="walk.glb")
 
 # reproducible, longer clip
-aigametools animation ardy --target hero.glb \
-  --prompt "A person does a victory dance." --duration 8 --seed 7 -o dance.glb
+job = aigametools.animation.ardy(
+    target="hero.glb",
+    prompt="A person does a victory dance.",
+    duration=8,
+    seed=7,
+)
+aigametools.download(job, dest="dance.glb")
 
 # faster (fewer denoising steps), CPU-only text encoder is the default on 8 GB cards
-aigametools animation ardy --target hero.glb \
-  --prompt "A person jumps." --diffusion-steps 8 -o jump.glb
+job = aigametools.animation.ardy(
+    target="hero.glb",
+    prompt="A person jumps.",
+    diffusion_steps=8,
+)
+aigametools.download(job, dest="jump.glb")
 
 # pin a root path with a constraint file
-aigametools animation ardy --target hero.glb \
-  --prompt "A person sneaks forward." --constraints waypoints.json -o sneak.glb
+job = aigametools.animation.ardy(
+    target="hero.glb",
+    prompt="A person sneaks forward.",
+    constraints="waypoints.json",
+)
+aigametools.download(job, dest="sneak.glb")
 
 # merge clips produced by the timeline editor
-aigametools animation ardy --target hero.glb --timeline timeline.json -o sequence.glb
+job = aigametools.animation.ardy(
+    target="hero.glb",
+    timeline="timeline.json",
+)
+aigametools.download(job, dest="sequence.glb")
 
 # force CPU for everything (no GPU)
-aigametools animation ardy --target hero.glb --prompt "A person waves." --device cpu -o wave.glb
+job = aigametools.animation.ardy(
+    target="hero.glb",
+    prompt="A person waves.",
+    device="cpu",
+)
+aigametools.download(job, dest="wave.glb")
 ```
 
 ## Web

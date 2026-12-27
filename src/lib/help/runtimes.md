@@ -7,9 +7,10 @@ installed on demand from Settings → Tools or:
   aigametools deps install <runtime> [--parts runtime,models] [--token TOKEN]
   aigametools deps remove <runtime> [--purge]
 
-A tool help page (`aigametools help <group> <action>`) prints the exact
-runtime(s) used by that tool, hardware requirements, dependency relation,
-license and the install command.
+A tool help page (`aigametools help <tool_id>` or
+`aigametools py --help tool <tool_id>`) prints the exact runtime(s) used by
+that tool, hardware requirements, dependency relation, license and the install
+command.
 
 Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
 
@@ -30,7 +31,7 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   localai         llama.cpp CPU runtime                   prompt translate/improve/asset naming
   autoremesher    AutoRemesher (quad remesh comparison)  optional mesh tooling
   animationcatalog CC0 Mesh2Motion clips                 animation.create (browser only)
-  character       Google GNM 4.0 (CPU, Apache-2.0)        character.create (UI + Python SDK only; no CLI)
+  character       Google GNM 4.0 (CPU, Apache-2.0)        character.create (UI + Python SDK)
 
 Important notes:
 - `vegetation.create` runs ProcThreeTree recipes headlessly through the shared
@@ -49,8 +50,8 @@ Important notes:
   is experimental: geometry-first full-body/head characters with rig, skin
   weights, packed UV atlas, basic PBR materials, semantic expressions, pose
   JSON and glb/obj/ply exports. It is available in the Settings -> Tools
-  screen and Python SDK; no CLI command is provided. The Python SDK exposes
-  every identity/expression/pose control; see `aigametools.character` and
+  screen and Python SDK. The Python SDK exposes every identity, expression
+  and pose control; see `aigametools.character` and
   `aigametools.help("character")` / `docs/character-python.md`.
 - Tools using CUDA/ROCm need a compatible GPU; CPU fallback depends on the
   specific engine. GPU tasks run one at a time through the serialized queue.
@@ -58,7 +59,7 @@ Important notes:
   `meshtools` runtime. Python orchestration code cannot `import bpy`; run a bpy
   script through `run.blender(...)` (see `aigametools py --help steps`).
 - `rig.manual` and `animation.create` are browser-side tools and are not
-  available through the container Python SDK or CLI job execution.
+  available through the container Python SDK.
 - `ffmpeg` is part of the base container image (no deps install required).
 - Models/runtimes are not embedded in the image: the first install downloads
   weights into `state/`, so disk space and network are required.

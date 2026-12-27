@@ -111,7 +111,7 @@ trellis2model schema generate      # sub-schema for a command
 On the RX 7600 (8 GB), use `512` (default). `1024_cascade` is available but may
 exceed VRAM; weight streaming (`low-vram`) is the default.
 
-### Work profiles (AIGameTools UI and CLI)
+### Work profiles (AIGameTools UI and Python SDK)
 
 The app-level `work_profile` field wraps the engine flags without changing
 TRELLIS.2 model weights or sampling quality unless the machine truly cannot fit
@@ -127,7 +127,7 @@ the current configuration:
 `model3d.shape` and `model3d.texture` expose the same memory/attention/export
 fields as `model3d.create`; staged commands pass `TRELLIS_DECODE_TILES`,
 `TRELLIS_DECODE_TILE_VOXELS`, `TRELLIS_BVH` and attention backends through the
-command environment while `model3d.create` passes the equivalent CLI flags.
+command environment while `model3d.create` passes the equivalent engine flags.
 The staged pipeline remains byte-identical to the integrated one for the same
 input, seed, pipeline and export options.
 

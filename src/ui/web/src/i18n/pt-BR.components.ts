@@ -21,8 +21,8 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "All": "Todos",
   "Builds a natural job/asset title from the tool fields and context, then optionally refines it with the local Qwen3-4B. Filenames stay in snake_case. When off, the legacy prompt title and default filenames are kept.":
     "Monta um título natural para o job/asset a partir dos campos e do contexto da ferramenta e, opcionalmente, refina com o Qwen3-4B local. Os arquivos continuam em snake_case. Desligado, mantém o título legado do prompt e os nomes de arquivo padrão.",
-  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in":
-    "Todos os jobs (UI e CLI) são serializados — nunca há duas ferramentas usando a GPU ao mesmo tempo. Downloads rodam em paralelo em segundo plano. Créditos, modelos e licenças estão em",
+  "All jobs (UI and Python scripts) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in":
+    "Todos os jobs (UI e scripts Python) são serializados — nunca há duas ferramentas usando a GPU ao mesmo tempo. Downloads rodam em paralelo em segundo plano. Créditos, modelos e licenças estão em",
   "Also delete the files related to the job": "Excluir também os arquivos relacionados ao job",
   "Animate this model": "Animar este modelo",
   "analyzing audio…": "analisando áudio…",

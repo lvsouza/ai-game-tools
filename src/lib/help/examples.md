@@ -1,7 +1,7 @@
 # Examples
 
 Per-tool examples are generated from tools.json and shown by:
-  aigametools help <group> <action>
+  aigametools help <tool_id>
   aigametools py --help tool <tool_id>
 
 Full chained Python examples are available via:

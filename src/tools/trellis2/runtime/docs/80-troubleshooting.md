@@ -26,7 +26,7 @@ TRELLIS.2 is heavy. On 8 GB:
 - Force tiling: `--decode-tiles force --decode-tile-voxels 250000`.
 - Try `--one-sided-remesh` for solid objects.
 - Keep `--profile low-vram` and streaming on (default).
-- Do not run the web UI and a CLI generation at the same time.
+- Do not run the web UI and a Python generation job at the same time.
 
 If a large object still fails during export, try `--bvh cpu` and a lower face budget.
 

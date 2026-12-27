@@ -1,7 +1,9 @@
-# CLI API
+# Container HTTP API
 
-HTTP contract between the `aigametools` CLI (Rust, in the AppImage) and the
-container server (`src/ui/server.py`). The web UI uses the same API.
+HTTP contract between the container server (`src/ui/server.py`) and its
+clients: the Rust CLI (administration, `py` script runner, jobs/downloads), the
+web UI and Python SDK scripts. Asset generation happens through the job API
+from the web UI or Python scripts; the CLI no longer has generation commands.
 
 - Base URL: `http://127.0.0.1:7860` (port from `~/.aigametools/.env`,
   overridable with `AIGAMETOOLS_API_URL`).
@@ -176,7 +178,8 @@ Newline-delimited JSON stream that ends when the job reaches a terminal state:
 {"type":"done","id":"...","status":"done","returncode":0,"error":null,"artifacts":[...]}
 ```
 
-The client prints `log` lines, and on `done` downloads the artifacts.
+Clients print `log` lines, and on `done` can download the artifacts
+(`aigametools jobs download`, `aigametools py -o`, or the SDK).
 
 ### `POST /api/jobs/{id}/cancel`
 
@@ -273,7 +276,7 @@ the job history with `pipeline_id = run id`.
 Registers a host download request for the run: `{source, dest?, name?}`.
 `source` identifies a job artifact (`{job_id, artifact?}`), run artifact
 (`{run_id, artifact?}`) or project file (`{path}`). `dest` is a safe relative
-path under the CLI output root (cwd by default, or `-o/--output DIR`).
+path under the host output root (CLI `py` cwd by default, or `-o/--output DIR`).
 Returns `{id, dest, name, size, url}`; the run snapshot and terminal stream
 event include the list in `downloads`.
 
@@ -328,7 +331,7 @@ Additional Python modules:
   requests materialized by the CLI `py` command;
 - `aigametools.docs` — `packages()` and `show("PIL.Image")` inline docs;
 - `aigametools.jobs` — global job list/get/cancel/delete.
-- `aigametools.character` — experimental Google GNM characters: `catalog`/`presets`/`controls`/`identity_names`/`expression_names`/`joint_names`/`options`/`create` (web UI and Python SDK only; no character CLI command; `deps.ensure("character")`). Complete guide: `docs/character-python.md` or `aigametools.help("character")`.
+- `aigametools.character` — experimental Google GNM characters: `catalog`/`presets`/`controls`/`identity_names`/`expression_names`/`joint_names`/`options`/`create` (web UI and Python SDK; `deps.ensure("character")`). Complete guide: `docs/character-python.md` or `aigametools.help("character")`.
 - `aigametools.vegetation` — TreeGen Studio: `catalog` (`scope=all|plants|rocks|scenery`)/`schema`/`preset`/`kinds`/`catalog_scopes`, `create` for any single catalog object, `ground` for scenic grass/ground tiles, `BranchSketch`/`PaintSet`/`ShaderGraph` authoring helpers, plus `lods`/`engine`/`maps`/`rig`/`shader_graph`/`leaves`/`growth`/`collision`/`atlas`/`sprites`/`snapshot` jobs (`deps.ensure("treegen", parts="runtime")`).
 `Asset`/`Artifact`/`Job` objects are accepted directly in tool file/job fields.
 
@@ -395,5 +398,6 @@ curl -sS -N "$BASE/api/jobs/$JOB/stream"
 curl -sS -O -J "$BASE/api/jobs/$JOB/files/<artifact-name>"
 ```
 
-The Rust CLI does exactly this, mapping command flags to `values` with
-`tools.json` and writing the downloaded artifacts to `-o`.
+The Python SDK does exactly this for tool calls, mapping keyword arguments to
+`values` from `tools.json`; `aigametools py -o` downloads the published
+artifacts.

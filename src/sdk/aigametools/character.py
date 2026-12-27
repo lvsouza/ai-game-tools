@@ -3,9 +3,7 @@
 Experimental parametric human characters powered by Google GNM 4.0
 (Apache-2.0). The complete engine surface is available from Python: presets,
 all identity/expression/pose controls, materials, exports and reusable recipes.
-The tool is available in the web UI and Python SDK only; there is no
-character-specific CLI command (``aigametools py`` is the generic Python
-runner).
+The tool is available in the web UI and Python SDK.
 
 Quick start::
 

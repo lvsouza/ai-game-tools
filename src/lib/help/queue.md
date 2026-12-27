@@ -7,7 +7,7 @@ time: no two models or GPU jobs execute in parallel.
 Two execution lanes:
 
 1. Heavy lane (FIFO worker):
-   - real tool jobs created by CLI, UI, API or a Python script;
+   - real tool jobs created by the web UI, HTTP API or a Python script;
    - internal script steps (run.python / run.ffmpeg / run.blender).
    Every item is enqueued at the moment it is created and runs after all items
    that arrived earlier. A script can enqueue multiple jobs with wait=False;
@@ -34,12 +34,12 @@ History/assets rules:
 - Step outputs are returned to the Python SDK and stay in the run project; they
   are not automatically published into the asset history.
 - Direct script outputs published with run.publish(...) or written under the
-  project `outputs/` directory are run artifacts (downloadable via CLI -o),
-  not job history entries.
+  project `outputs/` directory are run artifacts (downloadable via
+  `aigametools py -o`), not job history entries.
 
 Cancellation/timeout:
-- Ctrl-C in the CLI cancels the script run and its linked pending/running jobs
-  and internal steps.
+- Ctrl-C in `aigametools py` cancels the script run and its linked
+  pending/running jobs and internal steps.
 - A script timeout kills the process group and marks the run as error (124).
 - Canceling a job uses /api/jobs/{id}/cancel; a running process receives
   SIGTERM and is killed after a grace period.

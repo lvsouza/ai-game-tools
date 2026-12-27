@@ -210,116 +210,176 @@ check_file() {
 
 main() {
   ensure_container
+  mkdir -p "$WORK/projects"
 
   if selected piper; then
     local dir="$RESULTS/outputs/piper"
-    mkdir -p "$dir"
+    local project="$WORK/projects/piper"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
     "$APPIMAGE" deps install pipertts --parts runtime,models >"$RESULTS/logs/piper.log" 2>&1
     local start; start="$(date +%s)"
-    if timeout 300 "$APPIMAGE" audio speak --force --text "Teste de validação do aigametools." \
-        --language pt -o "$dir/speech.wav" >>"$RESULTS/logs/piper.log" 2>&1 \
+    if timeout 300 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.audio.speak(
+    text="Teste de validação do aigametools.",
+    language="pt",
+)
+aigametools.download(job, dest="speech.wav")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/piper.log" 2>&1 \
        && check_file "$dir/speech.wav"; then
-      record piper pass "audio speak" "$(( $(date +%s) - start ))"
+      record piper pass "audio.speak" "$(( $(date +%s) - start ))"
     else
-      record piper fail "audio speak" "$(( $(date +%s) - start ))" "see logs/piper.log"
+      record piper fail "audio.speak" "$(( $(date +%s) - start ))" "see logs/piper.log"
       return 1
     fi
   fi
 
   if selected mesh; then
     local dir="$RESULTS/outputs/mesh"
-    mkdir -p "$dir"
-    make_mesh "$dir/sphere.obj"
+    local project="$WORK/projects/mesh"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
+    make_mesh "$project/sphere.obj"
     "$APPIMAGE" deps install meshtools --parts runtime >"$RESULTS/logs/mesh.log" 2>&1
     local start; start="$(date +%s)"
-    if timeout 900 "$APPIMAGE" mesh cleanup --force "$dir/sphere.obj" -o "$dir/sphere_clean.glb" \
-        --target-faces 5000 >>"$RESULTS/logs/mesh.log" 2>&1 \
-       && timeout 900 "$APPIMAGE" mesh lod --force "$dir/sphere_clean.glb" -o "$dir/sphere_lod0.glb" \
-        --levels 2 --no-bake-normals >>"$RESULTS/logs/mesh.log" 2>&1 \
+    if timeout 900 "$APPIMAGE" py '
+import aigametools
+
+clean = aigametools.mesh.cleanup(mesh="sphere.obj", target_faces=5000)
+lod = aigametools.mesh.lod(
+    mesh=clean.artifacts[0].path,
+    levels=2,
+    bake_normals=False,
+)
+aigametools.download(clean, dest="sphere_clean.glb")
+aigametools.download(lod, dest="sphere_lod0.glb")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/mesh.log" 2>&1 \
        && check_file "$dir/sphere_clean.glb" && check_file "$dir/sphere_lod0.glb"; then
-      record mesh pass "mesh cleanup + lod" "$(( $(date +%s) - start ))"
+      record mesh pass "mesh.cleanup + mesh.lod" "$(( $(date +%s) - start ))"
     else
-      record mesh fail "mesh cleanup + lod" "$(( $(date +%s) - start ))" "see logs/mesh.log"
+      record mesh fail "mesh.cleanup + mesh.lod" "$(( $(date +%s) - start ))" "see logs/mesh.log"
       return 1
     fi
   fi
 
   if selected flux && has_gpu; then
     local dir="$RESULTS/outputs/flux"
-    mkdir -p "$dir"
+    local project="$WORK/projects/flux"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
     if ! "$APPIMAGE" deps install fluximage qwen3 >"$RESULTS/logs/flux.log" 2>&1; then
       record flux fail "deps install" 0 "see logs/flux.log"
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" image create --force --prompt "a small red cube on a white background" \
-        --preset fast --profile distilled --width 512 --height 512 --steps 4 --seed 42 \
-        -o "$dir/image.png" >>"$RESULTS/logs/flux.log" 2>&1 \
+    if timeout 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.image.create(
+    prompt="a small red cube on a white background",
+    preset="fast",
+    profile="distilled",
+    width=512,
+    height=512,
+    steps=4,
+    seed=42,
+)
+aigametools.download(job, dest="image.png")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/flux.log" 2>&1 \
        && check_file "$dir/image.png"; then
-      record flux pass "image create" "$(( $(date +%s) - start ))"
+      record flux pass "image.create" "$(( $(date +%s) - start ))"
     else
-      record flux fail "image create" "$(( $(date +%s) - start ))" "see logs/flux.log"
+      record flux fail "image.create" "$(( $(date +%s) - start ))" "see logs/flux.log"
       return 1
     fi
   fi
 
   if selected moss && has_gpu; then
     local dir="$RESULTS/outputs/moss"
-    mkdir -p "$dir"
+    local project="$WORK/projects/moss"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
     if ! "$APPIMAGE" deps install mosssfx >"$RESULTS/logs/moss.log" 2>&1; then
       record moss fail "deps install" 0 "see logs/moss.log"
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" audio effect --force "A camera shutter click." --seconds 2 \
-        --steps 10 --seed 42 -o "$dir/effect.wav" >>"$RESULTS/logs/moss.log" 2>&1 \
+    if timeout 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.audio.effect(
+    prompt="A camera shutter click.",
+    seconds=2,
+    steps=10,
+    seed=42,
+)
+aigametools.download(job, dest="effect.wav")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/moss.log" 2>&1 \
        && check_file "$dir/effect.wav"; then
-      record moss pass "audio effect" "$(( $(date +%s) - start ))"
+      record moss pass "audio.effect" "$(( $(date +%s) - start ))"
     else
-      record moss fail "audio effect" "$(( $(date +%s) - start ))" "see logs/moss.log"
+      record moss fail "audio.effect" "$(( $(date +%s) - start ))" "see logs/moss.log"
       return 1
     fi
   fi
 
   if selected ace; then
     local dir="$RESULTS/outputs/ace"
-    mkdir -p "$dir"
+    local project="$WORK/projects/ace"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
     if ! "$APPIMAGE" deps install acestepmusic >"$RESULTS/logs/ace.log" 2>&1; then
       record ace fail "deps install" 0 "see logs/ace.log"
       return 1
     fi
     local start; start="$(date +%s)"
-    if ! timeout 2400 "$APPIMAGE" audio music --force --prompt "short calm piano melody" --duration 10 \
-        --steps 8 --seed 42 --format wav -o "$dir/music.wav" >>"$RESULTS/logs/ace.log" 2>&1; then
-      timeout 2400 "$APPIMAGE" audio music --force --prompt "short calm piano melody" --duration 10 \
-        --steps 8 --seed 42 --no-lm --format wav -o "$dir/music.wav" >>"$RESULTS/logs/ace.log" 2>&1 || {
-          record ace fail "audio music" "$(( $(date +%s) - start ))" "see logs/ace.log"
-          return 1
-        }
-    fi
-    if check_file "$dir/music.wav"; then
-      record ace pass "audio music" "$(( $(date +%s) - start ))"
+    if timeout 2400 "$APPIMAGE" py '
+import aigametools
+
+try:
+    job = aigametools.audio.music(
+        prompt="short calm piano melody",
+        duration=10,
+        steps=8,
+        seed=42,
+        format="wav",
+    )
+except aigametools.JobError:
+    job = aigametools.audio.music(
+        prompt="short calm piano melody",
+        duration=10,
+        steps=8,
+        seed=42,
+        no_lm=True,
+        format="wav",
+    )
+aigametools.download(job, dest="music.wav")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/ace.log" 2>&1 \
+       && check_file "$dir/music.wav"; then
+      record ace pass "audio.music" "$(( $(date +%s) - start ))"
     else
-      record ace fail "audio music" "$(( $(date +%s) - start ))" "invalid output"
+      record ace fail "audio.music" "$(( $(date +%s) - start ))" "see logs/ace.log"
       return 1
     fi
   fi
 
   if selected skin && has_gpu; then
     local dir="$RESULTS/outputs/skin"
-    mkdir -p "$dir"
-    make_mesh "$dir/sphere.obj"
+    local project="$WORK/projects/skin"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
+    make_mesh "$project/sphere.obj"
     if ! "$APPIMAGE" deps install skintokensrig >"$RESULTS/logs/skin.log" 2>&1; then
       record skin fail "deps install" 0 "see logs/skin.log"
       return 1
     fi
     local start; start="$(date +%s)"
-    if timeout 1800 "$APPIMAGE" rig create --force "$dir/sphere.obj" -o "$dir/rigged.glb" \
-        --num-beams 1 >>"$RESULTS/logs/skin.log" 2>&1 \
+    if timeout 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.rig.create(input="sphere.obj", num_beams=1)
+aigametools.download(job, dest="rigged.glb")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/skin.log" 2>&1 \
        && check_file "$dir/rigged.glb"; then
-      record skin pass "rig create" "$(( $(date +%s) - start ))"
+      record skin pass "rig.create" "$(( $(date +%s) - start ))"
     else
-      record skin fail "rig create" "$(( $(date +%s) - start ))" "see logs/skin.log"
+      record skin fail "rig.create" "$(( $(date +%s) - start ))" "see logs/skin.log"
       return 1
     fi
   fi
@@ -327,21 +387,33 @@ main() {
   if selected ardy && has_gpu; then
     local dir="$RESULTS/outputs/ardy"
     local rigged="$RESULTS/outputs/skin/rigged.glb"
+    local project="$WORK/projects/ardy"
     mkdir -p "$dir"
     if [ ! -f "$rigged" ]; then
       log "ardy skipped: needs --only skin,ardy to produce a rigged input"
     else
+      rm -rf "$project" && mkdir -p "$project"
+      cp "$rigged" "$project/rigged.glb"
       if ! "$APPIMAGE" deps install ardy >"$RESULTS/logs/ardy.log" 2>&1; then
         record ardy fail "deps install" 0 "see logs/ardy.log"
         return 1
       fi
       local start; start="$(date +%s)"
-      if timeout 2400 "$APPIMAGE" animation ardy --force "$rigged" -o "$dir/wave.glb" \
-          --prompt "A person waves." --duration 3 --seed 42 >>"$RESULTS/logs/ardy.log" 2>&1 \
+      if timeout 2400 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.animation.ardy(
+    target="rigged.glb",
+    prompt="A person waves.",
+    duration=3,
+    seed=42,
+)
+aigametools.download(job, dest="wave.glb")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/ardy.log" 2>&1 \
          && check_file "$dir/wave.glb"; then
-        record ardy pass "animation ardy" "$(( $(date +%s) - start ))"
+        record ardy pass "animation.ardy" "$(( $(date +%s) - start ))"
       else
-        record ardy fail "animation ardy" "$(( $(date +%s) - start ))" "see logs/ardy.log"
+        record ardy fail "animation.ardy" "$(( $(date +%s) - start ))" "see logs/ardy.log"
         return 1
       fi
     fi
@@ -349,7 +421,8 @@ main() {
 
   if selected trellis && has_gpu; then
     local dir="$RESULTS/outputs/trellis"
-    mkdir -p "$dir"
+    local project="$WORK/projects/trellis"
+    mkdir -p "$dir" && rm -rf "$project" && mkdir -p "$project"
     if [ -n "$TOKEN" ]; then
       "$APPIMAGE" deps install trellis2model --token "$TOKEN" >"$RESULTS/logs/trellis.log" 2>&1 || {
         record trellis fail "deps install" 0 "see logs/trellis.log"
@@ -361,15 +434,27 @@ main() {
         return 1
       }
     fi
-    make_png "$dir/input.png"
+    make_png "$project/input.png"
     local start; start="$(date +%s)"
-    if timeout 3000 "$APPIMAGE" model3d create --force "$dir/input.png" -o "$dir/model.glb" \
-        --pipeline 512 --steps 8 --texture-size 1024 --decimation 50000 \
-        --profile low-vram --one-sided-remesh --seed 42 >>"$RESULTS/logs/trellis.log" 2>&1 \
+    if timeout 3000 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.model3d.create(
+    image="input.png",
+    pipeline="512",
+    steps=8,
+    texture_size="1024",
+    decimation=50000,
+    profile="low-vram",
+    one_sided_remesh=True,
+    seed=42,
+)
+aigametools.download(job, dest="model.glb")
+' --project "$project" -o "$dir" >>"$RESULTS/logs/trellis.log" 2>&1 \
        && check_file "$dir/model.glb"; then
-      record trellis pass "model3d create" "$(( $(date +%s) - start ))"
+      record trellis pass "model3d.create" "$(( $(date +%s) - start ))"
     else
-      record trellis fail "model3d create" "$(( $(date +%s) - start ))" "see logs/trellis.log"
+      record trellis fail "model3d.create" "$(( $(date +%s) - start ))" "see logs/trellis.log"
       return 1
     fi
   fi

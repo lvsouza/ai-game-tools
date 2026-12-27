@@ -210,9 +210,19 @@ run_piper() {
   log "Piper (CPU)"
   install_dep pipertts --parts runtime,models
   [ "$DEPS_ONLY" = "1" ] && return 0
-  run_timed piper 300 "$APPIMAGE" audio speak \
-    --text "Teste de build do aigametools." --language pt --length-scale 1.0 \
-    -o "$OUT/piper.wav" || die "piper failed (see $LOGS/piper.log)"
+  local project="$TESTS/projects/piper"
+  rm -rf "$project" && mkdir -p "$project"
+  run_timed piper 300 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.audio.speak(
+    text="Teste de build do aigametools.",
+    language="pt",
+    length_scale=1.0,
+)
+aigametools.download(job, dest="piper.wav")
+' --project "$project" -o "$OUT" \
+    || die "piper failed (see $LOGS/piper.log)"
   check_wav "$OUT/piper.wav"
   summary_line "piper OK $(stat -c %s "$OUT/piper.wav") bytes"
 }
@@ -223,10 +233,23 @@ run_flux() {
   log "FLUX (Vulkan/GPU)"
   install_dep fluximage qwen3
   [ "$DEPS_ONLY" = "1" ] && return 0
-  run_timed flux 1800 "$APPIMAGE" image create \
-    --prompt "a small red cube on a white background" --preset fast \
-    --profile distilled --width 512 --height 512 --steps 4 --seed 42 \
-    -o "$OUT/flux.png" || die "flux failed (see $LOGS/flux.log)"
+  local project="$TESTS/projects/flux"
+  rm -rf "$project" && mkdir -p "$project"
+  run_timed flux 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.image.create(
+    prompt="a small red cube on a white background",
+    preset="fast",
+    profile="distilled",
+    width=512,
+    height=512,
+    steps=4,
+    seed=42,
+)
+aigametools.download(job, dest="flux.png")
+' --project "$project" -o "$OUT" \
+    || die "flux failed (see $LOGS/flux.log)"
   check_image "$OUT/flux.png"
   summary_line "flux OK $(stat -c %s "$OUT/flux.png") bytes"
 }
@@ -236,13 +259,31 @@ run_ace() {
   log "ACE-Step (CPU)"
   install_dep acestepmusic
   [ "$DEPS_ONLY" = "1" ] && return 0
-  run_timed ace 2400 "$APPIMAGE" audio music \
-    --prompt "short calm piano melody" --duration 10 --steps 8 --seed 42 \
-    --format wav -o "$OUT/ace.wav" \
-    || run_timed ace-nolm 2400 "$APPIMAGE" audio music \
-         --prompt "short calm piano melody" --duration 10 --steps 8 --seed 42 \
-         --no-lm --format wav -o "$OUT/ace.wav" \
-    || die "ace failed (see $LOGS/ace.log and $LOGS/ace-nolm.log)"
+  local project="$TESTS/projects/ace"
+  rm -rf "$project" && mkdir -p "$project"
+  run_timed ace 2400 "$APPIMAGE" py '
+import aigametools
+
+try:
+    job = aigametools.audio.music(
+        prompt="short calm piano melody",
+        duration=10,
+        steps=8,
+        seed=42,
+        format="wav",
+    )
+except aigametools.JobError:
+    job = aigametools.audio.music(
+        prompt="short calm piano melody",
+        duration=10,
+        steps=8,
+        seed=42,
+        no_lm=True,
+        format="wav",
+    )
+aigametools.download(job, dest="ace.wav")
+' --project "$project" -o "$OUT" \
+    || die "ace failed (see $LOGS/ace.log)"
   check_wav "$OUT/ace.wav"
   summary_line "ace OK $(stat -c %s "$OUT/ace.wav") bytes"
 }
@@ -253,8 +294,19 @@ run_moss() {
   log "MOSS SoundEffect (GPU)"
   install_dep mosssfx
   [ "$DEPS_ONLY" = "1" ] && return 0
-  run_timed moss 1800 "$APPIMAGE" audio effect "A camera shutter click." \
-    --seconds 2 --steps 10 --seed 42 -o "$OUT/moss.wav" \
+  local project="$TESTS/projects/moss"
+  rm -rf "$project" && mkdir -p "$project"
+  run_timed moss 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.audio.effect(
+    prompt="A camera shutter click.",
+    seconds=2,
+    steps=10,
+    seed=42,
+)
+aigametools.download(job, dest="moss.wav")
+' --project "$project" -o "$OUT" \
     || die "moss failed (see $LOGS/moss.log)"
   check_wav "$OUT/moss.wav"
   summary_line "moss OK $(stat -c %s "$OUT/moss.wav") bytes"
@@ -266,9 +318,15 @@ run_skin() {
   log "SkinTokens (GPU)"
   install_dep skintokensrig
   [ "$DEPS_ONLY" = "1" ] && return 0
-  make_test_mesh "$OUT/sphere_rig.obj"
-  run_timed skin 1800 "$APPIMAGE" rig create "$OUT/sphere_rig.obj" \
-    -o "$OUT/model_rigged.glb" --num-beams 1 \
+  local project="$TESTS/projects/skin"
+  rm -rf "$project" && mkdir -p "$project"
+  make_test_mesh "$project/sphere_rig.obj"
+  run_timed skin 1800 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.rig.create(input="sphere_rig.obj", num_beams=1)
+aigametools.download(job, dest="model_rigged.glb")
+' --project "$project" -o "$OUT" \
     || die "skin failed (see $LOGS/skin.log)"
   check_glb "$OUT/model_rigged.glb"
   summary_line "skin OK $(stat -c %s "$OUT/model_rigged.glb") bytes"
@@ -284,9 +342,20 @@ run_ardy() {
     summary_line "ardy skipped (needs a rigged model: include skin in --only)"
     return 0
   fi
-  run_timed ardy 2400 "$APPIMAGE" animation ardy "$OUT/model_rigged.glb" \
-    --prompt "A person waves." --duration 3 --seed 42 \
-    -o "$OUT/ardy_wave.glb" \
+  local project="$TESTS/projects/ardy"
+  rm -rf "$project" && mkdir -p "$project"
+  cp "$OUT/model_rigged.glb" "$project/model_rigged.glb"
+  run_timed ardy 2400 "$APPIMAGE" py '
+import aigametools
+
+job = aigametools.animation.ardy(
+    target="model_rigged.glb",
+    prompt="A person waves.",
+    duration=3,
+    seed=42,
+)
+aigametools.download(job, dest="ardy_wave.glb")
+' --project "$project" -o "$OUT" \
     || die "ardy failed (see $LOGS/ardy.log)"
   check_glb "$OUT/ardy_wave.glb"
   summary_line "ardy OK $(stat -c %s "$OUT/ardy_wave.glb") bytes"
@@ -302,14 +371,37 @@ run_trellis() {
     install_dep trellis2model
   fi
   [ "$DEPS_ONLY" = "1" ] && return 0
-  make_test_png "$OUT/trellis_input.png"
-  run_timed trellis 3000 "$APPIMAGE" model3d create "$OUT/trellis_input.png" \
-    -o "$OUT/model.glb" --pipeline 512 --steps 8 --texture-size 1024 \
-    --decimation 50000 --profile low-vram --one-sided-remesh --seed 42 \
-    || run_timed trellis-small 3000 "$APPIMAGE" model3d create "$OUT/trellis_input.png" \
-         -o "$OUT/model.glb" --pipeline 512 --steps 4 --texture-size 1024 \
-         --decimation 20000 --profile low-vram --one-sided-remesh --seed 42 \
-    || die "trellis failed (see $LOGS/trellis.log and $LOGS/trellis-small.log)"
+  local project="$TESTS/projects/trellis"
+  rm -rf "$project" && mkdir -p "$project"
+  make_test_png "$project/trellis_input.png"
+  run_timed trellis 3000 "$APPIMAGE" py '
+import aigametools
+
+try:
+    job = aigametools.model3d.create(
+        image="trellis_input.png",
+        pipeline="512",
+        steps=8,
+        texture_size="1024",
+        decimation=50000,
+        profile="low-vram",
+        one_sided_remesh=True,
+        seed=42,
+    )
+except aigametools.JobError:
+    job = aigametools.model3d.create(
+        image="trellis_input.png",
+        pipeline="512",
+        steps=4,
+        texture_size="1024",
+        decimation=20000,
+        profile="low-vram",
+        one_sided_remesh=True,
+        seed=42,
+    )
+aigametools.download(job, dest="model.glb")
+' --project "$project" -o "$OUT" \
+    || die "trellis failed (see $LOGS/trellis.log)"
   check_glb "$OUT/model.glb"
   summary_line "trellis OK $(stat -c %s "$OUT/model.glb") bytes"
 }
@@ -319,14 +411,23 @@ run_mesh() {
   log "meshtools (Blender, CPU)"
   install_dep meshtools --parts runtime
   [ "$DEPS_ONLY" = "1" ] && return 0
-  make_test_mesh "$OUT/sphere.obj"
-  run_timed mesh-cleanup 900 "$APPIMAGE" mesh cleanup "$OUT/sphere.obj" \
-    -o "$OUT/sphere_clean.glb" --target-faces 5000 \
-    || die "mesh cleanup failed (see $LOGS/mesh-cleanup.log)"
+  local project="$TESTS/projects/mesh"
+  rm -rf "$project" && mkdir -p "$project"
+  make_test_mesh "$project/sphere.obj"
+  run_timed mesh-cleanup 900 "$APPIMAGE" py '
+import aigametools
+
+clean = aigametools.mesh.cleanup(mesh="sphere.obj", target_faces=5000)
+lod = aigametools.mesh.lod(
+    mesh=clean.artifacts[0].path,
+    levels=2,
+    bake_normals=False,
+)
+aigametools.download(clean, dest="sphere_clean.glb")
+aigametools.download(lod, dest="sphere_lod0.glb")
+' --project "$project" -o "$OUT" \
+    || die "mesh cleanup/lod failed (see $LOGS/mesh-cleanup.log)"
   check_glb "$OUT/sphere_clean.glb"
-  run_timed mesh-lod 900 "$APPIMAGE" mesh lod "$OUT/sphere_clean.glb" \
-    -o "$OUT/sphere_lod0.glb" --levels 2 --no-bake-normals \
-    || die "mesh lod failed (see $LOGS/mesh-lod.log)"
   check_glb "$OUT/sphere_lod0.glb"
   summary_line "mesh OK $(stat -c %s "$OUT/sphere_clean.glb") bytes"
 }

@@ -119,7 +119,7 @@ def tool_doc(tool_id: str) -> str:
         lines += ["", "Examples:"]
         for example in examples:
             lines.append(f"  {example.get('title', 'Example')}")
-            for key, prefix in (("cli", "CLI"), ("python", "Python"), ("advanced", "Advanced")):
+            for key, prefix in (("python", "Python"), ("advanced", "Advanced")):
                 if example.get(key):
                     lines.append(f"    {prefix}:")
                     lines += [f"      {line}" for line in str(example[key]).splitlines()]

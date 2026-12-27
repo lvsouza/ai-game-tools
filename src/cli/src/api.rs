@@ -5,7 +5,6 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use percent_encoding::{utf8_percent_encode, NON_ALPHANUMERIC};
 use serde_json::Value;
 
 pub const CLIENT_API_VERSION: u64 = 1;
@@ -112,20 +111,6 @@ impl Api {
             return Ok(Value::Null);
         }
         serde_json::from_str(&text).context("invalid JSON from the API")
-    }
-
-    pub fn upload(&self, filename: &str, data: &[u8]) -> Result<Value> {
-        let encoded = utf8_percent_encode(filename, NON_ALPHANUMERIC).to_string();
-        let response = self.handle(
-            self.agent
-                .post(&self.url("/api/upload"))
-                .set("X-Filename", &encoded)
-                .send_bytes(data),
-        )?;
-        let text = response
-            .into_string()
-            .context("reading the upload response")?;
-        serde_json::from_str(&text).context("invalid upload response")
     }
 
     pub fn stream(&self, path: &str) -> Result<Box<dyn Read + Send + Sync + 'static>> {

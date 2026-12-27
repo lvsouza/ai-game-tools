@@ -32,7 +32,7 @@ export function ArdyTool() {
         )}
       </p>
       <p className="hint">
-        {t("The equivalent CLI is: aigametools animation ardy.")}
+        {t("For scripts, use aigametools.animation.ardy(...).")}
       </p>
       <AdvancedSettings tool={tool} />
     </>

@@ -18,13 +18,13 @@ CLI/SDK error types:
 Common problems:
 - "container API not reachable": run `aigametools setup` / `aigametools info`.
 - "runtime is not installed": `aigametools deps install <runtime>` (see
-  `aigametools help runtimes` and the tool's own `--help`).
+  `aigametools help runtimes` and `aigametools py --help tool <tool_id>`).
 - "File ... is not compatible ...: missing model/rigged/animated": inspect
   `run.inspect(path)` or `aigametools help artifacts`; upload the matching asset.
 - "Invalid image/audio artifact": run.publish with explicit type requires
   valid content; omit type for generic files or fix the file.
 - "could not map ARDY/source bones to target rig": use a rigged model with a
-  compatible humanoid skeleton; see animation tool `--help`.
+  compatible humanoid skeleton; see `aigametools py --help tool animation.ardy`.
 - "meshtools runtime is not installed" for run.blender: install `meshtools`.
 - pip install fails: check network; for offline use local wheels and --offline;
   --no-install requires a cached environment.

@@ -122,7 +122,7 @@
      "arg": "--voice",
      "placeholder": "pt_BR-cadu-medium",
      "group": "primary",
-     "tooltip": "Piper catalog voice; empty = automatic by language. See also: aigametools audio voices.",
+     "tooltip": "Piper catalog voice; empty = automatic by language.",
      "datalist": [
       "pt_BR-cadu-medium"
      ]
@@ -185,10 +185,6 @@
    "docs": {
     "notes": [],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools audio speak --text 'Hello from aigametools.'"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.audio.speak(text='Hello from aigametools.')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -490,10 +486,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools audio music --prompt 'instrumental rock, clean guitar, driving drums'"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.audio.music(prompt='instrumental rock, clean guitar, driving drums')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -665,10 +657,6 @@
    "docs": {
     "notes": [],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools audio effect 'wooden door creaking open slowly'"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.audio.effect(prompt='wooden door creaking open slowly')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -842,10 +830,6 @@
      "Edits audio with FFmpeg: trim, internal cuts, gain, 3-band EQ and loudness normalization."
     ],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools audio editor speech.wav"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.audio.editor(audio='speech.wav')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -1464,10 +1448,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools image create --prompt 'a red fox, watercolor'"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.image.create(prompt='a red fox, watercolor')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -1479,7 +1459,7 @@
     "see_also": [
      "model3d.create",
      "image.edit",
-     "aigametools --py --help examples"
+     "aigametools py --help examples"
     ]
    }
   },
@@ -2075,10 +2055,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools image edit --ref-image input.png --prompt 'make the background blue'"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.image.edit(ref_image='input.png', prompt='make the background blue')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -2412,10 +2388,6 @@
      "One-pass image to textured GLB; does not keep intermediate shape/texture state for retexturing."
     ],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools model3d create input.png"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.model3d.create(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -2850,10 +2822,6 @@
     ],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools model3d shape input.png"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.model3d.shape(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -3256,10 +3224,6 @@
      {
       "title": "Texture an external mesh (Python)",
       "python": "import aigametools\ntextured = aigametools.model3d.texture(texture_mode='mesh', mesh='model.glb', reference_image='input.png')\nprint(textured.status, textured.artifacts[0].name)"
-     },
-     {
-      "title": "CLI with source job",
-      "cli": "aigametools model3d texture --source-job JOB_ID --steps 8"
      }
     ],
     "see_also": [
@@ -3322,10 +3286,6 @@
      "Removes the background and returns an image cutout (useful before 3D generation)."
     ],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools model3d background input.png"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.model3d.background(image='input.png')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -3531,10 +3491,6 @@
    "docs": {
     "notes": [],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh cleanup model.glb"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.cleanup(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -3789,10 +3745,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh retopo model.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.retopo(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -3803,7 +3755,7 @@
     ],
     "see_also": [
      "aigametools help tools",
-     "aigametools --py --help"
+     "aigametools py --help"
     ]
    }
   },
@@ -3870,10 +3822,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh inspect model.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.inspect(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -3885,7 +3833,7 @@
     "see_also": [
      "mesh.cleanup",
      "mesh.lod",
-     "aigametools --py --help examples"
+     "aigametools py --help examples"
     ]
    }
   },
@@ -4019,10 +3967,6 @@
     ],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh reattach model.glb model.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.reattach(source='model.glb', target='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -4033,7 +3977,7 @@
     ],
     "see_also": [
      "aigametools help tools",
-     "aigametools --py --help"
+     "aigametools py --help"
     ]
    }
   },
@@ -4174,10 +4118,6 @@
     "notes": [],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh postprocess model.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.postprocess(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -4188,7 +4128,7 @@
     ],
     "see_also": [
      "aigametools help tools",
-     "aigametools --py --help"
+     "aigametools py --help"
     ]
    }
   },
@@ -4354,10 +4294,6 @@
    "docs": {
     "notes": [],
     "examples": [
-     {
-      "title": "Simple CLI",
-      "cli": "aigametools mesh lod model.glb"
-     },
      {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.mesh.lod(mesh='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
@@ -4539,10 +4475,6 @@
     ],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools rig create model.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.rig.create(input='model.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -4718,7 +4650,7 @@
     "see_also": [
      "rig.create",
      "animation.create",
-     "aigametools --py --help examples"
+     "aigametools py --help examples"
     ]
    },
    "server_executable": true
@@ -4901,10 +4833,6 @@
     ],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools animation retarget rigged.glb"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.animation.retarget(target='rigged.glb')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -5070,7 +4998,7 @@
      "animation.ardy",
      "animation.retarget",
      "rig.create",
-     "aigametools --py --help examples"
+     "aigametools py --help examples"
     ]
    },
    "server_executable": true,
@@ -5496,10 +5424,6 @@
     ],
     "examples": [
      {
-      "title": "Simple CLI",
-      "cli": "aigametools animation ardy rigged.glb 'A person walks forward in a relaxed, natural gait.'"
-     },
-     {
       "title": "Simple Python",
       "python": "import aigametools\njob = aigametools.animation.ardy(target='rigged.glb', prompt='A person walks forward in a relaxed, natural gait.')\nprint(job.status, [a.name for a in job.artifacts])"
      },
@@ -5817,7 +5741,7 @@
    "label": "Grass ground tile",
    "category": "model3d",
    "stage": "model3d",
-   "description": "Seamless scenic ground and grass tile with geometry, PBR maps and settings. Intended for Python/CLI use; no scene scatter.",
+   "description": "Seamless scenic ground and grass tile with geometry, PBR maps and settings. Intended for Python SDK/UI use; no scene scatter.",
    "naming": {
     "primary": [
      "preset"
@@ -5907,7 +5831,11 @@
      "label": "Quality",
      "type": "select",
      "default": "balanced",
-     "options": ["mobile", "balanced", "high"],
+     "options": [
+      "mobile",
+      "balanced",
+      "high"
+     ],
      "group": "primary"
     },
     {
@@ -5933,7 +5861,13 @@
      "label": "Map resolution",
      "type": "select",
      "default": "512",
-     "options": ["64", "128", "256", "512", "1024"],
+     "options": [
+      "64",
+      "128",
+      "256",
+      "512",
+      "1024"
+     ],
      "group": "advanced"
     },
     {
@@ -6073,7 +6007,7 @@
    "label": "Character",
    "category": "model3d",
    "stage": "model3d",
-   "description": "Experimental parametric human characters with Google GNM 4.0: rigged full-body or head GLB with skinning, UV atlas, basic PBR materials, expressions and reproducible recipes. Python SDK complete; no CLI command is provided for this tool.",
+   "description": "Experimental parametric human characters with Google GNM 4.0: rigged full-body or head GLB with skinning, UV atlas, basic PBR materials, expressions and reproducible recipes. Python SDK complete; available in the web UI and Python SDK.",
    "naming": {
     "primary": [
      "preset"
@@ -6423,7 +6357,7 @@
    "docs": {
     "notes": [
      "Experimental: GNM Body is a geometry-first preview (no skin textures, hair or clothing); basic PBR materials are included.",
-     "Python integration is complete: aigametools.character.create(...) exposes every control, preset, export and option. The tool is available in the web UI and Python SDK only; there is no character-specific CLI command (aigametools py is the generic Python runner).",
+     "Python integration is complete: aigametools.character.create(...) exposes every control, preset, export and option. The tool is available in the web UI and Python SDK.",
      "Controls: body 352 identity (61 skel + 100 body + 100 face + 80 teeth + 8 hand + 3 eyes), 383 expression and 64 pose joints (195 DoF, exported as 88 joints with helper_joints=true); head variant has 253 identity, 383 expression, 4 joints and samples identity from gender/ethnicity.",
      "Outputs: model.glb (rigged when rig=true), optional model.obj/model.ply, recipe.json (reusable input) and summary.json (includes warnings, measured height, bounds and UV atlas mapping).",
      "Expressions are baked into the geometry (no morph targets/blendshapes). Rigged GLB stores bind-pose vertices with skin weights and applies the pose through skeleton node transforms; OBJ/PLY and rig=false GLB bake the pose into vertices.",

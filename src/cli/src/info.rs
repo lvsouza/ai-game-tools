@@ -4,7 +4,6 @@ use anyhow::Result;
 use serde_json::Value;
 
 use crate::api::Api;
-use crate::commands;
 use crate::RunOptions;
 
 fn human_size(value: u64) -> String {
@@ -111,13 +110,17 @@ pub fn devices(api: &Api, opts: &RunOptions) -> Result<i32> {
 pub fn schema(api: &Api, group: Option<&str>) -> Result<i32> {
     let mut config = api.get_json("/api/tools")?;
     if let Some(group) = group {
-        let allowed: Vec<&str> = commands::tool_ids_for_group(group);
-        if allowed.is_empty() {
+        let tools = config
+            .get_mut("tools")
+            .and_then(Value::as_object_mut)
+            .ok_or_else(|| anyhow::anyhow!("tools.json contract has no tools object"))?;
+        if !tools
+            .keys()
+            .any(|id| id.split('.').next() == Some(group))
+        {
             anyhow::bail!("unknown group: {group}");
         }
-        if let Some(tools) = config.get_mut("tools").and_then(Value::as_object_mut) {
-            tools.retain(|id, _| allowed.contains(&id.as_str()));
-        }
+        tools.retain(|id, _| id.split('.').next() == Some(group));
     }
     println!("{}", serde_json::to_string_pretty(&config)?);
     Ok(0)

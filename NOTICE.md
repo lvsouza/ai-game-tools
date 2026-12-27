@@ -207,7 +207,7 @@ used or redistributed.
   writers, skeleton/skin export, UDIM-to-atlas packing and material splits;
 - `src/sdk/aigametools/character.py` - complete Python SDK surface
   (`catalog`, `presets`, `controls`, `create`); the tool is available in the
-  web UI and Python SDK only (no CLI command).
+  web UI and Python SDK.
 
 | Component | Authors | Source | Version/commit | License |
 |---|---|---|---|---|

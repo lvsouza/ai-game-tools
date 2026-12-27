@@ -31,8 +31,8 @@ export const PT_BR_TOOLS: Record<string, string> = {
   // tools/AnimationRetargetTool.tsx
   "Rigged model": "Modelo rigado",
   "Source animation": "Animação de origem",
-  "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). The equivalent CLI is: aigametools animation create.":
-    "Use um arquivo com clipes ou informe IDs do catálogo (ex.: horse/walk, human/idle). A CLI equivalente é: aigametools animation create.",
+  "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). For scripts, use aigametools.animation.retarget(...).":
+    "Use um arquivo com clipes ou informe IDs do catálogo (ex.: horse/walk, human/idle). Em scripts, use aigametools.animation.retarget(...).",
 
   // tools/AnimationTool.tsx
   "Catalog": "Catálogo",
@@ -151,14 +151,12 @@ export const PT_BR_TOOLS: Record<string, string> = {
     "Selecione os clipes que devem entrar no GLB exportado e use o botão de ação no rodapé para exportar.",
   "Export layout JSON": "Exportar layout JSON",
   "Import layout JSON": "Importar layout JSON",
-  "Copy CLI command": "Copiar comando CLI",
-  "The layout stores preset, joints, skin options, painted weights and clips to reproduce the result via":
-    "O layout guarda preset, juntas, opções de skin, pesos pintados e clipes para reproduzir o resultado via",
+  "The layout stores preset, joints, skin options, painted weights and clips for reuse in the browser workspace.":
+    "O layout guarda preset, juntas, opções de skin, pesos pintados e clipes para reutilizar no workspace do navegador.",
   "Weights calculated and model bound.": "Pesos calculados e modelo vinculado.",
   "Layout exported as rig-layout.json.": "Layout exportado como rig-layout.json.",
   "Layout imported.": "Layout importado.",
   "Failed to import layout: {error}": "Falha ao importar layout: {error}",
-  "CLI command copied.": "Comando CLI copiado.",
   "Manual painting cleared; automatic weights recalculated.":
     "Pintura manual limpa; pesos automáticos recalculados.",
 
@@ -178,8 +176,8 @@ export const PT_BR_TOOLS: Record<string, string> = {
     "Relatório somente leitura: faces, vértices, watertight, arestas de borda/não-manifold, componentes, rig e animações.",
 
   // tools/MeshLodTool.tsx
-  "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. The CLI `-o` is the LOD0; the rest go alongside.":
-    "Gera LOD0 (malha limpa) + níveis reduzidos, `lods.json` e normal maps assados do LOD0. O `-o` da CLI é o LOD0; os demais ficam ao lado.",
+  "Generates LOD0 (clean mesh) + reduced levels, `lods.json` and normal maps baked from LOD0. LOD0 is the primary artifact; the rest go alongside.":
+    "Gera LOD0 (malha limpa) + níveis reduzidos, `lods.json` e normal maps assados do LOD0. O LOD0 é o artefato principal; os demais ficam ao lado.",
   "Custom: fill in the ratios or target faces.": "Custom: preencha os ratios ou as faces alvo.",
   "Preset {preset}: default ratios are used when the fields are empty.":
     "Preset {preset}: ratios padrão são usados quando os campos estão vazios.",
@@ -245,8 +243,7 @@ export const PT_BR_TOOLS: Record<string, string> = {
 
   // tools/ArdyTool.tsx + components/ArdyWorkspace.tsx
   "Motion": "Movimento",
-  "ARDY generates the motion from text and retargets it onto your rig. On 8 GB cards the text encoder runs on the CPU (low-vram profile). The equivalent CLI is: aigametools animation ardy.":
-    "O ARDY gera o movimento a partir do texto e aplica no seu rig. Em placas de 8 GB o text encoder roda na CPU (perfil low-vram). O comando equivalente é: aigametools animation ardy.",
+  "For scripts, use aigametools.animation.ardy(...).": "Em scripts, use aigametools.animation.ardy(...).",
   "Timeline: author constraints and arrange generated clips.":
     "Timeline: crie constraints e organize os clipes gerados.",
   "Export timeline": "Exportar timeline",
@@ -279,7 +276,6 @@ export const PT_BR_TOOLS: Record<string, string> = {
     "Carregue um modelo rigado, clique em \"Abrir editor\" e crie quantas animações nomeadas precisar na timeline do ARDY. Todos os clipes são gerados em um único lote do ARDY e exportados juntos em um GLB.",
   "Load a rigged model, click \"Open editor\" and create animation tabs. Each tab can hold several prompts in sequence and is generated as one named animation inside the same editor job.":
     "Carregue um modelo rigado, clique em \"Abrir editor\" e crie abas de animação. Cada aba pode conter vários prompts em sequência e é gerada como uma animação nomeada dentro do mesmo job do editor.",
-  "The equivalent CLI is: aigametools animation ardy.": "O comando equivalente é: aigametools animation ardy.",
   "Open the ARDY timeline editor": "Abrir o editor de timeline do ARDY",
   "Upload a rigged model first": "Envie um modelo rigado primeiro",
   "Upload a rigged model first.": "Envie um modelo rigado primeiro.",

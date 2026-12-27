@@ -57,4 +57,4 @@ CLI with `--json`: it has a stable contract, no server and no port conflicts.
 |---|---|
 | `address already in use` | Choose another `--port`. |
 | UI not reachable | Check `--host`, firewall, and the logs. |
-| Slow or OOM | Do not run CLI generations concurrently; close other GPU apps. |
+| Slow or OOM | Do not run generation jobs concurrently; close other GPU apps. |

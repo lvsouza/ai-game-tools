@@ -7,7 +7,7 @@
 
 **A local-first AI asset pipeline for games.** AIGameTools brings image
 generation, image-to-3D, game-ready mesh processing, rigging, animation and
-audio into one workspace — with a browser UI, an automation-friendly CLI and a
+audio into one workspace — with a browser UI, a container Python SDK and a
 single container that does the heavy work.
 
 Instead of juggling disconnected notebooks, model downloads and export scripts,
@@ -18,7 +18,7 @@ LODs → rig → animation → audio → export**.
 
 Everything runs on your own machine. Models and runtimes are downloaded only
 when you choose a tool, results stay in your workspace, and the same queue is
-shared by the web UI, the `aigametools` CLI and AI agents.
+shared by the web UI, Python scripts (`aigametools py`) and AI agents.
 
 <p align="center">
   <img src="docs/assets/screenshots/studio-3d.webp" alt="AIGameTools 3D studio with a generated character model" width="100%">
@@ -66,11 +66,11 @@ flowchart LR
 | Mesh repair and simplification | CuMesh (TRELLIS runtime) | GPU |
 | Cleanup, retopology, LODs and inspection | Blender headless | CPU |
 | Procedural trees, plants, rocks and ground tiles | TreeGen Studio (ProcThreeTree) | CPU |
-| Experimental rigged human characters | Google GNM 4.0 (web UI + Python SDK; no CLI) | CPU |
+| Experimental rigged human characters | Google GNM 4.0 (web UI + Python SDK) | CPU |
 | Automatic and manual rigging | SkinTokens + browser rig workspace | GPU / browser |
 | Animation retargeting and text-to-motion | Mesh2Motion catalog, Blender, ARDY (NVIDIA) | CPU / GPU |
 
-`rig manual` and `animation create` (the Animation tab) are client-side tools:
+`rig.manual` and `animation.create` (the Animation tab) are client-side tools:
 they run in the browser using the Mesh2Motion presets and animation catalog.
 
 ## Installation
@@ -81,9 +81,10 @@ AIGameTools ships two parts:
   Docker image (`ghcr.io/lvsouza/ai-game-tools`). All generation and state live
   inside the container.
 - **CLI (`aigametools`)**: a small native client that manages the container
-  (`setup`, `update`, `unsetup`) and sends jobs/downloads results. Linux ships
-  it as an AppImage and a `.deb` package, macOS as a `.pkg` installer and
-  Windows as a `.exe` installer.
+  (`setup`, `update`, `unsetup`), runs Python scripts inside it (`py`) and
+  manages dependencies, jobs and host downloads. Linux ships it as an AppImage
+  and a `.deb` package, macOS as a `.pkg` installer and Windows as a `.exe`
+  installer.
 
 ### Supported platforms
 
@@ -280,8 +281,16 @@ aigametools ui --open
 # Or install just what you need from the CLI
 aigametools deps install pipertts
 
-# Generate speech
-aigametools audio speak --text "Hello from AIGameTools" --language en -o speech.wav
+# Generate speech with Python inside the container
+aigametools py hello.py -o out/
+```
+
+```python
+# hello.py
+import aigametools
+
+job = aigametools.audio.speak(text="Hello from AIGameTools", language="en")
+aigametools.download(job, dest="speech.wav")
 ```
 
 Inside the UI, after a result is ready, use the action bar to send it to the
@@ -289,49 +298,56 @@ next stage — for example **Edit this image**, **Image to 3D**, **Clean mesh**,
 **Retopologize**, **Rig this mesh**, **Animate this model** or **Animate with
 ARDY**.
 
-### End-to-end CLI example
+### End-to-end Python example
 
-```bash
-# 1. Concept image
-aigametools image create \
-  --prompt "Stylized fantasy warrior, full body, neutral T-pose, plain background" \
-  -o warrior.png
+```python
+# pipeline.py — run with: aigametools py pipeline.py -o out/
+import aigametools
 
-# 2. Image → textured 3D model
-aigametools model3d create warrior.png -o warrior.glb
+warrior = aigametools.image.create(
+    prompt="Stylized fantasy warrior, full body, neutral T-pose, plain background",
+    seed=7,
+)
+model = aigametools.model3d.create(image=warrior.artifacts[0].path)
+clean = aigametools.mesh.cleanup(
+    mesh=model.artifacts[0].path, target_faces=50000
+)
+retopo = aigametools.mesh.retopo(
+    mesh=clean.artifacts[0].path, target_faces=5000
+)
+rig = aigametools.rig.create(input=retopo.artifacts[0].path)
+walk = aigametools.animation.ardy(
+    target=rig.artifacts[0].path,
+    animation="Walk=A warrior walks forward confidently@3",
+)
+voice = aigametools.audio.speak(
+    text="The journey begins.", language="en"
+)
 
-# 3. Repair and simplify the mesh
-aigametools mesh cleanup warrior.glb \
-  --target-faces 50000 -o warrior_clean.glb
-
-# 4. Quad retopology
-aigametools mesh retopo warrior_clean.glb \
-  --target-faces 5000 -o warrior_retopo.glb
-
-# 5. Automatic rigging
-aigametools rig create warrior_retopo.glb -o warrior_rigged.glb
-
-# 6. Text-to-motion animation with ARDY
-aigametools animation ardy warrior_rigged.glb \
-  --animation "Walk=A warrior walks forward confidently@3" \
-  -o warrior_walk.glb
-
-# 7. Voice-over
-aigametools audio speak --text "The journey begins." --language en -o voice.wav
+for job, name in [
+    (warrior, "warrior.png"),
+    (model, "warrior.glb"),
+    (clean, "warrior_clean.glb"),
+    (retopo, "warrior_retopo.glb"),
+    (rig, "warrior_rigged.glb"),
+    (walk, "warrior_walk.glb"),
+    (voice, "voice.wav"),
+]:
+    aigametools.download(job, dest=name)
 ```
 
 Every job is shared with the web UI and stored in the workspace. `-o file.ext`
 writes the primary artifact at that path; `-o DIR/` writes every artifact by
-name; `--no-download` keeps results in the container; `--json` prints
-machine-readable output; `--detach` returns immediately after queueing.
+name; `--no-download` keeps results in the container. No Python is required
+on the host.
 
 ## Python scripts in the container
 
-`aigametools py` (alias `--py`) runs Python inside the container with the
-`aigametools` SDK, streams stdout/stderr live, installs runtimes, reads asset
-history and downloads assets to the host. Native CLI generation commands are
-deprecated (they warn on stderr); administrative commands (`setup`, `update`,
-`ui`, `deps`, `jobs`, `help`) remain. No Python is required on the host:
+Asset generation is Python-only: `aigametools py` (alias `--py`) runs Python
+inside the container with the `aigametools` SDK, streams stdout/stderr live,
+installs runtimes, reads asset history and downloads assets to the host.
+Administrative commands (`setup`, `update`, `ui`, `deps`, `jobs`, `help`)
+manage the container and its queue:
 
 ```bash
 aigametools py pipeline.py -o out/
@@ -357,33 +373,34 @@ id`; the script run itself and internal steps (`run.python`, `run.ffmpeg`,
 
 ```bash
 aigametools help overview|runtimes|queue|scripts|sdk|steps|artifacts|env|errors|examples
-aigametools help <group> <action>
+aigametools help <tool_id>
 aigametools py --help all
 ```
 
 ## Tools
 
-| Command | Tool | Task |
+| Python SDK | Tool | Task |
 |---|---|---|
-| `aigametools audio speak` | Piper TTS | speech synthesis (CPU) |
-| `aigametools audio music` | ACE-Step 1.5 | music generation (CPU) |
-| `aigametools audio effect` | MOSS SoundEffect v2 | sound effects (GPU) |
-| `aigametools audio editor` | FFmpeg | trim, cuts, gain, 3-band EQ and loudness normalization (CPU) |
-| `aigametools image create/edit` | FLUX.2 Klein 4B | image creation, editing and background removal (Vulkan/RDNA3) |
-| `aigametools model3d create/shape/texture` | TRELLIS.2 | image → 3D, shape-only and texturing (GPU) |
-| `aigametools mesh cleanup` | Blender headless | cleanup, hole filling and validation (CPU) |
-| `aigametools mesh postprocess` | CuMesh | mesh repair, hole filling and simplification (GPU) |
-| `aigametools mesh retopo` | Blender QuadriFlow | quad retopology (CPU) |
-| `aigametools mesh lod` | Blender headless | LOD generation (CPU) |
-| `aigametools mesh inspect` | Blender headless | mesh quality and rig report (CPU) |
-| `aigametools mesh reattach` | Blender headless | reattach data after reprocessing (CPU) |
-| `aigametools rig create` | SkinTokens | automatic skeleton + skinning (GPU) |
-| `aigametools animation retarget` | Blender + Mesh2Motion | animation retargeting (CPU) |
-| `aigametools animation ardy` | ARDY (NVIDIA) | text-to-motion animation (GPU/CPU) |
+| `aigametools.audio.speak` | Piper TTS | speech synthesis (CPU) |
+| `aigametools.audio.music` | ACE-Step 1.5 | music generation (CPU) |
+| `aigametools.audio.effect` | MOSS SoundEffect v2 | sound effects (GPU) |
+| `aigametools.audio.editor` | FFmpeg | trim, cuts, gain, 3-band EQ and loudness normalization (CPU) |
+| `aigametools.image.create/edit` | FLUX.2 Klein 4B | image creation, editing and background removal (Vulkan/RDNA3) |
+| `aigametools.model3d.create/shape/texture` | TRELLIS.2 | image → 3D, shape-only and texturing (GPU) |
+| `aigametools.mesh.cleanup` | Blender headless | cleanup, hole filling and validation (CPU) |
+| `aigametools.mesh.postprocess` | CuMesh | mesh repair, hole filling and simplification (GPU) |
+| `aigametools.mesh.retopo` | Blender QuadriFlow | quad retopology (CPU) |
+| `aigametools.mesh.lod` | Blender headless | LOD generation (CPU) |
+| `aigametools.mesh.inspect` | Blender headless | mesh quality and rig report (CPU) |
+| `aigametools.mesh.reattach` | Blender headless | reattach data after reprocessing (CPU) |
+| `aigametools.rig.create` | SkinTokens | automatic skeleton + skinning (GPU) |
+| `aigametools.animation.retarget` | Blender + Mesh2Motion | animation retargeting (CPU) |
+| `aigametools.animation.ardy` | ARDY (NVIDIA) | text-to-motion animation (GPU/CPU) |
 
-Use `aigametools help <group>` and `aigametools <group> <action> --help` for
-every option — the CLI help is generated from `src/lib/tools.json`, 1:1 with
-the UI. Unknown engine flags can be forwarded with `--advanced "..."`.
+Use `aigametools help <tool_id>` or `aigametools py --help tool <tool_id>` for
+every option — the tool reference is generated from `src/lib/tools.json`, 1:1
+with the UI. Unknown engine flags can be forwarded with `advanced="..."` in
+Python.
 
 ## Jobs and dependencies
 
@@ -410,21 +427,22 @@ already downloaded to your host are not touched.
 Host                                      Container (aigametools)
 ┌──────────────────────────────┐  HTTP    ┌──────────────────────────────────┐
 │ aigametools (Rust)           │ 127.0.0.1│ server.py                        │
-│  ├ help/version              │ ───────► │  ├ JobManager (queue, artifacts) │
-│  ├ setup/update/unsetup      │  :7860   │  ├ DependencyManager (installer) │
-│  ├ ui (opens the browser)    │          │  └ ToolAdapter → tool engine     │
-│  └ API client                │          │                                  │
+│  ├ help/version/schema/tools │ ───────► │  ├ JobManager (queue, artifacts) │
+│  ├ setup/update/unsetup      │  :7860   │  ├ ScriptManager (Python runs)   │
+│  ├ ui (opens the browser)    │          │  ├ DependencyManager (installer) │
+│  ├ jobs / deps               │          │  └ ToolAdapter → tool engine     │
+│  └ py (upload + stream)      │          │                                  │
 └──────────────────────────────┘          │ /data/state    ◄─ ~/.aigametools/│
                                           │ /data/workspace ◄─ .../workspace │
                                           └──────────────────────────────────┘
 ```
 
-- Every generation becomes a job in a single serialized queue, shared by the
-  CLI and the UI.
+- Every generation becomes a job in a single serialized queue, shared by
+  Python scripts (`aigametools py`) and the web UI.
 - The server resolves the tool runtime (binary, models, GPU environment) and
   runs the engine directly; no CLI layer inside the container.
-- Uploads, outputs, history and presets live in the workspace, so CLI and UI
-  see the same files.
+- Uploads, outputs, history and presets live in the workspace, so Python
+  scripts and the UI see the same files.
 - State (queue, metadata, logs, caches, runtimes, weights) lives in
   `~/.aigametools/state`; content lives in `~/.aigametools/workspace`.
 - The HTTP contract is documented in [docs/cli-api.md](docs/cli-api.md).

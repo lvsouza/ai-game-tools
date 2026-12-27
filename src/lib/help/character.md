@@ -2,8 +2,8 @@
 
 `aigametools.character` generates experimental parametric human characters with
 **Google GNM 4.0** (Apache-2.0). It is available in the **web UI** and **Python
-SDK** only; there is no character-specific CLI command. `aigametools py` is the
-generic runner for Python scripts inside the container.
+SDK**. `aigametools py` is the generic runner for Python scripts inside the
+container.
 
 The engine produces **geometry-first** characters: full body, head, hands,
 eyes, teeth, gums and tongue with a rig, skin weights, UVs and basic PBR
@@ -590,4 +590,4 @@ Common notes:
 - The tool is experimental: treat outputs as a geometry-first base for further
   texturing, grooming and clothing in your pipeline. Review results before
   production use.
-- Available in the web UI and Python SDK; no character CLI command is provided.
+- Available in the web UI and Python SDK.

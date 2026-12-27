@@ -115,22 +115,6 @@ export function ManualRigTool() {
     }
   };
 
-  const copyCliCommand = async () => {
-    const modelName = modelMeta?.name || "model.glb";
-    const base = modelName.replace(/\.(glb|gltf|fbx)$/i, "");
-    const preset = state.presetId || "human";
-    const clips = state.selectedClipIds.length
-      ? ` --clips ${state.selectedClipIds.join(",")}`
-      : "";
-    const command = `aigametools rig manual create ${modelName} --preset ${preset} --hand ${state.handType} --layout rig-layout.json${clips} -o ${base}-rigged.glb`;
-    try {
-      await navigator.clipboard.writeText(command);
-      toast(t("CLI command copied."), "ok");
-    } catch {
-      toast(command, "info");
-    }
-  };
-
   const clearWeights = async () => {
     if (clearingWeights) return;
     setClearingWeights(true);
@@ -605,7 +589,7 @@ export function ManualRigTool() {
       )}
 
       {state.skeletonLoaded && (
-        <DisclosureSection title="Layout / CLI">
+        <DisclosureSection title="Layout">
           <FormActions>
             <button type="button" className="btn subtle small" onClick={exportLayout}>
               {t("Export layout JSON")}
@@ -617,15 +601,11 @@ export function ManualRigTool() {
             >
               {t("Import layout JSON")}
             </button>
-            <button type="button" className="btn subtle small" onClick={() => void copyCliCommand()}>
-              {t("Copy CLI command")}
-            </button>
           </FormActions>
           <p className="hint">
             {t(
-              "The layout stores preset, joints, skin options, painted weights and clips to reproduce the result via"
-            )}{" "}
-            <code>aigametools rig manual</code>.
+              "The layout stores preset, joints, skin options, painted weights and clips for reuse in the browser workspace."
+            )}
           </p>
           <input
             ref={layoutInputRef}

@@ -28,9 +28,11 @@ aigametools.help("steps")
 ```
 
 Key points:
-- `aigametools py <script.py|"code">` (alias `--py`) uploads the project and
-  runs it in the container; stdout/stderr stream live and exit code is propagated.
-- Native CLI generation commands are deprecated and warn on stderr; use Python.
+- Asset generation is Python-only: `aigametools py <script.py|"code">` (alias
+  `--py`) uploads the project and runs it in the container; stdout/stderr
+  stream live and exit code is propagated. Administrative commands (`setup`,
+  `update`, `unsetup`, `ui`, `deps`, `jobs`, `help`, `schema`, `tools`, `info`,
+  `devices`, `version`) manage the container.
 - `aigametools.deps` installs runtimes/models; `aigametools.assets` reads asset
   history; `aigametools.download(source, dest)` requests a host download to the
   CLI output root (cwd by default, override with `-o/--output DIR`);
@@ -54,7 +56,7 @@ Key points:
   height=12, exports=["glb","lods","engine"])`.
   Scenic tile: `aigametools.vegetation.ground(preset="meadow", size=4)`.
 - `aigametools.character` controls the experimental Google GNM character
-  generator (web UI + Python SDK only; no character CLI command):
+  generator   (web UI and Python SDK):
   `catalog`, `presets`, `controls`, `identity_names`, `expression_names`,
   `joint_names`, `options` and `create` for full-body or head GLBs with
   skeleton, skin weights, UV atlas, PBR materials, expressions, pose overrides

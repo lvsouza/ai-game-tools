@@ -6,8 +6,7 @@ use std::collections::BTreeSet;
 use anyhow::{bail, Result};
 use serde_json::Value;
 
-use crate::args::{type_label, Field, ToolConfig, ToolsConfig};
-use crate::commands;
+use crate::args::{Field, ToolConfig, ToolsConfig};
 
 const DEPENDENCIES_JSON: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -105,25 +104,25 @@ pub fn main_help_text(config: &ToolsConfig) -> String {
         r#"aigametools - local AI generation in a Docker container
 
 USAGE
-  aigametools <group> <action> [options]
+  aigametools py <script.py|code> [options]   (alias: --py)
   aigametools jobs <command>
   aigametools deps <command>
-  aigametools py <script.py|code> [options]   (alias: --py)
-  aigametools help [topic]
-  aigametools ui [--open]
+  aigametools setup|update|unsetup|ui
+  aigametools info|devices|tools|schema|version
+  aigametools help [topic|tool_id]
 
 HOW IT WORKS
-  So the host CLI is a thin Rust client; it talks over loopback HTTP to the
+  The host CLI is a thin Rust client; it talks over loopback HTTP to the
   container server. Tool runtimes, model weights, Blender, FFmpeg and Python
-  script execution all live inside the container. Every generation becomes a
-  job in one serialized FIFO queue (one heavy task at a time). Python scripts
-  can create those jobs through the aigametools SDK; the script run itself is
-  recorded under /api/scripts and does not enter job history.
+  script execution all live inside the container. Asset generation is done
+  with Python scripts through the `aigametools` SDK: `aigametools py` uploads
+  a project, runs it in the container and streams stdout/stderr. Every tool
+  call becomes a job in one serialized FIFO queue (one heavy task at a time).
+  The web UI uses the same API, queue and history.
 
 DISCOVERY
+  aigametools help <tool_id>              Python tool reference (e.g. image.create)
   aigametools help tools                  all tools and how to inspect them
-  aigametools help <group>                actions in a group
-  aigametools help <group> <action>       full parameter reference + examples
   aigametools help runtimes               engines/runtimes behind the tools
   aigametools help overview|queue|scripts|sdk|steps|artifacts|env|errors|examples
   aigametools py --help                   Python SDK and script guide (alias: --py)
@@ -131,19 +130,6 @@ DISCOVERY
   aigametools py --help examples [name]
   aigametools schema [group]             raw tools.json contract
 
-GROUPS
-"#,
-    );
-    for group in commands::GROUPS {
-        let actions = commands::specs_for_group(group)
-            .iter()
-            .map(|spec| spec.action)
-            .collect::<Vec<_>>()
-            .join("|");
-        out.push_str(&format!("  {:<10} {actions}\n", group));
-    }
-    out.push_str(
-        r#"
 TOOLS AVAILABLE
 "#,
     );
@@ -154,19 +140,11 @@ TOOLS AVAILABLE
     }
     out.push_str(
         r#"
-OUTPUT
-  -o PATH       where to save artifacts (default: ./). A directory receives each
-                artifact by name; a file path receives the primary artifact and
-                the others beside it.
-  --no-download keep results only in the container workspace
-  --force       overwrite existing files
-  --json        machine-readable job result (logs to stderr)
-  --detach      create the job and return immediately
-  --advanced "FLAGS"  extra engine flags forwarded verbatim
-
-NOTE: native generation commands (audio/image/model3d/mesh/rig/animation)
-are deprecated; use `aigametools py` for asset generation. Administrative
-commands remain supported.
+COMMON OPTIONS
+  -o/--output PATH   destination for `py` artifacts and `jobs download`
+  --no-download      skip downloading artifacts (`py`)
+  --force            overwrite existing files (`py` / `jobs download`)
+  --json             machine-readable output where supported
 
 COMMANDS
   aigametools setup [--image IMG] [--port N]
@@ -180,7 +158,7 @@ COMMANDS
   aigametools info [--json]
   aigametools devices
   aigametools version
-  aigametools help [topic]
+  aigametools help [topic|tool_id]
   aigametools py <script.py|code> [options]   (alias: --py)
 
 PYTHON SCRIPTS
@@ -198,11 +176,8 @@ TOPICS (use `aigametools help <topic>`)
   artifacts  env       errors examples
 
 EXAMPLES
-  aigametools audio speak --text "Hello there" --language en -o speech.wav
-  aigametools image create --prompt "a red fox" -o fox.png
-  aigametools model3d create photo.png -o model.glb
-  aigametools mesh cleanup model.glb -o model_clean.glb
   aigametools py pipeline.py -o out/
+  aigametools py "import aigametools; print(aigametools.audio.speak(text='Hi').status)"
   aigametools py --help tool image.create
   aigametools py --help examples
 
@@ -212,32 +187,41 @@ State: ~/.aigametools/state   Workspace: ~/.aigametools/workspace
     out
 }
 
+fn type_label(field: &Field) -> &'static str {
+    match field.kind.as_str() {
+        "file" => "PATH/ASSET",
+        "job" => "JOB",
+        "number" => "FLOAT",
+        "integer" => "INT",
+        "checkbox" => "BOOL",
+        "select" => "VALUE",
+        "textarea" => "TEXT",
+        _ => "TEXT",
+    }
+}
+
 fn render_field(field: &Field) -> String {
     let positional = field.positional.unwrap_or(false);
     let required = field.required.unwrap_or(false);
     let label = field.label.clone().unwrap_or_else(|| field.name.clone());
-    let kind = if field.kind == "checkbox" { "FLAG" } else { type_label(field) };
-    let name = if positional {
-        format!("<{}>", field.name.to_uppercase())
-    } else {
-        field
-            .arg
-            .clone()
-            .unwrap_or_else(|| format!("--{}", field.name.replace('_', "-")))
-    };
+    let kind = type_label(field);
+    let name = &field.name;
     let mut flags = Vec::new();
     if required {
         flags.push("required".to_string());
     } else {
         flags.push("optional".to_string());
     }
+    if positional {
+        flags.push("positional allowed".to_string());
+    }
     if field.repeat.unwrap_or(false) {
         flags.push("repeatable".to_string());
     }
     if field.hidden.unwrap_or(false) {
-        flags.push("hidden in UI; accepted by CLI/SDK".to_string());
+        flags.push("hidden in UI; accepted by SDK".to_string());
     }
-    let mut out = format!("  {name:<26} {kind:<7} {label} ({})\n", flags.join(", "));
+    let mut out = format!("  {name:<26} {kind:<10} {label} ({})\n", flags.join(", "));
     let mut descriptions = Vec::new();
     if let Some(text) = &field.help {
         if !text.trim().is_empty() {
@@ -298,7 +282,10 @@ fn render_field(field: &Field) -> String {
         details.push(format!("value prefix: {prefix}"));
     }
     if let Some(false_arg) = &field.false_arg {
-        details.push(format!("false value flag: {false_arg}"));
+        details.push(format!("false value: {false_arg}"));
+    }
+    if field.omit_true.unwrap_or(false) {
+        details.push("omit when true".to_string());
     }
     if !details.is_empty() {
         out.push_str(&wrap_lines(&details.join("; "), 84, "        "));
@@ -468,12 +455,11 @@ fn render_output_section(tool: &ToolConfig) -> String {
     }
 }
 
-pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String {
+pub fn tool_help_text(tool_id: &str, tool: &ToolConfig) -> String {
     let deps = deps_config();
     let label = tool.label.clone().unwrap_or_else(|| tool_id.to_string());
     let mut out = String::new();
-    out.push_str(&format!("aigametools {action} - {label} ({tool_id})\n"));
-    out.push_str("DEPRECATED CLI COMMAND: use Python in the container (`aigametools py`).\n\n");
+    out.push_str(&format!("Tool {tool_id} - {label}\n\n"));
     if let Some(description) = &tool.description {
         out.push_str(&wrap_lines(description, 88, ""));
         out.push('\n');
@@ -526,7 +512,7 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
     }
     if !tool.is_client_side() {
         out.push_str(
-            "\nHOW IT WORKS\n  The CLI uploads input files to the container and creates a job.\n  The server validates file contents (accept / requires_capabilities),\n  queues the job in one serialized FIFO worker, executes the runtime(s)\n  above, inspects and publishes artifacts. The same job is visible in the\n  web UI history; Python scripts create identical jobs via the SDK.\n",
+            "\nHOW IT WORKS\n  Python scripts call this tool through the `aigametools` SDK.\n  The server validates input files (accept / requires_capabilities),\n  queues the job in one serialized FIFO worker, executes the runtime(s)\n  above, inspects and publishes artifacts. The same job is visible in the\n  web UI history and assets.\n",
         );
         if tool.pipeline.is_some() {
             out.push_str("  This tool has a multi-step internal pipeline; some fields are\n  conditional on mode/input fields (see field notes below).\n");
@@ -572,12 +558,6 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
             out.push_str("\nEXAMPLES\n");
             for example in &docs.examples {
                 out.push_str(&format!("  {}\n", example.title));
-                if let Some(cli) = &example.cli {
-                    out.push_str(&format!("    CLI:\n"));
-                    for line in cli.lines() {
-                        out.push_str(&format!("      $ {line}\n"));
-                    }
-                }
                 if let Some(python) = &example.python {
                     out.push_str("    Python:\n");
                     for line in python.lines() {
@@ -599,7 +579,7 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
                 if item.starts_with("aigametools") {
                     out.push_str(&format!("  {item}\n"));
                 } else if item.contains('.') {
-                    out.push_str(&format!("  aigametools help {}\n", item.replace('.', " ")));
+                    out.push_str(&format!("  aigametools.help(\"{item}\")\n"));
                 } else {
                     out.push_str(&format!("  {item}\n"));
                 }
@@ -607,47 +587,7 @@ pub fn tool_help_text(action: &str, tool_id: &str, tool: &ToolConfig) -> String 
         }
     }
     out.push_str(
-        "\nGENERAL OPTIONS\n  -o PATH        output destination (default: ./)\n  --json         machine-readable result (logs go to stderr)\n  --detach       create the job and return immediately\n  --no-download  keep results only in the container workspace\n  --force        overwrite existing output files\n  --advanced \"FLAGS\"  extra engine flags appended verbatim\n\nFiles are uploaded to the container; results are downloaded from it.\nFor Python usage and chained examples: aigametools py --help\n",
-    );
-    out
-}
-
-pub fn group_help(group: &str, config: &ToolsConfig) {
-    print!("{}", group_help_text(group, config));
-}
-
-pub fn group_help_text(group: &str, config: &ToolsConfig) -> String {
-    let specs = commands::specs_for_group(group);
-    if specs.is_empty() {
-        return main_help_text(config);
-    }
-    let mut out = format!(
-        "aigametools {group} - local generation\nDEPRECATED CLI GROUP: use `aigametools py` (Python) instead; these commands remain for compatibility.\n\nACTIONS\n"
-    );
-    for spec in specs {
-        let tool = config.tools.get(spec.tool);
-        let label = tool
-            .and_then(|tool| tool.label.clone())
-            .unwrap_or_else(|| spec.tool.to_string());
-        let description = tool
-            .and_then(|tool| tool.description.clone())
-            .unwrap_or_default();
-        let aliases = if spec.aliases.is_empty() {
-            String::new()
-        } else {
-            format!("  (aliases: {})", spec.aliases.join(", "))
-        };
-        out.push_str(&format!("  {:<12} {}{}\n", spec.action, label, aliases));
-        if !description.is_empty() {
-            out.push_str(&wrap_lines(&description, 78, "               "));
-        }
-        let runtimes = tool.map(runtime_ids).unwrap_or_default();
-        if !runtimes.is_empty() {
-            out.push_str(&format!("               runtime: {}\n", runtimes.join(", ")));
-        }
-    }
-    out.push_str(
-        "\nOPTIONS\n  aigametools <group> <action> --help   full parameters, runtimes and examples\n  -o PATH                               output destination (default: ./)\n  --json --detach --no-download --force  job/output controls\n  --advanced \"FLAGS\"                    extra engine flags\n\nDISCOVERY\n  aigametools help tools\n  aigametools help runtimes\n  aigametools --py --help\n",
+        "\nPYTHON SDK\n  import aigametools\n  aigametools.help(\"<tool_id>\")       this reference inside a script\n  aigametools py --help               SDK, script and examples guide\n  aigametools py --help tool <tool_id>\n",
     );
     out
 }
@@ -658,12 +598,7 @@ pub fn tool_help_by_id(tool_id: &str, config: &ToolsConfig) -> Result<String> {
             "unknown tool: {tool_id} (use `aigametools help tools` to list tools)"
         );
     };
-    let action = commands::COMMANDS
-        .iter()
-        .find(|spec| spec.tool == tool_id)
-        .map(|spec| format!("{} {}", spec.group, spec.action))
-        .unwrap_or_else(|| tool_id.replace('.', " "));
-    Ok(tool_help_text(&action, tool_id, tool))
+    Ok(tool_help_text(tool_id, tool))
 }
 
 pub fn jobs_help(sub: Option<&str>) {
@@ -751,7 +686,7 @@ Use `aigametools deps <command> --help` for details."#
 }
 
 pub fn schema_help() -> String {
-    "aigametools schema - print the raw tools.json contract\n\nUSAGE\n  aigametools schema [group]\n  aigametools schema --help\n\nPrints tools.json (or only the tools of one group) with every field,\noptions, defaults, accept rules, capabilities and artifacts. This is the\nmachine-readable source used by the CLI help, UI and Python SDK.\n\nSee also: aigametools help tools, aigametools help <group> <action>".to_string()
+    "aigametools schema - print the raw tools.json contract\n\nUSAGE\n  aigametools schema [group]\n  aigametools schema --help\n\nPrints tools.json (or only the tools of one group) with every field,\noptions, defaults, accept rules, capabilities and artifacts. This is the\nmachine-readable source used by the web UI, Python SDK and this help.\n\nSee also: aigametools help tools, aigametools help <tool_id>".to_string()
 }
 
 pub fn info_help() -> String {
@@ -763,7 +698,7 @@ pub fn devices_help() -> String {
 }
 
 pub fn tools_help() -> String {
-    "aigametools tools - list tool ids and labels\n\nUSAGE\n  aigametools tools [--json]\n\nLists every tool in tools.json. For descriptions, runtimes, parameters and\nexamples use:\n  aigametools help tools\n  aigametools help <group>\n  aigametools help <group> <action>\n  aigametools py --help tool <tool_id>".to_string()
+    "aigametools tools - list tool ids and labels\n\nUSAGE\n  aigametools tools [--json]\n\nLists every tool in tools.json. For descriptions, runtimes, parameters and\nexamples use:\n  aigametools help tools\n  aigametools help <tool_id>\n  aigametools py --help tool <tool_id>".to_string()
 }
 
 pub fn ui_help() -> String {
@@ -786,30 +721,18 @@ pub fn version_help() -> String {
     "aigametools version - client version and build commit\n\nUSAGE\n  aigametools version\n  aigametools -V | --version".to_string()
 }
 
-fn find_tool_target(rest: &[String], config: &ToolsConfig) -> Option<(String, String)> {
+fn find_tool_id(rest: &[String], config: &ToolsConfig) -> Option<String> {
     if rest.is_empty() {
         return None;
     }
     let first = &rest[0];
     if config.tools.contains_key(first) {
-        let action = commands::COMMANDS
-            .iter()
-            .find(|spec| spec.tool == first.as_str())
-            .map(|spec| format!("{} {}", spec.group, spec.action))
-            .unwrap_or_else(|| first.replace('.', " "));
-        return Some((action, first.clone()));
+        return Some(first.clone());
     }
-    if rest.len() >= 2 && commands::GROUPS.contains(&first.as_str()) {
-        let group = first.as_str();
-        let action_arg = &rest[1];
-        if let Some(spec) = commands::resolve(group, action_arg) {
-            return Some((format!("{group} {}", spec.action), spec.tool.to_string()));
-        }
-        if let Some(spec) = commands::COMMANDS
-            .iter()
-            .find(|spec| spec.group == group && spec.tool == action_arg)
-        {
-            return Some((format!("{group} {}", spec.action), spec.tool.to_string()));
+    if rest.len() >= 2 {
+        let joined = format!("{}.{}", first, rest[1]);
+        if config.tools.contains_key(&joined) {
+            return Some(joined);
         }
     }
     None
@@ -828,19 +751,14 @@ pub fn run_help(rest: &[String], config: &ToolsConfig) -> Result<i32> {
         }
         print!("\n\n===== tool reference =====\n\n");
         for (id, tool) in &config.tools {
-            let action = commands::COMMANDS
-                .iter()
-                .find(|spec| spec.tool == id.as_str())
-                .map(|spec| format!("{} {}", spec.group, spec.action))
-                .unwrap_or_else(|| id.replace('.', " "));
-            print!("{}", tool_help_text(&action, id, tool));
+            print!("{}", tool_help_text(id, tool));
             print!("\n");
         }
         return Ok(0);
     }
     if first == "tool" {
         let rest = &rest[1..];
-        let Some((_action, tool_id)) = find_tool_target(rest, config) else {
+        let Some(tool_id) = find_tool_id(rest, config) else {
             bail!("missing or unknown tool (example: `aigametools help tool image.create`)");
         };
         print!("{}", tool_help_by_id(&tool_id, config)?);
@@ -902,22 +820,12 @@ pub fn run_help(rest: &[String], config: &ToolsConfig) -> Result<i32> {
         print!("{text}\n");
         return Ok(0);
     }
-    if commands::GROUPS.contains(&first) {
-        if rest.len() >= 2 {
-            if let Some(spec) = commands::resolve(first, rest[1].as_str()) {
-                print!("{}", tool_help_by_id(spec.tool, config)?);
-                return Ok(0);
-            }
-        }
-        group_help(first, config);
-        return Ok(0);
-    }
     if config.tools.contains_key(first) {
         print!("{}", tool_help_by_id(first, config)?);
         return Ok(0);
     }
     bail!(
-        "unknown help topic: {first}\nAvailable topics: {}\nOr use: aigametools help tool <tool_id> | aigametools help <group> [action]",
+        "unknown help topic: {first}\nAvailable topics: {}\nOr use: aigametools help <tool_id> | aigametools help tool <tool_id>",
         TOPICS.iter().map(|(name, _)| *name).collect::<Vec<_>>().join(", ")
     )
 }
@@ -1059,9 +967,9 @@ pub fn run_py_help(args: &[String], config: &ToolsConfig) -> Result<i32> {
         print!("{out}");
         return Ok(0);
     }
-    if first == "tool" || config.tools.contains_key(first) || commands::GROUPS.contains(&first) {
+    if first == "tool" || find_tool_id(args, config).is_some() {
         let rest = if first == "tool" { &args[1..] } else { args };
-        let Some((_action, tool_id)) = find_tool_target(rest, config) else {
+        let Some(tool_id) = find_tool_id(rest, config) else {
             bail!("missing or unknown tool (example: `aigametools py --help tool image.create`)");
         };
         print!("{}", tool_help_by_id(&tool_id, config)?);
@@ -1102,17 +1010,10 @@ mod tests {
             assert!(text.contains(id), "tool id missing in help for {id}");
             assert!(text.contains("PARAMETERS"), "parameters missing for {id}");
             for field in &tool.fields {
-                let flag = if field.positional.unwrap_or(false) {
-                    format!("<{}>", field.name.to_uppercase())
-                } else {
-                    field
-                        .arg
-                        .clone()
-                        .unwrap_or_else(|| format!("--{}", field.name.replace('_', "-")))
-                };
                 assert!(
-                    text.contains(&flag),
-                    "field {flag} missing in help for {id}"
+                    text.contains(&field.name),
+                    "field {} missing in help for {id}",
+                    field.name
                 );
                 let squeezed = text.split_whitespace().collect::<Vec<_>>().join(" ");
                 if let Some(help) = &field.help {
@@ -1196,15 +1097,15 @@ mod tests {
         assert!(deps_help_text(None).contains("install"));
         assert!(schema_help().contains("tools.json"));
         let config = config();
-        for group in commands::GROUPS {
-            let text = group_help_text(group, &config);
-            for spec in commands::specs_for_group(group) {
-                assert!(
-                    text.contains(spec.action),
-                    "action {} missing from group {group} help",
-                    spec.action
-                );
-            }
-        }
+        let main = main_help_text(&config);
+        assert!(!main.contains("deprecated"));
+        assert!(!main.contains("aigametools audio speak"));
+        assert!(!main.contains("help <group>"));
+        assert!(main.contains("aigametools py pipeline.py"));
+        assert!(run_help(&["image.create".into()], &config).is_ok());
+        assert!(run_help(&["tool".into(), "image.create".into()], &config).is_ok());
+        assert!(run_help(&["image".into(), "create".into()], &config).is_err());
+        assert!(run_py_help(&["tool".into(), "image".into(), "create".into()], &config).is_ok());
+        assert!(run_py_help(&["image.create".into()], &config).is_ok());
     }
 }

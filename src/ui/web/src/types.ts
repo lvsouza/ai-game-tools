@@ -41,7 +41,7 @@ export interface ToolField {
   tooltip?: string;
   /** Friendly labels for select options (the submitted value stays the original). */
   optionLabels?: Record<string, string>;
-  /** Internal/CLI compatibility field: never rendered in the generic form. */
+  /** Internal compatibility field: never rendered in the generic form. */
   hidden?: boolean;
 }
 
@@ -50,7 +50,7 @@ export interface ToolUI {
   tagline?: string;
   /** Short link to the upstream repository/model shown in the header. */
   source?: { label: string; url: string };
-  /** Tool executed in the browser; does not create a CLI job. */
+  /** Tool executed in the browser; does not create a container job. */
   client?: boolean;
   /** Not shown in the ToolRail (entry only through another artifact's actions). */
   hidden?: boolean;

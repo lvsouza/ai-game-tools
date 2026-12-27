@@ -538,7 +538,7 @@ export function SettingsModal() {
               <div className="settings-note">
                 <b>{t("Single queue.")}</b>{" "}
                 {t(
-                  "All jobs (UI and CLI) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in"
+                  "All jobs (UI and Python scripts) are serialized — there are never two tools using the GPU at the same time. Downloads run in parallel in the background. Credits, models and licenses are in"
                 )}{" "}
                 <code>NOTICE.md</code>.
               </div>

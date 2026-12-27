@@ -30,7 +30,12 @@ onto a rigged model with Blender and exported as an animated GLB.
 
 ```bash
 aigametools deps install ardy
-aigametools animation ardy --target hero.glb --prompt "A person waves." -o wave.glb
+```
+
+```python
+import aigametools
+job = aigametools.animation.ardy(target="hero.glb", prompt="A person waves.")
+aigametools.download(job, dest="wave.glb")
 ```
 
 See `runtime/docs/` for options, constraints, timeline format and

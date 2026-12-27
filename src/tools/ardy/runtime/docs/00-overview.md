@@ -32,7 +32,13 @@ baked animation clips, ready for a game engine.
 
 ```bash
 aigametools deps install ardy          # runtime + SOMA checkpoint + NF4 text encoder
-aigametools animation ardy --target hero.glb --prompt "A person waves." -o hero_wave.glb
+aigametools py script.py -o out/
+```
+
+```python
+import aigametools
+job = aigametools.animation.ardy(target="hero.glb", prompt="A person waves.")
+aigametools.download(job, dest="hero_wave.glb")
 ```
 
 ## Credits and licenses

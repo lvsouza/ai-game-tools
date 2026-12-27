@@ -6,8 +6,8 @@ use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
 
 use crate::api::Api;
+use crate::download;
 use crate::help;
-use crate::run;
 use crate::RunOptions;
 
 fn human_size(value: u64) -> String {
@@ -202,5 +202,5 @@ fn download(api: &Api, args: &[String], opts: &RunOptions) -> Result<i32> {
         output,
         ..opts.clone()
     };
-    run::download_job(api, &id, &local)
+    download::download_job(api, &id, &local)
 }

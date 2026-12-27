@@ -23,7 +23,7 @@
         "constraints": "optional ARDY constraint list (JSON)",
         "timeline": "optional timeline JSON from the web editor (named clips or legacy merge)",
         "animation": "repeatable animation tab spec NAME=prompt1[@sec]|prompt2[@sec]",
-        "editor_manifest": "editor manifest JSON (tabs/prompts/constraints) for CLI generation",
+        "editor_manifest": "editor manifest JSON (tabs/prompts/constraints) for Python generation",
         "append_job": "existing ARDY editor job id to append the variation to",
         "variation": "editor variation manifest (multi-prompt animation generation or backend export fallback)"
       },

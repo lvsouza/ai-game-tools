@@ -18,7 +18,7 @@ export function AnimationRetargetTool() {
       <UploadArea toolId={tool.id} field={fields.source} label={t("Source animation")} />
       <p className="hint">
         {t(
-          "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). The equivalent CLI is: aigametools animation create."
+          "Use a file with clips or provide catalog IDs (e.g. horse/walk, human/idle). For scripts, use aigametools.animation.retarget(...)."
         )}
       </p>
 

@@ -468,7 +468,7 @@
   },
   "vegetation.ground": {
    "label": "Chão de grama",
-   "description": "Tile cenográfico contínuo de chão e grama com geometria, mapas PBR e configurações. Uso via Python/CLI, sem scatter de cena.",
+   "description": "Tile cenográfico contínuo de chão e grama com geometria, mapas PBR e configurações. Uso via Python SDK/UI, sem scatter de cena.",
    "tagline": "Gera tiles contínuos de chão e grama com mapas PBR.",
    "fieldLabels": {
     "1": "Preset de grama",
@@ -491,7 +491,7 @@
   },
   "character.create": {
    "label": "Personagem",
-   "description": "Personagens humanos paramétricos experimentais com Google GNM 4.0: GLB de corpo inteiro ou cabeça rigado, com skinning, atlas UV, materiais PBR básicos, expressões e receitas reprodutíveis. Integração Python completa; sem comando CLI.",
+   "description": "Personagens humanos paramétricos experimentais com Google GNM 4.0: GLB de corpo inteiro ou cabeça rigado, com skinning, atlas UV, materiais PBR básicos, expressões e receitas reproduzíveis. Disponível na UI web e no SDK Python.",
    "tagline": "Cria personagens humanos rigados com Google GNM (experimental).",
    "fieldLabels": {
     "0": "Preset",
