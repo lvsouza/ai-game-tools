@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.8](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.7...v1.0.0-alpha.8) (2026-12-29)
+
+### Features
+
+* **mesh:** decompress EXT_meshopt_compression GLBs before Blender import ([0898ae9](https://github.com/lvsouza/ai-game-tools/commit/0898ae938a2608693c75362074294465e4229084))
+* **ui:** support clipboard paste in file upload fields ([78e073d](https://github.com/lvsouza/ai-game-tools/commit/78e073d11ab564c2a02f6554c7aa41df8953185c))
+
 ## [1.0.0-alpha.7](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.6...v1.0.0-alpha.7) (2026-12-27)
 
 ### ⚠ BREAKING CHANGES
