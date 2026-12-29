@@ -1,0 +1,99 @@
+{
+ "meshopt_basic.glb": {
+  "0": {
+   "byteStride": 12,
+   "count": 9,
+   "decoded": "AAAAAAAAAAAAAAAAAAAAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAPwAAAAAAAAA/AACAPwAAAAAAAAA/AAAAAAAAAAAAAIA/AAAAPwAAAAAAAIA/AACAPwAAAAAAAIA/",
+   "filter": "NONE",
+   "mode": "ATTRIBUTES"
+  },
+  "1": {
+   "byteStride": 12,
+   "count": 9,
+   "decoded": "AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/",
+   "filter": "NONE",
+   "mode": "ATTRIBUTES"
+  },
+  "2": {
+   "byteStride": 2,
+   "count": 24,
+   "decoded": "AAABAAMAAwABAAQABAABAAIABAACAAUAAwAEAAYABgAEAAcABwAEAAUABwAFAAgA",
+   "filter": "NONE",
+   "mode": "TRIANGLES"
+  },
+  "3": {
+   "byteStride": null,
+   "count": 9,
+   "decoded": "AAAAAAAAAAAAAAA/AAAAAAAAgD8AAAAAAAAAAAAAAD8AAAA/AAAAPwAAgD8AAAA/AAAAAAAAgD8AAAA/AACAPwAAgD8AAIA/",
+   "filter": null,
+   "mode": null
+  }
+ },
+ "meshopt_external.gltf": {
+  "0": {
+   "byteStride": 12,
+   "count": 3,
+   "decoded": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA",
+   "filter": "NONE",
+   "mode": "ATTRIBUTES"
+  },
+  "1": {
+   "byteStride": 2,
+   "count": 3,
+   "decoded": "AAABAAIA",
+   "filter": "NONE",
+   "mode": "TRIANGLES"
+  }
+ },
+ "meshopt_filters.glb": {
+  "0": {
+   "byteStride": 12,
+   "count": 4,
+   "decoded": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/",
+   "filter": "NONE",
+   "mode": "ATTRIBUTES"
+  },
+  "1": {
+   "byteStride": 8,
+   "count": 4,
+   "decoded": "AAAAAP9/AAAAAP9/AAAAAP9/AAAAAAAAAAAAAAGAAAA=",
+   "filter": "OCTAHEDRAL",
+   "mode": "ATTRIBUTES"
+  },
+  "2": {
+   "byteStride": 8,
+   "count": 4,
+   "decoded": "AAAAAAAA/38PQPo/+j/6P4JaAAAAAIJaAACCWgAAglo=",
+   "filter": "QUATERNION",
+   "mode": "ATTRIBUTES"
+  },
+  "3": {
+   "byteStride": 8,
+   "count": 4,
+   "decoded": "AACAPwAAAEAAAEBAAACAQAAAoEAAAMBAAADgQAAAAEE=",
+   "filter": "EXPONENTIAL",
+   "mode": "ATTRIBUTES"
+  },
+  "4": {
+   "byteStride": 8,
+   "count": 4,
+   "decoded": "7/8QAAAA//8AAO//AAD//xAAAAD///////////////8=",
+   "filter": "COLOR",
+   "mode": "ATTRIBUTES"
+  },
+  "5": {
+   "byteStride": 4,
+   "count": 4,
+   "decoded": "AAAAAAEAAAACAAAAAwAAAA==",
+   "filter": "NONE",
+   "mode": "INDICES"
+  },
+  "6": {
+   "byteStride": 2,
+   "count": 6,
+   "decoded": "AAABAAIAAwAAAAEA",
+   "filter": "NONE",
+   "mode": "TRIANGLES"
+  }
+ }
+}

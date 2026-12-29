@@ -10,10 +10,14 @@ so user arguments start after the ``--`` separator.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import os
+import struct
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import bmesh
@@ -22,6 +26,8 @@ from mathutils import Vector  # noqa: F401  (kept for scripts importing us)
 
 
 MESH_EXTS = {".glb", ".gltf", ".obj", ".fbx"}
+MESHOPT_EXTENSIONS = ("EXT_meshopt_compression", "KHR_meshopt_compression")
+_GLB_JSON_CHUNK_LIMIT = 64 * 1024 * 1024
 LARGE_COMPONENT_LIMIT = 2_000_000
 
 
@@ -65,6 +71,143 @@ def enable_gltf() -> None:
         pass
 
 
+def _json_uses_meshopt(doc: object) -> bool:
+    if not isinstance(doc, dict):
+        return False
+    for key in ("extensionsUsed", "extensionsRequired"):
+        values = doc.get(key)
+        if isinstance(values, list) and any(value in MESHOPT_EXTENSIONS for value in values):
+            return True
+    views = doc.get("bufferViews")
+    if isinstance(views, list):
+        for view in views:
+            extensions = view.get("extensions") if isinstance(view, dict) else None
+            if isinstance(extensions, dict) and any(
+                name in extensions for name in MESHOPT_EXTENSIONS
+            ):
+                return True
+    return False
+
+
+def uses_meshopt(path: str | Path) -> bool:
+    p = Path(path)
+    suffix = p.suffix.lower()
+    if suffix not in (".glb", ".gltf"):
+        return False
+    try:
+        if suffix == ".glb":
+            size = p.stat().st_size
+            with p.open("rb") as handle:
+                header = handle.read(12)
+                if len(header) < 12 or header[:4] != b"glTF":
+                    return False
+                offset = 12
+                while offset + 8 <= size:
+                    handle.seek(offset)
+                    chunk = handle.read(8)
+                    if len(chunk) < 8:
+                        return False
+                    chunk_len, chunk_type = struct.unpack("<II", chunk)
+                    offset += 8
+                    if chunk_type == 0x4E4F534A:
+                        if chunk_len <= 0 or chunk_len > _GLB_JSON_CHUNK_LIMIT:
+                            return False
+                        raw = handle.read(chunk_len)
+                        if len(raw) < chunk_len:
+                            return False
+                        return _json_uses_meshopt(
+                            json.loads(raw.decode("utf-8").rstrip("\x00 "))
+                        )
+                    offset += chunk_len
+            return False
+        return _json_uses_meshopt(json.loads(p.read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError, ValueError, struct.error):
+        return False
+
+
+def _meshopt_python() -> str:
+    candidates: list[Path] = []
+    override = os.environ.get("MESHTOOLS_PYTHON")
+    if override:
+        candidates.append(Path(override))
+    root = os.environ.get("MESHTOOLS_ROOT")
+    if root:
+        candidates.append(Path(root) / "usr" / "python" / "bin" / "python3")
+    script_dir = Path(__file__).resolve().parent
+    for base in (script_dir.parent, script_dir.parents[1], script_dir.parents[2]):
+        candidates.append(base / "python" / "bin" / "python3")
+    for candidate in candidates:
+        text = os.fspath(candidate)
+        if os.path.isfile(text) and os.access(text, os.X_OK):
+            return text
+    raise MeshToolsError(
+        "meshtools Python runtime with meshopt is missing; "
+        "reinstall the meshtools runtime (`aigametools deps install meshtools --parts runtime`)"
+    )
+
+
+def decompress_meshopt(path: str | Path) -> Path:
+    source = Path(path).resolve()
+    helper = Path(__file__).resolve().with_name("decompress_glb.py")
+    if not helper.is_file():
+        raise MeshToolsError(f"meshopt helper not found: {helper}")
+    python = _meshopt_python()
+    try:
+        handle, temp_name = tempfile.mkstemp(
+            dir=source.parent, prefix=f".{source.stem}.meshopt-", suffix=".glb"
+        )
+        os.close(handle)
+    except OSError:
+        handle, temp_name = tempfile.mkstemp(
+            prefix=f"{source.stem}.meshopt-", suffix=".glb"
+        )
+        os.close(handle)
+    output = Path(temp_name)
+    log(f"decompressing meshopt bufferViews in {source}")
+    try:
+        result = subprocess.run(
+            [python, os.fspath(helper), os.fspath(source), os.fspath(output)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        output.unlink(missing_ok=True)
+        raise MeshToolsError(f"could not run meshopt helper: {exc}") from exc
+    if result.returncode != 0:
+        detail = (result.stderr or result.stdout or "").strip()
+        output.unlink(missing_ok=True)
+        raise MeshToolsError(
+            f"failed to decompress meshopt in {source}: "
+            f"{detail or f'helper exited with code {result.returncode}'}"
+        )
+    if not output.is_file() or output.stat().st_size == 0:
+        output.unlink(missing_ok=True)
+        raise MeshToolsError(f"meshopt helper produced no output for {source}")
+    return output
+
+
+@contextlib.contextmanager
+def importable_path(path: str | Path):
+    p = Path(path)
+    if p.suffix.lower() in (".glb", ".gltf") and uses_meshopt(p):
+        temporary = decompress_meshopt(p)
+        try:
+            yield temporary
+        finally:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+    else:
+        yield p
+
+
+def import_scene_gltf(path: str | Path) -> None:
+    with importable_path(path) as source:
+        bpy.ops.import_scene.gltf(filepath=str(source))
+
+
 def import_mesh(path: str) -> None:
     p = Path(path)
     if not p.is_file():
@@ -74,7 +217,7 @@ def import_mesh(path: str) -> None:
         raise MeshToolsError(f"unsupported input format: {ext} (use .glb/.gltf/.obj/.fbx)")
     log(f"importing {path}")
     if ext in (".glb", ".gltf"):
-        bpy.ops.import_scene.gltf(filepath=str(p))
+        import_scene_gltf(p)
     elif ext == ".obj":
         bpy.ops.wm.obj_import(filepath=str(p))
     else:

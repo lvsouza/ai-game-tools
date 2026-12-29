@@ -498,6 +498,7 @@ remove them.
 ```bash
 python3 src/ui/test_server.py          # server/API unit tests
 python3 src/ui/test_adapters.py        # tool adapter tests
+python3 src/ui/test_meshopt.py         # EXT_meshopt_compression helper and fixtures
 python3 src/ui/test_scripts.py         # Python-in-container scripts/SDK/help
 python3 src/ui/test_character.py       # Character/GNM recipe and runtime smoke tests
 (cd src/cli && cargo test)             # CLI unit tests

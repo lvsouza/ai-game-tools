@@ -63,6 +63,7 @@ need to follow Conventional Commits so Semantic Release can version them.
 ```bash
 python3 src/ui/test_server.py
 python3 src/ui/test_adapters.py
+python3 src/ui/test_meshopt.py      # EXT_meshopt_compression helper and fixtures
 python3 src/ui/test_scripts.py      # Python-in-container scripts/SDK/help
 python3 src/ui/test_treegen.py      # TreeGen recipe/spec helpers
 python3 src/ui/test_character.py    # Character/GNM recipe and runtime smoke tests

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { animatedBoneNames, createSkeletonHelper } from "../utils/skeleton";
 import { disposeObjectTree } from "../utils/dispose";
 import { useWorkspace } from "../state/store";
@@ -246,6 +247,7 @@ export function Model3DViewer({
 
     let disposed = false;
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     const loadOne = (modelUrl: string) => loader.loadAsync(modelUrl);
 
     (async () => {

@@ -112,10 +112,20 @@ splits vertices on chart seams by design (`after_unwrap` shows those numbers).
 Accepts `.glb`, `.gltf`, `.obj` and `.fbx`. The glTF axis is kept (`export_yup`),
 with no automatic rescale.
 
+GLB/glTF inputs compressed with `EXT_meshopt_compression` (or
+`KHR_meshopt_compression`) are decompressed transparently before Blender imports
+them, using the runtime's Python 3.12 venv (`meshopt`). Only the container is
+rewritten: materials, rigs, skins, morph targets, animations and other extensions
+are kept, and the temp file preserves relative image URIs. Outputs are always
+standard uncompressed GLBs. If the runtime was installed before this helper
+existed, reinstall it with `aigametools deps install meshtools --parts runtime`.
+
 ## Variables
 
 - `MESHTOOLS_BLENDER`: explicit path to the Blender binary.
 - `MESHTOOLS_DATA_DIR`: Blender config/scripts/temp (defaults to the data dir).
+- `MESHTOOLS_PYTHON`: Python 3.12 interpreter from the meshtools venv used by the
+  meshopt helper (auto-detected next to `scripts/` when unset).
 
 ## Animation (retarget)
 
@@ -127,6 +137,7 @@ clips or the Mesh2Motion catalog (`--catalog human/walk`).
 - `--mode retarget` compensates the rest pose; `simple` copies local rotations.
 - `--root-motion/--no-root-motion` controls root-bone translation.
 - `animation catalog list|search` reads the catalog; `animation inspect` summarizes a GLB.
-- The original catalog uses `EXT_meshopt_compression`, which Blender cannot import.
-  The build generates a decompressed `ui/dist/animation-catalog-cli` with
+- The original catalog uses `EXT_meshopt_compression`; the Blender scripts now
+  decompress it transparently, and the build still generates a decompressed
+  `ui/dist/animation-catalog-cli` for the browser with
   `src/ui/web/scripts/decompress-animation-catalog.mjs`.

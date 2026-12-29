@@ -577,6 +577,12 @@ class AdapterTestCase(unittest.TestCase):
         self.assertIn("cleanup.py", " ".join(argv))
         self.assertIn("--job", argv)
 
+    def test_meshtools_env_exports_python_helper(self) -> None:
+        python_path = os.path.join(self.runtimes, "meshtools", "usr", "python", "bin", "python3")
+        touch_executable(python_path)
+        env = self.runtime.env_for("meshtools")
+        self.assertEqual(env.get("MESHTOOLS_PYTHON"), python_path)
+
     def test_meshtools_retopo_and_inspect_scripts(self) -> None:
         payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
         touch_executable(os.path.join(payload, "blender", "blender"))

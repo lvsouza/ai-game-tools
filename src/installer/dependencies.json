@@ -361,7 +361,7 @@
     },
     "meshtools": {
       "label": "Blender headless",
-      "description": "Blender headless: cleanup, quad retopology, LODs, animation retargeting and manual rigging with Mesh2Motion presets.",
+      "description": "Blender headless: cleanup, quad retopology, LODs, animation retargeting and manual rigging with Mesh2Motion presets. Includes a Python 3.12 helper that decompresses EXT_meshopt_compression GLBs before Blender imports them.",
       "icon": "model3d",
       "category": "mesh",
       "hardware": {
@@ -380,19 +380,21 @@
       "model": {
         "name": "Blender 4.5.9 LTS (no AI model)",
         "repo": "https://www.blender.org",
-        "license": "Blender GPL-3.0 (outputs not covered); mesh scripts GPL-3.0-or-later"
+        "license": "Blender GPL-3.0 (outputs not covered); mesh scripts GPL-3.0-or-later; meshopt/meshoptimizer MIT; NumPy BSD-3-Clause"
       },
       "requires_token": false,
       "runtime": {
         "label": "Blender runtime",
-        "size": 1200000000,
+        "size": 1300000000,
         "recipe": "meshtools-runtime.sh",
         "target": "runtimes/meshtools",
         "required": [
-     "usr/share/meshtools/blender/blender",
-     "usr/share/meshtools/scripts/cleanup.py",
-     "usr/share/meshtools/scripts/retopo.py",
-     "usr/share/meshtools/scripts/rig_manual.py"
+          "usr/share/meshtools/blender/blender",
+          "usr/share/meshtools/scripts/cleanup.py",
+          "usr/share/meshtools/scripts/decompress_glb.py",
+          "usr/share/meshtools/scripts/retopo.py",
+          "usr/share/meshtools/scripts/rig_manual.py",
+          "usr/python/bin/python3"
         ]
       },
       "models": null,

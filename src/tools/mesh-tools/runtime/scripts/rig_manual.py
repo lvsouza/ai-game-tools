@@ -556,7 +556,6 @@ def import_clips(armature, preset_id: str, clip_spec: str | None, catalog_dir: s
     for clip_id in wanted:
         clip = anim.catalog_clip(catalog, clip_id)
         source_path = base_dir / clip["file"]
-        anim.ensure_uncompressed(str(source_path))
         source_actions_before = set(bpy.data.actions)
         source_imported = anim.import_any(str(source_path))
         source_new_actions = [action for action in bpy.data.actions if action not in source_actions_before]
@@ -692,7 +691,7 @@ def create_command(args) -> int:
     skeleton_path = preset_dir / preset_id / "skeleton.glb"
     if not skeleton_path.is_file():
         raise mt.MeshToolsError(f"skeleton.glb missing for preset {preset_id}: {skeleton_path}")
-    bpy.ops.import_scene.gltf(filepath=str(skeleton_path))
+    mt.import_scene_gltf(skeleton_path)
     imported = [obj for obj in bpy.data.objects if obj not in before_objects]
     armatures = [obj for obj in imported if obj.type == "ARMATURE"]
     if not armatures:

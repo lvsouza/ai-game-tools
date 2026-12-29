@@ -25,7 +25,6 @@ import common as mt  # noqa: E402
 
 import bone_mapping as bm  # noqa: E402
 
-MESHOPTS = "EXT_meshopt_compression"
 is_leaf = bm.is_leaf
 slot_for_bone = bm.slot_for_bone
 
@@ -538,33 +537,11 @@ def parse_bone_map(values: list[str] | None, path: str | None) -> dict[str, str]
     return result
 
 
-def glb_extensions(path: str) -> list[str]:
-    try:
-        data = Path(path).read_bytes()
-        if data[:4] != b"glTF":
-            return []
-        length = int.from_bytes(data[12:16], "little")
-        doc = json.loads(data[20:20 + length])
-        return list(doc.get("extensionsUsed") or [])
-    except Exception:
-        return []
-
-
-def ensure_uncompressed(path: str) -> None:
-    exts = glb_extensions(path)
-    if MESHOPTS in exts:
-        raise mt.MeshToolsError(
-            f"{path} uses EXT_meshopt_compression; Blender cannot import it. "
-            "Use the uncompressed catalog (animation-catalog-cli) or an uncompressed GLB."
-        )
-
-
 def import_any(path: str) -> list[bpy.types.Object]:
     before = set(bpy.context.scene.objects)
     ext = Path(path).suffix.lower()
     if ext in (".glb", ".gltf"):
-        ensure_uncompressed(path)
-        bpy.ops.import_scene.gltf(filepath=path)
+        mt.import_scene_gltf(path)
     elif ext == ".fbx":
         bpy.ops.import_scene.fbx(filepath=path)
     else:
@@ -1119,7 +1096,6 @@ def create_command(args) -> int:
                     continue
                 clip = catalog_clip(catalog, clip_id)
                 source = catalog_dir / clip["file"]
-                ensure_uncompressed(str(source))
                 clips.append((clip.get("name") or clip_id, str(source), rest_pose_path(catalog_dir, clip)))
     if not clips:
         raise mt.MeshToolsError("provide --source and/or --catalog CLIP")

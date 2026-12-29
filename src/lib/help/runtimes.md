@@ -22,7 +22,7 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
                                                          image.create, image.edit
   trellis2model   TRELLIS.2-4B + DINOv3 + BiRefNet       model3d.*, mesh.postprocess
   meshtools       Blender 4.5.9 headless + mesh scripts  mesh.*, animation.retarget,
-                                                         rig.manual (browser)
+                  + Python 3.12/meshopt helper           rig.manual (browser)
   nodejs          Node.js 24 shared runtime (node/npm)   shared by treegen; future JS tools
   skintokensrig   SkinTokens (PyTorch ROCm/CUDA + bpy)   rig.create (canonicalizes humanoid bone names)
   ardy            ARDY text-to-motion + LLM2Vec          animation.ardy

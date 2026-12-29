@@ -414,6 +414,7 @@ run_mesh() {
   local project="$TESTS/projects/mesh"
   rm -rf "$project" && mkdir -p "$project"
   make_test_mesh "$project/sphere.obj"
+  cp "$ROOT_DIR/src/tools/mesh-tools/tests/fixtures/meshopt_basic.glb" "$project/meshopt_basic.glb"
   run_timed mesh-cleanup 900 "$APPIMAGE" py '
 import aigametools
 
@@ -423,12 +424,23 @@ lod = aigametools.mesh.lod(
     levels=2,
     bake_normals=False,
 )
+meshopt = aigametools.mesh.cleanup(mesh="meshopt_basic.glb")
 aigametools.download(clean, dest="sphere_clean.glb")
 aigametools.download(lod, dest="sphere_lod0.glb")
+aigametools.download(meshopt, dest="meshopt_clean.glb")
 ' --project "$project" -o "$OUT" \
     || die "mesh cleanup/lod failed (see $LOGS/mesh-cleanup.log)"
   check_glb "$OUT/sphere_clean.glb"
   check_glb "$OUT/sphere_lod0.glb"
+  check_glb "$OUT/meshopt_clean.glb"
+  "$PYTHON" - "$OUT/meshopt_clean.glb" <<'PY'
+import json, struct, sys
+data = open(sys.argv[1], "rb").read()
+length = struct.unpack_from("<I", data, 12)[0]
+doc = json.loads(data[20:20 + length])
+exts = set(doc.get("extensionsUsed") or []) | set(doc.get("extensionsRequired") or [])
+assert not ({"EXT_meshopt_compression", "KHR_meshopt_compression"} & exts), exts
+PY
   summary_line "mesh OK $(stat -c %s "$OUT/sphere_clean.glb") bytes"
 }
 

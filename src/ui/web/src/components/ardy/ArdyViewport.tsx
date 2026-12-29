@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { Bone, Grid3x3, Magnet, Move, RotateCw, Scan, Sun } from "lucide-react";
@@ -383,6 +384,7 @@ export function ArdyViewport({ targetUrl, targetName, waypointMode }: ArdyViewpo
     setStatus("loading");
     setErrorText("");
     const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
     const fbxLoader = new FBXLoader();
     const currentAnimation = activeAnimation(ardyStore.getSnapshot());
     const loadScene = async (

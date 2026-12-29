@@ -220,6 +220,9 @@ class ToolRuntime:
             self._activate_ardy(env, root, payload, data)
         elif tool == "meshtools":
             self._blender_dirs(env, data)
+            meshopt_python = os.path.join(root, "usr", "python", "bin", "python3")
+            if os.access(meshopt_python, os.X_OK):
+                env["MESHTOOLS_PYTHON"] = meshopt_python
         elif tool == "fluximage":
             shared = self.shared_qwen_models()
             if shared:

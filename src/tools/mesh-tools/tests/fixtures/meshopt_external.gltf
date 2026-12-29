@@ -1,0 +1,53 @@
+{
+ "asset": {
+  "version": "2.0"
+ },
+ "extensionsUsed": [
+  "EXT_meshopt_compression"
+ ],
+ "extensionsRequired": [
+  "EXT_meshopt_compression"
+ ],
+ "buffers": [
+  {
+   "uri": "meshopt_external.bin",
+   "byteLength": 88
+  },
+  {
+   "byteLength": 42
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 1,
+   "byteOffset": 0,
+   "byteLength": 36,
+   "byteStride": 12,
+   "extensions": {
+    "EXT_meshopt_compression": {
+     "buffer": 0,
+     "byteOffset": 0,
+     "byteLength": 67,
+     "byteStride": 12,
+     "count": 3,
+     "mode": "ATTRIBUTES"
+    }
+   }
+  },
+  {
+   "buffer": 1,
+   "byteOffset": 36,
+   "byteLength": 6,
+   "extensions": {
+    "EXT_meshopt_compression": {
+     "buffer": 0,
+     "byteOffset": 68,
+     "byteLength": 18,
+     "byteStride": 2,
+     "count": 3,
+     "mode": "TRIANGLES"
+    }
+   }
+  }
+ ]
+}

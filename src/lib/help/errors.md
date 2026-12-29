@@ -26,6 +26,8 @@ Common problems:
 - "could not map ARDY/source bones to target rig": use a rigged model with a
   compatible humanoid skeleton; see `aigametools py --help tool animation.ardy`.
 - "meshtools runtime is not installed" for run.blender: install `meshtools`.
+- "meshtools Python runtime with meshopt is missing": reinstall the `meshtools`
+  runtime so GLBs using `EXT_meshopt_compression` can be decompressed.
 - pip install fails: check network; for offline use local wheels and --offline;
   --no-install requires a cached environment.
 - Timeout: increase --timeout; canceled run has status canceled and exit 130.
