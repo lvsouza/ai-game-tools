@@ -91,7 +91,12 @@ derived from the prompt/input, with fallback to the label).
   error and never writes the file into the form. Attaching an asset that
   already exists reuses the original file through `POST /api/assets/attach`
   (`{job_id, artifact|field, target_tool?, target_field?}`) instead of copying
-  it into `uploads/` again.
+  it into `uploads/` again. Every `UploadArea` accepts clipboard paste
+  (Ctrl/Cmd+V) of screenshots/images and files copied from the OS; the focused
+  or hovered area receives the paste, a single visible file field accepts it
+  even without focus, and an already filled field is replaced through the same
+  upload/validation flow. Plain-text paste in editable fields is never
+  intercepted.
 - Capability requirements live in `tools.json` (`requires_capabilities`) and
   are derived from file content (GLB/glTF skins/animations, FBX structure,
   OBJ/PLY, image/audio signatures, JSON). Never trust filenames, MIME types,

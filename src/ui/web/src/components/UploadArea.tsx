@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState, type MutableRefObject } from "react";
 import { api, formatSize } from "../api/client";
 import { useWorkspace } from "../state/store";
+import { useClipboardPaste } from "../hooks/useClipboardPaste";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { ASSET_DRAG_TYPE, readAssetPayload, type AssetDragPayload } from "../utils/assetDrag";
@@ -109,6 +110,7 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   const locked = formRestoring;
   const meta = getFile(toolId, field.name);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const controlRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState(() => t("Sending…"));
@@ -248,6 +250,12 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
     [assetDrop, finishUpload, upload, locked, t]
   );
 
+  const pasteHandlers = useClipboardPaste({
+    elementRef: controlRef,
+    disabled: locked || uploading,
+    onFile: (file) => void upload(file),
+  });
+
   if (meta) {
     return (
       <FormField
@@ -265,7 +273,11 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
             </span>
           </div>
         ) : (
-          <div className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}${locked ? " locked" : ""}`}>
+          <div
+            ref={controlRef}
+            className={`upload-filled${isAudioFile(field, meta.name) ? " audio" : ""}${locked ? " locked" : ""}`}
+            {...pasteHandlers}
+          >
             {preview && (meta.thumbnailUrl || meta.blobUrl) ? (
               <img
                 className="upload-thumb"
@@ -342,7 +354,9 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       className={`upload-field${compact ? " compact" : ""}`}
     >
       <div
+        ref={controlRef}
         className={`upload-area${compact ? " compact" : ""}${dragging ? " dragover" : ""}${locked ? " locked" : ""}`}
+        {...pasteHandlers}
         onClick={() => {
           if (!locked) inputRef.current?.click();
         }}
@@ -371,8 +385,10 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
               <span className="upload-title">{t("Upload file")}</span>
               <span className="upload-sub">
                 {field.accept
-                  ? t("Formats: {accept}", { accept: field.accept })
-                  : t("Drag or click to choose")}
+                  ? t("Formats: {accept} · paste with Ctrl/Cmd+V", {
+                      accept: field.accept,
+                    })
+                  : t("Drag, click or paste with Ctrl/Cmd+V")}
               </span>
             </span>
           </>
