@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.0.0-alpha.9](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.8...v1.0.0-alpha.9) (2027-01-02)
+
+### Features
+
+* **deps:** decouple BiRefNet background removal from TRELLIS ([13a1caf](https://github.com/lvsouza/ai-game-tools/commit/13a1cafdced296be505f1537e901f3e1440aca5c))
+* **ui:** add mask editor for image editing ([9ddad0e](https://github.com/lvsouza/ai-game-tools/commit/9ddad0e0af3c8f6246473ba1e3c57e0864492617))
+* **ui:** add multi-reference, framing and outpainting tools ([5cb99b1](https://github.com/lvsouza/ai-game-tools/commit/5cb99b1802aeb21ff44280add825d28e75f4d6f9))
+* **ui:** show release notes and direct installer downloads in update modal ([b4825dd](https://github.com/lvsouza/ai-game-tools/commit/b4825ddfa26ac2d24edffd0a6a985e4c8b260601))
+* **ui:** stream live FLUX image preview during generation ([28fc68a](https://github.com/lvsouza/ai-game-tools/commit/28fc68a205bf3fe716b9f3f2b4ec3f7c3cf2f0df))
+
 ## [1.0.0-alpha.8](https://github.com/lvsouza/ai-game-tools/compare/v1.0.0-alpha.7...v1.0.0-alpha.8) (2026-12-29)
 
 ### Features
