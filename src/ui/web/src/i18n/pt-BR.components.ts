@@ -641,4 +641,29 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
     "Arraste para selecionar um trecho para cortar · arraste as alças de corte para ajustar o início e o fim",
   "Audio adjustments": "Ajustes de áudio",
   "{cuts} cut(s) · kept {kept} of {total}": "{cuts} corte(s) · mantido {kept} de {total}",
+
+  /* Mask editor */
+  "Open the mask editor over the original image":
+    "Abrir o editor de máscara sobre a imagem original",
+  "Upload the original image first.": "Envie a imagem original primeiro.",
+  "Create mask": "Criar máscara",
+  "Edit mask": "Editar máscara",
+  "Mask editor": "Editor de máscara",
+  "Paint the areas to regenerate. The preview shows white at 10% opacity; the exported mask is black and white.":
+    "Pinte as áreas que serão regeneradas. O preview mostra o branco com 10% de opacidade; a máscara exportada é preta e branca.",
+  "Brush": "Pincel",
+  "Eraser": "Borracha",
+  "Brush size": "Tamanho do pincel",
+  "Undo last stroke": "Desfazer último traço",
+  "Undo": "Desfazer",
+  "Clear mask": "Limpar máscara",
+  "Mask canvas": "Canvas da máscara",
+  "Could not load the original image.": "Não foi possível carregar a imagem original.",
+  "Loading image…": "Carregando imagem…",
+  "Paint at least one area before applying.":
+    "Pinte ao menos uma área antes de aplicar.",
+  "Could not read the mask.": "Não foi possível ler a máscara.",
+  "Could not apply the mask: {error}": "Não foi possível aplicar a máscara: {error}",
+  "Mask created.": "Máscara criada.",
+  "Apply mask": "Aplicar máscara",
 };

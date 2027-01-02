@@ -53,7 +53,15 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
       console.warn(`FieldRenderer: file field ${field.name} without toolId`);
       return null;
     }
-    return <UploadArea toolId={toolId} field={field} compact label={field.label} />;
+    return (
+      <UploadArea
+        toolId={toolId}
+        field={field}
+        compact
+        label={field.label}
+        preview={Boolean(field.mask_source_field)}
+      />
+    );
   }
 
   if (field.type === "checkbox") {

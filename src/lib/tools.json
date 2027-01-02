@@ -1514,7 +1514,8 @@
      "arg": "--mask",
      "accept": "image/*",
      "group": "advanced",
-     "tooltip": "Optional mask: white area is edited, black is preserved."
+     "tooltip": "Optional mask: white area is edited, black is preserved.",
+     "mask_source_field": "ref_image"
     },
     {
      "name": "prompt",

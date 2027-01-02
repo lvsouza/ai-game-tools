@@ -5,9 +5,10 @@ import { useClipboardPaste } from "../hooks/useClipboardPaste";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { ASSET_DRAG_TYPE, readAssetPayload, type AssetDragPayload } from "../utils/assetDrag";
-import { CloudUpload, File as FileIcon, RefreshCw, Trash2 } from "lucide-react";
+import { CloudUpload, File as FileIcon, Paintbrush, RefreshCw, Trash2 } from "lucide-react";
 import type { ToolField, UploadResult } from "../types";
 import { FormField } from "./FormControls";
+import { MaskEditorModal } from "./MaskEditorModal";
 
 interface UploadAreaProps {
   toolId: string;
@@ -114,8 +115,41 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState(() => t("Sending…"));
+  const [maskEditorOpen, setMaskEditorOpen] = useState(false);
   const assetDrop = useAssetDrop(toolId, field.name);
   const removeBackground = useRemoveBackground();
+  const maskSourceField = field.mask_source_field;
+  const maskSourceMeta = maskSourceField ? getFile(toolId, maskSourceField) : undefined;
+  const maskSourceUrl = maskSourceMeta?.blobUrl || maskSourceMeta?.thumbnailUrl;
+  const maskButton = maskSourceField ? (
+    <button
+      type="button"
+      className="btn subtle small mask-editor-open"
+      disabled={locked || !maskSourceUrl}
+      title={
+        maskSourceUrl
+          ? t("Open the mask editor over the original image")
+          : t("Upload the original image first.")
+      }
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!locked && maskSourceUrl) setMaskEditorOpen(true);
+      }}
+    >
+      <Paintbrush size={14} />
+      {meta ? t("Edit mask") : t("Create mask")}
+    </button>
+  ) : null;
+  const maskModal =
+    maskSourceField && maskEditorOpen && maskSourceUrl ? (
+      <MaskEditorModal
+        toolId={toolId}
+        field={field}
+        sourceField={maskSourceField}
+        onClose={() => setMaskEditorOpen(false)}
+      />
+    ) : null;
 
   const applyPreprocessFlags = useCallback(
     (processed: boolean) => {
@@ -340,6 +374,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           disabled={locked}
           onSelect={(file) => void upload(file)}
         />
+        {maskButton}
+        {maskModal}
       </FormField>
     );
   }
@@ -400,6 +436,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         disabled={locked}
         onSelect={(file) => void upload(file)}
       />
+      {maskButton}
+      {maskModal}
     </FormField>
   );
 }

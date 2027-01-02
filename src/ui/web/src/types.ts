@@ -33,6 +33,8 @@ export interface ToolField {
   remove_bg?: boolean;
   /** Hidden fields marked when the image already went through background removal. */
   preprocess_flags?: string[];
+  /** Masks can be painted over the image in this field using the mask editor. */
+  mask_source_field?: string;
   /** UI-only metadata: which section renders the field. */
   group?: "primary" | "advanced";
   /** Autocomplete suggestions for text/number inputs. */
