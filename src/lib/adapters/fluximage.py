@@ -212,5 +212,30 @@ class FluximageAdapter(ToolAdapter):
         if values.get("disable_metadata") is True:
             argv.append("--disable-image-metadata")
 
+        preview = str(ctx.value("preview", "proj") or "proj").lower()
+        if preview == "auto":
+            preview = "proj"
+        try:
+            batch_count = int(ctx.value("batch", 1) or 1)
+        except (TypeError, ValueError):
+            batch_count = 1
+        if preview in ("proj", "vae") and batch_count == 1:
+            preview_dir = os.path.join(ctx.job_dir, ".live")
+            try:
+                os.makedirs(preview_dir, exist_ok=True)
+            except OSError:
+                pass
+            argv.extend(
+                [
+                    "--preview",
+                    preview,
+                    "--preview-path",
+                    os.path.join(preview_dir, "preview.png"),
+                ]
+            )
+            interval = ctx.value("preview_interval")
+            if interval not in (None, ""):
+                argv.extend(["--preview-interval", str(interval)])
+
         argv.extend(["-o", ctx.output])
         return [ToolCommand(argv)]

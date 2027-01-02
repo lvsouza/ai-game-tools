@@ -28,6 +28,7 @@ import { assetName, canvasArtifacts, jobTitle, pickArtifact } from "../tools/sha
 import { JobDetailsPopover } from "./JobDetailsPopover";
 import { ElapsedTime } from "./ElapsedTime";
 import { CanvasWorkbench } from "./canvas/CanvasWorkbench";
+import { LiveImagePreview } from "./canvas/LiveImagePreview";
 import { AssetLoadingStage } from "./canvas/LoadingStage";
 import { buildLoadingInputs } from "./canvas/jobContext";
 
@@ -53,6 +54,12 @@ export function Viewport() {
   const loadingInputs = useMemo(
     () => (job ? buildLoadingInputs(job, config, jobs, getFile) : {}),
     [job, config, jobs, getFile]
+  );
+  const liveImageLoading = Boolean(
+    job &&
+      !isTerminal(job.status) &&
+      visible.length === 0 &&
+      (job.tool === "image.create" || job.tool === "image.edit")
   );
 
   if (toolId === "rig.manual" && !selectedJobId) {
@@ -131,7 +138,11 @@ export function Viewport() {
 
       {job && visible.length > 0 && <CanvasWorkbench job={job} artifact={selectedArtifact} />}
 
-      {job && !isTerminal(job.status) && visible.length === 0 && (
+      {job && liveImageLoading && (
+        <LiveImagePreview key={job.id} job={job} inputs={loadingInputs} />
+      )}
+
+      {job && !isTerminal(job.status) && visible.length === 0 && !liveImageLoading && (
         <div className="canvas-loading-host">
           <AssetLoadingStage
             toolId={job.tool}

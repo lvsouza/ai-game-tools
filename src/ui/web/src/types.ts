@@ -491,6 +491,13 @@ export interface JobProgress {
   updated?: string | null;
 }
 
+/** Live intermediate image published while a job is still generating. */
+export interface JobPreview {
+  url: string;
+  version: string;
+  updated?: number | null;
+}
+
 export interface JobSummary {
   id: string;
   tool: string;
@@ -533,6 +540,7 @@ export interface JobSnapshot extends JobSummary {
   command: string[];
   output: string | null;
   job_dir: string | null;
+  preview?: JobPreview | null;
   log: LogEntry[];
   log_version: number;
 }

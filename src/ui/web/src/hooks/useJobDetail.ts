@@ -60,7 +60,7 @@ export function useJobDetail(jobId: string | null): {
         }
         prevStatusRef.current = status;
         if (!isTerminal(status)) {
-          timer = window.setTimeout(poll, 1000);
+          timer = window.setTimeout(poll, status === "queued" ? 1000 : 500);
         }
       } catch (error) {
         if (!alive || stopped) return;

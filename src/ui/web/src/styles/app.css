@@ -6338,6 +6338,70 @@ img {
 }
 
 /* ============================================================= canvas workbench */
+.live-preview-workbench {
+  position: relative;
+}
+.image-stage.is-live img.main-img {
+  animation: none;
+  cursor: default;
+}
+.live-preview-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    rgba(9, 11, 16, 0.62) 22%,
+    rgba(255, 255, 255, 0.16) 42%,
+    rgba(9, 11, 16, 0.62) 62%
+  );
+  background-size: 220% 100%;
+  animation: live-preview-shimmer 1.7s linear infinite;
+}
+@keyframes live-preview-shimmer {
+  0% {
+    background-position: 190% 0;
+  }
+  100% {
+    background-position: -90% 0;
+  }
+}
+.live-preview-status {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: min(360px, calc(100% - 28px));
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-strong);
+  background: rgba(10, 12, 18, 0.82);
+  backdrop-filter: blur(9px);
+  color: var(--text-2);
+  font-size: 11px;
+  pointer-events: none;
+}
+.live-preview-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.live-preview-label .spinner {
+  width: 13px;
+  height: 13px;
+  border-width: 1.5px;
+}
+.live-preview-status .job-progress {
+  width: 100%;
+}
+
 .canvas-loading-host {
   flex: 1;
   min-height: 0;

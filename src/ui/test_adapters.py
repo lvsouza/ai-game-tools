@@ -579,6 +579,48 @@ class AdapterTestCase(unittest.TestCase):
         refs = [argv[index + 1] for index, value in enumerate(argv) if value == "-r"]
         self.assertEqual(refs, ["/tmp/person.png", "/tmp/jacket.png", "/tmp/scene.png"])
 
+    def test_fluximage_live_preview_args(self) -> None:
+        prefix = os.path.join(self.runtimes, "fluximage")
+        touch_executable(os.path.join(prefix, "usr", "bin", "sd-cli"))
+        models = os.path.join(self.state, "tools", "fluximage", "models")
+        for name in (
+            "flux-2-klein-4b-Q8_0.gguf",
+            "flux2-vae.safetensors",
+        ):
+            touch(os.path.join(models, name))
+        shared = os.path.join(self.state, "tools", "qwen3", "models")
+        touch(os.path.join(shared, "Qwen3-4B-Q8_0.gguf"))
+
+        commands = self.run_adapter(
+            "fluximage", "image.create", {"prompt": "a fox", "preset": "fast"}
+        )
+        argv = commands[0].argv
+        self.assertEqual(argv[argv.index("--preview") + 1], "proj")
+        self.assertEqual(
+            argv[argv.index("--preview-path") + 1],
+            os.path.join(self.last_context.job_dir, ".live", "preview.png"),
+        )
+        self.assertNotIn("--preview-interval", argv)
+
+        commands = self.run_adapter(
+            "fluximage",
+            "image.create",
+            {"prompt": "a fox", "preview": "vae", "preview_interval": 2},
+        )
+        argv = commands[0].argv
+        self.assertEqual(argv[argv.index("--preview") + 1], "vae")
+        self.assertEqual(argv[argv.index("--preview-interval") + 1], "2")
+
+        commands = self.run_adapter(
+            "fluximage", "image.create", {"prompt": "a fox", "preview": "none"}
+        )
+        self.assertNotIn("--preview", commands[0].argv)
+
+        commands = self.run_adapter(
+            "fluximage", "image.create", {"prompt": "a fox", "batch": 2}
+        )
+        self.assertNotIn("--preview", commands[0].argv)
+
     def test_birefnet_builds_background_command(self) -> None:
         prefix = os.path.join(self.runtimes, "birefnet")
         touch_executable(os.path.join(prefix, "usr", "share", "birefnet", "python", "bin", "python3.12"))

@@ -1433,6 +1433,35 @@
      "accept": "image/*",
      "tooltip": "White area is regenerated, black is preserved (with init-img).",
      "group": "advanced"
+    },
+    {
+     "name": "preview",
+     "label": "Live preview",
+     "type": "select",
+     "arg": "--preview",
+     "options": [
+      "proj",
+      "vae",
+      "none"
+     ],
+     "default": "proj",
+     "optionLabels": {
+      "proj": "Latent projection (fast)",
+      "vae": "VAE (accurate, slower)",
+      "none": "Off"
+     },
+     "tooltip": "Shows intermediate frames while generating. Projection is fast; VAE decode is more faithful but slows generation. Applies to single-image jobs.",
+     "group": "advanced"
+    },
+    {
+     "name": "preview_interval",
+     "label": "Live preview interval",
+     "type": "integer",
+     "arg": "--preview-interval",
+     "default": 1,
+     "placeholder": "1",
+     "tooltip": "Update the live preview every N diffusion steps (positive), or only on a completed logical step (-N). 1 = every step.",
+     "group": "advanced"
     }
    ],
    "ui": {
@@ -2063,6 +2092,35 @@
      "multiple": true,
      "max_files": 3,
      "tooltip": "Up to 3 additional reference images (total of 4 with the original). Refer to them as image 2, image 3 and image 4 in the prompt."
+    },
+    {
+     "name": "preview",
+     "label": "Live preview",
+     "type": "select",
+     "arg": "--preview",
+     "options": [
+      "proj",
+      "vae",
+      "none"
+     ],
+     "default": "proj",
+     "optionLabels": {
+      "proj": "Latent projection (fast)",
+      "vae": "VAE (accurate, slower)",
+      "none": "Off"
+     },
+     "tooltip": "Shows intermediate frames while generating. Projection is fast; VAE decode is more faithful but slows generation. Applies to single-image jobs.",
+     "group": "advanced"
+    },
+    {
+     "name": "preview_interval",
+     "label": "Live preview interval",
+     "type": "integer",
+     "arg": "--preview-interval",
+     "default": 1,
+     "placeholder": "1",
+     "tooltip": "Update the live preview every N diffusion steps (positive), or only on a completed logical step (-N). 1 = every step.",
+     "group": "advanced"
     }
    ],
    "ui": {

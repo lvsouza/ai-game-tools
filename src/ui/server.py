@@ -334,6 +334,10 @@ TERMINAL_STATES = {"done", "error", "canceled", "interrupted"}
 # show up in the UI as soon as they are finished.
 ARTIFACT_SCAN_INTERVAL = 0.5
 UNSTABLE_FILE_SUFFIXES = (".tmp", ".part", ".partial", ".incomplete", ".crdownload")
+LIVE_PREVIEW_DIR = ".live"
+LIVE_PREVIEW_NAME = "preview.png"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_IEND = b"\x00\x00\x00\x00IEND\xaeB`\x82"
 SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 WEB_STATIC_EXTS = {
     ".html", ".js", ".mjs", ".css", ".map", ".json", ".txt",
@@ -445,6 +449,7 @@ PT_BR_MESSAGES: dict[str, str] = {
     "The source shape has not finished yet": "o shape de origem ainda não terminou",
     "This AppImage already includes all dependencies": "este AppImage já inclui todas as dependências",
     "This AppImage does not allow removing embedded dependencies": "este AppImage não permite remover dependências embutidas",
+    "Preview not found": "pré-visualização não encontrada",
     "Thumbnail not found": "thumbnail não encontrada",
     "Tool does not accept browser artifacts: {tool}": "ferramenta não aceita artefato do navegador: {tool}",
     "{tool} has no installable dependencies": "{tool} não possui dependências instaláveis",
@@ -915,6 +920,8 @@ class JobManager:
         self.upload_lock = threading.Lock()
         self.inspection_lock = threading.Lock()
         self._inspection_cache: dict[tuple[Any, ...], dict[str, Any]] = {}
+        self._preview_lock = threading.Lock()
+        self._preview_cache: dict[str, tuple[tuple[int, int], bytes]] = {}
         self.jobs: dict[str, dict[str, Any]] = {}
         self.order: list[str] = []
         self.work: queue.Queue[Any] = queue.Queue()
@@ -1642,6 +1649,7 @@ class JobManager:
                 "workspace": job.get("workspace"),
                 "outputs_dir": job.get("outputs_dir"),
                 "artifacts": self._public_artifacts(job),
+                "preview": self._live_preview_info(job),
                 "variations": self._public_variations(job),
                 "variation_count": len(job.get("variations") or []),
                 "ardy_editor": isinstance(job.get("variations"), list),
@@ -4041,6 +4049,7 @@ class JobManager:
                     except OSError:
                         pass
             self.jobs.pop(job_id, None)
+            self._clear_live_preview(job_id)
             self.order = [item for item in self.order if item != job_id]
             self.pending_tokens = [tok for tok in self.pending_tokens if tok[0] != job_id]
             favorites = self.ui_state.setdefault("favorites", {})
@@ -4480,6 +4489,8 @@ class JobManager:
                 rel = os.path.relpath(path, job_dir)
                 if rel in ignored or os.path.basename(rel) in ignored:
                     continue
+                if LIVE_PREVIEW_DIR in rel.replace("\\", "/").split("/"):
+                    continue
                 if keep_job_dir and name != primary_basename and not any(
                     fnmatch.fnmatch(rel, str(spec.get("glob") or ""))
                     or fnmatch.fnmatch(name, str(spec.get("glob") or ""))
@@ -4755,6 +4766,84 @@ class JobManager:
                 return None
             mime = mimetypes.guess_type(path)[0] or "application/octet-stream"
             return path, mime
+
+    @staticmethod
+    def _is_complete_png(data: bytes) -> bool:
+        return (
+            len(data) >= 33
+            and data.startswith(PNG_SIGNATURE)
+            and data[12:16] == b"IHDR"
+            and data.endswith(PNG_IEND)
+        )
+
+    @staticmethod
+    def _live_preview_path(job: dict[str, Any]) -> str | None:
+        job_dir = os.path.abspath(str(job.get("job_dir") or ""))
+        if not job_dir:
+            return None
+        directory = os.path.abspath(os.path.join(job_dir, LIVE_PREVIEW_DIR))
+        path = os.path.abspath(os.path.join(directory, LIVE_PREVIEW_NAME))
+        if not is_within(job_dir, directory) or not is_within(directory, path):
+            return None
+        return path
+
+    def _live_preview_info(self, job: dict[str, Any]) -> dict[str, Any] | None:
+        path = self._live_preview_path(job)
+        if not path:
+            return None
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return None
+        if not os.path.isfile(path):
+            return None
+        return {
+            "url": f"/api/jobs/{urllib.parse.quote(str(job.get('id') or ''))}/preview",
+            "version": f"{stat.st_mtime_ns}-{stat.st_size}",
+            "updated": stat.st_mtime,
+        }
+
+    def _cached_live_preview(self, job_id: str) -> bytes | None:
+        with self._preview_lock:
+            cached = self._preview_cache.get(job_id)
+        return cached[1] if cached else None
+
+    def live_preview_bytes(self, job_id: str) -> bytes | None:
+        with self.lock:
+            job = self.jobs.get(job_id)
+        if not job:
+            return None
+        path = self._live_preview_path(job)
+        if not path or not os.path.isfile(path):
+            return None
+        try:
+            stat = os.stat(path)
+        except OSError:
+            return self._cached_live_preview(job_id)
+        signature = (stat.st_mtime_ns, stat.st_size)
+        with self._preview_lock:
+            cached = self._preview_cache.get(job_id)
+        if cached and cached[0] == signature:
+            return cached[1]
+        try:
+            with open(path, "rb") as handle:
+                data = handle.read()
+        except OSError:
+            return cached[1] if cached else None
+        if not self._is_complete_png(data):
+            return cached[1] if cached else None
+        with self._preview_lock:
+            self._preview_cache[job_id] = (signature, data)
+        return data
+
+    def _clear_live_preview(self, job_id: str, job: dict[str, Any] | None = None) -> None:
+        with self._preview_lock:
+            self._preview_cache.pop(job_id, None)
+        if job is None:
+            return
+        path = self._live_preview_path(job)
+        if path:
+            shutil.rmtree(os.path.dirname(path), ignore_errors=True)
 
     def artifact_path(self, job_id: str, name: str) -> str | None:
         with self.lock:
@@ -5495,6 +5584,7 @@ class JobManager:
             self.current_id = None
             self._save_meta(job)
             self.condition.notify_all()
+        self._clear_live_preview(job_id, job)
 
     def stop(self) -> None:
         scripts = getattr(self, "scripts", None)
@@ -7403,6 +7493,20 @@ class UIHandler(BaseHTTPRequestHandler):
                 if match:
                     since = int(query.get("since", ["0"])[0] or "0")
                     self._stream_job(match.group(1), since)
+                    return
+                match = re.fullmatch(r"/api/jobs/([^/]+)/preview", path)
+                if match:
+                    job_id = urllib.parse.unquote(match.group(1))
+                    data = self.manager.live_preview_bytes(job_id)
+                    if data is None:
+                        self._send_error_json(tr("Preview not found"), 404)
+                    else:
+                        self.send_response(200)
+                        self.send_header("Content-Type", "image/png")
+                        self.send_header("Content-Length", str(len(data)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(data)
                     return
                 match = re.fullmatch(r"/api/jobs/([^/]+)/thumbnail", path)
                 if match:

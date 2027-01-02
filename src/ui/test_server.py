@@ -1895,6 +1895,10 @@ class UITestCase(unittest.TestCase):
                     handle.write(b"mesh")
                 with open(os.path.join(shape, "thumbnail.png"), "wb") as handle:
                     handle.write(b"thumb")
+                live = os.path.join(job_dir, ".live")
+                os.makedirs(live)
+                with open(os.path.join(live, "preview.png"), "wb") as handle:
+                    handle.write(PNG_BYTES)
 
                 self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
                 time.sleep(0.02)
@@ -1911,9 +1915,57 @@ class UITestCase(unittest.TestCase):
                 time.sleep(0.02)
                 self.manager._publish_ready_artifacts(job, tool_cfg, published, used, stable)
                 self.assertIn(os.path.join("texture", "mock", "model.glb"), published)
+                self.assertFalse(any(".live" in rel for rel in published))
                 self.assertEqual(len(job["artifacts"]), 1)
         finally:
             shutil.rmtree(job_dir, ignore_errors=True)
+
+    def test_live_preview_endpoint_and_cleanup(self) -> None:
+        job_id = self.submit("image.create", {"prompt": "live", "mock_sleep": 1.2})
+        deadline = time.time() + 10
+        snapshot: dict[str, Any] = {}
+        while time.time() < deadline:
+            status, data = self.request_json("GET", f"/api/jobs/{job_id}")
+            self.assertEqual(status, 200, data)
+            snapshot = cast(dict[str, Any], data)
+            if snapshot.get("status") == "running" and snapshot.get("job_dir"):
+                break
+            time.sleep(0.02)
+        self.assertEqual(snapshot.get("status"), "running")
+        job_dir = str(snapshot["job_dir"])
+        live_dir = os.path.join(job_dir, ".live")
+        os.makedirs(live_dir, exist_ok=True)
+        preview_path = os.path.join(live_dir, "preview.png")
+        with open(preview_path, "wb") as handle:
+            handle.write(PNG_BYTES)
+        status, data = self.request_json("GET", f"/api/jobs/{job_id}")
+        self.assertEqual(status, 200, data)
+        preview = cast(dict[str, Any], data).get("preview")
+        self.assertIsInstance(preview, dict)
+        preview = cast(dict[str, Any], preview)
+        self.assertTrue(str(preview["url"]).endswith(f"/api/jobs/{job_id}/preview"))
+        self.assertTrue(preview.get("version"))
+
+        status, body, headers = self.request("GET", str(preview["url"]))
+        self.assertEqual(status, 200)
+        self.assertEqual(body, PNG_BYTES)
+        self.assertEqual(headers.get("Content-Type"), "image/png")
+        self.assertEqual(headers.get("Cache-Control"), "no-store")
+
+        with open(preview_path, "wb") as handle:
+            handle.write(PNG_BYTES[:24])
+        status, body, _ = self.request("GET", str(preview["url"]))
+        self.assertEqual(status, 200)
+        self.assertEqual(body, PNG_BYTES)
+
+        done = self.wait_status(job_id, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        self.assertIsNone(done.get("preview"))
+        self.assertFalse(os.path.exists(live_dir))
+        self.assertEqual(
+            self.request("GET", f"/api/jobs/{job_id}/preview")[0],
+            404,
+        )
 
     def test_artifacts_work_from_another_workspace(self) -> None:
         job = self.submit("image.create", {"prompt": "cat", "mock_sleep": 0.1})

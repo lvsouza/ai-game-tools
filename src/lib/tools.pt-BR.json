@@ -141,7 +141,9 @@
     "43": "Tipo de controle",
     "44": "Força do controle",
     "45": "Imagem inicial (img2img)",
-    "46": "Máscara (img2img)"
+    "46": "Máscara (img2img)",
+    "47": "Pré-visualização ao vivo",
+    "48": "Intervalo do preview ao vivo"
    }
   },
   "image.edit": {
@@ -185,7 +187,9 @@
     "44": "Modelo ControlNet",
     "45": "Tipo de controle",
     "46": "Força do controle",
-    "47": "Referências adicionais (até 3)"
+    "47": "Referências adicionais (até 3)",
+    "48": "Pré-visualização ao vivo",
+    "49": "Intervalo do preview ao vivo"
    }
   },
   "model3d.create": {

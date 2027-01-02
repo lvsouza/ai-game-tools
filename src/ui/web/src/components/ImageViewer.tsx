@@ -1,9 +1,36 @@
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { formatSize } from "../api/client";
 import { CopyPlus, Download, Eye, X } from "lucide-react";
 import { useWorkspace } from "../state/store";
 import { assetName } from "../tools/shared";
 import type { Artifact } from "../types";
+
+interface ImageStageProps {
+  url?: string | null;
+  alt: string;
+  live?: boolean;
+  onClick?: () => void;
+  children?: ReactNode;
+}
+
+/** Shared standard image previewer used by final artifacts and live previews. */
+export function ImageStage({ url, alt, live, onClick, children }: ImageStageProps) {
+  return (
+    <div className={`image-stage${live ? " is-live" : ""}`}>
+      {url && (
+        <img
+          className="main-img"
+          src={url}
+          alt={alt}
+          loading={live ? "eager" : "lazy"}
+          draggable={false}
+          onClick={onClick}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
 
 interface ImageArtifactProps {
   artifact: Artifact;
@@ -15,15 +42,11 @@ interface ImageArtifactProps {
 export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps) {
   const { openLightbox, t } = useWorkspace();
   return (
-    <div className="image-stage">
-      <img
-        className="main-img"
-        src={artifact.url}
-        alt={assetName(artifact)}
-        loading="lazy"
-        draggable={false}
-        onClick={() => openLightbox(artifact.url, assetName(artifact))}
-      />
+    <ImageStage
+      url={artifact.url}
+      alt={assetName(artifact)}
+      onClick={() => openLightbox(artifact.url, assetName(artifact))}
+    >
       <div className="image-hover-actions">
         <button
           type="button"
@@ -52,7 +75,7 @@ export function ImageArtifact({ artifact, onUseAsReference }: ImageArtifactProps
           <Download size={15} />
         </a>
       </div>
-    </div>
+    </ImageStage>
   );
 }
 
