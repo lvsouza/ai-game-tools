@@ -10,7 +10,12 @@ mkdir -p "$HUB"
 step "TRELLIS.2: main weights (~18 GB)"
 hf_cache "microsoft/TRELLIS.2-4B" "$HUB" "${TRELLIS2_REVISION:-af44b45f2e35a493886929c6d786e563ec68364d}"
 hf_cache "microsoft/TRELLIS-image-large" "$HUB" "${TRELLIS_IMAGE_REVISION:-25e0d31ffbebe4b5a97464dd851910efc3002d96}"
-hf_cache "ZhengPeng7/BiRefNet" "$HUB" "${BIREFNET_REVISION:-e2bf8e4460fc8fa32bba5ea4d94b3233d367b0e4}"
+
+step "TRELLIS.2: sharing BiRefNet weights from the birefnet dependency"
+BIREFNET_CACHE="$DATA/tools/birefnet/models/hf/hub/models--ZhengPeng7--BiRefNet"
+[ -d "$BIREFNET_CACHE" ] || die "BiRefNet weights missing in $BIREFNET_CACHE (install birefnet first)"
+rm -rf "$HUB/models--ZhengPeng7--BiRefNet"
+ln -s "$BIREFNET_CACHE" "$HUB/models--ZhengPeng7--BiRefNet"
 
 step "TRELLIS.2: DINOv3 oficial (gated)"
 [ -n "${HF_TOKEN:-}" ] || die "DINOv3 requer HF_TOKEN (aceite a licença em https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m)"

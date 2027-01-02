@@ -61,8 +61,10 @@ export const PT_BR_TOOLS: Record<string, string> = {
 
   // tools/BackgroundTool.tsx
   "Image": "Imagem",
-  "Removes the background from any image (JPG, PNG or WebP) with BiRefNet/TRELLIS and generates an RGBA PNG.":
-    "Remove o fundo de qualquer imagem (JPG, PNG ou WebP) com BiRefNet/TRELLIS e gera um PNG RGBA.",
+  "Removes the background from any image (JPG, PNG or WebP) with BiRefNet and generates an RGBA PNG. FP32 uses more VRAM but improves difficult edges.":
+    "Remove o fundo de qualquer imagem (JPG, PNG ou WebP) com BiRefNet e gera um PNG RGBA. FP32 usa mais VRAM, mas melhora bordas difíceis.",
+  "FP16 (fast, ~2.5 GB VRAM)": "FP16 (rápido, ~2,5 GB VRAM)",
+  "FP32 (more accurate, ~5 GB VRAM)": "FP32 (mais preciso, ~5 GB VRAM)",
 
   // tools/Model3D*.tsx — work profiles
   "Automatic (recommended)": "Automático (recomendado)",

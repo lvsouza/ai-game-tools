@@ -15,6 +15,7 @@ import sys
 TOOL_IDS = (
     "acestepmusic",
     "ardy",
+    "birefnet",
     "fluximage",
     "mosssfx",
     "pipertts",
@@ -216,6 +217,8 @@ class ToolRuntime:
             self._activate_skintokens(env, root, payload, data)
         elif tool == "trellis2model":
             self._activate_trellis2(env, root, payload, data)
+        elif tool == "birefnet":
+            self._activate_birefnet(env, root, payload, data)
         elif tool == "ardy":
             self._activate_ardy(env, root, payload, data)
         elif tool == "meshtools":
@@ -243,6 +246,8 @@ class ToolRuntime:
                 env["MOSSSFX_MODELS_DIR"] = os.path.join(data, "models")
             elif tool == "trellis2model":
                 env["TRELLIS2MODEL_MODELS_DIR"] = os.path.join(data, "models")
+            elif tool == "birefnet":
+                env["BIREFNET_MODELS_DIR"] = os.path.join(data, "models")
             elif tool == "pipertts":
                 env["PIPERTTS_VOICES_DIR"] = os.path.join(data, "voices")
 
@@ -368,6 +373,31 @@ class ToolRuntime:
         for path in (
             env["TRITON_CACHE_DIR"],
             env["TRELLIS2MODEL_RUNS_DIR"],
+            env["HF_MODULES_CACHE"],
+            os.path.join(data, "outputs"),
+        ):
+            os.makedirs(path, exist_ok=True)
+
+    def _activate_birefnet(self, env: dict[str, str], root: str, payload: str, data: str) -> None:
+        scripts = os.path.join(payload, "scripts")
+        _prepend(env, "PYTHONPATH", scripts)
+        env["BIREFNET_MODELS_DIR"] = os.path.join(data, "models")
+        env["HF_HOME"] = os.path.join(data, "hf-home")
+        env["HF_HUB_CACHE"] = os.path.join(data, "models", "hf", "hub")
+        env["HF_MODULES_CACHE"] = os.path.join(data, "hf-home", "modules")
+        env["HF_HUB_OFFLINE"] = "1"
+        env["TRANSFORMERS_OFFLINE"] = "1"
+        env["TRITON_CACHE_DIR"] = os.path.join(data, "cache", "triton")
+        env["TORCHINDUCTOR_CACHE_DIR"] = os.path.join(data, "cache", "torchinductor")
+        env["MALLOC_ARENA_MAX"] = "2"
+        _prepend(env, "PATH", os.path.join(payload, "python", "bin"))
+        _prepend(env, "LD_LIBRARY_PATH", os.path.join(payload, "python", "lib"))
+        if env.get("AIGAMETOOLS_GPU_VENDOR") == "amd":
+            env["TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL"] = "1"
+            env.setdefault("PYTORCH_HIP_ALLOC_CONF", "expandable_segments:True")
+        for path in (
+            env["TRITON_CACHE_DIR"],
+            env["TORCHINDUCTOR_CACHE_DIR"],
             env["HF_MODULES_CACHE"],
             os.path.join(data, "outputs"),
         ):

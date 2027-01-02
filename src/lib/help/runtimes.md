@@ -20,7 +20,10 @@ Runtime map (see `tools.json` `exec.tool` and `pipeline[*].exec.tool`):
   ffmpeg          FFmpeg (built in the container image)  audio.editor, run.ffmpeg
   fluximage       FLUX.2 Klein 4B via stable-diffusion.cpp/Vulkan
                                                          image.create, image.edit
-  trellis2model   TRELLIS.2-4B + DINOv3 + BiRefNet       model3d.*, mesh.postprocess
+  birefnet        BiRefNet (background removal, PyTorch)  model3d.background
+                                                         required by trellis2model
+  trellis2model   TRELLIS.2-4B + DINOv3                  model3d.create, model3d.shape,
+                                                         model3d.texture, mesh.postprocess
   meshtools       Blender 4.5.9 headless + mesh scripts  mesh.*, animation.retarget,
                   + Python 3.12/meshopt helper           rig.manual (browser)
   nodejs          Node.js 24 shared runtime (node/npm)   shared by treegen; future JS tools
@@ -46,6 +49,10 @@ Important notes:
   tries Mesa GLES (GPU) when `/dev/dri` exists and falls back to SwiftShader
   (CPU); `gpu`/`cpu` force a backend. Other JS tools can declare
   `requires: ["nodejs"]` and reuse `runtimes/nodejs/usr/bin/node` (and `npm`).
+- `birefnet` is independent from `trellis2model`: it installs the BiRefNet runtime
+  and weights only, and `model3d.background` can run without TRELLIS. TRELLIS requires
+  `birefnet` for its 3D pipelines and shares its weights. On 8 GB cards both FP16
+  (~2.5 GB VRAM) and FP32 (~5 GB VRAM) fit; FP32 uses the same downloaded weights.
 - `character.create` runs Google GNM 4.0 headlessly (Python 3.12 + NumPy) and
   is experimental: geometry-first full-body/head characters with rig, skin
   weights, packed UV atlas, basic PBR materials, semantic expressions, pose

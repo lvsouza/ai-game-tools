@@ -256,10 +256,11 @@
   },
   "model3d.background": {
    "label": "Remoção de fundo",
-   "description": "Remove o fundo de qualquer imagem com BiRefNet (TRELLIS) e gera um novo asset RGBA.",
+   "description": "Remove o fundo de qualquer imagem com BiRefNet e gera um novo asset RGBA.",
    "tagline": "Remove o fundo de qualquer imagem e gera um PNG RGBA.",
    "fieldLabels": {
-    "0": "Imagem"
+    "0": "Imagem",
+    "1": "Precisão"
    }
   },
   "mesh.cleanup": {

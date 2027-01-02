@@ -3260,16 +3260,14 @@
    "label": "Background removal",
    "category": "image",
    "stage": "background",
-   "description": "Removes the background of any image with BiRefNet (TRELLIS) and generates a new RGBA asset.",
+   "description": "Removes the background of any image with BiRefNet and generates a new RGBA asset.",
    "command": [
     "model3d",
     "background"
    ],
    "exec": {
-    "tool": "trellis2model",
-    "args": [
-     "background"
-    ]
+    "tool": "birefnet",
+    "args": []
    },
    "job_arg": "--job",
    "keep_job_dir": true,
@@ -3293,6 +3291,23 @@
      "accept": "image/*",
      "required": true,
      "group": "primary"
+    },
+    {
+     "name": "dtype",
+     "label": "Precision",
+     "type": "select",
+     "arg": "--dtype",
+     "default": "fp16",
+     "options": [
+      "fp16",
+      "fp32"
+     ],
+     "optionLabels": {
+      "fp16": "FP16 (fast, ~2.5 GB VRAM)",
+      "fp32": "FP32 (more accurate, ~5 GB VRAM)"
+     },
+     "group": "primary",
+     "tooltip": "Both modes use the same downloaded weights. FP32 loads the model in full precision: slower and uses more VRAM, but produces more accurate masks on difficult edges (thin hair, low contrast)."
     }
    ],
    "ui": {
@@ -3306,7 +3321,8 @@
    },
    "docs": {
     "notes": [
-     "Removes the background and returns an image cutout (useful before 3D generation)."
+     "Removes the background and returns an image cutout (useful before 3D generation). Uses the standalone birefnet dependency (MIT).",
+     "FP32 is slower and uses more VRAM (~5 GB) than FP16 (~2.5 GB), but improves difficult edges. Both use the same weights."
     ],
     "examples": [
      {

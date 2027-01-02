@@ -526,9 +526,30 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const toolReadiness = useMemo<Record<string, boolean> | null>(() => {
     if (!dependencies) return null;
+    const tools = dependencies.tools || [];
+    const byId = new Map(tools.map((dep) => [dep.id, dep]));
+    const cache = new Map<string, boolean>();
+    const isReady = (id: string, visiting: Set<string> = new Set()): boolean => {
+      const cached = cache.get(id);
+      if (cached !== undefined) return cached;
+      if (visiting.has(id)) return true;
+      const dep = byId.get(id);
+      if (!dep) return false;
+      if (dep.status !== "installed" && dep.status !== "embedded") {
+        cache.set(id, false);
+        return false;
+      }
+      visiting.add(id);
+      const ready = (dep.requires || []).every((required) =>
+        isReady(required, visiting)
+      );
+      visiting.delete(id);
+      cache.set(id, ready);
+      return ready;
+    };
     const map: Record<string, boolean> = {};
-    for (const dep of dependencies.tools || []) {
-      const ready = dep.status === "installed" || dep.status === "embedded";
+    for (const dep of tools) {
+      const ready = isReady(dep.id);
       for (const tool of dep.ui_tools || []) {
         map[tool] = (map[tool] ?? true) && ready;
       }

@@ -625,6 +625,12 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(trellis["hardware"]["compute"], "gpu")
         self.assertIn("rocm", trellis["hardware"]["backends"])
         self.assertEqual(trellis["hardware"]["min_vram_gb"], 6)
+        self.assertIn("birefnet", trellis["requires"])
+        self.assertNotIn("model3d.background", trellis["ui_tools"])
+        birefnet = next(item for item in data["tools"] if item["id"] == "birefnet")
+        self.assertEqual(birefnet["ui_tools"], ["model3d.background"])
+        self.assertEqual(birefnet["model"]["license"], "BiRefNet: MIT")
+        self.assertEqual(birefnet["hardware"]["min_vram_gb"], 4)
         self.assertIsNone(data.get("active"))
 
     def test_installer_staged_assets_are_strict_and_target_env(self) -> None:
@@ -809,6 +815,55 @@ class UITestCase(unittest.TestCase):
             seed.seed_state(data, runtimes, staging, staging_catalog, manifest_with_recipe)
             self.assertFalse((runtimes / "pipertts").is_symlink())
         finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_runtime_ready_checks_required_dependencies(self) -> None:
+        deps = self.manager.dependencies
+        old = {
+            "data_dir": deps.data_dir,
+            "runtimes_dir": deps.runtimes_dir,
+            "manifest": deps._manifest,
+        }
+        base = tempfile.mkdtemp(prefix="deps-birefnet-", dir=BASE_TMP)
+        try:
+            data = Path(base) / "data"
+            runtimes = data / "runtimes"
+            with open(deps.manifest_path, encoding="utf-8") as handle:
+                manifest = json.load(handle)
+            deps.data_dir = str(data)
+            deps.runtimes_dir = str(runtimes)
+            deps._manifest = manifest
+
+            def touch(root: Path, rel: str) -> None:
+                path = root / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("x", encoding="utf-8")
+
+            touch(data / "tools" / "qwen3", "models/Qwen3-4B-Q8_0.gguf")
+            for rel in manifest["tools"]["trellis2model"]["runtime"]["required"]:
+                touch(runtimes / "trellis2model", rel)
+            for rel in manifest["tools"]["trellis2model"]["models"]["required"]:
+                touch(data / "tools" / "trellis2model", rel.replace("*", "snapshot"))
+
+            missing = deps.missing_dependencies("model3d.shape")
+            self.assertIn("birefnet:runtime", missing)
+            self.assertIn("birefnet:models", missing)
+            self.assertFalse(deps.runtime_ready("model3d.shape"))
+            self.assertIn("BiRefNet", deps.missing_runtime_error("model3d.shape"))
+
+            for rel in manifest["tools"]["birefnet"]["runtime"]["required"]:
+                touch(runtimes / "birefnet", rel)
+            for rel in manifest["tools"]["birefnet"]["models"]["required"]:
+                touch(data / "tools" / "birefnet", rel.replace("*", "snapshot"))
+
+            self.assertTrue(deps.runtime_ready("model3d.shape"))
+            self.assertTrue(deps.runtime_ready("model3d.background"))
+            blockers = deps.removal_blockers("birefnet")
+            self.assertIn("trellis2model", [item["id"] for item in blockers])
+        finally:
+            deps.data_dir = old["data_dir"]
+            deps.runtimes_dir = old["runtimes_dir"]
+            deps._manifest = old["manifest"]
             shutil.rmtree(base, ignore_errors=True)
 
     def test_dependencies_unknown(self) -> None:
@@ -3000,7 +3055,7 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
                 "mesh": model_path,
                 "reference_image": image_path,
             },
-            "model3d.background": {"image": image_path},
+            "model3d.background": {"image": image_path, "dtype": "fp32"},
             "mesh.cleanup": {"mesh": model_path},
             "mesh.lod": {"mesh": model_path},
             "animation.retarget": {"target": rigged_path, "catalog": "horse/walk"},
@@ -3089,6 +3144,8 @@ print(json.dumps({"ok": True, "caption": "native_caption", "lyrics": "native_lyr
     def test_rig_manual_cli_runtime_mapping(self) -> None:
         self.assertEqual(self.manager._fetch_tool_for("rig.manual"), "meshtools")
         self.assertEqual(self.manager._fetch_tool_for("animation.ardy"), "ardy")
+        self.assertEqual(self.manager._fetch_tool_for("model3d.background"), "birefnet")
+        self.assertEqual(self.manager._fetch_tool_for("model3d.shape"), "trellis2model")
 
     def test_rig_manual_artifact_import(self) -> None:
         status, body, _ = self.request(

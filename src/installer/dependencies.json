@@ -217,6 +217,53 @@
         }
       ]
     },
+    "birefnet": {
+      "label": "BiRefNet",
+      "description": "Background removal with BiRefNet; PyTorch (ROCm/CUDA).",
+      "icon": "cutout",
+      "category": "image",
+      "hardware": {
+        "compute": "gpu",
+        "backends": ["rocm", "cuda"],
+        "min_vram_gb": 4,
+        "min_ram_gb": 4,
+        "note": "FP16 uses ~2.5 GB of VRAM; FP32 uses ~5 GB and fits 8 GB cards. The same weights work in both modes."
+      },
+      "ui_tools": [
+        "model3d.background"
+      ],
+      "model": {
+        "name": "BiRefNet",
+        "repo": "https://huggingface.co/ZhengPeng7/BiRefNet",
+        "license": "BiRefNet: MIT"
+      },
+      "requires_token": false,
+      "runtime": {
+        "label": "BiRefNet runtime",
+        "size": 7500000000,
+        "recipe": "birefnet-runtime.sh",
+        "target": "runtimes/birefnet",
+        "required": [
+          "usr/share/birefnet/python/bin/python3.12",
+          "usr/share/birefnet/scripts/background.py"
+        ]
+      },
+      "models": {
+        "label": "BiRefNet weights",
+        "size": 444584576,
+        "recipe": "birefnet-models.sh",
+        "target": "tools/birefnet",
+        "required": [
+          "models/hf/hub/models--ZhengPeng7--BiRefNet/snapshots/*/model.safetensors"
+        ]
+      },
+      "assets": [
+        {
+          "from": "src/tools/birefnet/runtime/scripts/background.py",
+          "to": "birefnet/scripts/background.py"
+        }
+      ]
+    },
     "trellis2model": {
       "label": "TRELLIS.2",
       "description": "Image→textured 3D; PyTorch (ROCm/CUDA) and GPU extensions.",
@@ -233,16 +280,16 @@
         "model3d.create",
         "model3d.shape",
         "model3d.texture",
-        "model3d.background",
         "mesh.postprocess"
       ],
       "requires": [
-        "qwen3"
+        "qwen3",
+        "birefnet"
       ],
       "model": {
-        "name": "TRELLIS.2-4B + DINOv3 + BiRefNet",
+        "name": "TRELLIS.2-4B + DINOv3",
         "repo": "https://huggingface.co/microsoft/TRELLIS.2-4B",
-        "license": "TRELLIS.2-4B and TRELLIS-image-large: MIT; BiRefNet: MIT; DINOv3: DINOv3 License (gated, commercial use allowed, weights not redistributed)"
+        "license": "TRELLIS.2-4B and TRELLIS-image-large: MIT; DINOv3: DINOv3 License (gated, commercial use allowed, weights not redistributed)"
       },
       "requires_token": true,
       "token_parts": [
@@ -262,7 +309,7 @@
       },
       "models": {
         "label": "TRELLIS.2 weights",
-        "size": 18250000000,
+        "size": 17800000000,
         "recipe": "trellis2model-models.sh",
         "target": "tools/trellis2model",
         "required": [

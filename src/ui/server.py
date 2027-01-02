@@ -2485,6 +2485,7 @@ class JobManager:
         "mesh.lod": ("meshtools",),
         "mesh.inspect": ("meshtools",),
         "mesh.reattach": ("meshtools",),
+        "model3d.background": ("birefnet",),
     }
 
     # ------------------------------------------------------------ vegetation
@@ -4810,6 +4811,8 @@ class JobManager:
             return "mosssfx"
         if tool_id.startswith("image."):
             return "fluximage"
+        if tool_id == "model3d.background":
+            return "birefnet"
         if tool_id.startswith("model3d."):
             return "trellis2model"
         if tool_id == "rig.manual":
@@ -5924,12 +5927,7 @@ class DependencyManager:
     def runtime_tool_for(self, ui_tool: str) -> str | None:
         return self.manager._fetch_tool_for(ui_tool)
 
-    def missing_dependencies(self, ui_tool: str) -> list[str]:
-        if self.embedded:
-            return []
-        tool_id = self.runtime_tool_for(ui_tool)
-        if not tool_id:
-            return []
+    def _missing_part_keys(self, tool_id: str, keys: Any = None) -> list[str]:
         cfg = self.tool_metadata(tool_id)
         if not cfg:
             return []
@@ -5937,8 +5935,7 @@ class DependencyManager:
         if module is None:
             return []
         missing: list[str] = []
-        ui_cfg = self.manager.tools.get(ui_tool) or {}
-        for key in ui_cfg.get("dep_parts") or ("runtime", "models"):
+        for key in keys or ("runtime", "models"):
             part = cfg.get(key)
             if not isinstance(part, dict):
                 continue
@@ -5946,7 +5943,22 @@ class DependencyManager:
                 Path(self.data_dir), Path(self.runtimes_dir), part
             )
             if module.part_status(part, target) != "installed":
-                missing.append(key)
+                missing.append(str(key))
+        return missing
+
+    def missing_dependencies(self, ui_tool: str) -> list[str]:
+        if self.embedded:
+            return []
+        tool_id = self.runtime_tool_for(ui_tool)
+        if not tool_id:
+            return []
+        ui_cfg = self.manager.tools.get(ui_tool) or {}
+        missing = self._missing_part_keys(
+            tool_id, ui_cfg.get("dep_parts") or ("runtime", "models")
+        )
+        for required in self._required_tools(tool_id):
+            for part in self._missing_part_keys(required):
+                missing.append(f"{required}:{part}")
         return missing
 
     def runtime_ready(self, ui_tool: str) -> bool:
@@ -5957,9 +5969,28 @@ class DependencyManager:
         cfg = self.tool_metadata(tool_id or "") or {}
         label = cfg.get("label") or tool_id or ui_tool
         missing = self.missing_dependencies(ui_tool)
-        parts = "runtime and weights" if len(missing) > 1 else ("runtime" if "runtime" in missing else "weights")
+        direct = [part for part in missing if ":" not in part]
+        required_parts: dict[str, list[str]] = {}
+        for token in missing:
+            if ":" not in token:
+                continue
+            name, part = token.split(":", 1)
+            required_parts.setdefault(name, []).append(part)
+
+        def describe(parts: list[str]) -> str:
+            if len(parts) > 1:
+                return "runtime and weights"
+            return "runtime" if parts and parts[0] == "runtime" else "weights"
+
+        messages: list[str] = []
+        if direct:
+            messages.append(f"'{label}' is not installed ({describe(direct)})")
+        for name, parts in required_parts.items():
+            required_label = (self.tool_metadata(name) or {}).get("label") or name
+            messages.append(f"'{required_label}' is not installed ({describe(parts)})")
+        detail = "; ".join(messages) or f"'{label}' is not ready"
         return (
-            f"Dependency '{label}' is not installed ({parts}). "
+            f"Dependency {detail}. "
             "Open Settings → Tools and download it before generating."
         )
 

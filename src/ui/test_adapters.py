@@ -86,7 +86,7 @@ class AdapterTestCase(unittest.TestCase):
     def test_every_runtime_tool_has_an_adapter(self) -> None:
         for tool in (
             "pipertts", "mosssfx", "acestepmusic", "skintokensrig",
-            "trellis2model", "fluximage", "meshtools", "ardy", "treegen",
+            "trellis2model", "birefnet", "fluximage", "meshtools", "ardy", "treegen",
             "character",
         ):
             self.assertIsNotNone(native_adapter_for(tool), tool)
@@ -578,6 +578,23 @@ class AdapterTestCase(unittest.TestCase):
         argv = commands[0].argv
         refs = [argv[index + 1] for index, value in enumerate(argv) if value == "-r"]
         self.assertEqual(refs, ["/tmp/person.png", "/tmp/jacket.png", "/tmp/scene.png"])
+
+    def test_birefnet_builds_background_command(self) -> None:
+        prefix = os.path.join(self.runtimes, "birefnet")
+        touch_executable(os.path.join(prefix, "usr", "share", "birefnet", "python", "bin", "python3.12"))
+        touch(os.path.join(prefix, "usr", "share", "birefnet", "scripts", "background.py"))
+        commands = self.run_adapter(
+            "birefnet",
+            "model3d.background",
+            {"image": "/tmp/photo.png", "dtype": "fp32"},
+        )
+        argv = commands[0].argv
+        self.assertTrue(argv[0].endswith("usr/share/birefnet/python/bin/python3.12"))
+        self.assertTrue(argv[1].endswith("usr/share/birefnet/scripts/background.py"))
+        self.assertEqual(argv[argv.index("--image") + 1], "/tmp/photo.png")
+        self.assertEqual(argv[argv.index("--job") + 1], self.last_context.job_dir)
+        self.assertEqual(argv[argv.index("--dtype") + 1], "fp32")
+        self.assertNotIn("trellis2model", " ".join(argv))
 
     def test_meshtools_runs_blender_script(self) -> None:
         payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
