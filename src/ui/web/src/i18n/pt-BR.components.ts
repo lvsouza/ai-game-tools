@@ -569,8 +569,17 @@ export const PT_BR_COMPONENTS: Record<string, string> = {
   "Installer": "Instalador",
   "Docker": "Docker",
   "Operating system": "Sistema operacional",
-  "Download the new executable for your system from the release page, then run update. It refreshes the CLI on PATH and updates the matching container image while preserving data, workspace and installed tools.":
-    "Baixe o novo executável para o seu sistema na página da release e rode update. Ele atualiza o CLI no PATH e a imagem correspondente do container, preservando dados, workspace e ferramentas instaladas.",
+  "Download the installer for your system with the button above, then run update. It refreshes the CLI on PATH and updates the matching container image while preserving data, workspace and installed tools.":
+    "Baixe o instalador para o seu sistema no botão acima e rode update. Ele atualiza o CLI no PATH e a imagem correspondente do container, preservando dados, workspace e ferramentas instaladas.",
+  "Release notes": "Notas da release",
+  "No release notes were published for this version.":
+    "Nenhuma nota da release foi publicada para esta versão.",
+  "Direct download": "Download direto",
+  "Download AppImage": "Baixar AppImage",
+  "Download .pkg installer": "Baixar instalador .pkg",
+  "Download .exe installer": "Baixar instalador .exe",
+  "Download .deb package": "Baixar pacote .deb",
+  "Open release on GitHub": "Abrir release no GitHub",
   "Already installed? update also adds the bin directory to PATH for new shells and recreates the container. On a first install, run setup instead. Open a new terminal if the aigametools command is not found immediately.":
     "Já instalado? O update também adiciona o diretório do binário ao PATH para novos shells e recria o container. Na primeira instalação, rode setup. Abra um novo terminal se o comando aigametools não for encontrado na hora.",
   "If you run the container without the CLI, pull the new image and recreate the container with the same volume and device flags:":

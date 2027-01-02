@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpCircle, Download, ExternalLink, Terminal, X } from "lucide-react";
-import { formatDateTime } from "../api/client";
 import { useWorkspace } from "../state/store";
-import type { UpdateInfo } from "../types";
+import type { UpdateAsset, UpdateInfo } from "../types";
 
 interface UpdateModalProps {
   info: UpdateInfo;
@@ -19,11 +18,126 @@ const OS_TABS: { id: InstallerOs; label: string }[] = [
   { id: "windows", label: "Windows" },
 ];
 
+function detectOs(): InstallerOs {
+  if (typeof navigator === "undefined") return "linux";
+  const uaData = (
+    navigator as Navigator & { userAgentData?: { platform?: string } }
+  ).userAgentData;
+  const platform = (
+    uaData?.platform ||
+    navigator.platform ||
+    navigator.userAgent ||
+    ""
+  ).toLowerCase();
+  if (platform.includes("win")) return "windows";
+  if (platform.includes("mac") || platform.includes("iphone") || platform.includes("ipad")) {
+    return "macos";
+  }
+  return "linux";
+}
+
+function renderInline(text: string, keyPrefix: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const pattern = /(`[^`]+`|\*\*[^*]+\*\*|\[[^\]]+\]\(https?:\/\/[^)\s]+\))/g;
+  let last = 0;
+  let key = 0;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text))) {
+    if (match.index > last) nodes.push(text.slice(last, match.index));
+    const token = match[0];
+    if (token.startsWith("`")) {
+      nodes.push(<code key={`${keyPrefix}-${key++}`}>{token.slice(1, -1)}</code>);
+    } else if (token.startsWith("**")) {
+      nodes.push(<strong key={`${keyPrefix}-${key++}`}>{token.slice(2, -2)}</strong>);
+    } else {
+      const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
+      if (link) {
+        nodes.push(
+          <a
+            key={`${keyPrefix}-${key++}`}
+            href={link[2]}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {link[1]}
+          </a>,
+        );
+      }
+    }
+    last = match.index + token.length;
+  }
+  if (last < text.length) nodes.push(text.slice(last));
+  return nodes;
+}
+
+function renderReleaseNotes(body: string): ReactNode[] {
+  const lines = body.replace(/\r\n/g, "\n").split("\n");
+  const nodes: ReactNode[] = [];
+  let paragraph: string[] = [];
+  let list: string[] = [];
+  let key = 0;
+
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const linesSnapshot = paragraph;
+    nodes.push(
+      <p key={`p-${key++}`}>
+        {linesSnapshot.map((line, index) => (
+          <span key={index}>
+            {index > 0 && <br />}
+            {renderInline(line, `p${key}-${index}`)}
+          </span>
+        ))}
+      </p>,
+    );
+    paragraph = [];
+  };
+  const flushList = () => {
+    if (!list.length) return;
+    const itemsSnapshot = list;
+    nodes.push(
+      <ul key={`ul-${key++}`}>
+        {itemsSnapshot.map((item, index) => (
+          <li key={index}>{renderInline(item, `li${key}-${index}`)}</li>
+        ))}
+      </ul>,
+    );
+    list = [];
+  };
+
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed) {
+      flushParagraph();
+      flushList();
+      continue;
+    }
+    const heading = /^#{1,6}\s+(.*)$/.exec(trimmed);
+    if (heading) {
+      flushParagraph();
+      flushList();
+      nodes.push(<h4 key={`h-${key++}`}>{renderInline(heading[1], `h${key}`)}</h4>);
+      continue;
+    }
+    const bullet = /^[-*]\s+(.*)$/.exec(trimmed);
+    if (bullet) {
+      flushParagraph();
+      list.push(bullet[1]);
+      continue;
+    }
+    flushList();
+    paragraph.push(trimmed);
+  }
+  flushParagraph();
+  flushList();
+  return nodes;
+}
+
 export function UpdateModal({ info, onClose }: UpdateModalProps) {
   const { t } = useWorkspace();
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const [tab, setTab] = useState<UpdateTab>("installer");
-  const [os, setOs] = useState<InstallerOs>("linux");
+  const [os, setOs] = useState<InstallerOs>(() => detectOs());
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -47,14 +161,44 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
   const linuxDeb = `aigametools-${version || "<version>"}-linux-x86_64.deb`;
   const macPkg = `aigametools-${version || "<version>"}-macos-universal.pkg`;
   const windowsInstaller = `aigametools-${version || "<version>"}-windows-x86_64.exe`;
-  const releaseMeta = [
-    info.release_name,
-    info.published_at
-      ? t("Released {date}", { date: formatDateTime(info.published_at) })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+
+  const fallbackAsset = (name: string): UpdateAsset | null => {
+    if (!info.latest_tag) return null;
+    return {
+      name,
+      url: `${info.repo_url}/releases/download/${info.latest_tag}/${name}`,
+      size: null,
+    };
+  };
+  const findAsset = (suffix: string, fallbackName: string): UpdateAsset | null =>
+    info.assets.find((asset) => asset.name.endsWith(suffix)) ||
+    fallbackAsset(fallbackName);
+
+  const downloads: Record<InstallerOs, { primary: UpdateAsset | null; alternates: UpdateAsset[] }> = {
+    linux: {
+      primary: findAsset("-linux-x86_64.appimage", linuxAppImage),
+      alternates: [findAsset("-linux-x86_64.deb", linuxDeb)].filter(
+        (asset): asset is UpdateAsset => asset !== null,
+      ),
+    },
+    macos: {
+      primary: findAsset("-macos-universal.pkg", macPkg),
+      alternates: [],
+    },
+    windows: {
+      primary: findAsset("-windows-x86_64.exe", windowsInstaller),
+      alternates: [],
+    },
+  };
+
+  const primaryDownload = downloads[os].primary;
+  const alternateDownloads = downloads[os].alternates;
+
+  const primaryDownloadLabel: Record<InstallerOs, string> = {
+    linux: t("Download AppImage"),
+    macos: t("Download .pkg installer"),
+    windows: t("Download .exe installer"),
+  };
 
   const installerCommands: Record<InstallerOs, string> = {
     linux: [
@@ -142,26 +286,18 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
             </div>
           </div>
 
-          {releaseMeta && <p className="update-release-meta">{releaseMeta}</p>}
-
-          <div className="update-links">
-            <a
-              className="btn subtle small"
-              href={info.release_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLink size={13} /> {t("View release on GitHub")}
-            </a>
-            <a
-              className="btn subtle small"
-              href={info.releases_url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLink size={13} /> {t("All releases on GitHub")}
-            </a>
-          </div>
+          <section className="update-notes-block" aria-label={t("Release notes")}>
+            <h3>{t("Release notes")}</h3>
+            {info.release_notes ? (
+              <div className="update-notes">
+                {renderReleaseNotes(info.release_notes)}
+              </div>
+            ) : (
+              <p className="update-note">
+                {t("No release notes were published for this version.")}
+              </p>
+            )}
+          </section>
 
           <div
             className="update-tabs"
@@ -196,14 +332,10 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
             >
               <p>
                 {t(
-                  "Download the new executable for your system from the release page, then run update. It refreshes the CLI on PATH and updates the matching container image while preserving data, workspace and installed tools."
+                  "Download the installer for your system with the button above, then run update. It refreshes the CLI on PATH and updates the matching container image while preserving data, workspace and installed tools."
                 )}
               </p>
-              <div
-                className="update-os-tabs"
-                role="tablist"
-                aria-label={t("Operating system")}
-              >
+              <div className="update-os-tabs" role="tablist" aria-label={t("Operating system")}>
                 {OS_TABS.map((item) => (
                   <button
                     key={item.id}
@@ -216,6 +348,45 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
                     {item.label}
                   </button>
                 ))}
+              </div>
+              <div className="update-download">
+                <div className="update-download-actions">
+                  {primaryDownload ? (
+                    <a
+                      className="btn primary update-download-btn"
+                      href={primaryDownload.url}
+                      download={primaryDownload.name}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download size={14} /> {primaryDownloadLabel[os]}
+                    </a>
+                  ) : (
+                    <a
+                      className="btn primary update-download-btn"
+                      href={info.release_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink size={14} /> {t("Open release on GitHub")}
+                    </a>
+                  )}
+                  {alternateDownloads.map((asset) => (
+                    <a
+                      key={asset.name}
+                      className="btn subtle small"
+                      href={asset.url}
+                      download={asset.name}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Download size={13} /> {t("Download .deb package")}
+                    </a>
+                  ))}
+                </div>
+                {primaryDownload && (
+                  <p className="update-download-file">{primaryDownload.name}</p>
+                )}
               </div>
               <pre className="update-code">
                 <code>{installerCommands[os]}</code>
@@ -250,14 +421,32 @@ export function UpdateModal({ info, onClose }: UpdateModalProps) {
         </div>
 
         <footer className="update-foot">
-          <a
-            className="btn ghost small"
-            href={info.repo_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={13} /> {t("GitHub repository")}
-          </a>
+          <div className="update-foot-links">
+            <a
+              className="btn ghost small"
+              href={info.release_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={13} /> {t("View release on GitHub")}
+            </a>
+            <a
+              className="btn ghost small"
+              href={info.releases_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={13} /> {t("All releases on GitHub")}
+            </a>
+            <a
+              className="btn ghost small"
+              href={info.repo_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={13} /> {t("GitHub repository")}
+            </a>
+          </div>
           <button type="button" className="btn primary small" onClick={onClose}>
             {t("Close")}
           </button>

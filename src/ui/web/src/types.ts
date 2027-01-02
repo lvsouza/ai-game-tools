@@ -398,6 +398,12 @@ export interface HealthInfo {
   };
 }
 
+export interface UpdateAsset {
+  name: string;
+  url: string;
+  size: number | null;
+}
+
 export interface UpdateInfo {
   current: string;
   latest: string | null;
@@ -409,6 +415,8 @@ export interface UpdateInfo {
   repo_url: string;
   published_at: string | null;
   prerelease: boolean;
+  release_notes: string | null;
+  assets: UpdateAsset[];
   checked_at: number | null;
   source: "github" | "cache" | "unavailable" | "disabled";
 }

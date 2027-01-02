@@ -280,6 +280,20 @@ class UITestCase(unittest.TestCase):
                 "prerelease": True,
                 "html_url": "https://github.com/lvsouza/ai-game-tools/releases/tag/v1.0.0-alpha.1",
                 "published_at": "2026-12-24T12:00:00Z",
+                "body": "### Features\n\n- Direct downloads",
+                "assets": [
+                    {
+                        "name": "aigametools-1.0.0-alpha.1-linux-x86_64.appimage",
+                        "browser_download_url": "https://github.com/lvsouza/ai-game-tools/releases/download/v1.0.0-alpha.1/aigametools-1.0.0-alpha.1-linux-x86_64.appimage",
+                        "size": 123456,
+                    },
+                    {
+                        "name": "aigametools-1.0.0-alpha.1-windows-x86_64.exe",
+                        "browser_download_url": "https://github.com/lvsouza/ai-game-tools/releases/download/v1.0.0-alpha.1/aigametools-1.0.0-alpha.1-windows-x86_64.exe",
+                        "size": 654321,
+                    },
+                    {"name": "missing-url"},
+                ],
             },
             {
                 "tag_name": "v1.0.0-alpha.9",
@@ -323,12 +337,28 @@ class UITestCase(unittest.TestCase):
                 self.assertEqual(first["latest_tag"], "v1.0.0-alpha.1")
                 self.assertTrue(first["release_url"].endswith("/releases/tag/v1.0.0-alpha.1"))
                 self.assertEqual(first["releases_url"], "https://github.com/lvsouza/ai-game-tools/releases")
+                self.assertEqual(first["release_notes"], "### Features\n\n- Direct downloads")
+                self.assertEqual(
+                    [asset["name"] for asset in first["assets"]],
+                    [
+                        "aigametools-1.0.0-alpha.1-linux-x86_64.appimage",
+                        "aigametools-1.0.0-alpha.1-windows-x86_64.exe",
+                    ],
+                )
+                self.assertTrue(
+                    first["assets"][0]["url"].endswith(
+                        "/releases/download/v1.0.0-alpha.1/aigametools-1.0.0-alpha.1-linux-x86_64.appimage"
+                    )
+                )
+                self.assertEqual(first["assets"][0]["size"], 123456)
                 self.assertEqual(len(github_calls), 1)
 
                 status, second = self.request_json("GET", "/api/update")
                 self.assertEqual(status, 200, second)
                 self.assertEqual(second["source"], "cache")
                 self.assertTrue(second["update_available"])
+                self.assertEqual(second["release_notes"], "### Features\n\n- Direct downloads")
+                self.assertEqual(second["assets"], first["assets"])
                 self.assertEqual(len(github_calls), 1)
 
             checker_current = server.UpdateChecker(

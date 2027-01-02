@@ -97,6 +97,7 @@ GITHUB_REPOSITORY = (
 UPDATE_CHECK_TTL = 24 * 60 * 60
 UPDATE_FETCH_TIMEOUT = 5
 UPDATE_FAILURE_TTL = 15 * 60
+MAX_RELEASE_NOTES_CHARS = 64 * 1024
 SEMVER_RE = re.compile(
     r"^[vV]?(\d+)\.(\d+)\.(\d+)"
     r"(?:-([0-9A-Za-z.-]+))?"
@@ -239,6 +240,22 @@ class UpdateChecker:
             return None
         release_url = str(best.get("html_url") or "").strip()
         tag = str(best.get("tag_name") or f"v{best_version}")
+        assets = []
+        for asset in best.get("assets") or []:
+            if not isinstance(asset, dict):
+                continue
+            name = str(asset.get("name") or "").strip()
+            url = str(asset.get("browser_download_url") or "").strip()
+            if not name or not url:
+                continue
+            assets.append({
+                "name": name,
+                "url": url,
+                "size": asset.get("size") if isinstance(asset.get("size"), int) else None,
+            })
+        body = str(best.get("body") or "").strip()
+        if len(body) > MAX_RELEASE_NOTES_CHARS:
+            body = body[:MAX_RELEASE_NOTES_CHARS].rstrip() + "\n…"
         return {
             "version": best_version,
             "tag": tag,
@@ -246,6 +263,8 @@ class UpdateChecker:
             "url": release_url or f"{self.releases_url}/tag/{tag}",
             "published_at": best.get("published_at"),
             "prerelease": bool(best.get("prerelease")),
+            "release_notes": body or None,
+            "assets": assets,
         }
 
     def _payload(
@@ -271,6 +290,8 @@ class UpdateChecker:
             "repo_url": self.repo_url,
             "published_at": latest.get("published_at") if latest else None,
             "prerelease": bool(latest.get("prerelease")) if latest else False,
+            "release_notes": (latest.get("release_notes") if latest else None) or None,
+            "assets": (latest.get("assets") if latest else None) or [],
             "checked_at": int(checked_at) if checked_at is not None else None,
             "source": source,
         }
