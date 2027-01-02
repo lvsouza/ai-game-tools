@@ -9,13 +9,16 @@ import type { ToolConfig } from "../types";
  * posts the job and selects it so the result panel follows it live.
  */
 export function useSubmitJob(tool: ToolConfig | null) {
-  const { getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast, t } =
+  const { getValue, getFile, getFiles, getRandomSeed, setValue, selectJob, refreshJobs, toast, t } =
     useWorkspace();
 
   return useCallback(async () => {
     if (!tool) return false;
-    const { values, missing } = collectValues(tool, (f) => getValue(tool.id, f), (f) =>
-      getFile(tool.id, f)
+    const { values, missing } = collectValues(
+      tool,
+      (f) => getValue(tool.id, f),
+      (f) => getFile(tool.id, f),
+      (f) => getFiles(tool.id, f)
     );
     if (missing.length > 0) {
       toast(t("Fill in the required fields: {fields}", { fields: missing.join(", ") }), "error");
@@ -53,5 +56,5 @@ export function useSubmitJob(tool: ToolConfig | null) {
       toast(error instanceof Error ? error.message : String(error), "error");
       return false;
     }
-  }, [tool, getValue, getFile, getRandomSeed, setValue, selectJob, refreshJobs, toast, t]);
+  }, [tool, getValue, getFile, getFiles, getRandomSeed, setValue, selectJob, refreshJobs, toast, t]);
 }

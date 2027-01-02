@@ -9660,3 +9660,306 @@ img {
     width: 80px;
   }
 }
+
+/* ============================================================= multi upload / image tools */
+.upload-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upload-action-row .mask-editor-open {
+  align-self: auto;
+}
+
+.multi-upload-drop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.multi-upload-drop.dragover .multi-upload-add {
+  border-color: rgba(124, 108, 255, 0.6);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.multi-upload-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.multi-upload-card {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.multi-upload-thumb {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-3);
+}
+
+.multi-upload-thumb img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.multi-upload-badge {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.4;
+  background: rgba(5, 7, 12, 0.8);
+  color: #fff;
+}
+
+.multi-upload-info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.multi-upload-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.multi-upload-size {
+  font-size: 10px;
+  color: var(--text-3);
+}
+
+.multi-upload-insert {
+  align-self: flex-start;
+  padding: 0;
+  font-size: 10px;
+  color: var(--accent-2);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.multi-upload-actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+.multi-upload-actions .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+
+.multi-upload-actions .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.multi-upload-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  text-align: left;
+  transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease);
+}
+
+.multi-upload-add:hover:not(:disabled) {
+  border-color: rgba(124, 108, 255, 0.55);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.multi-upload-add:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.multi-upload-add > svg {
+  flex: none;
+  opacity: 0.8;
+}
+
+.multi-upload-add-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.multi-upload-add-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.multi-upload-add-sub {
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+
+.multi-upload-limit {
+  padding: 6px 2px;
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+.mask-editor-toolbar .btn.active,
+.image-frame-aspect.active {
+  color: var(--text);
+  border-color: rgba(124, 108, 255, 0.55);
+  background: var(--accent-soft);
+}
+
+.image-frame-toolbar {
+  align-items: flex-start;
+}
+
+.image-frame-aspects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.image-frame-aspect {
+  padding: 5px 8px;
+  font-size: 11px;
+}
+
+.image-frame-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.image-frame-size-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.image-frame-size-field input {
+  width: 82px;
+  height: 30px;
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.image-frame-lock {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.image-frame-current {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.image-frame-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  background: #05070c;
+}
+
+.image-frame-crop {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 0 0 9999px rgba(5, 7, 12, 0.58);
+  cursor: move;
+  touch-action: none;
+}
+
+.image-frame-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: var(--accent-2);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  touch-action: none;
+}
+
+.image-frame-handle.nw {
+  left: -8px;
+  top: -8px;
+  cursor: nwse-resize;
+}
+
+.image-frame-handle.ne {
+  right: -8px;
+  top: -8px;
+  cursor: nesw-resize;
+}
+
+.image-frame-handle.sw {
+  left: -8px;
+  bottom: -8px;
+  cursor: nesw-resize;
+}
+
+.image-frame-handle.se {
+  right: -8px;
+  bottom: -8px;
+  cursor: nwse-resize;
+}
+
+@media (max-width: 640px) {
+  .image-frame-options {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .image-frame-current {
+    margin-left: 0;
+  }
+}

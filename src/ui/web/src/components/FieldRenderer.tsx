@@ -3,6 +3,7 @@ import type { ToolField } from "../types";
 import { useWorkspace } from "../state/store";
 import { ChevronRight, Dices } from "lucide-react";
 import { UploadArea } from "./UploadArea";
+import { MultiUploadArea } from "./MultiUploadArea";
 import {
   FormField,
   SliderControl,
@@ -52,6 +53,9 @@ export function FieldRenderer({ field, value, onChange, toolId }: FieldRendererP
     if (!toolId) {
       console.warn(`FieldRenderer: file field ${field.name} without toolId`);
       return null;
+    }
+    if (field.multiple) {
+      return <MultiUploadArea toolId={toolId} field={field} startIndex={1} />;
     }
     return (
       <UploadArea

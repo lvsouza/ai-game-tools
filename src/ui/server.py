@@ -2016,7 +2016,11 @@ class JobManager:
         field_name = str(payload.get("field") or "").strip()
         artifact_name = str(payload.get("artifact") or "").strip()
         if field_name:
-            resolved = self.input_file(job_id, field_name)
+            try:
+                index = int(payload.get("index", 0))
+            except (TypeError, ValueError):
+                raise ValueError(tr("Invalid field")) from None
+            resolved = self.input_file(job_id, field_name, index=index)
             if resolved is None:
                 raise ValueError(tr("Input file not found"))
             path = resolved[0]
@@ -4712,7 +4716,9 @@ class JobManager:
 
         return _ctx()
 
-    def input_file(self, job_id: str, field_name: str) -> tuple[str, str] | None:
+    def input_file(
+        self, job_id: str, field_name: str, index: int = 0
+    ) -> tuple[str, str] | None:
         with self.lock:
             job = self.jobs.get(job_id)
             if not job:
@@ -4730,6 +4736,12 @@ class JobManager:
                 return None
             values = job.get("values") or {}
             raw = values.get(field_name)
+            if isinstance(raw, list):
+                if index < 0 or index >= len(raw):
+                    return None
+                raw = raw[index]
+            elif index != 0:
+                return None
             if not isinstance(raw, str) or not raw.strip():
                 return None
             path = str(raw)
@@ -7373,7 +7385,12 @@ class UIHandler(BaseHTTPRequestHandler):
                 if match:
                     job_id = match.group(1)
                     field_name = urllib.parse.unquote(match.group(2))
-                    resolved = self.manager.input_file(job_id, field_name)
+                    try:
+                        index = int(query.get("index", ["0"])[0])
+                    except ValueError:
+                        self._send_error_json(tr("Invalid field"), 400)
+                        return
+                    resolved = self.manager.input_file(job_id, field_name, index=index)
                     if resolved is None:
                         self._send_error_json(tr("Input file not found"), 404)
                         return

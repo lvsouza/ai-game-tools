@@ -566,6 +566,19 @@ class AdapterTestCase(unittest.TestCase):
         self.assertEqual(argv[argv.index("-p") + 1], "a fox")
         self.assertEqual(argv[-2], "-o")
 
+        commands = self.run_adapter(
+            "fluximage",
+            "image.edit",
+            {
+                "ref_image": "/tmp/person.png",
+                "ref_images": ["/tmp/jacket.png", "/tmp/scene.png"],
+                "prompt": "compose image 1 with image 2",
+            },
+        )
+        argv = commands[0].argv
+        refs = [argv[index + 1] for index, value in enumerate(argv) if value == "-r"]
+        self.assertEqual(refs, ["/tmp/person.png", "/tmp/jacket.png", "/tmp/scene.png"])
+
     def test_meshtools_runs_blender_script(self) -> None:
         payload = os.path.join(self.runtimes, "meshtools", "usr", "share", "meshtools")
         touch_executable(os.path.join(payload, "blender", "blender"))

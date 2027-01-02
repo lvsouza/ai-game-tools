@@ -10,14 +10,23 @@ export function jobInputUrl(jobId: string, fieldName: string): string {
   return `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(fieldName)}`;
 }
 
+function firstPath(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) return value;
+  if (Array.isArray(value)) {
+    const first = value.find((item) => typeof item === "string" && item.trim());
+    return typeof first === "string" ? first : null;
+  }
+  return null;
+}
+
 function fileFieldValue(job: JobSnapshot, fields: ToolField[], names: string[]): {
   field: ToolField;
   value: string;
 } | null {
   for (const name of names) {
     const field = fields.find((item) => item.name === name && item.type === "file");
-    const value = job.values?.[name];
-    if (field && typeof value === "string" && value.trim()) return { field, value };
+    const value = firstPath(job.values?.[name]);
+    if (field && value) return { field, value };
   }
   return null;
 }
@@ -28,8 +37,8 @@ function localOrInputUrl(
   getFile: (toolId: string, fieldName: string) => FileMeta | undefined
 ): string | undefined {
   const local = getFile(job.tool, field.name);
-  const jobValue = job.values?.[field.name];
-  if (local?.blobUrl && typeof jobValue === "string" && local.path === jobValue) {
+  const jobValue = firstPath(job.values?.[field.name]);
+  if (local?.blobUrl && jobValue && local.path === jobValue) {
     return local.blobUrl;
   }
   return jobInputUrl(job.id, field.name);

@@ -5,10 +5,12 @@ import { useClipboardPaste } from "../hooks/useClipboardPaste";
 import { useRemoveBackground } from "../hooks/useRemoveBackground";
 import { imageHasTransparency } from "../utils/image";
 import { ASSET_DRAG_TYPE, readAssetPayload, type AssetDragPayload } from "../utils/assetDrag";
-import { CloudUpload, File as FileIcon, Paintbrush, RefreshCw, Trash2 } from "lucide-react";
+import { CloudUpload, Crop, Expand, File as FileIcon, Paintbrush, RefreshCw, Trash2 } from "lucide-react";
 import type { ToolField, UploadResult } from "../types";
 import { FormField } from "./FormControls";
 import { MaskEditorModal } from "./MaskEditorModal";
+import { ImageFrameModal } from "./ImageFrameModal";
+import { ImageExpandModal } from "./ImageExpandModal";
 
 interface UploadAreaProps {
   toolId: string;
@@ -116,6 +118,8 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
   const [uploading, setUploading] = useState(false);
   const [phase, setPhase] = useState(() => t("Sending…"));
   const [maskEditorOpen, setMaskEditorOpen] = useState(false);
+  const [frameEditorOpen, setFrameEditorOpen] = useState(false);
+  const [expandEditorOpen, setExpandEditorOpen] = useState(false);
   const assetDrop = useAssetDrop(toolId, field.name);
   const removeBackground = useRemoveBackground();
   const maskSourceField = field.mask_source_field;
@@ -141,6 +145,56 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
       {meta ? t("Edit mask") : t("Create mask")}
     </button>
   ) : null;
+  const frameSourceUrl = meta?.blobUrl || meta?.thumbnailUrl;
+  const frameButton = field.image_frame ? (
+    <button
+      type="button"
+      className="btn subtle small mask-editor-open"
+      disabled={locked || !frameSourceUrl}
+      title={
+        frameSourceUrl
+          ? t("Crop, rotate, flip and resize the image")
+          : t("Upload an image first.")
+      }
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!locked && frameSourceUrl) setFrameEditorOpen(true);
+      }}
+    >
+      <Crop size={14} />
+      {t("Frame image")}
+    </button>
+  ) : null;
+  const expandMaskField = field.expand_mask_field;
+  const expandButton = expandMaskField ? (
+    <button
+      type="button"
+      className="btn subtle small mask-editor-open"
+      disabled={locked || !frameSourceUrl}
+      title={
+        frameSourceUrl
+          ? t("Expand the image and generate a mask for outpainting")
+          : t("Upload an image first.")
+      }
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!locked && frameSourceUrl) setExpandEditorOpen(true);
+      }}
+    >
+      <Expand size={14} />
+      {t("Expand image")}
+    </button>
+  ) : null;
+  const actionRow =
+    maskSourceField || field.image_frame || expandMaskField ? (
+      <div className="upload-action-row">
+        {maskButton}
+        {frameButton}
+        {expandButton}
+      </div>
+    ) : null;
   const maskModal =
     maskSourceField && maskEditorOpen && maskSourceUrl ? (
       <MaskEditorModal
@@ -148,6 +202,23 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         field={field}
         sourceField={maskSourceField}
         onClose={() => setMaskEditorOpen(false)}
+      />
+    ) : null;
+  const frameModal =
+    field.image_frame && frameEditorOpen && frameSourceUrl ? (
+      <ImageFrameModal
+        toolId={toolId}
+        field={field}
+        onClose={() => setFrameEditorOpen(false)}
+      />
+    ) : null;
+  const expandModal =
+    expandMaskField && expandEditorOpen && frameSourceUrl ? (
+      <ImageExpandModal
+        toolId={toolId}
+        field={field}
+        maskField={expandMaskField}
+        onClose={() => setExpandEditorOpen(false)}
       />
     ) : null;
 
@@ -374,8 +445,10 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
           disabled={locked}
           onSelect={(file) => void upload(file)}
         />
-        {maskButton}
+        {actionRow}
         {maskModal}
+        {frameModal}
+        {expandModal}
       </FormField>
     );
   }
@@ -436,8 +509,10 @@ export function UploadArea({ toolId, field, compact, label, preview }: UploadAre
         disabled={locked}
         onSelect={(file) => void upload(file)}
       />
-      {maskButton}
+      {actionRow}
       {maskModal}
+      {frameModal}
+      {expandModal}
     </FormField>
   );
 }

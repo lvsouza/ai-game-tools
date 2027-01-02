@@ -35,6 +35,16 @@ export interface ToolField {
   preprocess_flags?: string[];
   /** Masks can be painted over the image in this field using the mask editor. */
   mask_source_field?: string;
+  /** Allows multiple uploaded files in this field (values are submitted as a list). */
+  multiple?: boolean;
+  /** Maximum number of files for a multiple field. */
+  max_files?: number;
+  /** Image fields can be cropped/rotated/flipped/resized in the frame editor. */
+  image_frame?: boolean;
+  /** Image fields can be expanded (outpainted), writing the generated mask to this field. */
+  expand_mask_field?: string;
+  /** Form fields synchronised with the final image dimensions after frame/expand edits. */
+  sync_size_fields?: string[];
   /** UI-only metadata: which section renders the field. */
   group?: "primary" | "advanced";
   /** Autocomplete suggestions for text/number inputs. */

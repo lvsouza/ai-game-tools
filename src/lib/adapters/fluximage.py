@@ -107,11 +107,15 @@ class FluximageAdapter(ToolAdapter):
         prompt = str(ctx.value("prompt", ""))
         if not prompt.strip():
             raise ValueError("empty prompt")
-        refs = values.get("ref_image")
-        if refs is None:
-            refs = []
-        elif not isinstance(refs, list):
-            refs = [refs]
+        refs = []
+        for name in ("ref_image", "ref_images"):
+            raw = values.get(name)
+            if raw is None:
+                continue
+            if isinstance(raw, list):
+                refs.extend(str(item) for item in raw if item)
+            elif raw:
+                refs.append(str(raw))
 
         argv = [
             os.path.join(ctx.runtime.prefix("fluximage"), "usr", "bin", "sd-cli"),

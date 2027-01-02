@@ -183,16 +183,25 @@ export interface CollectResult {
 export function collectValues(
   tool: ToolConfig,
   getValue: (field: string) => unknown,
-  getFile: (field: string) => FileMeta | undefined
+  getFile: (field: string) => FileMeta | undefined,
+  getFiles?: (field: string) => FileMeta[]
 ): CollectResult {
   const values: Record<string, unknown> = {};
   const missing: string[] = [];
   for (const field of tool.fields || []) {
     const name = field.name;
     if (field.type === "file") {
-      const meta = getFile(name);
-      if (meta?.path) values[name] = meta.path;
-      else if (field.required) missing.push(field.label || name);
+      if (field.multiple) {
+        const single = getFile(name);
+        const metas = getFiles ? getFiles(name) : single ? [single] : [];
+        const paths = metas.map((meta) => meta.path).filter(Boolean);
+        if (paths.length > 0) values[name] = paths;
+        else if (field.required) missing.push(field.label || name);
+      } else {
+        const meta = getFile(name);
+        if (meta?.path) values[name] = meta.path;
+        else if (field.required) missing.push(field.label || name);
+      }
       continue;
     }
     const raw = getValue(name);

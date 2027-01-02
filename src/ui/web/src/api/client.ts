@@ -302,6 +302,7 @@ export const api = {
   attachAsset: (payload: {
     job_id: string;
     field?: string;
+    index?: number;
     artifact?: string;
     target_tool?: string;
     target_field?: string;

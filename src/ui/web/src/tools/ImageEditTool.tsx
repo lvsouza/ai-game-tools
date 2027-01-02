@@ -5,6 +5,7 @@ import { PromptTextarea } from "../components/PromptTextarea";
 import { AdvancedSettings } from "../components/AdvancedSettings";
 import { UploadArea } from "../components/UploadArea";
 import { CanvasSourceButton } from "../components/CanvasSourceButton";
+import { MultiUploadArea } from "../components/MultiUploadArea";
 
 export function ImageEditTool() {
   const tool = useTool("image.edit");
@@ -14,8 +15,16 @@ export function ImageEditTool() {
 
   return (
     <>
-      <UploadArea toolId={tool.id} field={fields.ref_image} preview label={t("Original image")} />
+      <UploadArea toolId={tool.id} field={fields.ref_image} preview label={t("Original image (image 1)")} />
       <CanvasSourceButton toolId={tool.id} field={fields.ref_image} types={["image"]} />
+      {fields.ref_images && (
+        <MultiUploadArea
+          toolId={tool.id}
+          field={fields.ref_images}
+          startIndex={2}
+          promptField="prompt"
+        />
+      )}
 
       <PromptTextarea
         toolId={tool.id}

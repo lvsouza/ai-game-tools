@@ -1663,6 +1663,49 @@ class UITestCase(unittest.TestCase):
         self.assertEqual(status, 200, attached)
         self.assertEqual(cast(dict[str, Any], attached)["path"], upload["path"])
 
+    def test_accepts_multiple_reference_files(self) -> None:
+        uploads = []
+        for name in ("ref1.png", "ref2.png", "ref3.png"):
+            status, upload = self.request_json(
+                "POST", "/api/upload", raw=PNG_BYTES, headers={"X-Filename": name}
+            )
+            self.assertEqual(status, 200, upload)
+            uploads.append(cast(dict[str, Any], upload))
+        job = self.submit(
+            "image.edit",
+            {
+                "ref_image": uploads[0]["path"],
+                "ref_images": [uploads[1]["path"], uploads[2]["path"]],
+                "prompt": "compose",
+                "mock_sleep": 0.05,
+            },
+        )
+        done = self.wait_status(job, {"done", "error", "canceled"})
+        self.assertEqual(done["status"], "done", done.get("error"))
+        status, body, _ = self.request(
+            "GET", f"/api/jobs/{done['id']}/inputs/ref_images?index=1"
+        )
+        self.assertEqual(status, 200)
+        with open(uploads[2]["path"], "rb") as handle:
+            self.assertEqual(body, handle.read())
+        status, attached = self.request_json(
+            "POST",
+            "/api/assets/attach",
+            payload={"job_id": done["id"], "field": "ref_images", "index": 1},
+        )
+        self.assertEqual(status, 200, attached)
+        self.assertEqual(cast(dict[str, Any], attached)["path"], uploads[2]["path"])
+        status, data = self.request_json(
+            "POST",
+            "/api/assets/attach",
+            payload={"job_id": done["id"], "field": "ref_images", "index": 2},
+        )
+        self.assertEqual(status, 400, data)
+        status, _, _ = self.request(
+            "GET", f"/api/jobs/{done['id']}/inputs/ref_images?index=2"
+        )
+        self.assertEqual(status, 404)
+
     def test_job_accepts_output_artifact_as_input(self) -> None:
         source = self.submit("image.create", {"prompt": "source", "mock_sleep": 0.05})
         source = self.wait_status(source, {"done", "error", "canceled"})

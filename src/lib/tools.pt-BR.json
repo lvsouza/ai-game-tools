@@ -184,7 +184,8 @@
     "43": "Imagem de controle",
     "44": "Modelo ControlNet",
     "45": "Tipo de controle",
-    "46": "Força do controle"
+    "46": "Força do controle",
+    "47": "Referências adicionais (até 3)"
    }
   },
   "model3d.create": {

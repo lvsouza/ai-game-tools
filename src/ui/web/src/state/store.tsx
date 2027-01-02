@@ -33,6 +33,7 @@ import {
   type LocaleParams,
 } from "../i18n";
 import { applyToolsOverlay, type ToolsLocalizationOverlay } from "../i18n/tools";
+import { restoreJobFileField } from "../utils/jobFiles";
 import type {
   DependenciesStatus,
   FileMeta,
@@ -49,7 +50,13 @@ export interface ToastItem {
 }
 
 type ValuesMap = Record<string, Record<string, unknown>>;
-type FilesMap = Record<string, Record<string, FileMeta>>;
+type FilesMap = Record<string, Record<string, FileMeta[]>>;
+
+const EMPTY_FILES: FileMeta[] = [];
+
+function revokeFileMeta(meta?: FileMeta | null): void {
+  if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
+}
 
 interface WorkspaceContextValue {
   config: ToolsConfig | null;
@@ -65,6 +72,8 @@ interface WorkspaceContextValue {
   setValue: (toolId: string, field: string, value: unknown) => void;
   getFile: (toolId: string, field: string) => FileMeta | undefined;
   setFile: (toolId: string, field: string, meta: FileMeta | null) => void;
+  getFiles: (toolId: string, field: string) => FileMeta[];
+  setFiles: (toolId: string, field: string, metas: FileMeta[]) => void;
   getRandomSeed: (toolId: string) => boolean;
   setRandomSeed: (toolId: string, value: boolean) => void;
 
@@ -749,15 +758,28 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     [formJobId, refreshJobs, selectedJobId, t, toast]
   );
 
-  const getFile = useCallback((id: string, field: string) => filesRef[id]?.[field], [filesRef]);
-  const setFile = useCallback((id: string, field: string, meta: FileMeta | null) => {
+  const getFiles = useCallback(
+    (id: string, field: string) => filesRef[id]?.[field] ?? EMPTY_FILES,
+    [filesRef]
+  );
+  const getFile = useCallback(
+    (id: string, field: string) => filesRef[id]?.[field]?.[0],
+    [filesRef]
+  );
+  const setFiles = useCallback((id: string, field: string, metas: FileMeta[]) => {
     setFilesRef((current) => {
       const toolFiles = { ...(current[id] || {}) };
-      if (meta) toolFiles[field] = meta;
+      if (metas.length > 0) toolFiles[field] = metas;
       else delete toolFiles[field];
       return { ...current, [id]: toolFiles };
     });
   }, []);
+  const setFile = useCallback(
+    (id: string, field: string, meta: FileMeta | null) => {
+      setFiles(id, field, meta ? [meta] : []);
+    },
+    [setFiles]
+  );
 
   const clearToolForm = useCallback(
     (toolIdToClear: string) => {
@@ -781,8 +803,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setFilesRef((current) => {
         const toolFiles = { ...(current[toolIdToClear] || {}) };
         for (const field of fileFields) {
-          const meta = toolFiles[field.name];
-          if (meta?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(meta.blobUrl);
+          const files = toolFiles[field.name] || [];
+          for (const meta of files) revokeFileMeta(meta);
           delete toolFiles[field.name];
         }
         return { ...current, [toolIdToClear]: toolFiles };
@@ -803,25 +825,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           ...((summary?.values as Record<string, unknown> | undefined) || {}),
           ...((snapshot?.values as Record<string, unknown> | undefined) || {}),
         } as Record<string, unknown>;
-        const restoredFiles = new Map<string, FileMeta | null>();
+        const restoredFiles = new Map<string, FileMeta[]>();
         for (const field of tool.fields || []) {
           if (field.type !== "file") continue;
-          const raw = values[field.name];
-          if (typeof raw !== "string" || !raw.trim()) {
-            restoredFiles.set(field.name, null);
-            continue;
-          }
-          const url = `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(field.name)}`;
-          const attached = await api.attachAsset({ job_id: jobId, field: field.name });
-          const rawName = attached.name || field.name;
-          const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
-          restoredFiles.set(field.name, {
-            path: attached.path,
-            name: filename,
-            size: attached.size,
-            blobUrl: url,
-            analysis: attached.analysis,
-          });
+          const restored = await restoreJobFileField(jobId, field.name, values[field.name]);
+          if (restored.length > 0) restoredFiles.set(field.name, restored);
         }
         if (seq !== formSeqRef.current) return;
         const nextValues: Record<string, unknown> = {};
@@ -841,10 +849,10 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           const toolFiles = { ...(current[tool.id] || {}) };
           for (const field of tool.fields || []) {
             if (field.type !== "file") continue;
-            const previous = toolFiles[field.name];
-            if (previous?.blobUrl?.startsWith("blob:")) URL.revokeObjectURL(previous.blobUrl);
+            const previous = toolFiles[field.name] || [];
+            for (const meta of previous) revokeFileMeta(meta);
             const restored = restoredFiles.get(field.name);
-            if (restored) toolFiles[field.name] = restored;
+            if (restored && restored.length > 0) toolFiles[field.name] = restored;
             else delete toolFiles[field.name];
           }
           return { ...current, [tool.id]: toolFiles };
@@ -1269,6 +1277,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
+      getFiles,
+      setFiles,
       getRandomSeed,
       setRandomSeed,
       viewerPrefs,
@@ -1339,6 +1349,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setValue,
       getFile,
       setFile,
+      getFiles,
+      setFiles,
       getRandomSeed,
       setRandomSeed,
       viewerPrefs,

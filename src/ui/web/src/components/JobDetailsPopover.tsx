@@ -9,6 +9,7 @@ import { ArtifactThumb } from "./AssetThumb";
 import { ElapsedTime } from "./ElapsedTime";
 import { LazyModel3DViewer } from "./Model3DViewerLazy";
 import { Box, CircleX, Download, File, RefreshCw, X } from "lucide-react";
+import { jobInputUrl, restoreJobFileField } from "../utils/jobFiles";
 import type { Artifact, FileMeta, JobSnapshot, ToolField } from "../types";
 
 interface JobDetailsPopoverProps {
@@ -68,7 +69,7 @@ function formatRawValue(
 
 /** Full job details content (used in the bottom bar popover). */
 export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverProps) {
-  const { selectJob, refreshJobs, toast, setValue, setFile, setToolId, t } = useWorkspace();
+  const { selectJob, refreshJobs, toast, setValue, setFiles, setToolId, t } = useWorkspace();
   const tool = useTool(job.tool);
   const [restoring, setRestoring] = useState(false);
   const actions = useArtifactActions(artifact, job.tool, job);
@@ -94,29 +95,15 @@ export function JobDetailsPopover({ job, artifact, onClose }: JobDetailsPopoverP
     if (!job.values || !tool || restoring) return;
     setRestoring(true);
     try {
-      const restoredFiles = new Map<string, FileMeta | null>();
+      const restoredFiles = new Map<string, FileMeta[]>();
       for (const field of tool.fields || []) {
         if (field.type !== "file") continue;
-        const raw = job.values[field.name];
-        if (typeof raw !== "string" || !raw.trim()) {
-          restoredFiles.set(field.name, null);
-          continue;
-        }
-        const url = `/api/jobs/${encodeURIComponent(job.id)}/inputs/${encodeURIComponent(field.name)}`;
-        const attached = await api.attachAsset({ job_id: job.id, field: field.name });
-        const rawName = attached.name || field.name;
-        const filename = rawName.replace(/^[0-9a-f]{32}-/i, "") || rawName;
-        restoredFiles.set(field.name, {
-          path: attached.path,
-          name: filename,
-          size: attached.size,
-          blobUrl: url,
-          analysis: attached.analysis,
-        });
+        const restored = await restoreJobFileField(job.id, field.name, job.values[field.name]);
+        if (restored.length > 0) restoredFiles.set(field.name, restored);
       }
       for (const field of tool.fields || []) {
         if (field.type === "file") {
-          setFile(tool.id, field.name, restoredFiles.get(field.name) ?? null);
+          setFiles(tool.id, field.name, restoredFiles.get(field.name) ?? []);
           continue;
         }
         const value = job.values[field.name];
@@ -336,24 +323,40 @@ function InputField({
   const label = field.label || field.name;
 
   if (field.type === "file") {
-    const path = String(value);
-    const url = `/api/jobs/${encodeURIComponent(jobId)}/inputs/${encodeURIComponent(field.name)}`;
-    const kind = fileKind(field, path);
+    const list = Array.isArray(value) ? value : [value];
     return (
-      <div className="details-input">
-        <span className="details-input-label">{label}</span>
-        {kind !== "file" && (
-          <div className={`details-input-preview ${kind}`}>
-            {kind === "image" && <img src={url} alt={label} loading="lazy" draggable={false} />}
-            {kind === "audio" && <audio controls preload="metadata" src={url} />}
-            {kind === "model" && <LazyModel3DViewer url={url} name={path.split("/").pop() || label} chromeless />}
-          </div>
-        )}
-        <div className="details-input-file">
-          {kind === "file" && <File size={15} />}
-          <code className="details-input-path">{path}</code>
-        </div>
-      </div>
+      <>
+        {list.map((item, index) => {
+          const path = String(item);
+          const url = jobInputUrl(jobId, field.name, Array.isArray(value) ? index : undefined);
+          const kind = fileKind(field, path);
+          const itemLabel = Array.isArray(value) ? `${label} ${index + 1}` : label;
+          return (
+            <div className="details-input" key={`${field.name}-${index}`}>
+              <span className="details-input-label">{itemLabel}</span>
+              {kind !== "file" && (
+                <div className={`details-input-preview ${kind}`}>
+                  {kind === "image" && (
+                    <img src={url} alt={itemLabel} loading="lazy" draggable={false} />
+                  )}
+                  {kind === "audio" && <audio controls preload="metadata" src={url} />}
+                  {kind === "model" && (
+                    <LazyModel3DViewer
+                      url={url}
+                      name={path.split("/").pop() || itemLabel}
+                      chromeless
+                    />
+                  )}
+                </div>
+              )}
+              <div className="details-input-file">
+                {kind === "file" && <File size={15} />}
+                <code className="details-input-path">{path}</code>
+              </div>
+            </div>
+          );
+        })}
+      </>
     );
   }
 
